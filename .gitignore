@@ -14,7 +14,7 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
+# lib/ is intentionally tracked for embedded source libraries
 lib64/
 parts/
 sdist/
@@ -221,3 +221,51 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Arduino / embedded C/C++ build artifacts
+*.o
+*.obj
+*.a
+*.d
+*.elf
+*.hex
+*.eep
+*.bin
+*.map
+*.lst
+*.lss
+*.su
+*.srec
+*.uf2
+*.axf
+*.out
+*.pch
+*.gch
+*.ino.cpp
+/out/
+
+# Arduino IDE / CLI local data
+.arduino15/
+Arduino15/
+.arduinoIDE/
+arduino_cache_*/
+arduino_build_*/
+
+# PlatformIO generated files (if used)
+.pio/
+.pioenvs/
+.piolibdeps/
+.vscode/.browse.c_cpp.db*
+.vscode/ipch/
+.vscode/c_cpp_properties.json
+
+# Local firmware credentials
+arduino_secrets.h
+secrets.h
+.env.local
+
+# OS and editor temporary files
+.DS_Store
+Thumbs.db
+*.swp
+*~
