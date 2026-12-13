@@ -1,0 +1,44 @@
+# Measure Heltec position arrivals at the LilyGo
+
+Run this host-side logger in the VS Code terminal on the Mac. Connect the LilyGo CLIENT by USB data cable and close other serial monitors. The proposed bench has a stationary, battery-powered Heltec V4 TRACKER with L76K outdoors about 5 m away. The proposed settings are firmware 2.7.26 on both nodes, MediumFast, a shared private secondary channel, a 30 s position broadcast interval, 10 s GPS updates, and Smart Position off. The logger does not configure either radio or require flashing.
+
+## Install and run
+
+From the repository root with Python 3.10 or newer:
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install 'meshtastic>=2.7,<3'
+python -m serial.tools.list_ports -v
+python tools/position_logger.py --help
+```
+
+Identify the LilyGo port by comparing the port list with the cable disconnected and connected. Substitute the actual port and Heltec node ID below. Keep the ID in single quotes for the Mac shell. Use a fresh filename for each run; the parent directory must already exist.
+
+```sh
+python tools/position_logger.py --port /dev/cu.usbmodem1234 \
+  --node '!1234abcd' --minutes 20 --output "$HOME/heltec-bench-01.csv"
+```
+
+Omitting `--minutes` selects 20 minutes. Omitting `--output` creates a timestamped CSV in your home directory. The logger refuses existing files and paths inside this checkout. Keep the CSV private. Press Ctrl-C to finish early. On connection failure check the USB data cable, selected device and competing serial clients. After a disconnect start a fresh capture with a new output name.
+
+## Simulated output (illustration only)
+
+```text
+2026-01-01T10:00:15.000+00:00  id=4191  gap_s=NA
+2026-01-01T10:00:45.200+00:00  id=9123  gap_s=30.200
+Unique=2  elapsed_s=60.0  duplicates=0  missing_id=0
+Gap seconds: median=30.20  min=30.20  max=30.20  over_45s=0
+Seconds since last arrival (or start): 14.8
+```
+
+## Reading the results
+
+Each CSV row is the first live position event for one mesh packet ID from the selected sender in this run. Equal coordinates count again with a new ID. Missing IDs are excluded and tallied. Node database entries, other packet types and packets marked as MQTT arrivals are excluded. This captures decoded positions across channels, including relayed packets. RSSI and SNR describe the receiving hop when supplied.
+
+UTC timestamps mark delivery to the Python callback. Gaps use the Mac's monotonic clock. CSV columns include coordinates in degrees, altitude in metres, satellites in view, position precision bits (coordinate resolution), RSSI in dBm and SNR in dB. `NA` means unavailable, including the first gap. Packet fields and link metrics depend on what the radios and API report.
+
+About 40 unique arrivals in 20 minutes, with a median gap near 30 s, is a nominal expectation. Gaps above 45 s are flagged for inspection. This heuristic can highlight delayed or possibly missed updates. A gap alone cannot distinguish transmitter scheduling, radio loss, relay timing, USB buffering or host delays. The capture measures neither time of transmission nor GPS fix freshness. Startup and shutdown can cut through a broadcast interval. With fewer than two unique arrivals no interarrival statistic is available.
+
+API references: [SerialInterface](https://python.meshtastic.org/serial_interface.html) and [mesh packet events](https://python.meshtastic.org/mesh_interface.html).
