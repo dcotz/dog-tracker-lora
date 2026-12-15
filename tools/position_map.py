@@ -96,6 +96,8 @@ class PositionMap(QWebEngineView):
     def __init__(self, bar):
         super().__init__()
         self.map_server = None
+        self.receiver = None
+        self.focus_receiver = False
         self.live = False
         self.loaded = False
         self.selected_number = None
@@ -136,6 +138,8 @@ class PositionMap(QWebEngineView):
     def reset_capture(self):
         """Clear the previous recording, retaining checkbox and credential choices."""
         self.locations.clear()
+        self.receiver = None
+        self.focus_receiver = False
         self.live = False
         self.loaded = False
         self.selected_number = None
@@ -157,6 +161,54 @@ class PositionMap(QWebEngineView):
         if positions:
             self.show_map(positions)
 
+    def set_receiver(self, latitude, longitude, manual):
+        """Move the single USB receiver marker independently of numbered fixes."""
+        if self.receiver == (latitude, longitude) and not manual:
+            return
+        self.receiver = (latitude, longitude)
+        self.focus_receiver = self.focus_receiver or manual
+        if self.map_name is None:
+            self.show_map([self.receiver])
+        elif self.loaded:
+            self.draw_receiver()
+
+    def draw_receiver(self):
+        if self.receiver is None:
+            return
+        # A pin above the coordinate keeps a coincident tracker dot visible.
+        self.page().runJavaScript(f"""
+            (() => {{
+                const map = window[{json.dumps(self.map_name)}];
+                if (!map) return;
+                const point = {json.dumps(self.receiver)};
+                if (!map.receiverPin) {{
+                    const icon = L.divIcon({{
+                        className: 'receiver-pin', iconSize: [22, 22], iconAnchor: [11, 26],
+                        popupAnchor: [0, -26],
+                        html: '<div style="width:18px;height:18px;background:#d71920;' +
+                              'border:2px solid white;border-radius:50% 50% 50% 0;' +
+                              'transform:rotate(-45deg);box-shadow:0 1px 4px #333"></div>'
+                    }});
+                    map.receiverPin = L.marker(point, {{icon, title: 'USB receiver'}}).addTo(map);
+                    map.receiverPin.bindPopup(() => {{
+                        const pos = map.receiverPin.getLatLng();
+                        return '<b>Receiver • last known</b><br>Latitude ' + pos.lat.toFixed(7) +
+                               '<br>Longitude ' + pos.lng.toFixed(7);
+                    }});
+                }} else {{
+                    map.receiverPin.setLatLng(point);
+                    if (map.receiverPin.isPopupOpen()) map.receiverPin.getPopup().update();
+                }}
+                if ({json.dumps(self.focus_receiver)}) {{
+                    map.panTo(point, {{animate: false}});
+                }} else if (!map.receiverFramed && map.lastPoint) {{
+                    map.fitBounds([point, map.lastPoint], {{padding: [45, 45], maxZoom: map.getZoom()}});
+                    map.receiverFramed = true;
+                }}
+            }})();
+        """)
+        self.focus_receiver = False
+
     def append_position(self, number, latitude, longitude):
         """Accept saved rows in ascending order, keeping gaps for unusable coordinates."""
         try:
@@ -171,6 +223,8 @@ class PositionMap(QWebEngineView):
             self.show_map([point])
         elif self.loaded:
             self.draw_fixes([(number, point)], follow=True)
+            if len(self.locations) == 1:
+                self.draw_receiver()
 
     def map_loaded(self, ok):
         if self.map_name is None or self.url() != self.capture_url:
@@ -196,6 +250,7 @@ class PositionMap(QWebEngineView):
         self.labels.setEnabled(True)
         # Replay any positions received while the page was loading, in CSV order.
         self.draw_fixes(sorted(self.locations.items()), follow=self.live)
+        self.draw_receiver()
         self.update_overlays()
         self.highlight_map()
         self.change_key.setVisible(bool(self.imagery_key) and not self.environment_key)

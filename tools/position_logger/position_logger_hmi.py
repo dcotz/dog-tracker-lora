@@ -88,11 +88,13 @@ class CaptureThread(QThread):
     ready = Signal(float)
     counts = Signal(int, int)
     position = Signal(int, object, object)
+    receiver = Signal(float, float, bool)
 
     def __init__(self, args):
         super().__init__()
         self.args = args
         self.stop = Event()
+        self.refresh_receiver = Event()
         self.error = None
 
     def run(self):
@@ -100,6 +102,7 @@ class CaptureThread(QThread):
             run_logger(
                 self.args, self.stop, self.message.emit, self.ready.emit,
                 on_counts=self.counts.emit, on_position=self.position.emit,
+                on_receiver=self.receiver.emit, refresh_receiver=self.refresh_receiver,
             )
         except (Exception, SystemExit) as exc:
             self.error = str(exc) or type(exc).__name__
@@ -208,7 +211,12 @@ class LoggerWindow(QWidget):
         map_layout = QVBoxLayout(map_panel)
         toolbar = QHBoxLayout()
         map_layout.addLayout(toolbar)
-        toolbar.addWidget(QLabel("Live positions"), 1)
+        self.receiver_button = QPushButton("Get receiver position")
+        self.receiver_button.setToolTip("Show the USB receiver's latest reported position")
+        self.receiver_button.setEnabled(False)
+        self.receiver_button.clicked.connect(self.request_receiver)
+        toolbar.addWidget(self.receiver_button)
+        toolbar.addStretch()
         self.map_view = PositionMap(toolbar)
         self.map_message = QLabel("Start logging to see positions here.")
         self.map_message.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -231,6 +239,16 @@ class LoggerWindow(QWidget):
     def plot_position(self, number, latitude, longitude):
         # The queued signal keeps WebEngine work off the capture thread.
         self.map_view.append_position(number, latitude, longitude)
+        if not self.map_view.isHidden():
+            self.map_message.hide()
+
+    def request_receiver(self):
+        if self.worker is not None:
+            self.worker.refresh_receiver.set()
+
+    @Slot(float, float, bool)
+    def plot_receiver(self, latitude, longitude, manual):
+        self.map_view.set_receiver(latitude, longitude, manual)
         if not self.map_view.isHidden():
             self.map_message.hide()
 
@@ -327,7 +345,7 @@ class LoggerWindow(QWidget):
         args = Namespace(port=port, node=node, minutes=minutes, output=None, short_name=short_name)
         self.output.setText(f"CSV folder: {DATA_DIR}")
         self.map_view.reset_capture()
-        self.map_message.setText("Waiting for a saved position with valid coordinates…")
+        self.map_message.setText("Waiting for tracker or receiver coordinates…")
         self.map_message.show()
         self.log.clear()
         self.update_counts(0, 0)
@@ -339,6 +357,7 @@ class LoggerWindow(QWidget):
         self.worker.ready.connect(self.capture_ready)
         self.worker.counts.connect(self.update_counts)
         self.worker.position.connect(self.plot_position)
+        self.worker.receiver.connect(self.plot_receiver)
         self.worker.finished.connect(self.finished)
         self.worker.start()
 
@@ -367,6 +386,7 @@ class LoggerWindow(QWidget):
         self.output.setText(f"CSV: {self.worker.args.output}")
         self.recording_ready.emit(self.worker.args.output)
         if not self.worker.stop.is_set():
+            self.receiver_button.setEnabled(True)
             self.started_at = start
             minutes = self.worker.args.minutes
             self.duration = None if minutes is None else minutes * 60
@@ -409,12 +429,14 @@ class LoggerWindow(QWidget):
         if self.timer.isActive():
             self.update_clock()
         self.timer.stop()
+        self.receiver_button.setEnabled(False)
         self.worker.stop.set()
         self.stop_button.setEnabled(False)
         self.status.setText("Stopping… waiting for the serial connection to close.")
 
     @Slot()
     def finished(self):
+        self.receiver_button.setEnabled(False)
         self.timer.stop()
         if self.worker.error:
             self.status.setText("Error • See diagnostics")
@@ -425,7 +447,7 @@ class LoggerWindow(QWidget):
             else:
                 self.update_clock()
                 self.status.setText("Completed")
-        if not self.map_view.locations:
+        if not self.map_view.locations and self.map_view.receiver is None:
             self.map_message.setText("No valid coordinates received.")
         self.worker.deleteLater()
         self.worker = None

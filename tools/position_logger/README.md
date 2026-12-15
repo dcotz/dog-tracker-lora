@@ -39,8 +39,10 @@ Select **Load nodes** again to refresh the list. If the tracker is missing, type
 
 ## Live map
 
-After **Start logging**, the right pane waits for the selected node's first saved position with valid coordinates. Drag the divider to resize it. Zoom with the wheel or +/− controls. The map pans when a new point falls outside the visible area and keeps your zoom.
+After **Start logging**, the right pane opens when either the tracker or the connected receiver has usable coordinates. Drag the divider to resize it. Zoom with the wheel or +/− controls. The map pans when a new point falls outside the visible area and keeps your zoom.
 
+- **Red pin** marks the USB receiver's last known position. The logger reads the local Meshtastic node record at capture start and every 30 seconds. Click **Get receiver position** during recording to check immediately and centre the map on the result. Click the pin to see its coordinates. This reads the latest available report without forcing a GPS fix or transmitting a position request. If no valid position is available, the map stays as it was. Starting a new capture clears the pin.
+- **Blue dots** represent the selected tracker. Only tracker readings contribute to the CSV, numbered points, track and position statistics. The red pin is live-only.
 - **Labels** shows CSV reception numbers. Click a dot to see coordinates and every reception recorded at that location. For example, **4 +2** groups reception 4 with two later readings.
 - **Track** connects consecutive valid fixes in recording order. A saved row without usable coordinates keeps its CSV number and breaks the line. The selected node's other packet types and duplicate IDs do not add points.
 - **Hybrid** uses the [viewer's imagery settings](../position_viewer/README.md#hybrid-checkbox), including its saved MapTiler key. Street is the default.

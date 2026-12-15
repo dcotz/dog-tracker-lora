@@ -17,6 +17,7 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 NA = "NA"
 LONG_GAP = 45.0
 STATUS_INTERVAL = 10.0
+RECEIVER_INTERVAL = 30.0
 FIELDS = ("received_utc", "gap_s", "sender", "packet_id", "latitude_deg",
           "longitude_deg", "altitude_m", "sats_in_view", "precision_bits",
           "rx_rssi_dbm", "rx_snr_db")
@@ -29,7 +30,23 @@ def coordinate(position, axis):
     return scaled / 10_000_000 if scaled is not None else None
 
 
-def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on_position=None):
+def receiver_position(radio):
+    """Read the connected node's last reported coordinates without transmitting."""
+    info = radio.getMyNodeInfo() or {}
+    position = info.get("position") or {}
+    try:
+        lat = float(coordinate(position, "latitude"))
+        lon = float(coordinate(position, "longitude"))
+    except (TypeError, ValueError, OverflowError):
+        return None
+    # Radios without a fix can report a zero pair. Either axis alone may be zero.
+    if (lat, lon) == (0, 0) or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return None
+    return lat, lon
+
+
+def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on_position=None,
+            on_receiver=None, refresh_receiver=None):
     events = queue.Queue()
     seen = set()
     gaps = []
@@ -59,6 +76,7 @@ def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on
         # An open-ended run still wakes for periodic status and Stop requests.
         deadline = math.inf if args.minutes is None else start + args.minutes * 60
         next_status = start + STATUS_INTERVAL
+        next_receiver = start
         received = 0
         last_rx = None
         node_packets = 0
@@ -67,6 +85,15 @@ def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on
         try:
             while not stop.is_set():
                 now = time.monotonic()
+                if on_receiver and now < deadline:
+                    manual = refresh_receiver is not None and refresh_receiver.is_set()
+                    if manual or now >= next_receiver:
+                        if manual:
+                            refresh_receiver.clear()
+                        point = receiver_position(radio)
+                        if point is not None:
+                            on_receiver(*point, manual)
+                        next_receiver = now + RECEIVER_INTERVAL
                 if now >= next_status and now < deadline:
                     if not radio.isConnected.is_set():
                         raise ConnectionError("Serial connection lost")
@@ -153,7 +180,8 @@ def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on
             report(f"Seconds since last arrival (or start): {silence:.1f}")
 
 
-def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None):
+def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
+               on_receiver=None, refresh_receiver=None):
     """Run one capture until timeout or stop. Notify readiness after the CSV header.
 
     Set args.minutes to None for manual stop. on_ready receives the monotonic
@@ -161,6 +189,8 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None):
     receives selected-node packet and saved-position totals whenever either changes.
     on_position receives the one-based saved row number, latitude and longitude
     after flushing the row. Either coordinate may be missing.
+    on_receiver receives latitude, longitude and a manual-refresh flag when a
+    position is available. Set the optional refresh_receiver Event to poll early.
     Callbacks run on the caller's thread. Serial and file errors propagate after
     cleanup so each interface can display the failure in its own way.
     """
@@ -198,7 +228,8 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None):
             args.output = DATA_DIR / f"{stamp}_{prefix}{args.node}_rawData.csv"
         mode = "x" if automatic else "w"
         stream = resources.enter_context(args.output.open(mode, newline="", encoding="utf-8"))
-        capture(args, stream, radio, pub, report, stop, on_ready, on_counts, on_position)
+        capture(args, stream, radio, pub, report, stop, on_ready, on_counts, on_position,
+                on_receiver, refresh_receiver)
 
 
 def main():
