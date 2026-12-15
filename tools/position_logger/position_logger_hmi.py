@@ -1,4 +1,4 @@
-"""Desktop controls for the same serial capture used by position_logger.py."""
+"""Desktop controls for the same capture used by position_logger.py."""
 
 import math
 import re
@@ -17,9 +17,9 @@ from PySide6.QtWidgets import (
 from serial.tools import list_ports
 
 if __package__:
-    from .position_logger import DATA_DIR, run_logger
+    from .position_logger import DATA_DIR, open_receiver, run_logger
 else:
-    from position_logger import DATA_DIR, run_logger
+    from position_logger import DATA_DIR, open_receiver, run_logger
 
 # Share the viewer's map while keeping both scripts directly executable.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -49,20 +49,40 @@ class NodePicker(QComboBox):
             self.completer().complete()
 
 
-class NodeLookup(QThread):
-    """Read the selected receiver's node database and release USB before capture."""
+class BluetoothScan(QThread):
+    """Discover advertising Meshtastic receivers without blocking the Qt event loop."""
 
-    def __init__(self, port):
+    def __init__(self):
+        super().__init__()
+        self.devices = []
+        self.error = None
+
+    def run(self):
+        try:
+            from meshtastic.ble_interface import BLEInterface
+
+            # Names need not be unique. Keep the platform's address intact, including
+            # CoreBluetooth UUIDs on macOS, for lookup and subsequent recording.
+            self.devices = sorted(
+                (device.name or "Unnamed", device.address) for device in BLEInterface.scan()
+            )
+        except (Exception, SystemExit) as exc:
+            self.error = str(exc) or type(exc).__name__
+
+
+class NodeLookup(QThread):
+    """Read the selected receiver's node database and disconnect before capture."""
+
+    def __init__(self, port, bluetooth):
         super().__init__()
         self.port = port
+        self.bluetooth = bluetooth
         self.nodes = []
         self.error = None
 
     def run(self):
         try:
-            from meshtastic.serial_interface import SerialInterface
-
-            radio = SerialInterface(devPath=self.port)
+            radio = open_receiver(self.port, bluetooth=self.bluetooth)
             try:
                 if not radio.isConnected.is_set():
                     raise ConnectionError(f"Meshtastic handshake failed on {self.port}")
@@ -82,7 +102,7 @@ class NodeLookup(QThread):
 
 
 class CaptureThread(QThread):
-    """Own the serial connection until run_logger has closed both radio and CSV."""
+    """Own the receiver connection until run_logger has closed both radio and CSV."""
 
     message = Signal(str)
     ready = Signal(float)
@@ -117,6 +137,7 @@ class LoggerWindow(QWidget):
         """Optionally place recording status in a shared window toolbar."""
         super().__init__()
         self.worker = None
+        self.scan = None
         self.lookup = None
         self.closing = False
         self.setWindowTitle("Position logger")
@@ -131,13 +152,19 @@ class LoggerWindow(QWidget):
         form = QFormLayout()
         layout.addLayout(form)
 
+        self.connection = QComboBox()
+        self.connection.addItem("USB serial", False)
+        self.connection.addItem("Bluetooth LE", True)
+        self.connection.currentIndexChanged.connect(self.scan_ports)
+        form.addRow("Connection", self.connection)
+
         ports = QHBoxLayout()
         self.port = QComboBox()
         self.refresh = QPushButton("Refresh")
         self.refresh.clicked.connect(self.scan_ports)
         ports.addWidget(self.port, 1)
         ports.addWidget(self.refresh)
-        form.addRow("LilyGo serial port", ports)
+        form.addRow("Receiver", ports)
         nodes = QHBoxLayout()
         self.node = NodePicker()
         self.load_nodes = QPushButton("Load nodes")
@@ -212,7 +239,7 @@ class LoggerWindow(QWidget):
         toolbar = QHBoxLayout()
         map_layout.addLayout(toolbar)
         self.receiver_button = QPushButton("Get receiver position")
-        self.receiver_button.setToolTip("Show the USB receiver's latest reported position")
+        self.receiver_button.setToolTip("Show the receiver's latest reported position")
         self.receiver_button.setEnabled(False)
         self.receiver_button.clicked.connect(self.request_receiver)
         toolbar.addWidget(self.receiver_button)
@@ -252,10 +279,20 @@ class LoggerWindow(QWidget):
         if not self.map_view.isHidden():
             self.map_message.hide()
 
+    @Slot()
     def scan_ports(self):
-        previous = self.port.currentData()
+        self.previous_port = self.port.currentData()
         self.port.clear()
-        self.start_button.setEnabled(False)
+        self.port_changed()
+        self.port.setPlaceholderText("Select a receiver")
+        if self.connection.currentData():
+            self.set_inputs_enabled(False)
+            self.status.setText("Scanning for Meshtastic Bluetooth LE receivers…")
+            self.scan = BluetoothScan()
+            self.scan.finished.connect(self.scan_finished)
+            self.scan.start()
+            return
+
         try:
             devices = sorted(list_ports.comports())
         except OSError as exc:
@@ -266,16 +303,40 @@ class LoggerWindow(QWidget):
             return
         for device in devices:
             self.port.addItem(f"{device.device} — {device.description}", device.device)
-        index = self.port.findData(previous) if previous else -1
-        self.port.setCurrentIndex(0 if len(devices) == 1 else index)
-        self.port.setPlaceholderText("Select the LilyGo port")
+        self.restore_receiver()
+
+    @Slot()
+    def scan_finished(self):
+        scan = self.scan
+        self.scan = None
+        scan.deleteLater()
+        if self.closing:
+            self.window().close()
+            return
+        if scan.error:
+            self.status.setText(f"Bluetooth scan failed: {scan.error}")
+        elif not scan.devices:
+            self.status.setText("No receivers found. Check Bluetooth and click Refresh.")
+        else:
+            for name, address in scan.devices:
+                self.port.addItem(f"{name} — {address}", address)
+            self.restore_receiver()
+        self.set_inputs_enabled(True)
+
+    def restore_receiver(self):
+        index = self.port.findData(self.previous_port) if self.previous_port else -1
+        self.port.setCurrentIndex(0 if self.port.count() == 1 else index)
         self.status.setText("Idle")
-        self.start_button.setEnabled(True)
 
     def port_changed(self):
         self.node.clear()
         self.node.clearEditText()
-        self.load_nodes.setEnabled(bool(self.port.currentData()))
+        self.enable_actions(self.connection.isEnabled())
+
+    def enable_actions(self, enabled):
+        available = enabled and bool(self.port.currentData())
+        self.load_nodes.setEnabled(available)
+        self.start_button.setEnabled(available)
 
     def selected_id(self):
         # Editable combo boxes keep the previous index while a new ID is typed.
@@ -290,7 +351,7 @@ class LoggerWindow(QWidget):
             return
         self.set_inputs_enabled(False)
         self.status.setText(f"Reading known nodes from {port}…")
-        self.lookup = NodeLookup(port)
+        self.lookup = NodeLookup(port, self.connection.currentData())
         self.lookup.finished.connect(self.nodes_loaded)
         self.lookup.start()
 
@@ -327,7 +388,7 @@ class LoggerWindow(QWidget):
         port = self.port.currentData()
         node = self.selected_id()
         if not port:
-            self.status.setText("Select the LilyGo serial port.")
+            self.status.setText("Select a receiver.")
             return
         if not re.fullmatch(r"!?[0-9a-f]{8}", node):
             self.status.setText("Select a matching node or enter its full ID, for example !1234abcd.")
@@ -342,7 +403,10 @@ class LoggerWindow(QWidget):
             self.node.setEditText(node)
         minutes = None if self.until_stopped.isChecked() else self.minutes.value()
         short_name = self.node.itemData(index, Qt.ItemDataRole.UserRole + 1) if index >= 0 else None
-        args = Namespace(port=port, node=node, minutes=minutes, output=None, short_name=short_name)
+        args = Namespace(
+            port=port, bluetooth=self.connection.currentData(), node=node,
+            minutes=minutes, output=None, short_name=short_name,
+        )
         self.output.setText(f"CSV folder: {DATA_DIR}")
         self.map_view.reset_capture()
         self.map_message.setText("Waiting for tracker coordinates…")
@@ -368,9 +432,9 @@ class LoggerWindow(QWidget):
         self.time_left.setText("Elapsed 00:00:00" if manual else "Time left —")
 
     def set_inputs_enabled(self, enabled):
-        for widget in (self.port, self.node, self.until_stopped, self.refresh,
-                       self.start_button, self.load_nodes):
+        for widget in (self.connection, self.port, self.node, self.until_stopped, self.refresh):
             widget.setEnabled(enabled)
+        self.enable_actions(enabled)
         self.minutes.setEnabled(enabled and not self.until_stopped.isChecked())
 
     def set_running(self, running):
@@ -432,7 +496,7 @@ class LoggerWindow(QWidget):
         self.receiver_button.setEnabled(False)
         self.worker.stop.set()
         self.stop_button.setEnabled(False)
-        self.status.setText("Stopping… waiting for the serial connection to close.")
+        self.status.setText("Stopping… waiting for the receiver connection to close.")
 
     @Slot()
     def finished(self):
@@ -456,11 +520,15 @@ class LoggerWindow(QWidget):
             self.window().close()
 
     def request_close(self):
-        """Return True when safe to exit, otherwise close the host after USB cleanup."""
-        # A USB handshake can still be in progress. Never destroy a running QThread.
+        """Return True when safe to exit, otherwise close the host after receiver cleanup."""
+        # Discovery or a handshake can still be in progress. Never destroy a running QThread.
+        if self.scan is not None:
+            self.closing = True
+            self.status.setText("Waiting for Bluetooth discovery to finish…")
+            return False
         if self.lookup is not None:
             self.closing = True
-            self.status.setText("Waiting for node lookup to release the port…")
+            self.status.setText("Waiting for node lookup to disconnect…")
             return False
         if self.worker is not None:
             self.closing = True

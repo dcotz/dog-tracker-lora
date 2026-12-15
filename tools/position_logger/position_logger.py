@@ -1,4 +1,4 @@
-"""Measure position packet arrivals through a USB-connected Meshtastic node."""
+"""Measure position packet arrivals through a USB or Bluetooth LE Meshtastic node."""
 
 import argparse
 import csv
@@ -91,7 +91,7 @@ def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on
                         on_receiver(*point)
                 if now >= next_status and now < deadline:
                     if not radio.isConnected.is_set():
-                        raise ConnectionError("Serial connection lost")
+                        raise ConnectionError("Receiver connection lost")
                     age = "none yet" if last_rx is None else f"{now - last_rx:.1f}s ago"
                     report(f"[STATUS +{now - start:.0f}s] API connected | packets={received} | "
                           f"last RX={age} | unique positions={len(seen)}")
@@ -113,7 +113,7 @@ def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on
                         break
                     continue
                 if packet is None:
-                    raise ConnectionError("LilyGo serial connection lost")
+                    raise ConnectionError("Receiver connection lost")
                 received += 1
                 last_rx = arrival
                 stamp = utc.isoformat(timespec="milliseconds")
@@ -175,10 +175,26 @@ def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on
             report(f"Seconds since last arrival (or start): {silence:.1f}")
 
 
+def open_receiver(port, *, bluetooth):
+    """Open one explicit serial path or BLE address. The caller must close it."""
+    if not port:
+        # BLEInterface can otherwise connect to an arbitrary nearby receiver.
+        raise ValueError("Select a receiver first")
+    if bluetooth:
+        from meshtastic.ble_interface import BLEInterface
+
+        return BLEInterface(address=port)
+
+    from meshtastic.serial_interface import SerialInterface
+
+    return SerialInterface(devPath=port)
+
+
 def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
                on_receiver=None, refresh_receiver=None):
     """Run one capture until timeout or stop. Notify readiness after the CSV header.
 
+    args.port is a serial path unless args.bluetooth selects a BLE address.
     Set args.minutes to None for manual stop. on_ready receives the monotonic
     start time after connection. The optional on_counts callback
     receives selected-node packet and saved-position totals whenever either changes.
@@ -186,7 +202,7 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
     after flushing the row. Either coordinate may be missing.
     Set refresh_receiver to request a single receiver lookup. If available,
     on_receiver receives the reported latitude and longitude.
-    Callbacks run on the caller's thread. Serial and file errors propagate after
+    Callbacks run on the caller's thread. Connection and file errors propagate after
     cleanup so each interface can display the failure in its own way.
     """
     args.sender = int(args.node[1:], 16)
@@ -195,20 +211,21 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
         # Only the ignored capture directory may hold recordings in this checkout.
         if args.output.is_relative_to(DATA_DIR.parents[2]) and not args.output.is_relative_to(DATA_DIR):
             raise ValueError(f"Choose a path inside {DATA_DIR} or outside the repository")
-    from meshtastic.serial_interface import SerialInterface
     from pubsub import pub
 
+    bluetooth = getattr(args, "bluetooth", False)
+    transport = "BLE" if bluetooth else "USB"
     with ExitStack() as resources:
-        report(f"[USB] Connecting to {args.port}...")
-        radio = SerialInterface(devPath=args.port)
+        report(f"[{transport}] Connecting to {args.port}...")
+        radio = open_receiver(args.port, bluetooth=bluetooth)
         resources.callback(radio.close)
         # A stop during the handshake must not truncate an existing recording.
         if stop.is_set():
             return
         if not radio.isConnected.is_set():
             raise ConnectionError(f"Meshtastic handshake failed on {args.port}")
-        report(f"[USB] Meshtastic connected on {args.port}")
-        # Name the recording after the USB handshake, independent of the launch directory.
+        report(f"[{transport}] Meshtastic connected on {args.port}")
+        # Name the recording after the receiver handshake, independent of the launch directory.
         automatic = args.output is None
         if automatic or args.output.parent == DATA_DIR:
             DATA_DIR.mkdir(exist_ok=True)
@@ -229,7 +246,9 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", required=True, help="LilyGo USB serial device path")
+    receiver = parser.add_mutually_exclusive_group(required=True)
+    receiver.add_argument("--port", help="Receiver USB serial device path")
+    receiver.add_argument("--ble", help="Receiver Bluetooth LE address or macOS UUID")
     parser.add_argument("--node", required=True, help="Heltec node ID, e.g. '!1234abcd'")
     duration = parser.add_mutually_exclusive_group()
     duration.add_argument("--minutes", type=float, default=20, help="capture duration (default 20)")
@@ -237,6 +256,9 @@ def main():
                           help="record until Ctrl-C")
     parser.add_argument("--output", type=Path, help="Override the automatic data/ filename and overwrite the selected CSV")
     args = parser.parse_args()
+    args.bluetooth = args.ble is not None
+    if args.bluetooth:
+        args.port = args.ble.strip()
     if not re.fullmatch(r"![0-9a-fA-F]{8}", args.node):
         parser.error("--node requires ! followed by eight hexadecimal digits")
     if args.minutes is not None and not 0 < args.minutes <= 525600:

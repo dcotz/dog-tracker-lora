@@ -6,7 +6,7 @@ For recording and analysis in one window, use the [combined position app](../../
 
 Measure how often the LilyGo receives unique Heltec position packets, even when the coordinates repeat. Save the readings to a local CSV for the [position viewer](../position_viewer/README.md).
 
-Use the [desktop controls](#desktop-controls) or the command line on [macOS](#install-dependencies-on-macos) or [Windows](#windows-in-vs-code). Connect the LilyGo CLIENT by USB data cable and close other serial monitors. The proposed bench has a stationary, battery-powered Heltec V4 TRACKER with L76K outdoors about 5 m away. The proposed settings are firmware 2.7.26 on both nodes, MediumFast, a shared private secondary channel, a 30 s position broadcast interval, 10 s GPS updates, and Smart Position off. The logger does not configure either radio or require flashing.
+Use the [desktop controls](#desktop-controls) or the command line on [macOS](#install-dependencies-on-macos) or [Windows](#windows-in-vs-code). Connect the LilyGo CLIENT by USB data cable or [Bluetooth LE](#bluetooth-le). The proposed bench has a stationary, battery-powered Heltec V4 TRACKER with L76K outdoors about 5 m away. The proposed settings are firmware 2.7.26 on both nodes, MediumFast, a shared private secondary channel, a 30 s position broadcast interval, 10 s GPS updates, and Smart Position off. The logger does not configure either radio or require flashing.
 
 ## Desktop controls
 
@@ -14,16 +14,27 @@ Install the dependencies once using the [macOS](#install-dependencies-on-macos) 
 
 1. Open the repository in VS Code with the Microsoft Python extension. From **Python: Select Interpreter** choose the project's `.venv` interpreter.
 2. Open [position_logger_hmi.py](position_logger_hmi.py) and click **Run Python File** (▶). This opens the logger window.
-3. Choose the LilyGo from **LilyGo serial port**. If several ports appear, unplug the board, click **Refresh**, then reconnect it and refresh again. Choose the port that appeared.
+3. Choose **USB serial** (default) or [**Bluetooth LE**](#bluetooth-le) under **Connection**, then select the LilyGo under **Receiver**. For USB, close other serial monitors. If several ports appear, unplug the board, click **Refresh**, then reconnect it and refresh again. Choose the port that appeared.
 4. Click **Load nodes**. Under **Node to record**, choose a device by short name and ID (for example, `DOG1 - !1234abcd`). You can also type the ID directly with or without the leading `!`. Choose a duration in minutes (default 20) or check **Run until stopped** for field recording. Click **Start logging**.
 5. Wait for **Logging**. Green lines identify packets from your Heltec, including duplicates and other packet types. Only lines marked **saved** produce CSV rows. The live pane retains the most recent 3,000 lines.
 6. Click **Stop** to finish early or let the timer expire. Closing the window also requests a clean stop. If the board is still connecting, allow the handshake to finish or time out.
 
-**Run until stopped** disables the minutes field and shows elapsed hours, minutes and seconds from the start of capture. Click **Stop** to finish and close the CSV. Uncheck the box to restore the previous duration. Keep the computer awake and the USB connection active throughout the run.
+**Run until stopped** disables the minutes field and shows elapsed hours, minutes and seconds from the start of capture. Click **Stop** to finish and close the CSV. Uncheck the box to restore the previous duration. Keep the computer awake and the receiver connection active throughout the run.
 
 For timed recordings, the time bar starts at 100% once logging begins and counts down to 0% alongside hours, minutes and seconds remaining. Stopping early freezes the time left. **Packets from selected node** counts every live packet from the specified sender, including repeated IDs and other packet types. **Unique positions saved** counts CSV data rows. Both totals reset on Start and remain visible after capture.
 
-The window displays each run's new timestamped CSV path in `tools/position_logger/data/`. Open it in the [viewer](../position_viewer/README.md) once logging finishes. On error, read the last diagnostic line, check the USB cable and port, close competing serial monitors and refresh the list before trying again.
+The window displays each run's new timestamped CSV path in `tools/position_logger/data/`. Open it in the [viewer](../position_viewer/README.md) once logging finishes. On error, read the last diagnostic line, check the selected connection, close competing clients and refresh the list before trying again.
+
+### Bluetooth LE
+
+The combined app's **Record** tab and the standalone logger use the same controls. The normal requirements install includes BLE support through Meshtastic. No firmware flash is needed.
+
+1. Enable Bluetooth on the computer. The LilyGo must be powered and advertising Meshtastic BLE. Disconnect phone or web clients using it. The Heltec still sends its packets over LoRa.
+2. Select **Bluetooth LE**. Allow about ten seconds for discovery. On macOS, grant Bluetooth access to the launching application in **System Settings → Privacy & Security → Bluetooth** if prompted. On Windows, accept any pairing prompt for your receiver. Use the receiver's pairing PIN if requested.
+3. Check the name and address under **Receiver**. Use **Refresh** if missing. The address on macOS is a UUID. Select the LilyGo here and the Heltec under **Node to record**.
+4. **Load nodes** and **Start logging** each open a fresh connection, including another scan. Give the receiver time to advertise again between them. Recording time starts after connection. Closing during discovery or connection waits for that operation to finish.
+
+For the CLI, replace `--port COM5` or the macOS port argument with `--ble 'AA:BB:CC:DD:EE:FF'`, substituting the exact address or UUID shown in **Receiver**. Choose only one connection. If BLE drops, check the last saved row and restart manually. The logger does not reconnect automatically.
 
 ### Find a node by short name
 
@@ -33,15 +44,15 @@ If two devices share a short name, use the displayed ID to choose the right one.
 
 ### Which nodes are listed?
 
-**Load nodes** reads the selected LilyGo’s saved node list over USB and closes the connection before recording. It excludes the LilyGo itself and labels missing short names as **Unnamed**. The list may include offline nodes. Check the ID when names match. Only live packets from the selected ID contribute to its counters and only unique positions are saved.
+**Load nodes** reads the selected LilyGo’s saved node list over the selected connection and closes the connection before recording. It excludes the LilyGo itself and labels missing short names as **Unnamed**. The list may include offline nodes. Check the ID when names match. Only live packets from the selected ID contribute to its counters and only unique positions are saved.
 
-Select **Load nodes** again to refresh the list. If the tracker is missing, type its ID directly or wait for the LilyGo to receive its node information. Switching ports clears the list. During recording, stop before changing the target.
+Select **Load nodes** again to refresh the list. If the tracker is missing, type its ID directly or wait for the LilyGo to receive its node information. Switching receivers clears the list. During recording, stop before changing the target.
 
 ## Live map
 
 After **Start logging**, the right pane opens when the first valid tracker position arrives or you request an available receiver position. Drag the divider to resize it. Zoom with the wheel or +/− controls. The map pans when a new point falls outside the visible area and keeps your zoom.
 
-- **Red pin** marks the USB receiver's last known position. The logger reads the local Meshtastic node record only when you click **Get receiver position** during recording. The map centres on the result. Click again to update the pin. Click the pin to see its coordinates. This reads the latest available report without forcing a GPS fix or transmitting a position request. If no valid position is available, the map stays as it was. Starting a new capture clears the pin.
+- **Red pin** marks the receiver's last known position. The logger reads the local Meshtastic node record only when you click **Get receiver position** during recording. The map centres on the result. Click again to update the pin. Click the pin to see its coordinates. This reads the latest available report without forcing a GPS fix or transmitting a position request. If no valid position is available, the map stays as it was. Starting a new capture clears the pin.
 - **Manual receiver** — right-click the live map to place or move the red pin. Click the pin to check the source and coordinates. **Get receiver position** replaces it when a valid radio position is available. You can also right-click a saved capture in Review for indoor testing. Manual placement affects only that map and never writes to the radio or CSV.
 - **Distance** draws a dashed red line between the receiver and the most recent valid tracker point. The checkbox beside **Get receiver position** stays greyed out until the red pin appears. If the tracker has no valid fix yet, the line appears once one arrives. The midpoint label updates when either position changes and uses two decimals, for example `853.42 m` or `1.25 km` from 1,000 metres onward. It measures horizontal separation using the last known positions, independently of **Track** and **Labels**.
 - **Blue dots** represent the selected tracker. Only tracker readings contribute to the CSV, numbered points, track and position statistics. The red pin is live-only.
@@ -137,11 +148,11 @@ To find the CSV, open `tools/position_logger/data/` in the repository.
 
 The default duration is 20 minutes. For field recording, replace `--minutes 20` in either command above with `--until-stopped` and press Ctrl-C to finish. Use only one duration option. The HMI and CLI automatically create `data/` beside the logger scripts. Git ignores this folder. Filenames use local recording start time after connection, including microseconds, followed by the short name, sender ID and `_rawData.csv`. For example, `2026-01-01_10-00-00-123456_DOG1_!1234abcd_rawData.csv`. Spaces and filename-unsafe characters become underscores. When the short name is unavailable, the timestamp is followed directly by the ID. The CSV timestamps remain UTC.
 
-To override the filename in the CLI, use `--output` with a path in the data folder or outside the repository. An explicit path overwrites any existing file after connection. Keep the CSV private. Press Ctrl-C to finish early. On connection failure check the USB data cable, selected device and competing serial clients. After a disconnect, restart the logger.
+To override the filename in the CLI, use `--output` with a path in the data folder or outside the repository. An explicit path overwrites any existing file after connection. Keep the CSV private. Press Ctrl-C to finish early. On USB connection failure check the USB data cable, selected device and competing serial clients. After a disconnect, restart the logger.
 
 ## Live terminal diagnostics
 
-The same commands enable diagnostics automatically. Look for the USB connection message followed by the listening line. Every 10 seconds, the status line shows the Meshtastic API connection state, total packet events, time since the last packet and unique positions saved. The connection state comes from the API's local flag. A quiet radio can still show connected.
+The same commands enable diagnostics automatically. Look for the `[USB]` or `[BLE]` connection message followed by the listening line. Every 10 seconds, the status line shows the Meshtastic API connection state, total packet events, time since the last packet and unique positions saved. The connection state comes from the API's local flag. A quiet radio can still show connected.
 
 If the packet count rises while unique positions stay at zero, compare the sender and type on the RX lines with your Heltec ID and `POSITION_APP`. Ignored packets appear only in the terminal. The logger prints metadata without message contents or coordinates and creates only the position CSV.
 
@@ -169,6 +180,6 @@ Each CSV row is the first live position event for one mesh packet ID from the se
 
 UTC timestamps mark delivery to the Python callback. Gaps use the computer's monotonic clock. CSV columns include coordinates in degrees, altitude in metres, satellites in view, position precision bits (coordinate resolution), RSSI in dBm and SNR in dB. `NA` means unavailable, including the first gap. Packet fields and link metrics depend on what the radios and API report.
 
-About 40 unique arrivals in 20 minutes, with a median gap near 30 s, is a nominal expectation. Gaps above 45 s are flagged for inspection. This heuristic can highlight delayed or possibly missed updates. A gap alone cannot distinguish transmitter scheduling, radio loss, relay timing, USB buffering or host delays. The capture measures neither time of transmission nor GPS fix freshness. Startup and shutdown can cut through a broadcast interval. With fewer than two unique arrivals no interarrival statistic is available.
+About 40 unique arrivals in 20 minutes, with a median gap near 30 s, is a nominal expectation. Gaps above 45 s are flagged for inspection. This heuristic can highlight delayed or possibly missed updates. A gap alone cannot distinguish transmitter scheduling, radio loss, relay timing, USB or Bluetooth buffering or host delays. The capture measures neither time of transmission nor GPS fix freshness. Startup and shutdown can cut through a broadcast interval. With fewer than two unique arrivals no interarrival statistic is available.
 
-API references: [SerialInterface](https://python.meshtastic.org/serial_interface.html) and [mesh packet events](https://python.meshtastic.org/mesh_interface.html).
+API references include [BLEInterface](https://python.meshtastic.org/ble_interface.html), [SerialInterface](https://python.meshtastic.org/serial_interface.html) and [mesh packet events](https://python.meshtastic.org/mesh_interface.html).

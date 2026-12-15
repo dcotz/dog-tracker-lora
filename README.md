@@ -4,7 +4,7 @@
 
 Open [tools/position_app.py](tools/position_app.py) in VS Code with the project's `.venv` interpreter and click **Run Python File**. For a fresh checkout, [install the dependencies](#set-up-the-position-logger-and-viewer) first.
 
-- **Record** lets you select the LilyGo serial port, load nodes and start a timed or open-ended recording. **Stop** sits beside **Start logging** on Record and moves to the status bar on Review. The status, timer and packet counts stay visible on both tabs.
+- **Record** lets you select the LilyGo via USB serial or [Bluetooth LE](tools/position_logger/README.md#bluetooth-le), load nodes and start a timed or open-ended recording. **Stop** sits beside **Start logging** on Record and moves to the status bar on Review. The status, timer and packet counts stay visible on both tabs.
 - **Review recording** loads the most recent recording from this session directly into Review. It becomes available when the CSV is ready. Click again to refresh the snapshot while logging or after stopping.
 - **Review → Open CSV…** opens any saved recording, even without a radio connected. Switching tabs preserves the open file and the recording session. Closing the window requests a clean stop from either tab.
 
@@ -24,7 +24,7 @@ macOS
 
 ## Standalone tools
 
-- [Position logger](tools/position_logger/README.md) records live Heltec position packets over LilyGo USB serial. Use the [desktop controls](tools/position_logger/README.md#desktop-controls) or the command line.
+- [Position logger](tools/position_logger/README.md) records live Heltec position packets via a LilyGo connected by USB or Bluetooth LE. Use the [desktop controls](tools/position_logger/README.md#desktop-controls) or the command line.
 - [Position viewer](tools/position_viewer/README.md) displays CSV recordings on a map, graph and table with timing and GPS statistics.
 
 Each guide includes installation and run commands for that tool alone.
@@ -53,4 +53,4 @@ If you already have this checkout's `.venv`, run only the second line. In an act
 python -m pip install -r requirements.txt
 ```
 
-See the [logger guide](tools/position_logger/README.md) for USB setup and capture commands and the [viewer guide](tools/position_viewer/README.md) for opening CSVs and setting up optional Hybrid imagery.
+See the [logger guide](tools/position_logger/README.md) for USB and Bluetooth setup and capture commands and the [viewer guide](tools/position_viewer/README.md) for opening CSVs and setting up optional Hybrid imagery.
