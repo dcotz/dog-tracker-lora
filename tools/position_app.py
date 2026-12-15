@@ -11,7 +11,7 @@ from position_viewer.position_viewer import Viewer
 
 
 class PositionApp(QWidget):
-    """Keep the live serial session independent of the file being reviewed."""
+    """Keep the live receiver session independent of the file being reviewed."""
 
     def __init__(self):
         super().__init__()

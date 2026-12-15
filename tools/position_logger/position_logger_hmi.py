@@ -1,10 +1,12 @@
-"""Desktop controls for the same serial capture used by position_logger.py."""
+"""Desktop controls for the same capture used by position_logger.py."""
 
 import math
+import multiprocessing
 import re
 import sys
 import time
 from argparse import Namespace
+from contextlib import ExitStack
 from pathlib import Path
 from threading import Event
 
@@ -17,9 +19,9 @@ from PySide6.QtWidgets import (
 from serial.tools import list_ports
 
 if __package__:
-    from .position_logger import DATA_DIR, run_logger
+    from .position_logger import DATA_DIR, bluetooth_session, read_nodes, run_logger
 else:
-    from position_logger import DATA_DIR, run_logger
+    from position_logger import DATA_DIR, bluetooth_session, read_nodes, run_logger
 
 # Share the viewer's map while keeping both scripts directly executable.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -49,8 +51,39 @@ class NodePicker(QComboBox):
             self.completer().complete()
 
 
+class BluetoothScan(QThread):
+    """Discover advertising Meshtastic receivers without blocking the Qt event loop."""
+
+    def __init__(self):
+        super().__init__()
+        self.devices = []
+        self.error = None
+
+    def run(self):
+        try:
+            from meshtastic.ble_interface import BLEInterface
+
+            # Names need not be unique. Keep the platform's address intact, including
+            # CoreBluetooth UUIDs on macOS, for lookup and subsequent recording.
+            self.devices = sorted(
+                (device.name or "Unnamed", device.address) for device in BLEInterface.scan()
+            )
+        except (Exception, SystemExit) as exc:
+            self.error = str(exc) or type(exc).__name__
+
+
+# Spawn avoids inheriting Qt and Bluetooth threads. A thread timeout alone
+# would leave the SDK's blocked disconnect and exit handlers in the GUI.
+BLE_CONTEXT = multiprocessing.get_context("spawn")
+DISCONNECT_SECONDS = 10
+
+
 class NodeLookup(QThread):
-    """Read the selected receiver's node database and release USB before capture."""
+    """Read the selected receiver's node database and disconnect before capture."""
+
+    progress = Signal(int)
+    disconnecting = Signal(int)
+    message = Signal(str)
 
     def __init__(self, port):
         super().__init__()
@@ -60,35 +93,28 @@ class NodeLookup(QThread):
 
     def run(self):
         try:
-            from meshtastic.serial_interface import SerialInterface
-
-            radio = SerialInterface(devPath=self.port)
-            try:
-                if not radio.isConnected.is_set():
-                    raise ConnectionError(f"Meshtastic handshake failed on {self.port}")
-                receiver = radio.myInfo.my_node_num
-                # The radio reader may update the database while we build the list.
-                for number, info in (radio.nodesByNum or {}).copy().items():
-                    if number == receiver:
-                        continue
-                    user = info.get("user") or {}
-                    name = (user.get("shortName") or "").strip()
-                    self.nodes.append((name, f"!{number:08x}"))
-                self.nodes.sort(key=lambda item: (item[0].casefold(), item[1]))
-            finally:
-                radio.close()
+            with ExitStack() as cleanup:
+                _, self.nodes = read_nodes(
+                    self.port, False, self.message.emit, self.progress.emit, cleanup,
+                )
+                self.disconnecting.emit(len(self.nodes))
+            self.message.emit("[Lookup] Receiver closed")
         except (Exception, SystemExit) as exc:
             self.error = str(exc) or type(exc).__name__
 
 
-class CaptureThread(QThread):
-    """Own the serial connection until run_logger has closed both radio and CSV."""
+class Recorder(QThread):
+    """Own the receiver connection until run_logger has closed both radio and CSV."""
 
     message = Signal(str)
     ready = Signal(float)
     counts = Signal(int, int)
     position = Signal(int, object, object)
     receiver = Signal(float, float)
+
+
+class CaptureThread(Recorder):
+    """Run a single USB recording."""
 
     def __init__(self, args):
         super().__init__()
@@ -108,6 +134,78 @@ class CaptureThread(QThread):
             self.error = str(exc) or type(exc).__name__
 
 
+class BluetoothSession(Recorder):
+    """Bridge the GUI to a BLE process that owns the receiver across runs."""
+
+    progress = Signal(int)
+    connected = Signal(object)
+    recorded = Signal(object)
+    ending = Signal(object)
+
+    def __init__(self, port):
+        super().__init__()
+        self.port = port
+        self.stop = BLE_CONTEXT.Event()
+        self.refresh_receiver = BLE_CONTEXT.Event()
+        self.link, self.child = BLE_CONTEXT.Pipe()
+        self.args = None
+        self.error = None
+        self.failure = None
+
+    def command(self, args):
+        """Start recording, or send None to disconnect while idle."""
+        if args is not None:
+            self.args = args
+            self.stop.clear()
+            self.refresh_receiver.clear()
+        try:
+            self.link.send(args)
+        except (OSError, EOFError):
+            # The reader also observes EOF and restores the disconnected UI.
+            self.message.emit("[BLE] Receiver worker unavailable")
+
+    def run(self):
+        process = BLE_CONTEXT.Process(
+            target=bluetooth_session,
+            args=(self.child, self.port, self.stop, self.refresh_receiver),
+        )
+        try:
+            process.start()
+            self.child.close()
+            while True:
+                event, values = self.link.recv()
+                if event == "done":
+                    self.failure = values[0]
+                    break
+                if event == "nodes":
+                    self.connected.emit(values[0])
+                elif event == "ready":
+                    start, self.args.output = values
+                    self.ready.emit(start)
+                else:
+                    getattr(self, event).emit(*values)
+        except EOFError:
+            self.failure = "Bluetooth worker exited unexpectedly"
+        except Exception as exc:
+            self.failure = str(exc) or type(exc).__name__
+        finally:
+            self.ending.emit(self.failure)
+            self.link.close()
+            self.child.close()
+            if process.pid is not None:
+                self.message.emit(f"[BLE] Disconnecting (up to {DISCONNECT_SECONDS}s)…")
+                process.join(DISCONNECT_SECONDS)
+                if process.is_alive():
+                    process.kill()
+                    process.join()
+                    self.message.emit("[BLE] Disconnect timed out. Released the Bluetooth worker.")
+                elif process.exitcode:
+                    self.message.emit(f"[BLE] Worker exited with code {process.exitcode}")
+                else:
+                    self.message.emit("[BLE] Receiver closed")
+            process.close()
+
+
 class LoggerWindow(QWidget):
     """Configure one logging run and follow its status without blocking the UI."""
 
@@ -117,6 +215,12 @@ class LoggerWindow(QWidget):
         """Optionally place recording status in a shared window toolbar."""
         super().__init__()
         self.worker = None
+        self.ble = None
+        self.connected = False
+        self.scan = None
+        self.lookup_timer = QTimer(self)
+        self.lookup_timer.setInterval(1000)
+        self.lookup_timer.timeout.connect(self.show_lookup_status)
         self.lookup = None
         self.closing = False
         self.setWindowTitle("Position logger")
@@ -131,13 +235,19 @@ class LoggerWindow(QWidget):
         form = QFormLayout()
         layout.addLayout(form)
 
+        self.connection = QComboBox()
+        self.connection.addItem("USB serial", False)
+        self.connection.addItem("Bluetooth LE", True)
+        self.connection.currentIndexChanged.connect(self.scan_ports)
+        form.addRow("Connection", self.connection)
+
         ports = QHBoxLayout()
         self.port = QComboBox()
         self.refresh = QPushButton("Refresh")
         self.refresh.clicked.connect(self.scan_ports)
         ports.addWidget(self.port, 1)
         ports.addWidget(self.refresh)
-        form.addRow("LilyGo serial port", ports)
+        form.addRow("Receiver", ports)
         nodes = QHBoxLayout()
         self.node = NodePicker()
         self.load_nodes = QPushButton("Load nodes")
@@ -145,6 +255,9 @@ class LoggerWindow(QWidget):
         self.port.currentIndexChanged.connect(self.port_changed)
         nodes.addWidget(self.node, 1)
         nodes.addWidget(self.load_nodes)
+        self.disconnect_button = QPushButton("Disconnect")
+        self.disconnect_button.clicked.connect(self.disconnect_ble)
+        nodes.addWidget(self.disconnect_button)
         form.addRow("Node to record", nodes)
         self.minutes = QSpinBox()
         self.minutes.setRange(1, 525600)
@@ -212,7 +325,7 @@ class LoggerWindow(QWidget):
         toolbar = QHBoxLayout()
         map_layout.addLayout(toolbar)
         self.receiver_button = QPushButton("Get receiver position")
-        self.receiver_button.setToolTip("Show the USB receiver's latest reported position")
+        self.receiver_button.setToolTip("Show the receiver's latest reported position")
         self.receiver_button.setEnabled(False)
         self.receiver_button.clicked.connect(self.request_receiver)
         toolbar.addWidget(self.receiver_button)
@@ -252,10 +365,25 @@ class LoggerWindow(QWidget):
         if not self.map_view.isHidden():
             self.map_message.hide()
 
+    @Slot()
     def scan_ports(self):
-        previous = self.port.currentData()
+        bluetooth = self.connection.currentData()
+        self.load_nodes.setText("Connect" if bluetooth else "Load nodes")
+        self.disconnect_button.setVisible(bluetooth)
+        self.previous_port = self.port.currentData()
         self.port.clear()
-        self.start_button.setEnabled(False)
+        self.port_changed()
+        self.port.setPlaceholderText("Select a receiver")
+        if self.connection.currentData():
+            self.set_inputs_enabled(False)
+            self.status.setText("Scanning for Meshtastic Bluetooth LE receivers…")
+            self.scan_started = time.monotonic()
+            self.append_message("[BLE] Starting receiver discovery…")
+            self.scan = BluetoothScan()
+            self.scan.finished.connect(self.scan_finished)
+            self.scan.start()
+            return
+
         try:
             devices = sorted(list_ports.comports())
         except OSError as exc:
@@ -266,16 +394,44 @@ class LoggerWindow(QWidget):
             return
         for device in devices:
             self.port.addItem(f"{device.device} — {device.description}", device.device)
-        index = self.port.findData(previous) if previous else -1
-        self.port.setCurrentIndex(0 if len(devices) == 1 else index)
-        self.port.setPlaceholderText("Select the LilyGo port")
+        self.restore_receiver()
+
+    @Slot()
+    def scan_finished(self):
+        scan = self.scan
+        self.scan = None
+        scan.deleteLater()
+        if self.closing:
+            self.window().close()
+            return
+        elapsed = time.monotonic() - self.scan_started
+        result = f"Scan failed: {scan.error}" if scan.error else f"Receivers found: {len(scan.devices)}"
+        self.append_message(f"[BLE +{elapsed:.1f}s] {result}")
+        if scan.error:
+            self.status.setText(f"Bluetooth scan failed: {scan.error}")
+        elif not scan.devices:
+            self.status.setText("No receivers found. Check Bluetooth and click Refresh.")
+        else:
+            for name, address in scan.devices:
+                self.port.addItem(f"{name} — {address}", address)
+            self.restore_receiver()
+        self.set_inputs_enabled(True)
+
+    def restore_receiver(self):
+        index = self.port.findData(self.previous_port) if self.previous_port else -1
+        self.port.setCurrentIndex(0 if self.port.count() == 1 else index)
         self.status.setText("Idle")
-        self.start_button.setEnabled(True)
 
     def port_changed(self):
         self.node.clear()
         self.node.clearEditText()
-        self.load_nodes.setEnabled(bool(self.port.currentData()))
+        self.enable_actions(self.connection.isEnabled())
+
+    def enable_actions(self, enabled):
+        available = enabled and bool(self.port.currentData())
+        self.load_nodes.setEnabled(available and self.ble is None)
+        self.disconnect_button.setEnabled(enabled and self.connected)
+        self.start_button.setEnabled(available and (self.connected or not self.connection.currentData()))
 
     def selected_id(self):
         # Editable combo boxes keep the previous index while a new ID is typed.
@@ -289,13 +445,56 @@ class LoggerWindow(QWidget):
         if not port or self.worker or self.lookup:
             return
         self.set_inputs_enabled(False)
-        self.status.setText(f"Reading known nodes from {port}…")
-        self.lookup = NodeLookup(port)
-        self.lookup.finished.connect(self.nodes_loaded)
+        self.lookup_started = time.monotonic()
+        self.lookup_count = 0
+        if self.connection.currentData():
+            self.ble = BluetoothSession(port)
+            self.lookup = self.ble
+            self.ble.connected.connect(self.ble_ready)
+            self.ble.recorded.connect(self.ble_recorded)
+            self.ble.ending.connect(self.ble_ending)
+            self.ble.finished.connect(self.ble_closed)
+            self.bind_capture(self.ble)
+        else:
+            self.lookup = NodeLookup(port)
+            self.lookup.message.connect(self.append_message)
+            self.lookup.disconnecting.connect(self.lookup_disconnecting)
+            self.lookup.finished.connect(self.nodes_loaded)
+        self.append_message("[Lookup] Loading receiver node database…")
+        self.lookup.progress.connect(self.lookup_progress)
+        self.show_lookup_status()
+        self.lookup_timer.start()
         self.lookup.start()
+
+    @Slot(int)
+    def lookup_disconnecting(self, count):
+        self.lookup_timer.stop()
+        if not self.closing:
+            self.status.setText(f"{count} nodes loaded • Disconnecting…")
+
+    @Slot(int)
+    def lookup_progress(self, count):
+        if self.sender() is self.lookup and self.lookup_timer.isActive():
+            if count == 1 or count % 25 == 0:
+                elapsed = time.monotonic() - self.lookup_started
+                self.append_message(f"[Lookup +{elapsed:.1f}s] Remote nodes received: {count}")
+            self.lookup_count = count
+            self.show_lookup_status()
+
+    @Slot()
+    def show_lookup_status(self):
+        if self.closing or self.lookup is None:
+            return
+        elapsed = int(time.monotonic() - self.lookup_started)
+        if self.lookup_count:
+            phase = f"Reading nodes • {self.lookup_count} received"
+        else:
+            phase = "Connecting / waiting for nodes • 0 received"
+        self.status.setText(f"{phase} • {elapsed}s")
 
     @Slot()
     def nodes_loaded(self):
+        self.lookup_timer.stop()
         lookup = self.lookup
         self.lookup = None
         lookup.deleteLater()
@@ -303,12 +502,76 @@ class LoggerWindow(QWidget):
             self.window().close()
             return
         self.set_inputs_enabled(True)
+        elapsed = time.monotonic() - self.lookup_started
+        result = f"Failed: {lookup.error}" if lookup.error else f"Loaded {len(lookup.nodes)} nodes"
+        self.append_message(f"[Lookup +{elapsed:.1f}s] {result}")
         if lookup.error:
             self.status.setText(f"Node lookup failed: {lookup.error}")
             return
+        self.populate_nodes(lookup.nodes)
+
+    def bind_capture(self, worker):
+        worker.message.connect(self.append_message)
+        worker.ready.connect(self.capture_ready)
+        worker.counts.connect(self.update_counts)
+        worker.position.connect(self.plot_position)
+        worker.receiver.connect(self.plot_receiver)
+
+    @Slot(object)
+    def ble_ready(self, nodes):
+        self.lookup_timer.stop()
+        self.lookup = None
+        self.connected = True
+        if self.closing:
+            self.disconnect_ble()
+            return
+        elapsed = time.monotonic() - self.lookup_started
+        self.append_message(f"[BLE +{elapsed:.1f}s] Ready • {len(nodes)} nodes • idle traffic ignored")
+        self.set_inputs_enabled(True)
+        self.populate_nodes(nodes, "BLE connected • ")
+
+    @Slot()
+    def disconnect_ble(self):
+        if self.connected and self.worker is None:
+            self.connected = False
+            self.set_inputs_enabled(False)
+            self.status.setText("Disconnecting Bluetooth…")
+            self.ble.command(None)
+
+    @Slot(object)
+    def ble_recorded(self, error):
+        self.ble.error = error
+        self.finished()
+
+    @Slot(object)
+    def ble_ending(self, error):
+        self.lookup_timer.stop()
+        self.lookup = None
+        self.connected = False
+        self.timer.stop()
+        self.receiver_button.setEnabled(False)
+        self.stop_button.setEnabled(False)
+        self.set_inputs_enabled(False)
+        if error:
+            self.append_message(f"[BLE] {error}")
+        self.status.setText("Bluetooth error • Disconnecting…" if error else "Disconnecting Bluetooth…")
+
+    @Slot()
+    def ble_closed(self):
+        session = self.ble
+        self.ble = None
+        self.worker = None
+        self.set_running(False)
+        self.status.setText("Bluetooth disconnected" if not session.failure else
+                            "Bluetooth error • See diagnostics and reconnect")
+        session.deleteLater()
+        if self.closing:
+            self.window().close()
+
+    def populate_nodes(self, nodes, prefix=""):
         previous = self.selected_id()
         self.node.clear()
-        for index, (name, node_id) in enumerate(lookup.nodes):
+        for index, (name, node_id) in enumerate(nodes):
             self.node.addItem(f"{name or 'Unnamed'} - {node_id}", node_id)
             self.node.setItemData(index, name, Qt.ItemDataRole.UserRole + 1)
         # Never silently pick the first device or change an existing target.
@@ -316,18 +579,18 @@ class LoggerWindow(QWidget):
         self.node.setCurrentIndex(index)
         if index < 0:
             self.node.setEditText(previous)
-        if lookup.nodes:
-            self.status.setText(f"{len(lookup.nodes)} known nodes loaded")
+        if nodes:
+            self.status.setText(f"{prefix}{len(nodes)} known nodes loaded")
             if index < 0 and not previous and self.isVisible():
                 self.node.showPopup()
         else:
-            self.status.setText("No remote nodes found. Type an ID or try Load nodes again.")
+            self.status.setText(prefix + "No remote nodes found. Type an ID.")
 
     def start_logging(self):
         port = self.port.currentData()
         node = self.selected_id()
         if not port:
-            self.status.setText("Select the LilyGo serial port.")
+            self.status.setText("Select a receiver.")
             return
         if not re.fullmatch(r"!?[0-9a-f]{8}", node):
             self.status.setText("Select a matching node or enter its full ID, for example !1234abcd.")
@@ -342,22 +605,25 @@ class LoggerWindow(QWidget):
             self.node.setEditText(node)
         minutes = None if self.until_stopped.isChecked() else self.minutes.value()
         short_name = self.node.itemData(index, Qt.ItemDataRole.UserRole + 1) if index >= 0 else None
-        args = Namespace(port=port, node=node, minutes=minutes, output=None, short_name=short_name)
+        args = Namespace(
+            port=port, bluetooth=self.connection.currentData(), node=node,
+            minutes=minutes, output=None, short_name=short_name,
+        )
         self.output.setText(f"CSV folder: {DATA_DIR}")
         self.map_view.reset_capture()
         self.map_message.setText("Waiting for tracker coordinates…")
         self.map_message.show()
-        self.log.clear()
+        self.append_message("[Record] Starting a new session…")
         self.update_counts(0, 0)
         self.duration_changed(self.until_stopped.isChecked())
-        self.status.setText("Connecting…")
+        self.status.setText("Starting recording…" if self.connected else "Connecting…")
         self.set_running(True)
+        if self.connected:
+            self.worker = self.ble
+            self.ble.command(args)
+            return
         self.worker = CaptureThread(args)
-        self.worker.message.connect(self.append_message)
-        self.worker.ready.connect(self.capture_ready)
-        self.worker.counts.connect(self.update_counts)
-        self.worker.position.connect(self.plot_position)
-        self.worker.receiver.connect(self.plot_receiver)
+        self.bind_capture(self.worker)
         self.worker.finished.connect(self.finished)
         self.worker.start()
 
@@ -368,9 +634,11 @@ class LoggerWindow(QWidget):
         self.time_left.setText("Elapsed 00:00:00" if manual else "Time left —")
 
     def set_inputs_enabled(self, enabled):
-        for widget in (self.port, self.node, self.until_stopped, self.refresh,
-                       self.start_button, self.load_nodes):
-            widget.setEnabled(enabled)
+        for widget in (self.connection, self.port, self.refresh):
+            widget.setEnabled(enabled and self.ble is None)
+        self.node.setEnabled(enabled)
+        self.until_stopped.setEnabled(enabled)
+        self.enable_actions(enabled)
         self.minutes.setEnabled(enabled and not self.until_stopped.isChecked())
 
     def set_running(self, running):
@@ -414,9 +682,9 @@ class LoggerWindow(QWidget):
     @Slot(str)
     def append_message(self, line):
         # Match the complete sender field, including ignored packets and duplicates.
-        target = f"[RX] from={self.worker.args.node} "
+        target = self.worker is not None and f"[RX] from={self.worker.args.node} " in line
         style = QTextCharFormat()
-        style.setForeground(QColor("#65ed99" if target in line else "#e0e9ef"))
+        style.setForeground(QColor("#65ed99" if target else "#e0e9ef"))
         cursor = self.log.textCursor()
         cursor.movePosition(QTextCursor.MoveOperation.End)
         if not self.log.document().isEmpty():
@@ -432,7 +700,7 @@ class LoggerWindow(QWidget):
         self.receiver_button.setEnabled(False)
         self.worker.stop.set()
         self.stop_button.setEnabled(False)
-        self.status.setText("Stopping… waiting for the serial connection to close.")
+        self.status.setText("Stopping… closing recording.")
 
     @Slot()
     def finished(self):
@@ -449,18 +717,35 @@ class LoggerWindow(QWidget):
                 self.status.setText("Completed")
         if not self.map_view.locations and self.map_view.receiver is None:
             self.map_message.setText("No valid coordinates received.")
-        self.worker.deleteLater()
+        if self.worker is self.ble:
+            self.status.setText("BLE connected • " + self.status.text())
+            self.append_message("[BLE] Ready • idle traffic ignored")
+        else:
+            self.worker.deleteLater()
         self.worker = None
         self.set_running(False)
         if self.closing:
             self.window().close()
 
     def request_close(self):
-        """Return True when safe to exit, otherwise close the host after USB cleanup."""
-        # A USB handshake can still be in progress. Never destroy a running QThread.
+        """Return True when safe to exit, otherwise close the host after receiver cleanup."""
+        # Discovery or a handshake can still be in progress. Never destroy a running QThread.
+        if self.scan is not None:
+            self.closing = True
+            self.status.setText("Waiting for Bluetooth discovery to finish…")
+            return False
+        if self.ble is not None:
+            self.closing = True
+            if self.worker is not None:
+                self.stop_logging()
+            elif self.connected:
+                self.disconnect_ble()
+            elif self.lookup is not None:
+                self.status.setText("Waiting for Bluetooth setup before disconnecting…")
+            return False
         if self.lookup is not None:
             self.closing = True
-            self.status.setText("Waiting for node lookup to release the port…")
+            self.status.setText("Waiting for node lookup to disconnect…")
             return False
         if self.worker is not None:
             self.closing = True
