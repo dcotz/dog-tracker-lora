@@ -140,7 +140,7 @@ def main():
     parser.add_argument("--port", required=True, help="LilyGo USB serial device path")
     parser.add_argument("--node", required=True, help="Heltec node ID, e.g. '!1234abcd'")
     parser.add_argument("--minutes", type=float, default=20, help="capture duration (default 20)")
-    parser.add_argument("--output", type=Path, help="new local CSV file outside the checkout")
+    parser.add_argument("--output", type=Path, help="CSV outside the checkout (overwrites existing file after connection)")
     args = parser.parse_args()
     if not re.fullmatch(r"![0-9a-fA-F]{8}", args.node):
         parser.error("--node requires ! followed by eight hexadecimal digits")
@@ -165,7 +165,7 @@ def main():
             if not radio.isConnected.is_set():
                 raise ConnectionError(f"Meshtastic handshake failed on {args.port}")
             print(f"[USB] Meshtastic connected on {args.port}", flush=True)
-            stream = resources.enter_context(args.output.open("x", newline="", encoding="utf-8"))
+            stream = resources.enter_context(args.output.open("w", newline="", encoding="utf-8"))
             capture(args, stream, radio, pub)
     except KeyboardInterrupt:
         print("Capture interrupted.")
