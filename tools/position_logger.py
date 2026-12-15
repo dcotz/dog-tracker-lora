@@ -14,6 +14,7 @@ from pathlib import Path
 
 NA = "NA"
 LONG_GAP = 45.0
+STATUS_INTERVAL = 10.0
 FIELDS = ("received_utc", "gap_s", "sender", "packet_id", "latitude_deg",
           "longitude_deg", "altitude_m", "sats_in_view", "precision_bits",
           "rx_rssi_dbm", "rx_snr_db")
@@ -33,10 +34,8 @@ def capture(args, stream, radio, pub):
     duplicates = unidentified = 0
     previous = None
 
-    def on_position(packet, interface):
-        if (interface is radio and packet.get("from") == args.sender
-                and packet.get("decoded", {}).get("portnum") == "POSITION_APP"
-                and not packet.get("viaMqtt")):
+    def on_receive(packet, interface):
+        if interface is radio:
             # Timestamp on delivery, before CSV or terminal I/O can delay processing.
             events.put((time.monotonic(), datetime.now(timezone.utc), packet))
 
@@ -49,38 +48,69 @@ def capture(args, stream, radio, pub):
     stream.flush()
     with ExitStack() as subscriptions:
         for callback, topic in ((on_loss, "meshtastic.connection.lost"),
-                                (on_position, "meshtastic.receive.position")):
+                                (on_receive, "meshtastic.receive")):
             pub.subscribe(callback, topic)
             subscriptions.callback(pub.unsubscribe, callback, topic)
         if not radio.isConnected.is_set():
             raise ConnectionError("LilyGo disconnected before capture started")
         start = time.monotonic()
         deadline = start + args.minutes * 60
+        next_status = start + STATUS_INTERVAL
+        received = 0
+        last_rx = None
         print(f"Listening for {args.node} on {args.port}. CSV: {args.output}", flush=True)
         try:
             while True:
+                now = time.monotonic()
+                if now >= next_status and now < deadline:
+                    if not radio.isConnected.is_set():
+                        raise ConnectionError("Serial connection lost")
+                    age = "none yet" if last_rx is None else f"{now - last_rx:.1f}s ago"
+                    print(f"[STATUS +{now - start:.0f}s] API connected | packets={received} | "
+                          f"last RX={age} | unique positions={len(seen)}", flush=True)
+                    next_status = now + STATUS_INTERVAL
+
+                # Wake for status even when the mesh is quiet. Drain queued arrivals
+                # by their callback timestamps at the end of the capture window.
+                timeout = max(0, min(next_status, deadline) - now)
                 try:
-                    arrival, utc, packet = events.get(timeout=max(0, deadline - time.monotonic()))
+                    arrival, utc, packet = events.get(timeout=timeout)
                 except queue.Empty:
-                    break
+                    if time.monotonic() >= deadline:
+                        break
+                    continue
                 if arrival < start or arrival >= deadline:
                     if arrival >= deadline:
                         break
                     continue
                 if packet is None:
                     raise ConnectionError("LilyGo serial connection lost")
+                received += 1
+                last_rx = arrival
+                stamp = utc.isoformat(timespec="milliseconds")
+                sender = packet.get("from")
+                source = f"!{sender:08x}" if isinstance(sender, int) else NA
+                decoded = packet.get("decoded") or {}
+                port = decoded.get("portnum", "unknown")
                 packet_id = packet.get("id")
+                # Show metadata only. Other nodes' payloads can contain private messages.
+                label = f"{stamp} [RX] from={source} type={port} id={packet_id or NA}"
+                if sender != args.sender or port != "POSITION_APP" or packet.get("viaMqtt"):
+                    reason = "MQTT" if packet.get("viaMqtt") else "outside filter"
+                    print(f"{label} ignored ({reason})", flush=True)
+                    continue
                 if not packet_id:
                     # A packet without a usable mesh ID cannot establish a unique arrival.
                     unidentified += 1
+                    print(f"{label} ignored (missing ID)", flush=True)
                     continue
                 if packet_id in seen:
                     duplicates += 1
+                    print(f"{label} ignored (duplicate)", flush=True)
                     continue
-                pos = packet["decoded"].get("position") or {}
+                pos = decoded.get("position") or {}
                 gap = None if previous is None else arrival - previous
                 gap_text = NA if gap is None else f"{gap:.3f}"
-                stamp = utc.isoformat(timespec="milliseconds")
                 row = (stamp, gap_text, args.node, packet_id, coordinate(pos, "latitude"),
                        coordinate(pos, "longitude"), pos.get("altitude"), pos.get("satsInView"),
                        pos.get("precisionBits"), packet.get("rxRssi"), packet.get("rxSnr"))
@@ -90,7 +120,7 @@ def capture(args, stream, radio, pub):
                 previous = arrival
                 if gap is not None:
                     gaps.append(gap)
-                print(f"{stamp}  id={packet_id}  gap_s={gap_text}", flush=True)
+                print(f"{label} saved #{len(seen)} gap_s={gap_text}", flush=True)
         finally:
             elapsed = min(time.monotonic(), deadline) - start
             print(f"Unique={len(seen)}  elapsed_s={elapsed:.1f}  "
@@ -129,8 +159,12 @@ def main():
         return 1
     try:
         with ExitStack() as resources:
+            print(f"[USB] Connecting to {args.port}...", flush=True)
             radio = SerialInterface(devPath=args.port)
             resources.callback(radio.close)
+            if not radio.isConnected.is_set():
+                raise ConnectionError(f"Meshtastic handshake failed on {args.port}")
+            print(f"[USB] Meshtastic connected on {args.port}", flush=True)
             stream = resources.enter_context(args.output.open("x", newline="", encoding="utf-8"))
             capture(args, stream, radio, pub)
     except KeyboardInterrupt:
