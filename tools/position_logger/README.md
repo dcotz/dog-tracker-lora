@@ -25,6 +25,12 @@ For timed recordings, the time bar starts at 100% once logging begins and counts
 
 The window displays each run's new timestamped CSV path in `tools/position_logger/data/`. Open it in the [viewer](../position_viewer/README.md) once logging finishes. On error, read the last diagnostic line, check the USB cable and port, close competing serial monitors and refresh the list before trying again.
 
+### Find a node by short name
+
+Open **Node to record** to see all loaded devices. Type any part of a short name or node ID to narrow the list. For example, typing `dog` matches `DOG1 - !1234abcd`. Click a match or use the arrow keys and Enter. Reopen the dropdown to start a new search.
+
+If two devices share a short name, use the displayed ID to choose the right one. Recording uses the selected ID. You can also type a complete node ID even if the device is absent from the list.
+
 ### Which nodes are listed?
 
 **Load nodes** reads the selected LilyGo’s saved node list over USB and closes the connection before recording. It excludes the LilyGo itself and labels missing short names as **Unnamed**. The list may include offline nodes. Check the ID when names match. Only live packets from the selected ID contribute to its counters and only unique positions are saved.

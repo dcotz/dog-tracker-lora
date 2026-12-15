@@ -11,7 +11,7 @@ from threading import Event
 from PySide6.QtCore import QThread, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel,
+    QApplication, QCheckBox, QComboBox, QCompleter, QFormLayout, QHBoxLayout, QLabel,
     QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QSplitter, QVBoxLayout, QWidget,
 )
 from serial.tools import list_ports
@@ -24,6 +24,29 @@ else:
 # Share the viewer's map while keeping both scripts directly executable.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from position_map import PositionMap
+
+
+class NodePicker(QComboBox):
+    """Filter known node labels while allowing an unlisted ID to be typed."""
+
+    def __init__(self):
+        super().__init__()
+        self.setEditable(True)
+        self.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.lineEdit().setPlaceholderText("Search by short name or enter a node ID")
+        completion = self.completer()
+        completion.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        completion.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        completion.setFilterMode(Qt.MatchFlag.MatchContains)
+
+    def showPopup(self):
+        # The standard combo popup takes keyboard focus away from the editor.
+        # Use the same completion list for the arrow and for subsequent typing.
+        self.setFocus()
+        self.lineEdit().selectAll()
+        if self.count():
+            self.completer().setCompletionPrefix("")
+            self.completer().complete()
 
 
 class NodeLookup(QThread):
@@ -113,10 +136,7 @@ class LoggerWindow(QWidget):
         ports.addWidget(self.refresh)
         form.addRow("LilyGo serial port", ports)
         nodes = QHBoxLayout()
-        self.node = QComboBox()
-        self.node.setEditable(True)
-        self.node.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        self.node.lineEdit().setPlaceholderText("Load nodes or type !1234abcd")
+        self.node = NodePicker()
         self.load_nodes = QPushButton("Load nodes")
         self.load_nodes.clicked.connect(self.read_nodes)
         self.port.currentIndexChanged.connect(self.port_changed)
@@ -241,8 +261,8 @@ class LoggerWindow(QWidget):
 
     def selected_id(self):
         # Editable combo boxes keep the previous index while a new ID is typed.
-        index = self.node.currentIndex()
-        if index >= 0 and self.node.currentText() == self.node.itemText(index):
+        index = self.node.findText(self.node.currentText())
+        if index >= 0:
             return self.node.itemData(index)
         return self.node.currentText().strip().lower()
 
@@ -291,7 +311,7 @@ class LoggerWindow(QWidget):
             self.status.setText("Select the LilyGo serial port.")
             return
         if not re.fullmatch(r"!?[0-9a-f]{8}", node):
-            self.status.setText("Enter eight hexadecimal digits, for example !1234abcd.")
+            self.status.setText("Select a matching node or enter its full ID, for example !1234abcd.")
             self.node.setFocus()
             return
         node = "!" + node.removeprefix("!")
