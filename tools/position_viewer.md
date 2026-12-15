@@ -1,12 +1,12 @@
 # Position CSV viewer
 
-Open the repository folder in VS Code and choose **Terminal → New Terminal**. Use Python 3.10 or newer with Tkinter. The Python installers for [Windows](https://www.python.org/downloads/windows/) and [macOS](https://www.python.org/downloads/macos/) include Tk support. If you already have the logger's virtual environment in this checkout, skip the first command for your platform.
+Open the repository folder in VS Code and choose **Terminal → New Terminal**. Use 64-bit Python 3.10 or newer. If you already have the logger's virtual environment in this checkout, skip the first command for your platform.
 
 ## Windows PowerShell
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "matplotlib>=3.6,<4" "folium>=0.16,<1"
+.\.venv\Scripts\python.exe -m pip install "matplotlib>=3.6,<4" "folium>=0.16,<1" "PySide6>=6.6,<7"
 .\.venv\Scripts\python.exe .\tools\position_viewer.py
 ```
 
@@ -14,11 +14,11 @@ py -3 -m venv .venv
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install 'matplotlib>=3.6,<4' 'folium>=0.16,<1'
+.venv/bin/python -m pip install 'matplotlib>=3.6,<4' 'folium>=0.16,<1' 'PySide6>=6.6,<7'
 .venv/bin/python tools/position_viewer.py
 ```
 
-If you already installed the viewer, repeat the pip install command above to add Folium. For later launches, repeat only the last command. If Python reports a missing tkinter or _tkinter module, use a Python installation with Tcl/Tk enabled and create the virtual environment with that interpreter.
+If you already installed the viewer, repeat the pip install command above to add PySide6, including Qt WebEngine for the embedded map. For later launches, repeat only the last command.
 
 ## Inspect a capture
 
@@ -32,12 +32,12 @@ The viewer uses the logger's monotonic gap_s values and requires received_utc an
 
 ## Map reported GPS positions
 
-After opening a capture, click **Open map** to launch a street map in your default browser. Zoom in to separate nearby readings and use the scale bar to estimate their spread. The blue dots mark the reported locations. The numbers above them match the reception numbers in the table and graph.
+After opening a capture, click **Open map** to show a street map beside the interval graph, above the raw table. Zoom with the mouse wheel or +/− controls and drag to pan. Drag the divider to resize the map. **Hide map** gives the graph the full width and preserves the map view for this capture. Opening another CSV resets the map. Zoom in to separate nearby readings and use the scale bar to estimate their spread. The blue dots mark the reported locations. The numbers above them match the reception numbers in the table and graph.
 
 - Click a dot to see its latitude, longitude and all reception numbers at that location. For example, **7 +3** means reception 7 and three more readings shared exactly the same coordinates.
 - The count beside the filename shows how many rows have usable coordinates. Missing, nonnumeric or out-of-range values stay in the table and are skipped on the map. The button is disabled if no coordinate pairs are available.
 - For a stationary tracker, the spread shows repeatability. To evaluate absolute accuracy, compare readings with an independently known location. Several readings can cluster tightly away from the true position. Radio coordinate resolution can also hide small movements.
 
-If the background shows **403 Access blocked**, close any old file-based map tab and click **Open map** in the updated viewer. The new address starts with `http://127.0.0.1:`. If tiles are still unavailable, clear **Street map** in the upper-right corner to inspect numbered dots against a plain background with the scale bar.
+If the background shows **403 Access blocked**, clear **Street map** in the upper-right corner to inspect numbered dots against a plain background with the scale bar.
 
-The viewer serves generated map pages from memory on this computer only. Keep the viewer open to reload a tab. The local HTTP address lets the browser send its origin under the [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/). The browser needs internet access for map libraries and OpenStreetMap tiles. Tile requests reveal the viewed area to the provider. The graph and table work offline.
+The viewer serves the current map from memory on this computer only. The embedded web view uses a local HTTP address to send its origin under the [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/). Opening the map requires internet access for map libraries and street tiles. Tile requests reveal the viewed area to the provider. The graph and table work offline.
