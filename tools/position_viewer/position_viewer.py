@@ -303,6 +303,8 @@ class Viewer(QWidget):
         # A new capture must never display the previous capture's locations.
         self.map_name = None
         self.table.clearSelection()
+        self.labels.setEnabled(False)
+        self.track.setEnabled(False)
         self.hybrid.setEnabled(False)
         self.map_view.stop()
         self.map_view.hide()
@@ -363,11 +365,12 @@ class Viewer(QWidget):
 
     def update_overlays(self):
         # Leaflet keeps number labels in a separate pane from clickable popups.
+        display = '' if self.labels.isChecked() else 'none'
         self.map_view.page().runJavaScript(f"""
             (() => {{
                 const map = window[{json.dumps(self.map_name)}];
                 if (!map) return;
-                map.getPane('tooltipPane').style.display = {json.dumps('' if self.labels.isChecked() else 'none')};
+                map.getPane('tooltipPane').style.display = {json.dumps(display)};
                 if (!map.trackLine) return;
                 if ({json.dumps(self.track.isChecked())}) {{
                     map.trackLine.addTo(map).bringToBack();
