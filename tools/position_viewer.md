@@ -30,6 +30,17 @@ Click **Open CSV…** and select a file saved by the [position logger](https://g
 
 The viewer uses the logger's monotonic gap_s values and requires received_utc and gap_s headers. A long gap alone cannot establish whether the sender transmitted. Coordinates are visible in the table, so keep screenshots private.
 
+## Read the bottom-right statistics
+
+Drag the divider beside the raw table to resize the panel. Each CSV loads a fresh summary.
+
+- **Mean lat/lon** is the spherical average of all valid coordinates. A dot representing five receptions contributes five readings.
+- **GPS spread** is the root-mean-square horizontal distance in metres from that centre. Larger deviations have more influence. For a stationary tracker this describes repeatability. A moving capture includes actual movement, and absolute accuracy requires a known reference position.
+- **Mean gap** is the average recorded interval. **Std dev** is the population standard deviation in seconds across the measured gaps in this capture.
+- **Histogram** bars count intervals in each range of seconds. A cluster near 30 seconds indicates consistent timing around the proposed interval. Longer intervals may appear as a separate group.
+
+The position and gap calculations independently skip missing values. Each spread needs at least two valid readings of its kind. The first reception has no preceding gap.
+
 ## Map reported GPS positions
 
 Opening a capture with valid coordinates automatically displays a street map beside the interval graph, above the raw table. Zoom with the mouse wheel or +/− controls and drag to pan. Drag the divider to resize the map. Opening another CSV resets the map. Zoom in to separate nearby readings and use the scale bar to estimate their spread. The blue dots mark the reported locations. The numbers above them match the reception numbers in the table and graph.
