@@ -19,20 +19,32 @@ class PositionApp(QWidget):
         self.resize(1360, 820)
         self.recording = None
         layout = QVBoxLayout(self)
-        session = QHBoxLayout()
-        layout.addLayout(session)
+        self.session = QHBoxLayout()
+        layout.addLayout(self.session)
         self.tabs = QTabWidget()
         layout.addWidget(self.tabs, 1)
-        self.logger = LoggerWindow(session_bar=session)
+        self.logger = LoggerWindow(session_bar=self.session)
         self.viewer = Viewer()
         self.tabs.addTab(self.logger, "Record")
         self.tabs.addTab(self.viewer, "Review")
+        self.tabs.currentChanged.connect(self.place_stop_button)
 
         self.review_button = QPushButton("Review recording")
         self.review_button.setEnabled(False)
         self.review_button.clicked.connect(self.review_recording)
         self.tabs.setCornerWidget(self.review_button)
         self.logger.recording_ready.connect(self.set_recording)
+
+    def place_stop_button(self, index):
+        # Move the same button so stopping and enabled state stay in sync across tabs.
+        button = self.logger.stop_button
+        if self.tabs.widget(index) is self.logger:
+            self.session.removeWidget(button)
+            self.logger.record_controls.addWidget(button)
+        else:
+            self.logger.record_controls.removeWidget(button)
+            self.session.insertWidget(1, button)
+        button.show()
 
     def set_recording(self, path):
         # The logger emits this only after opening the CSV and flushing the header.

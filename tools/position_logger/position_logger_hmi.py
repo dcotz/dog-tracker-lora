@@ -111,7 +111,7 @@ class LoggerWindow(QWidget):
     recording_ready = Signal(object)
 
     def __init__(self, session_bar=None):
-        """Optionally place recording status and Stop in a shared window toolbar."""
+        """Optionally place recording status in a shared window toolbar."""
         super().__init__()
         self.worker = None
         self.lookup = None
@@ -154,21 +154,21 @@ class LoggerWindow(QWidget):
         duration.addWidget(self.until_stopped)
         form.addRow("Duration", duration)
 
-        controls = QHBoxLayout()
-        layout.addLayout(controls)
+        self.record_controls = QHBoxLayout()
+        layout.addLayout(self.record_controls)
         self.start_button = QPushButton("Start logging")
         self.start_button.clicked.connect(self.start_logging)
         self.stop_button = QPushButton("Stop")
         self.stop_button.clicked.connect(self.stop_logging)
         self.stop_button.setEnabled(False)
-        controls.addWidget(self.start_button)
+        self.record_controls.addWidget(self.start_button)
+        self.record_controls.addWidget(self.stop_button)
         # In the combined app these controls stay accessible during CSV review.
-        status_bar = controls if session_bar is None else session_bar
+        status_bar = self.record_controls if session_bar is None else session_bar
         self.status = QLabel()
         self.status.setWordWrap(True)
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         status_bar.addWidget(self.status, 1)
-        status_bar.addWidget(self.stop_button)
         progress = QHBoxLayout()
         if session_bar is None:
             layout.addLayout(progress)
