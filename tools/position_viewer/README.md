@@ -56,6 +56,13 @@ Opening a capture with valid coordinates automatically displays a street map bes
 - The count beside the filename shows how many rows have usable coordinates. Missing, nonnumeric or out-of-range values stay in the table and are skipped on the map. If no valid pairs are available, the graph uses the full width above the table.
 - For a stationary tracker, the spread shows repeatability. To evaluate absolute accuracy, compare readings with an independently known location. Several readings can cluster tightly away from the true position. Radio coordinate resolution can also hide small movements.
 
+### Labels and Track
+
+Use the checkboxes beside **Hybrid** on either background. Both settings carry over when opening another CSV.
+
+- **Labels** starts on. Clear it to hide reception numbers while keeping the GPS dots, selection ring and clickable details.
+- **Track** starts off. Check it to connect consecutive positions in CSV order, including return visits to a shared dot. The line breaks at missing coordinates. It is disabled without two consecutive valid readings. Straight segments show the order of reported fixes, and the actual route between readings can differ.
+
 ### Hybrid checkbox
 
 Leave **Hybrid** unchecked for Street. Check it for satellite imagery with road and place labels. Switching keeps the zoom, map position and reception highlight. The selection carries over when opening another CSV.
