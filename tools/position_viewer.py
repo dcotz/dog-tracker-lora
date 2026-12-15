@@ -1,6 +1,7 @@
 """Browse a local position logger CSV and plot reception gaps and map reported positions."""
 
 import csv
+import json
 import math
 import statistics
 import secrets
@@ -187,6 +188,8 @@ class Viewer(QWidget):
         self.setWindowTitle("Position receptions")
         self.resize(1200, 780)
         self.map_server = None
+        self.map_name = None
+        self.locations = {}
 
         layout = QVBoxLayout(self)
         bar = QHBoxLayout()
@@ -209,6 +212,8 @@ class Viewer(QWidget):
         self.canvas = FigureCanvasQTAgg(figure)
         self.charts.addWidget(self.canvas)
         self.map_view = QWebEngineView()
+        # Replay a selection made while Leaflet was still loading.
+        self.map_view.loadFinished.connect(self.highlight_map)
         self.charts.addWidget(self.map_view)
         self.charts.setChildrenCollapsible(False)
         self.map_view.hide()
@@ -216,6 +221,8 @@ class Viewer(QWidget):
         self.table = QTableWidget()
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.itemSelectionChanged.connect(self.highlight_selection)
         self.table.verticalHeader().hide()
         lower = QSplitter(Qt.Orientation.Horizontal)
         panes.addWidget(lower)
@@ -247,13 +254,16 @@ class Viewer(QWidget):
             return
 
         # A new capture must never display the previous capture's locations.
+        self.map_name = None
+        self.table.clearSelection()
         self.map_view.stop()
         self.map_view.hide()
         self.map_view.setUrl(QUrl("about:blank"))
         if self.map_server is not None:
             self.map_server.pages.clear()
         positions = group_positions(header, rows)
-        mapped = sum(len(numbers) for numbers in positions.values())
+        self.locations = {number: point for point, numbers in positions.items() for number in numbers}
+        mapped = len(self.locations)
         self.filename.setText(f"{path.name}    •    {mapped}/{len(rows)} with coordinates")
         self.table.clear()
         self.table.setColumnCount(len(header) + 1)
@@ -271,15 +281,51 @@ class Viewer(QWidget):
 
     def show_map(self, positions):
         try:
-            html = build_map(positions).get_root().render()
+            view = build_map(positions)
+            html = view.get_root().render()
             if self.map_server is None:
                 self.map_server = MapServer()
+            self.map_name = view.get_name()
             self.map_view.setUrl(QUrl(self.map_server.publish(html)))
         except (ImportError, OSError, ValueError) as exc:
             QMessageBox.warning(self, "Could not open map", str(exc))
             return
         self.map_view.show()
         self.charts.setSizes([1_000, 1_000])
+
+    def highlight_selection(self):
+        rows = self.table.selectionModel().selectedRows()
+        self.selected_number = rows[0].row() + 1 if rows else None
+        self.highlight.set_data([], [])
+        if self.selected_number is not None:
+            gap = self.gaps[self.selected_number - 1]
+            if math.isfinite(gap):
+                self.highlight.set_data([self.selected_number], [gap])
+        self.canvas.draw_idle()
+        self.highlight_map()
+
+    def highlight_map(self):
+        if self.map_name is None:
+            return
+        # A separate ring preserves the original dot and its grouped popup.
+        # Only generated names, row numbers and validated coordinates enter JS.
+        point = self.locations.get(self.selected_number)
+        self.map_view.page().runJavaScript(f"""
+            (() => {{
+                const map = window[{json.dumps(self.map_name)}];
+                if (!map) return;
+                if (map.selectionRing) map.selectionRing.remove();
+                const point = {json.dumps(point)};
+                if (!point) return;
+                map.panInside(point, {{padding: [35, 40], animate: false}});
+                map.selectionRing = L.circleMarker(point, {{
+                    radius: 11, color: '#e05216', weight: 4, fill: false, interactive: false
+                }}).addTo(map);
+                map.selectionRing.bindTooltip('Reception {self.selected_number}', {{
+                    permanent: true, direction: 'bottom', offset: [0, 10]
+                }});
+            }})();
+        """)
 
     def plot_histogram(self, valid):
         ax = self.histogram
@@ -313,15 +359,18 @@ class Viewer(QWidget):
             summary += (f"   •   Median {statistics.median(valid):.2f} s"
                         f"   •   Min {min(valid):.2f} s   •   Max {max(valid):.2f} s")
             ax.plot(range(1, len(gaps) + 1), gaps, "o-", color="#086b83", markersize=4)
-            ax.axhline(30, color="#bd641b", linestyle="--", label="30 s reference")
-            ax.legend(loc="upper right")
             ax.set_xlim(0.9, len(gaps) + 0.1)
-            ax.set_ylim(bottom=0, top=max(30, max(valid)) * 1.18)
+            ax.set_ylim(bottom=0, top=max(valid) * 1.18 or 1.0)
         else:
             ax.text(0.5, 0.5, "No measured intervals to display", ha="center",
                     va="center", transform=ax.transAxes)
             ax.set_xticks([])
             ax.set_yticks([])
+        self.gaps = gaps
+        self.selected_number = None
+        self.highlight, = ax.plot([], [], "o", markersize=11, markerfacecolor="none",
+                                  markeredgecolor="#e05216", markeredgewidth=2.5,
+                                  zorder=5, clip_on=False)
         self.summary.setText(summary)
         self.canvas.draw_idle()
 
