@@ -1,6 +1,6 @@
 # Measure Heltec position arrivals at the LilyGo
 
-Run this host-side logger in the VS Code terminal on the Mac. Connect the LilyGo CLIENT by USB data cable and close other serial monitors. The proposed bench has a stationary, battery-powered Heltec V4 TRACKER with L76K outdoors about 5 m away. The proposed settings are firmware 2.7.26 on both nodes, MediumFast, a shared private secondary channel, a 30 s position broadcast interval, 10 s GPS updates, and Smart Position off. The logger does not configure either radio or require flashing.
+Run this host-side logger in the VS Code terminal on [macOS](#install-dependencies-on-macos) or [Windows](#windows-in-vs-code). Connect the LilyGo CLIENT by USB data cable and close other serial monitors. The proposed bench has a stationary, battery-powered Heltec V4 TRACKER with L76K outdoors about 5 m away. The proposed settings are firmware 2.7.26 on both nodes, MediumFast, a shared private secondary channel, a 30 s position broadcast interval, 10 s GPS updates, and Smart Position off. The logger does not configure either radio or require flashing.
 
 ## Install dependencies on macOS
 
@@ -27,7 +27,7 @@ python tools/position_logger.py --help
 
 Expect no broken requirements, `Logger imports OK`, and the command options. If an import fails, run `python -m pip --version` and check that its path includes this project's `.venv`. Reactivate the environment and repeat the install command if needed.
 
-## Run the logger
+## Run the logger on macOS
 
 In each new VS Code terminal, run `source .venv/bin/activate` from the repository root. If using the VS Code Python extension, choose **Python: Select Interpreter** in the Command Palette and select `.venv/bin/python`.
 
@@ -41,6 +41,52 @@ Identify the LilyGo port by comparing the port list with the cable disconnected 
 python tools/position_logger.py --port /dev/cu.usbmodem1234 \
   --node '!1234abcd' --minutes 20 --output "$HOME/heltec-bench-01.csv"
 ```
+
+## Windows in VS Code
+
+Open the repository folder in VS Code. Choose **Terminal → New Terminal** and select **PowerShell** from the terminal profile menu. Run all commands from the repository root, where you can see the `tools` folder.
+
+### Install Python and dependencies
+
+Run `py -3 --version`. If Python is missing or older than 3.10, install [Python for Windows](https://www.python.org/downloads/windows/), restart VS Code and check again. If only `python --version` works and reports Python 3.10 or newer, use `python` in place of `py -3` below.
+
+Create the Windows virtual environment once. These commands call its Python interpreter directly, so you can skip PowerShell activation.
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install 'meshtastic>=2.7,<3' PyPubSub pyserial
+```
+
+With the Microsoft Python extension installed, press **Ctrl+Shift+P**, choose **Python: Select Interpreter** and select `.venv\Scripts\python.exe`.
+
+Check the dependencies and command options before connecting the LilyGo.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -c "from meshtastic.serial_interface import SerialInterface; from pubsub import pub; import serial; print('Logger imports OK')"
+.\.venv\Scripts\python.exe .\tools\position_logger.py --help
+```
+
+Expect no broken requirements, `Logger imports OK` and the logger's command options.
+
+### Find the COM port and start logging
+
+Run this once with the LilyGo unplugged and again after connecting its USB data cable.
+
+```powershell
+.\.venv\Scripts\python.exe -m serial.tools.list_ports -v
+```
+
+Use the newly listed port. You can also check **Device Manager → Ports (COM & LPT)**. Close any serial monitor using that port. Replace `COM5` and `!1234abcd` with the LilyGo port and the Heltec node ID.
+
+```powershell
+.\.venv\Scripts\python.exe .\tools\position_logger.py --port COM5 --node '!1234abcd' --minutes 20 --output "$env:USERPROFILE\heltec-bench-01.csv"
+```
+
+To find the CSV, enter `%USERPROFILE%` in the File Explorer address bar. For another run, choose a fresh filename or omit the entire `--output` option.
+
+## Capture options on both platforms
 
 Omitting `--minutes` selects 20 minutes. Omitting `--output` creates a timestamped CSV in your home directory. The logger refuses existing files and paths inside this checkout. Keep the CSV private. Press Ctrl-C to finish early. On connection failure check the USB data cable, selected device and competing serial clients. After a disconnect start a fresh capture with a new output name.
 
@@ -58,7 +104,7 @@ Seconds since last arrival (or start): 14.8
 
 Each CSV row is the first live position event for one mesh packet ID from the selected sender in this run. Equal coordinates count again with a new ID. Missing IDs are excluded and tallied. Node database entries, other packet types and packets marked as MQTT arrivals are excluded. This captures decoded positions across channels, including relayed packets. RSSI and SNR describe the receiving hop when supplied.
 
-UTC timestamps mark delivery to the Python callback. Gaps use the Mac's monotonic clock. CSV columns include coordinates in degrees, altitude in metres, satellites in view, position precision bits (coordinate resolution), RSSI in dBm and SNR in dB. `NA` means unavailable, including the first gap. Packet fields and link metrics depend on what the radios and API report.
+UTC timestamps mark delivery to the Python callback. Gaps use the computer's monotonic clock. CSV columns include coordinates in degrees, altitude in metres, satellites in view, position precision bits (coordinate resolution), RSSI in dBm and SNR in dB. `NA` means unavailable, including the first gap. Packet fields and link metrics depend on what the radios and API report.
 
 About 40 unique arrivals in 20 minutes, with a median gap near 30 s, is a nominal expectation. Gaps above 45 s are flagged for inspection. This heuristic can highlight delayed or possibly missed updates. A gap alone cannot distinguish transmitter scheduling, radio loss, relay timing, USB buffering or host delays. The capture measures neither time of transmission nor GPS fix freshness. Startup and shutdown can cut through a broadcast interval. With fewer than two unique arrivals no interarrival statistic is available.
 
