@@ -35,7 +35,7 @@ In each new VS Code terminal, run `source .venv/bin/activate` from the repositor
 python -m serial.tools.list_ports -v
 ```
 
-Identify the LilyGo port by comparing the port list with the cable disconnected and connected. Substitute the actual port and Heltec node ID below. Keep the ID in single quotes for the Mac shell. Use a fresh filename for each run; the parent directory must already exist.
+Identify the LilyGo port by comparing the port list with the cable disconnected and connected. Substitute the actual port and Heltec node ID below. Keep the ID in single quotes for the Mac shell. The parent directory must already exist. Reusing the filename overwrites the previous CSV.
 
 ```sh
 python tools/position_logger.py --port /dev/cu.usbmodem1234 \
@@ -84,11 +84,11 @@ Use the newly listed port. You can also check **Device Manager → Ports (COM & 
 .\.venv\Scripts\python.exe .\tools\position_logger.py --port COM5 --node '!1234abcd' --minutes 20 --output "$env:USERPROFILE\heltec-bench-01.csv"
 ```
 
-To find the CSV, enter `%USERPROFILE%` in the File Explorer address bar. For another run, choose a fresh filename or omit the entire `--output` option.
+To find the CSV, enter `%USERPROFILE%` in the File Explorer address bar. Reusing the filename overwrites the previous CSV.
 
 ## Capture options on both platforms
 
-Omitting `--minutes` selects 20 minutes. Omitting `--output` creates a timestamped CSV in your home directory. The logger refuses existing files and paths inside this checkout. Keep the CSV private. Press Ctrl-C to finish early. On connection failure check the USB data cable, selected device and competing serial clients. After a disconnect start a fresh capture with a new output name.
+Omitting `--minutes` selects 20 minutes. Omitting `--output` creates a timestamped CSV in your home directory. Once the radio connects, the logger replaces the selected file with a fresh CSV header, even if no positions arrive. To keep earlier runs, omit `--output` or use a different filename. Choose a path outside this checkout. Keep the CSV private. Press Ctrl-C to finish early. On connection failure check the USB data cable, selected device and competing serial clients. After a disconnect, restart the logger.
 
 ## Live terminal diagnostics
 
