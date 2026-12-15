@@ -90,11 +90,25 @@ To find the CSV, enter `%USERPROFILE%` in the File Explorer address bar. For ano
 
 Omitting `--minutes` selects 20 minutes. Omitting `--output` creates a timestamped CSV in your home directory. The logger refuses existing files and paths inside this checkout. Keep the CSV private. Press Ctrl-C to finish early. On connection failure check the USB data cable, selected device and competing serial clients. After a disconnect start a fresh capture with a new output name.
 
-## Simulated output (illustration only)
+## Live terminal diagnostics
+
+The same commands enable diagnostics automatically. Look for the USB connection message followed by the listening line. Every 10 seconds, the status line shows the Meshtastic API connection state, total packet events, time since the last packet and unique positions saved. The connection state comes from the API's local flag. A quiet radio can still show connected.
+
+If the packet count rises while unique positions stay at zero, compare the sender and type on the RX lines with your Heltec ID and `POSITION_APP`. Ignored packets appear only in the terminal. The logger prints metadata without message contents or coordinates and creates only the position CSV.
+
+### Simulated terminal excerpt
 
 ```text
-2026-01-01T10:00:15.000+00:00  id=4191  gap_s=NA
-2026-01-01T10:00:45.200+00:00  id=9123  gap_s=30.200
+[USB] Connecting to COM5...
+[USB] Meshtastic connected on COM5
+Listening for !1234abcd on COM5. CSV: C:\Users\Example\heltec-bench-01.csv
+[STATUS +10s] API connected | packets=0 | last RX=none yet | unique positions=0
+2026-01-01T10:00:12.000+00:00 [RX] from=!abcdef12 type=TELEMETRY_APP id=201 ignored (outside filter)
+2026-01-01T10:00:15.000+00:00 [RX] from=!1234abcd type=POSITION_APP id=4191 saved #1 gap_s=NA
+[STATUS +20s] API connected | packets=2 | last RX=5.0s ago | unique positions=1
+...
+2026-01-01T10:00:45.200+00:00 [RX] from=!1234abcd type=POSITION_APP id=9123 saved #2 gap_s=30.200
+...
 Unique=2  elapsed_s=60.0  duplicates=0  missing_id=0
 Gap seconds: median=30.20  min=30.20  max=30.20  over_45s=0
 Seconds since last arrival (or start): 14.8
