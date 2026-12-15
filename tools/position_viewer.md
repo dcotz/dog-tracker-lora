@@ -50,6 +50,16 @@ Opening a capture with valid coordinates automatically displays a street map bes
 - The count beside the filename shows how many rows have usable coordinates. Missing, nonnumeric or out-of-range values stay in the table and are skipped on the map. If no valid pairs are available, the graph uses the full width above the table.
 - For a stationary tracker, the spread shows repeatability. To evaluate absolute accuracy, compare readings with an independently known location. Several readings can cluster tightly away from the true position. Radio coordinate resolution can also hide small movements.
 
-If the background shows **403 Access blocked**, clear **Street map** in the upper-right corner to inspect numbered dots against a plain background with the scale bar.
+### Satellite and Hybrid
+
+Street opens by default. Choose **Points only** in the top-right layer selector for a plain background, including when a tile service is unavailable.
+
+1. Get a browser API key from [MapTiler Cloud](https://cloud.maptiler.com/account/keys/). Check your plan's usage allowance for raster tile requests.
+2. Click **Imagery key…**, paste the key and confirm. The viewer reloads the current map. Alternatively, the viewer reads the MAPTILER_API_KEY environment variable at startup.
+3. In the top-right selector, choose **Satellite** for imagery or **Hybrid** for imagery with road and place labels. Switching backgrounds keeps the current zoom, position and reception highlight.
+
+The dialog sets the key for this session. Submit a blank value to disable imagery. Keep the key out of CSVs and source files. The embedded page uses it in MapTiler requests. For a restricted browser key, allow the viewer's loopback origin (127.0.0.1 with a variable port). If imagery fails, check key restrictions and quota or switch back to Street.
+
+Imagery resolution and alignment vary by location. Zooming past the available detail enlarges existing pixels.
 
 The viewer serves the current map from memory on this computer only. The embedded web view uses a local HTTP address to send its origin under the [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/). Opening the map requires internet access for map libraries and street tiles. Tile requests reveal the viewed area to the provider. The graph and table work offline.
