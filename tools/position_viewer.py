@@ -15,7 +15,7 @@ from PySide6.QtCore import Qt, QUrl
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QFileDialog, QHBoxLayout, QLabel,
-    QInputDialog, QLineEdit, QMessageBox, QPushButton, QSplitter, QTableWidget, QTableWidgetItem,
+    QCheckBox, QInputDialog, QLineEdit, QMessageBox, QPushButton, QSplitter, QTableWidget, QTableWidgetItem,
     QVBoxLayout, QWidget,
 )
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
@@ -111,7 +111,7 @@ class MapServer(ThreadingHTTPServer):
         return f"http://{self.authority}{path}"
 
 
-def build_map(positions, imagery_key):
+def build_map(positions):
     """Build a switchable map with one anchored dot per distinct reported location."""
     import folium
 
@@ -120,28 +120,11 @@ def build_map(positions, imagery_key):
     view = folium.Map(location=points[0], tiles=None, zoom_start=19,
                       max_zoom=24, control_scale=True)
     # Switch only base layers so marker popups, selection and zoom survive changes.
-    folium.TileLayer(
+    street = folium.TileLayer(
         tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         attr='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         name="Street", overlay=False, max_native_zoom=19, max_zoom=24,
     ).add_to(view)
-    if imagery_key:
-        attribution = (
-            '<a href="https://www.maptiler.com/" target="_blank">'
-            '<img src="https://api.maptiler.com/resources/logo.svg" height="22" alt="MapTiler"></a> '
-            '<a href="https://www.maptiler.com/copyright/" target="_blank">&copy; MapTiler</a> '
-            '<a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap contributors</a>'
-        )
-        for name, style in (("Satellite", "satellite-v4"), ("Hybrid", "hybrid-v4")):
-            url = (f"https://api.maptiler.com/maps/{style}/256/"
-                   "{z}/{x}/{y}.png?key=" + quote(imagery_key, safe=""))
-            folium.TileLayer(
-                tiles=url, name=name, attr=attribution, overlay=False, show=False,
-                max_native_zoom=20, max_zoom=24,
-            ).add_to(view)
-    # An empty base layer keeps the scale and points usable during tile outages.
-    folium.FeatureGroup(name="Points only", overlay=False, show=False).add_to(view)
-    folium.LayerControl(collapsed=False).add_to(view)
     if len(points) > 1:
         view.fit_bounds(points, padding=(45, 45), max_zoom=23)
 
@@ -158,7 +141,7 @@ def build_map(positions, imagery_key):
             tooltip=folium.Tooltip(label, permanent=True, direction="top"),
             popup=folium.Popup(details, max_width=320),
         ).add_to(view)
-    return view
+    return view, street.get_name()
 
 
 def position_summary(positions):
@@ -207,7 +190,6 @@ class Viewer(QWidget):
         self.resize(1200, 780)
         self.map_server = None
         self.imagery_key = os.getenv("MAPTILER_API_KEY", "").strip()
-        self.positions = {}
         self.map_name = None
         self.locations = {}
 
@@ -220,9 +202,11 @@ class Viewer(QWidget):
         self.filename = QLabel("Choose a position logger CSV")
         self.filename.setTextFormat(Qt.TextFormat.PlainText)
         bar.addWidget(self.filename, 1)
-        key_button = QPushButton("Imagery key…")
-        key_button.clicked.connect(self.configure_imagery)
-        bar.addWidget(key_button)
+        self.hybrid = QCheckBox("Hybrid")
+        self.hybrid.setToolTip("Show satellite imagery with road and place labels")
+        self.hybrid.setEnabled(False)
+        self.hybrid.clicked.connect(self.toggle_hybrid)
+        bar.addWidget(self.hybrid)
         self.summary = QLabel()
         layout.addWidget(self.summary)
 
@@ -236,7 +220,7 @@ class Viewer(QWidget):
         self.charts.addWidget(self.canvas)
         self.map_view = QWebEngineView()
         # Replay a selection made while Leaflet was still loading.
-        self.map_view.loadFinished.connect(self.highlight_map)
+        self.map_view.loadFinished.connect(self.map_loaded)
         self.charts.addWidget(self.map_view)
         self.charts.setChildrenCollapsible(False)
         self.map_view.hide()
@@ -279,13 +263,13 @@ class Viewer(QWidget):
         # A new capture must never display the previous capture's locations.
         self.map_name = None
         self.table.clearSelection()
+        self.hybrid.setEnabled(False)
         self.map_view.stop()
         self.map_view.hide()
         self.map_view.setUrl(QUrl("about:blank"))
         if self.map_server is not None:
             self.map_server.pages.clear()
         positions = group_positions(header, rows)
-        self.positions = positions
         self.locations = {number: point for point, numbers in positions.items() for number in numbers}
         mapped = len(self.locations)
         self.filename.setText(f"{path.name}    •    {mapped}/{len(rows)} with coordinates")
@@ -303,20 +287,56 @@ class Viewer(QWidget):
         if positions:
             self.show_map(positions)
 
-    def configure_imagery(self):
-        key, accepted = QInputDialog.getText(
-            self, "Satellite and Hybrid",
-            "MapTiler API key for this session (leave blank to disable imagery)",
-            QLineEdit.EchoMode.Password,
-        )
-        if accepted and key.strip() != self.imagery_key:
+    def map_loaded(self, ok):
+        if ok and self.map_name is not None:
+            self.hybrid.setEnabled(True)
+            self.toggle_hybrid(self.hybrid.isChecked())
+            self.highlight_map()
+
+    def toggle_hybrid(self, checked):
+        if checked and not self.imagery_key:
+            key, accepted = QInputDialog.getText(
+                self, "Hybrid map", "MapTiler API key for this session",
+                QLineEdit.EchoMode.Password,
+            )
+            if not accepted or not key.strip():
+                self.hybrid.setChecked(False)
+                return
             self.imagery_key = key.strip()
-            if self.positions:
-                self.show_map(self.positions)
+
+        # Swap just the tile layer so the map keeps its viewport and selection.
+        url = ("https://api.maptiler.com/maps/hybrid-v4/256/{z}/{x}/{y}.png?key="
+               + quote(self.imagery_key, safe=""))
+        attribution = (
+            '<a href="https://www.maptiler.com/" target="_blank">'
+            '<img src="https://api.maptiler.com/resources/logo.svg" height="22" alt="MapTiler"></a> '
+            '<a href="https://www.maptiler.com/copyright/" target="_blank">&copy; MapTiler</a> '
+            '<a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap contributors</a>'
+        )
+        self.map_view.page().runJavaScript(f"""
+            (() => {{
+                const map = window[{json.dumps(self.map_name)}];
+                const street = window[{json.dumps(self.street_name)}];
+                if (!map || !street) return;
+                if ({json.dumps(checked)}) {{
+                    if (!map.hybridTiles) {{
+                        map.hybridTiles = L.tileLayer({json.dumps(url)}, {{
+                            maxNativeZoom: 20, maxZoom: 24,
+                            attribution: {json.dumps(attribution)}
+                        }});
+                    }}
+                    street.remove();
+                    map.hybridTiles.addTo(map);
+                }} else {{
+                    if (map.hybridTiles) map.hybridTiles.remove();
+                    street.addTo(map);
+                }}
+            }})();
+        """)
 
     def show_map(self, positions):
         try:
-            view = build_map(positions)
+            view, self.street_name = build_map(positions)
             html = view.get_root().render()
             if self.map_server is None:
                 self.map_server = MapServer()
