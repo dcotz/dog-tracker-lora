@@ -15,7 +15,7 @@ Install the dependencies once using the [macOS](#install-dependencies-on-macos) 
 1. Open the repository in VS Code with the Microsoft Python extension. From **Python: Select Interpreter** choose the project's `.venv` interpreter.
 2. Open [position_logger_hmi.py](position_logger_hmi.py) and click **Run Python File** (▶). This opens the logger window.
 3. Choose **USB serial** (default) or [**Bluetooth LE**](#bluetooth-le) under **Connection**, then select the LilyGo under **Receiver**. For USB, close other serial monitors. If several ports appear, unplug the board, click **Refresh**, then reconnect it and refresh again. Choose the port that appeared.
-4. Click **Load nodes**. Under **Node to record**, choose a device by short name and ID (for example, `DOG1 - !1234abcd`). You can also type the ID directly with or without the leading `!`. Choose a duration in minutes (default 20) or check **Run until stopped** for field recording. Click **Start logging**.
+4. Click **Connect** for Bluetooth or **Load nodes** for USB. Under **Node to record**, choose a device by short name and ID (for example, `DOG1 - !1234abcd`). You can also type the ID directly with or without the leading `!`. Choose a duration in minutes (default 20) or check **Run until stopped** for field recording. Click **Start logging**.
 5. Wait for **Logging**. Green lines identify packets from your Heltec, including duplicates and other packet types. Only lines marked **saved** produce CSV rows.
 6. Click **Stop** to finish early or let the timer expire. Closing the window also requests a clean stop. If the board is still connecting, allow the handshake to finish or time out.
 
@@ -32,7 +32,9 @@ The combined app's **Record** tab and the standalone logger use the same control
 1. Enable Bluetooth on the computer. The LilyGo must be powered and advertising Meshtastic BLE. Disconnect phone or web clients using it. The Heltec still sends its packets over LoRa.
 2. Select **Bluetooth LE**. Allow about ten seconds for discovery. On macOS, grant Bluetooth access to the launching application in **System Settings → Privacy & Security → Bluetooth** if prompted. On Windows, accept any pairing prompt for your receiver. Use the receiver's pairing PIN if requested.
 3. Check the name and address under **Receiver**. Use **Refresh** if missing. The address on macOS is a UUID. Select the LilyGo here and the Heltec under **Node to record**.
-4. **Load nodes** and **Start logging** each open a fresh connection, including another scan. Give the receiver time to advertise again between them. Recording time starts after connection. Closing during discovery or connection waits for that operation to finish.
+4. Click **Connect** once. The SDK scans again and downloads the database. The status shows the elapsed time and node count. After setup the app allows two seconds for queued traffic to arrive before showing **BLE connected**. Large databases can still take a minute or more.
+5. Choose the tracker and click **Start logging**. **Stop** or the timer closes only that CSV. Start another recording with the same or a different tracker without another scan or download. Each run resets counters, the duplicate filter and the map. Packets delivered while idle are ignored.
+6. Click **Disconnect** when finished or before switching receivers. Closing the window from either tab stops recording before disconnecting. Closing during discovery or connection waits for setup. If the link drops, check the last saved row and click **Connect** again once the receiver is available.
 
 For the CLI, replace `--port COM5` or the macOS port argument with `--ble 'AA:BB:CC:DD:EE:FF'`, substituting the exact address or UUID shown in **Receiver**. Choose only one connection. If BLE drops, check the last saved row and restart manually. The logger does not reconnect automatically.
 
@@ -42,17 +44,17 @@ Open **Node to record** to see all loaded devices. Type any part of a short name
 
 If two devices share a short name, use the displayed ID to choose the right one. Recording uses the selected ID. You can also type a complete node ID even if the device is absent from the list.
 
-During **Load nodes**, the status shows elapsed seconds, including time spent connecting. The counter advances on distinct remote node updates from the receiver. It can stay at zero during Bluetooth discovery and pairing. Elapsed time alone does not confirm data transfer. The final count comes from the completed receiver database.
+During **Connect** or **Load nodes**, the status shows elapsed seconds, including time spent connecting. The counter advances on distinct remote node updates from the receiver. It can stay at zero during Bluetooth discovery and pairing. Elapsed time alone does not confirm data transfer. The final count comes from the completed receiver database.
 
 The live pane keeps the last 3,000 lines across discovery, lookup and recording. Look for elapsed seconds beside each connection step. A “Still waiting” line every ten seconds means setup is pending. It does not confirm radio traffic. A Bluetooth link can be up while Meshtastic is still downloading configuration. Exact milestones depend on the installed Meshtastic version. Share the last few lines when troubleshooting, after removing device identifiers and local paths. No extra log file is created.
 
-The desktop app gives Bluetooth up to 10 seconds to disconnect after lookup or recording. If the SDK stalls, the app ends only the Bluetooth worker and keeps the returned list or closed CSV. The timeout does not limit discovery, node transfer or recording. Allow the receiver to advertise again before reconnecting. The command-line logger uses a direct connection.
+The desktop app gives Bluetooth up to 10 seconds to disconnect when releasing the receiver. If the SDK stalls, the app ends only the Bluetooth worker and keeps the returned list or closed CSV. The timeout does not limit discovery, node transfer or recording. Allow the receiver to advertise again before reconnecting. The command-line logger uses a direct connection.
 
 ### Which nodes are listed?
 
-**Load nodes** reads the selected LilyGo’s saved node list over the selected connection and closes the connection before recording. It excludes the LilyGo itself and labels missing short names as **Unnamed**. The list may include offline nodes. Check the ID when names match. Only live packets from the selected ID contribute to its counters and only unique positions are saved.
+**Connect** keeps the Bluetooth receiver open. USB **Load nodes** releases the port after lookup. The saved node list excludes the LilyGo itself and labels missing short names as **Unnamed**. The list may include offline nodes. Check the ID when names match. Only live packets from the selected ID contribute to its counters and only unique positions are saved.
 
-Select **Load nodes** again to refresh the list. If the tracker is missing, type its ID directly or wait for the LilyGo to receive its node information. Switching receivers clears the list. During recording, stop before changing the target.
+Disconnect and reconnect Bluetooth or click **Load nodes** again on USB to refresh the list. If the tracker is missing, type its ID directly or wait for the LilyGo to receive its node information. Switching receivers clears the list. During recording, stop before changing the target.
 
 ## Live map
 
@@ -184,7 +186,7 @@ Seconds since last arrival (or start): 14.8
 
 Each CSV row is the first live position event for one mesh packet ID from the selected sender in this run. Equal coordinates count again with a new ID. Missing IDs are excluded and tallied. Node database entries, other packet types and packets marked as MQTT arrivals are excluded. This captures decoded positions across channels, including relayed packets. RSSI and SNR describe the receiving hop when supplied.
 
-UTC timestamps mark delivery to the Python callback. Gaps use the computer's monotonic clock. CSV columns include coordinates in degrees, altitude in metres, satellites in view, position precision bits (coordinate resolution), RSSI in dBm and SNR in dB. `NA` means unavailable, including the first gap. Packet fields and link metrics depend on what the radios and API report.
+The original `received_utc` marks delivery to the Python callback. The appended `receiver_rx_utc` column records the receiver's `rxTime` in UTC at one-second resolution, or `NA` when unavailable. It depends on the receiver clock and does not indicate the GPS fix time. Compare it with host delivery time to investigate buffered arrivals. The initial pause cannot guarantee that all buffered packets have drained. The viewer accepts CSVs with or without this column. Gaps use the computer's monotonic clock. CSV columns include coordinates in degrees, altitude in metres, satellites in view, position precision bits (coordinate resolution), RSSI in dBm and SNR in dB. `NA` means unavailable, including the first gap. Packet fields and link metrics depend on what the radios and API report.
 
 About 40 unique arrivals in 20 minutes, with a median gap near 30 s, is a nominal expectation. Gaps above 45 s are flagged for inspection. This heuristic can highlight delayed or possibly missed updates. A gap alone cannot distinguish transmitter scheduling, radio loss, relay timing, USB or Bluetooth buffering or host delays. The capture measures neither time of transmission nor GPS fix freshness. Startup and shutdown can cut through a broadcast interval. With fewer than two unique arrivals no interarrival statistic is available.
 

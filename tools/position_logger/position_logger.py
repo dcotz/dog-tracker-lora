@@ -20,7 +20,18 @@ LONG_GAP = 45.0
 STATUS_INTERVAL = 10.0
 FIELDS = ("received_utc", "gap_s", "sender", "packet_id", "latitude_deg",
           "longitude_deg", "altitude_m", "sats_in_view", "precision_bits",
-          "rx_rssi_dbm", "rx_snr_db")
+          "rx_rssi_dbm", "rx_snr_db", "receiver_rx_utc")
+
+
+def receiver_timestamp(packet):
+    """Format the radio's Unix reception time, if supplied, independent of GPS time."""
+    seconds = packet.get("rxTime")
+    if type(seconds) is not int or seconds <= 0:
+        return NA
+    try:
+        return datetime.fromtimestamp(seconds, timezone.utc).isoformat(timespec="seconds")
+    except (ValueError, OverflowError, OSError):
+        return NA
 
 
 def coordinate(position, axis):
@@ -43,6 +54,18 @@ def receiver_position(radio):
     if (lat, lon) == (0, 0) or not (-90 <= lat <= 90 and -180 <= lon <= 180):
         return None
     return lat, lon
+
+
+def receiver_connected(radio):
+    """Check SDK state and, when exposed, the underlying Bluetooth link.
+
+    The SDK may only clear its flag after a blocking disconnect finishes.
+    Serial and SDK versions without a Bleak client use the SDK flag alone.
+    """
+    if not radio.isConnected.is_set():
+        return False
+    client = getattr(getattr(radio, "client", None), "bleak_client", None)
+    return getattr(client, "is_connected", True)
 
 
 def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on_position=None,
@@ -84,6 +107,8 @@ def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on
         try:
             while not stop.is_set():
                 now = time.monotonic()
+                if not receiver_connected(radio):
+                    raise ConnectionError("Receiver connection lost")
                 if (on_receiver and refresh_receiver is not None
                         and refresh_receiver.is_set() and now < deadline):
                     refresh_receiver.clear()
@@ -91,8 +116,6 @@ def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on
                     if point is not None:
                         on_receiver(*point)
                 if now >= next_status and now < deadline:
-                    if not radio.isConnected.is_set():
-                        raise ConnectionError("Receiver connection lost")
                     age = "none yet" if last_rx is None else f"{now - last_rx:.1f}s ago"
                     report(f"[STATUS +{now - start:.0f}s] API connected | packets={received} | "
                           f"last RX={age} | unique positions={len(seen)}")
@@ -150,7 +173,8 @@ def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on
                 longitude = coordinate(pos, "longitude")
                 row = (stamp, gap_text, args.node, packet_id, latitude,
                        longitude, pos.get("altitude"), pos.get("satsInView"),
-                       pos.get("precisionBits"), packet.get("rxRssi"), packet.get("rxSnr"))
+                       pos.get("precisionBits"), packet.get("rxRssi"), packet.get("rxSnr"),
+                       receiver_timestamp(packet))
                 writer.writerow(NA if value is None else value for value in row)
                 stream.flush()
                 seen.add(packet_id)
@@ -256,7 +280,7 @@ def _connect(port, *, bluetooth):
 
 
 def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
-               on_receiver=None, refresh_receiver=None, receiver_cleanup=None):
+               on_receiver=None, refresh_receiver=None, radio=None):
     """Run one capture until timeout or stop. Notify readiness after the CSV header.
 
     args.port is a serial path unless args.bluetooth selects a BLE address.
@@ -267,8 +291,8 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
     after flushing the row. Either coordinate may be missing.
     Set refresh_receiver to request a single receiver lookup. If available,
     on_receiver receives the reported latitude and longitude.
-    An optional outer ExitStack can own receiver cleanup so a BLE worker can
-    deliver the result after closing the CSV but before disconnecting.
+    A supplied radio stays open for the caller. Each capture owns its CSV,
+    subscriptions, counters and duplicate history.
     Diagnostic messages may also arrive on SDK and heartbeat threads.
     """
     args.sender = int(args.node[1:], 16)
@@ -282,9 +306,9 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
     bluetooth = getattr(args, "bluetooth", False)
     transport = "BLE" if bluetooth else "USB"
     with ExitStack() as resources:
-        radio = open_receiver(args.port, bluetooth=bluetooth, report=report)
-        cleanup = resources if receiver_cleanup is None else receiver_cleanup
-        cleanup.callback(radio.close)
+        if radio is None:
+            radio = open_receiver(args.port, bluetooth=bluetooth, report=report)
+            resources.callback(radio.close)
         # A stop during the handshake must not truncate an existing recording.
         if stop.is_set():
             return
@@ -311,7 +335,7 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
 
 
 def read_nodes(port, bluetooth, report, progress, cleanup):
-    """Return sorted remote nodes and register the receiver on the caller's ExitStack."""
+    """Return the receiver and sorted remote nodes. The caller's ExitStack owns cleanup."""
     nodes = []
     from pubsub import pub
 
@@ -345,14 +369,13 @@ def read_nodes(port, bluetooth, report, progress, cleanup):
         name = (user.get("shortName") or "").strip()
         nodes.append((name, f"!{number:08x}"))
     nodes.sort(key=lambda item: (item[0].casefold(), item[1]))
-    return nodes
+    return radio, nodes
 
 
-def bluetooth_session(pipe, port, args=None, stop=None, refresh=None):
-    """Run one desktop BLE operation. Send the result before SDK teardown.
+def bluetooth_session(pipe, port, stop, refresh):
+    """Keep one BLE link across desktop captures until disconnect or link loss.
 
-    The parent can safely end this process after receiving 'done'. At that
-    point the node snapshot has been sent and any CSV has already closed.
+    The parent bounds SDK teardown only after 'done', when no CSV is open.
     """
     lock = Lock()
 
@@ -366,17 +389,38 @@ def bluetooth_session(pipe, port, args=None, stop=None, refresh=None):
 
     with pipe, ExitStack() as cleanup:
         try:
-            if args is None:
-                nodes = read_nodes(port, True, report, lambda n: send("progress", n), cleanup)
-                send("nodes", nodes)
+            radio, nodes = read_nodes(port, True, report, lambda n: send("progress", n), cleanup)
+            # Meshtastic keeps reading while idle. Give a burst queued during
+            # configuration time to pass before enabling the first recording.
+            report("[BLE] Letting queued traffic drain for 2 seconds…")
+            time.sleep(2)
+            if not receiver_connected(radio):
+                raise ConnectionError("Bluetooth disconnected during setup")
+            send("nodes", nodes)
+            while receiver_connected(radio):
+                if not pipe.poll(0.25):
+                    continue
+                args = pipe.recv()
+                if args is None:
+                    break
+                # Only capture subscribes to packets. Nothing delivered between
+                # recordings is retained for the next file.
+                try:
+                    run_logger(
+                        args, stop, report, lambda start: send("ready", start, args.output),
+                        on_counts=lambda *values: send("counts", *values),
+                        on_position=lambda *values: send("position", *values),
+                        on_receiver=lambda *values: send("receiver", *values),
+                        refresh_receiver=refresh, radio=radio,
+                    )
+                except OSError as exc:
+                    if isinstance(exc, ConnectionError) or not radio.isConnected.is_set():
+                        raise
+                    send("recorded", str(exc))
+                else:
+                    send("recorded", None)
             else:
-                run_logger(
-                    args, stop, report, lambda start: send("ready", start, args.output),
-                    on_counts=lambda *values: send("counts", *values),
-                    on_position=lambda *values: send("position", *values),
-                    on_receiver=lambda *values: send("receiver", *values),
-                    refresh_receiver=refresh, receiver_cleanup=cleanup,
-                )
+                raise ConnectionError("Bluetooth receiver connection lost")
         except (Exception, SystemExit) as exc:
             send("done", str(exc) or type(exc).__name__)
         else:
