@@ -15,7 +15,8 @@ from PySide6.QtCore import Qt, QUrl
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QFileDialog, QHBoxLayout, QLabel,
-    QCheckBox, QInputDialog, QLineEdit, QMessageBox, QPushButton, QSplitter, QTableWidget, QTableWidgetItem,
+    QCheckBox, QDialog, QDialogButtonBox, QLineEdit, QMessageBox, QPushButton,
+    QSplitter, QTableWidget, QTableWidgetItem,
     QVBoxLayout, QWidget,
 )
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
@@ -293,16 +294,39 @@ class Viewer(QWidget):
             self.toggle_hybrid(self.hybrid.isChecked())
             self.highlight_map()
 
+    def request_imagery_key(self):
+        """Return the session key, or an empty string on cancellation."""
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Hybrid map")
+        layout = QVBoxLayout(dialog)
+        instructions = QLabel(
+            '<a href="https://cloud.maptiler.com/account/keys/">Get a MapTiler API key</a>'
+            '<br>Sign in or create an account, then paste your key below.'
+        )
+        instructions.setOpenExternalLinks(True)
+        layout.addWidget(instructions)
+        entry = QLineEdit()
+        entry.setPlaceholderText("MapTiler API key for this session")
+        entry.setEchoMode(QLineEdit.EchoMode.Password)
+        layout.addWidget(entry)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        entry.setFocus()
+        accepted = dialog.exec() == QDialog.DialogCode.Accepted
+        key = entry.text().strip() if accepted else ""
+        dialog.deleteLater()
+        return key
+
     def toggle_hybrid(self, checked):
         if checked and not self.imagery_key:
-            key, accepted = QInputDialog.getText(
-                self, "Hybrid map", "MapTiler API key for this session",
-                QLineEdit.EchoMode.Password,
-            )
-            if not accepted or not key.strip():
+            self.imagery_key = self.request_imagery_key()
+            if not self.imagery_key:
                 self.hybrid.setChecked(False)
                 return
-            self.imagery_key = key.strip()
 
         # Swap just the tile layer so the map keeps its viewport and selection.
         url = ("https://api.maptiler.com/maps/hybrid-v4/256/{z}/{x}/{y}.png?key="
