@@ -1,9 +1,11 @@
-"""Browse a local position logger CSV and plot its recorded reception gaps."""
+"""Browse a local position logger CSV and plot reception gaps and map reported positions."""
 
 import csv
 import math
 import statistics
+import tempfile
 import tkinter as tk
+import webbrowser
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
@@ -45,6 +47,52 @@ def read_capture(path):
     return header, rows, gaps
 
 
+def group_positions(header, rows):
+    """Index valid coordinate pairs by their original one-based reception numbers."""
+    if not {"latitude_deg", "longitude_deg"}.issubset(header):
+        return {}
+    lat_index = header.index("latitude_deg")
+    lon_index = header.index("longitude_deg")
+    positions = {}
+    for number, row in enumerate(rows, start=1):
+        try:
+            lat = float(row[lat_index])
+            lon = float(row[lon_index])
+        except ValueError:
+            continue
+        if -90 <= lat <= 90 and -180 <= lon <= 180:
+            positions.setdefault((lat, lon), []).append(number)
+    return positions
+
+
+def build_map(positions):
+    """Build a street map with one anchored dot per distinct reported location."""
+    import folium
+
+    points = list(positions)
+    # Magnify the last available street tiles for metre-scale inspection.
+    view = folium.Map(location=points[0], tiles=None, zoom_start=19,
+                      max_zoom=24, control_scale=True)
+    folium.TileLayer("OpenStreetMap", max_native_zoom=19, max_zoom=24).add_to(view)
+    if len(points) > 1:
+        view.fit_bounds(points, padding=(45, 45), max_zoom=23)
+
+    for (lat, lon), numbers in positions.items():
+        # Keep identical fixes together. Offsetting them would invent GPS drift.
+        label = str(numbers[0])
+        if len(numbers) > 1:
+            label += f" +{len(numbers) - 1}"
+        details = (f"<b>Receptions</b> {', '.join(map(str, numbers))}<br>"
+                   f"Latitude {lat:.7f}<br>Longitude {lon:.7f}")
+        folium.CircleMarker(
+            location=(lat, lon), radius=6, color="white", weight=2,
+            fill=True, fill_color="#086b83", fill_opacity=1,
+            tooltip=folium.Tooltip(label, permanent=True, direction="top"),
+            popup=folium.Popup(details, max_width=320),
+        ).add_to(view)
+    return view
+
+
 class Viewer:
     """Display one capture at a time without modifying the source CSV."""
 
@@ -56,6 +104,10 @@ class Viewer:
         bar = ttk.Frame(root, padding=12)
         bar.pack(fill="x")
         ttk.Button(bar, text="Open CSV…", command=self.open_csv).pack(side="left")
+        self.positions = {}
+        self.map_files = tempfile.TemporaryDirectory(prefix="position-viewer-")
+        self.map_button = ttk.Button(bar, text="Open map", command=self.open_map, state="disabled")
+        self.map_button.pack(side="left", padx=(8, 0))
         self.filename = ttk.Label(bar, text="Choose a position logger CSV")
         self.filename.pack(side="left", padx=12)
         self.summary = ttk.Label(root, padding=(12, 0, 12, 6))
@@ -96,7 +148,10 @@ class Viewer:
             messagebox.showerror("Could not open capture", str(exc), parent=self.root)
             return
 
-        self.filename.configure(text=path.name)
+        self.positions = group_positions(header, rows)
+        mapped = sum(len(numbers) for numbers in self.positions.values())
+        self.map_button.configure(state="normal" if mapped else "disabled")
+        self.filename.configure(text=f"{path.name}    •    {mapped}/{len(rows)} with coordinates")
         self.table.delete(*self.table.get_children())
         columns = ["Reception", *header]
         self.table.configure(columns=[f"col{i}" for i in range(len(columns))])
@@ -110,6 +165,24 @@ class Viewer:
         self.table.yview_moveto(0)
         self.table.xview_moveto(0)
         self.plot(gaps)
+
+    def open_map(self):
+        try:
+            view = build_map(self.positions)
+            # A unique file keeps earlier browser tabs tied to their own capture.
+            with tempfile.NamedTemporaryFile(
+                dir=self.map_files.name, suffix=".html", delete=False
+            ) as output:
+                path = Path(output.name)
+            view.save(str(path))
+            if not webbrowser.open_new_tab(path.resolve().as_uri()):
+                raise webbrowser.Error("Check your default browser settings.")
+        except ImportError as exc:
+            messagebox.showerror("Map dependency missing",
+                                 f"{exc}\nInstall folium in the viewer environment.",
+                                 parent=self.root)
+        except (OSError, ValueError, webbrowser.Error) as exc:
+            messagebox.showerror("Could not open map", str(exc), parent=self.root)
 
     def plot(self, gaps):
         ax = self.axes
@@ -138,5 +211,8 @@ class Viewer:
 
 if __name__ == "__main__":
     window = tk.Tk()
-    Viewer(window)
-    window.mainloop()
+    app = Viewer(window)
+    try:
+        window.mainloop()
+    finally:
+        app.map_files.cleanup()
