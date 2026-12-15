@@ -5,13 +5,17 @@ import math
 import statistics
 import secrets
 import threading
-import tkinter as tk
-import webbrowser
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
-
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtWebEngineWidgets import QWebEngineView
+from PySide6.QtWidgets import (
+    QAbstractItemView, QApplication, QFileDialog, QHBoxLayout, QLabel,
+    QMessageBox, QPushButton, QSplitter, QTableWidget, QTableWidgetItem,
+    QVBoxLayout, QWidget,
+)
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
 
@@ -90,7 +94,7 @@ class MapHandler(BaseHTTPRequestHandler):
 
 
 class MapServer(ThreadingHTTPServer):
-    """Keep capture pages in memory until the viewer exits."""
+    """Keep only the current map in memory."""
 
     def __init__(self):
         super().__init__(("127.0.0.1", 0), MapHandler)
@@ -100,7 +104,7 @@ class MapServer(ThreadingHTTPServer):
 
     def publish(self, html):
         path = "/" + secrets.token_urlsafe(24)
-        self.pages[path] = html.encode("utf-8")
+        self.pages = {path: html.encode("utf-8")}
         return f"http://{self.authority}{path}"
 
 
@@ -138,94 +142,106 @@ def build_map(positions):
     return view
 
 
-class Viewer:
-    """Display one capture at a time without modifying the source CSV."""
+class Viewer(QWidget):
+    """Show reception timing, a resizable map and the raw rows in one window."""
 
-    def __init__(self, root):
-        self.root = root
-        root.title("Position receptions")
-        root.geometry("1080x720")
-        root.minsize(650, 480)
-        bar = ttk.Frame(root, padding=12)
-        bar.pack(fill="x")
-        ttk.Button(bar, text="Open CSV…", command=self.open_csv).pack(side="left")
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Position receptions")
+        self.resize(1200, 780)
         self.positions = {}
         self.map_server = None
-        self.map_button = ttk.Button(bar, text="Open map", command=self.open_map, state="disabled")
-        self.map_button.pack(side="left", padx=(8, 0))
-        self.filename = ttk.Label(bar, text="Choose a position logger CSV")
-        self.filename.pack(side="left", padx=12)
-        self.summary = ttk.Label(root, padding=(12, 0, 12, 6))
-        self.summary.pack(fill="x")
 
-        panes = ttk.Panedwindow(root, orient="vertical")
-        panes.pack(fill="both", expand=True)
-        chart = ttk.Frame(panes)
-        data = ttk.Frame(panes, padding=8)
-        panes.add(chart, weight=3)
-        panes.add(data, weight=2)
-        figure = Figure(figsize=(8, 3), dpi=100, layout="constrained")
+        layout = QVBoxLayout(self)
+        bar = QHBoxLayout()
+        layout.addLayout(bar)
+        open_button = QPushButton("Open CSV…")
+        open_button.clicked.connect(self.open_csv)
+        bar.addWidget(open_button)
+        self.map_button = QPushButton("Open map")
+        self.map_button.setEnabled(False)
+        self.map_button.clicked.connect(self.toggle_map)
+        bar.addWidget(self.map_button)
+        self.filename = QLabel("Choose a position logger CSV")
+        self.filename.setTextFormat(Qt.TextFormat.PlainText)
+        bar.addWidget(self.filename, 1)
+        self.summary = QLabel()
+        layout.addWidget(self.summary)
+
+        panes = QSplitter(Qt.Orientation.Vertical)
+        layout.addWidget(panes, 1)
+        self.charts = QSplitter(Qt.Orientation.Horizontal)
+        panes.addWidget(self.charts)
+        figure = Figure(figsize=(6, 4), dpi=100, layout="constrained")
         self.axes = figure.add_subplot()
-        self.canvas = FigureCanvasTkAgg(figure, master=chart)
-        self.canvas.get_tk_widget().pack(fill="both", expand=True)
+        self.canvas = FigureCanvasQTAgg(figure)
+        self.charts.addWidget(self.canvas)
         self.plot([])
+        self.map_view = QWebEngineView()
+        self.charts.addWidget(self.map_view)
+        self.charts.setChildrenCollapsible(False)
+        self.map_view.hide()
 
-        self.table = ttk.Treeview(data, show="headings", height=9, selectmode="browse")
-        vertical = ttk.Scrollbar(data, orient="vertical", command=self.table.yview)
-        horizontal = ttk.Scrollbar(data, orient="horizontal", command=self.table.xview)
-        self.table.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
-        self.table.grid(row=0, column=0, sticky="nsew")
-        vertical.grid(row=0, column=1, sticky="ns")
-        horizontal.grid(row=1, column=0, sticky="ew")
-        data.rowconfigure(0, weight=1)
-        data.columnconfigure(0, weight=1)
+        self.table = QTableWidget()
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.verticalHeader().hide()
+        panes.addWidget(self.table)
+        panes.setSizes([470, 240])
 
     def open_csv(self):
-        name = filedialog.askopenfilename(
-            parent=self.root, title="Open position log", filetypes=[("CSV files", "*.csv")]
-        )
+        name, _ = QFileDialog.getOpenFileName(self, "Open position log", "", "CSV files (*.csv)")
         if not name:
             return
         path = Path(name)
         try:
             header, rows, gaps = read_capture(path)
         except (OSError, ValueError, csv.Error) as exc:
-            messagebox.showerror("Could not open capture", str(exc), parent=self.root)
+            QMessageBox.warning(self, "Could not open capture", str(exc))
             return
 
+        # A new capture must never display the previous capture's locations.
+        self.map_view.stop()
+        self.map_view.hide()
+        self.map_view.setUrl(QUrl("about:blank"))
+        if self.map_server is not None:
+            self.map_server.pages.clear()
         self.positions = group_positions(header, rows)
         mapped = sum(len(numbers) for numbers in self.positions.values())
-        self.map_button.configure(state="normal" if mapped else "disabled")
-        self.filename.configure(text=f"{path.name}    •    {mapped}/{len(rows)} with coordinates")
-        self.table.delete(*self.table.get_children())
-        columns = ["Reception", *header]
-        self.table.configure(columns=[f"col{i}" for i in range(len(columns))])
-        for index, title in enumerate(columns):
-            column = f"col{index}"
-            self.table.heading(column, text=title)
-            width = 270 if title == "received_utc" else max(105, len(title) * 10 + 20)
-            self.table.column(column, width=width, stretch=False)
-        for number, row in enumerate(rows, start=1):
-            self.table.insert("", "end", values=(number, *row))
-        self.table.yview_moveto(0)
-        self.table.xview_moveto(0)
+        self.map_button.setText("Open map")
+        self.map_button.setEnabled(bool(mapped))
+        self.filename.setText(f"{path.name}    •    {mapped}/{len(rows)} with coordinates")
+        self.table.clear()
+        self.table.setColumnCount(len(header) + 1)
+        self.table.setHorizontalHeaderLabels(["Reception", *header])
+        self.table.setRowCount(len(rows))
+        for index, row in enumerate(rows):
+            for column, value in enumerate([str(index + 1), *row]):
+                self.table.setItem(index, column, QTableWidgetItem(value))
+        self.table.resizeColumnsToContents()
+        self.table.scrollToTop()
+        self.table.horizontalScrollBar().setValue(0)
         self.plot(gaps)
 
-    def open_map(self):
-        try:
-            view = build_map(self.positions)
-            # Local files lack the HTTP origin required by the tile service.
-            if self.map_server is None:
-                self.map_server = MapServer()
-            url = self.map_server.publish(view.get_root().render())
-            if not webbrowser.open_new_tab(url):
-                raise webbrowser.Error("Check your default browser settings.")
-        except ImportError as exc:
-            messagebox.showerror("Map dependency missing",
-                                 f"{exc}\nInstall folium in the viewer environment.",
-                                 parent=self.root)
-        except (OSError, ValueError, webbrowser.Error) as exc:
-            messagebox.showerror("Could not open map", str(exc), parent=self.root)
+    def toggle_map(self):
+        if not self.map_view.isHidden():
+            self.map_view.hide()
+            self.map_button.setText("Open map")
+            return
+
+        # Load street tiles only on request. Reuse the page to preserve pan and zoom.
+        if self.map_server is None or not self.map_server.pages:
+            try:
+                html = build_map(self.positions).get_root().render()
+                if self.map_server is None:
+                    self.map_server = MapServer()
+                self.map_view.setUrl(QUrl(self.map_server.publish(html)))
+            except (ImportError, OSError, ValueError) as exc:
+                QMessageBox.warning(self, "Could not open map", str(exc))
+                return
+        self.map_view.show()
+        self.charts.setSizes([1_000, 1_000])
+        self.map_button.setText("Hide map")
 
     def plot(self, gaps):
         ax = self.axes
@@ -248,16 +264,17 @@ class Viewer:
                     va="center", transform=ax.transAxes)
             ax.set_xticks([])
             ax.set_yticks([])
-        self.summary.configure(text=summary)
+        self.summary.setText(summary)
         self.canvas.draw_idle()
 
 
 if __name__ == "__main__":
-    window = tk.Tk()
-    app = Viewer(window)
+    app = QApplication(sys.argv)
+    window = Viewer()
+    window.show()
     try:
-        window.mainloop()
+        app.exec()
     finally:
-        if app.map_server is not None:
-            app.map_server.shutdown()
-            app.map_server.server_close()
+        if window.map_server is not None:
+            window.map_server.shutdown()
+            window.map_server.server_close()
