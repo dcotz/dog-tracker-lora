@@ -499,7 +499,9 @@ class Viewer(QWidget):
             summary += (f"\nMedian {statistics.median(valid):.2f} s"
                         f"   •   Min {min(valid):.2f} s   •   Max {max(valid):.2f} s")
             ax.plot(range(1, len(gaps) + 1), gaps, "o-", color="#086b83", markersize=4)
-            ax.set_xlim(0.9, len(gaps) + 0.1)
+            # Keep endpoint markers visible as the number of receptions grows.
+            padding = max(0.1, (len(gaps) - 1) * 0.025)
+            ax.set_xlim(1 - padding, len(gaps) + padding)
             ax.set_ylim(bottom=0, top=max(valid) * 1.18 or 1.0)
         else:
             ax.text(0.5, 0.5, "No measured intervals to display", ha="center",
@@ -511,6 +513,9 @@ class Viewer(QWidget):
         self.highlight, = ax.plot([], [], "o", markersize=11, markerfacecolor="none",
                                   markeredgecolor="#e05216", markeredgewidth=2.5,
                                   zorder=5, clip_on=False)
+        # The empty, unclipped selection ring can reserve space at the canvas
+        # origin. Only the axes and their labels should determine plot margins.
+        self.highlight.set_in_layout(False)
         self.summary.setText(summary)
         self.canvas.draw_idle()
 
