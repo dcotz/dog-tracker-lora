@@ -6,7 +6,7 @@ Open the repository folder in VS Code and choose **Terminal → New Terminal**. 
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "matplotlib>=3.6,<4" "folium>=0.16,<1" "PySide6>=6.6,<7"
+.\.venv\Scripts\python.exe -m pip install "matplotlib>=3.6,<4" "folium>=0.16,<1" "PySide6>=6.6,<7" "keyring>=25.6,<26"
 .\.venv\Scripts\python.exe .\tools\position_viewer.py
 ```
 
@@ -14,15 +14,15 @@ py -3 -m venv .venv
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install 'matplotlib>=3.6,<4' 'folium>=0.16,<1' 'PySide6>=6.6,<7'
+.venv/bin/python -m pip install 'matplotlib>=3.6,<4' 'folium>=0.16,<1' 'PySide6>=6.6,<7' 'keyring>=25.6,<26'
 .venv/bin/python tools/position_viewer.py
 ```
 
-If you already installed the viewer, repeat the pip install command above to add PySide6, including Qt WebEngine for the embedded map. For later launches, repeat only the last command.
+If you already installed the viewer, repeat the pip install command above to add keyring for Windows Credential Manager or macOS Keychain. For later launches, repeat only the last command.
 
 ## Inspect a capture
 
-Click **Open CSV…** and select a file saved by the [position logger](https://github.com/dcotz/dog-tracker-lora/pull/3). The viewer reads a local snapshot. Reopen the file to refresh it after more receptions. You can use the viewer without connecting either radio.
+Click **Open CSV…** and select a file saved by the [position logger](https://github.com/dcotz/dog-tracker-lora/pull/3). The picker starts in your home folder, the logger's default output location. After a successful open it remembers that folder across runs. If the folder disappears it falls back to your home folder. The viewer reads a local snapshot. Reopen the file to refresh it after more receptions. You can use the viewer without connecting either radio.
 
 - The graph plots seconds since the previous reception against the reception number in file order. Point 2 measures the interval from row 1 to row 2. The vertical scale follows the measured intervals in each capture.
 - The summary uses measured intervals only. The first reception has no preceding interval. Blank or NA gaps break the line. A file with fewer than two receptions still shows its raw rows.
@@ -54,7 +54,7 @@ Opening a capture with valid coordinates automatically displays a street map bes
 
 Leave **Hybrid** unchecked for Street. Check it for satellite imagery with road and place labels. Switching keeps the zoom, map position and reception highlight. The selection carries over when opening another CSV.
 
-The first time you check Hybrid, enter a browser API key from [MapTiler Cloud](https://cloud.maptiler.com/account/keys/). Cancel to stay on Street. The viewer keeps the entered key in memory for this session. It also accepts MAPTILER_API_KEY at startup. Keep the key out of CSVs and source files. If imagery fails, uncheck Hybrid and check the key's quota and loopback origin restrictions.
+The first time you check Hybrid, enter a browser API key from [MapTiler Cloud](https://cloud.maptiler.com/account/keys/). Cancel to stay on Street. The viewer saves the entered key in Windows Credential Manager or macOS Keychain and retrieves it when you enable Hybrid on subsequent runs. If saving fails, the key works for this session only. Choose **Change key…** to replace a revoked or mistyped key. MAPTILER_API_KEY takes priority when set at startup. Update that variable directly if you use it. Keep the key out of CSVs and source files. If imagery fails, uncheck Hybrid and check the key's quota and loopback origin restrictions.
 
 Imagery resolution and alignment vary by location. Zooming past the available detail enlarges existing pixels.
 
