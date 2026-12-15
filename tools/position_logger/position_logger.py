@@ -11,6 +11,7 @@ import time
 from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Event
 
 NA = "NA"
 LONG_GAP = 45.0
@@ -27,7 +28,7 @@ def coordinate(position, axis):
     return scaled / 10_000_000 if scaled is not None else None
 
 
-def capture(args, stream, radio, pub):
+def capture(args, stream, radio, pub, report, stop, on_ready):
     events = queue.Queue()
     seen = set()
     gaps = []
@@ -58,21 +59,24 @@ def capture(args, stream, radio, pub):
         next_status = start + STATUS_INTERVAL
         received = 0
         last_rx = None
-        print(f"Listening for {args.node} on {args.port}. CSV: {args.output}", flush=True)
+        on_ready()
+        report(f"Listening for {args.node} on {args.port}. CSV: {args.output}")
         try:
-            while True:
+            while not stop.is_set():
                 now = time.monotonic()
                 if now >= next_status and now < deadline:
                     if not radio.isConnected.is_set():
                         raise ConnectionError("Serial connection lost")
                     age = "none yet" if last_rx is None else f"{now - last_rx:.1f}s ago"
-                    print(f"[STATUS +{now - start:.0f}s] API connected | packets={received} | "
-                          f"last RX={age} | unique positions={len(seen)}", flush=True)
+                    report(f"[STATUS +{now - start:.0f}s] API connected | packets={received} | "
+                          f"last RX={age} | unique positions={len(seen)}")
                     next_status = now + STATUS_INTERVAL
 
                 # Wake for status even when the mesh is quiet. Drain queued arrivals
                 # by their callback timestamps at the end of the capture window.
                 timeout = max(0, min(next_status, deadline) - now)
+                # Bound Stop latency even if the radio is silent.
+                timeout = min(timeout, 0.25)
                 try:
                     arrival, utc, packet = events.get(timeout=timeout)
                 except queue.Empty:
@@ -97,16 +101,16 @@ def capture(args, stream, radio, pub):
                 label = f"{stamp} [RX] from={source} type={port} id={packet_id or NA}"
                 if sender != args.sender or port != "POSITION_APP" or packet.get("viaMqtt"):
                     reason = "MQTT" if packet.get("viaMqtt") else "outside filter"
-                    print(f"{label} ignored ({reason})", flush=True)
+                    report(f"{label} ignored ({reason})")
                     continue
                 if not packet_id:
                     # A packet without a usable mesh ID cannot establish a unique arrival.
                     unidentified += 1
-                    print(f"{label} ignored (missing ID)", flush=True)
+                    report(f"{label} ignored (missing ID)")
                     continue
                 if packet_id in seen:
                     duplicates += 1
-                    print(f"{label} ignored (duplicate)", flush=True)
+                    report(f"{label} ignored (duplicate)")
                     continue
                 pos = decoded.get("position") or {}
                 gap = None if previous is None else arrival - previous
@@ -120,19 +124,47 @@ def capture(args, stream, radio, pub):
                 previous = arrival
                 if gap is not None:
                     gaps.append(gap)
-                print(f"{label} saved #{len(seen)} gap_s={gap_text}", flush=True)
+                report(f"{label} saved #{len(seen)} gap_s={gap_text}")
         finally:
             elapsed = min(time.monotonic(), deadline) - start
-            print(f"Unique={len(seen)}  elapsed_s={elapsed:.1f}  "
+            report(f"Unique={len(seen)}  elapsed_s={elapsed:.1f}  "
                   f"duplicates={duplicates}  missing_id={unidentified}")
             if gaps:
-                print(f"Gap seconds: median={statistics.median(gaps):.2f}  "
+                report(f"Gap seconds: median={statistics.median(gaps):.2f}  "
                       f"min={min(gaps):.2f}  max={max(gaps):.2f}  "
                       f"over_45s={sum(g > LONG_GAP for g in gaps)}")
             else:
-                print("Gap statistics need at least two unique arrivals.")
+                report("Gap statistics need at least two unique arrivals.")
             silence = min(time.monotonic(), deadline) - (previous if previous is not None else start)
-            print(f"Seconds since last arrival (or start): {silence:.1f}")
+            report(f"Seconds since last arrival (or start): {silence:.1f}")
+
+
+def run_logger(args, stop, report, on_ready):
+    """Run one capture until timeout or stop. Notify readiness after the CSV header.
+
+    Callbacks run on the caller's thread. Serial and file errors propagate after
+    cleanup so each interface can display the failure in its own way.
+    """
+    args.sender = int(args.node[1:], 16)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    args.output = (args.output or Path.home() / f"heltec-position-{stamp}.csv").expanduser().resolve()
+    if args.output.is_relative_to(Path(__file__).resolve().parents[2]):
+        raise ValueError("choose an output path outside the repository for location privacy")
+    from meshtastic.serial_interface import SerialInterface
+    from pubsub import pub
+
+    with ExitStack() as resources:
+        report(f"[USB] Connecting to {args.port}...")
+        radio = SerialInterface(devPath=args.port)
+        resources.callback(radio.close)
+        # A stop during the handshake must not truncate an existing recording.
+        if stop.is_set():
+            return
+        if not radio.isConnected.is_set():
+            raise ConnectionError(f"Meshtastic handshake failed on {args.port}")
+        report(f"[USB] Meshtastic connected on {args.port}")
+        stream = resources.enter_context(args.output.open("w", newline="", encoding="utf-8"))
+        capture(args, stream, radio, pub, report, stop, on_ready)
 
 
 def main():
@@ -146,27 +178,11 @@ def main():
         parser.error("--node requires ! followed by eight hexadecimal digits")
     if not math.isfinite(args.minutes) or not 0 < args.minutes <= 525600:
         parser.error("--minutes must be positive and at most one year")
-    args.sender = int(args.node[1:], 16)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    args.output = (args.output or Path.home() / f"heltec-position-{stamp}.csv").expanduser().resolve()
-    if args.output.is_relative_to(Path(__file__).resolve().parents[2]):
-        parser.error("choose an output path outside the repository for location privacy")
     try:
-        from meshtastic.serial_interface import SerialInterface
-        from pubsub import pub
+        run_logger(args, Event(), lambda line: print(line, flush=True), lambda: None)
     except ImportError as exc:
         print(f"Install the meshtastic package in the active environment: {exc}", file=sys.stderr)
         return 1
-    try:
-        with ExitStack() as resources:
-            print(f"[USB] Connecting to {args.port}...", flush=True)
-            radio = SerialInterface(devPath=args.port)
-            resources.callback(radio.close)
-            if not radio.isConnected.is_set():
-                raise ConnectionError(f"Meshtastic handshake failed on {args.port}")
-            print(f"[USB] Meshtastic connected on {args.port}", flush=True)
-            stream = resources.enter_context(args.output.open("w", newline="", encoding="utf-8"))
-            capture(args, stream, radio, pub)
     except KeyboardInterrupt:
         print("Capture interrupted.")
         return 130

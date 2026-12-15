@@ -3,7 +3,7 @@ dog tracking system using LoRa
 
 ## Tools
 
-- [Position logger](tools/position_logger/README.md) records live Heltec position packets over LilyGo USB serial.
+- [Position logger](tools/position_logger/README.md) records live Heltec position packets over LilyGo USB serial. Use the [desktop controls](tools/position_logger/README.md#desktop-controls) or the command line.
 - [Position viewer](tools/position_viewer/README.md) displays CSV recordings on a map, graph and table with timing and GPS statistics.
 
 Each guide includes installation and run commands for that tool alone.
