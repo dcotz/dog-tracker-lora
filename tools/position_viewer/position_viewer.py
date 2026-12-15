@@ -225,6 +225,15 @@ class Viewer(QWidget):
         self.hybrid.setEnabled(False)
         self.hybrid.clicked.connect(self.toggle_hybrid)
         bar.addWidget(self.hybrid)
+        self.labels = QCheckBox("Labels")
+        self.labels.setChecked(True)
+        self.labels.setToolTip("Show reception numbers above GPS points")
+        self.track = QCheckBox("Track")
+        self.track.setToolTip("Connect consecutive GPS readings in reception order")
+        for control in (self.labels, self.track):
+            control.setEnabled(False)
+            control.clicked.connect(self.update_overlays)
+            bar.addWidget(control)
         self.change_key = QPushButton("Change key…")
         self.change_key.clicked.connect(self.replace_key)
         self.change_key.hide()
@@ -323,7 +332,50 @@ class Viewer(QWidget):
             self.hybrid.setEnabled(True)
             self.change_key.setVisible(bool(self.imagery_key) and not self.environment_key)
             self.toggle_hybrid(self.hybrid.isChecked())
+            self.labels.setEnabled(True)
+            self.prepare_track()
+            self.update_overlays()
             self.highlight_map()
+
+    def prepare_track(self):
+        # Map dots group equal coordinates. Restore CSV order for return visits
+        # and break the line wherever a reception has no usable coordinates.
+        segments = []
+        previous = None
+        for number in sorted(self.locations):
+            if previous is None or number != previous + 1:
+                segments.append([])
+            segments[-1].append(self.locations[number])
+            previous = number
+        segments = [segment for segment in segments if len(segment) > 1]
+        self.track.setEnabled(bool(segments))
+        if segments:
+            self.map_view.page().runJavaScript(f"""
+                (() => {{
+                    const map = window[{json.dumps(self.map_name)}];
+                    if (!map || map.trackLine) return;
+                    map.trackLine = L.polyline({json.dumps(segments)}, {{
+                        color: '#d93665', weight: 3, opacity: 0.9,
+                        interactive: false, smoothFactor: 0
+                    }});
+                }})();
+            """)
+
+    def update_overlays(self):
+        # Leaflet keeps number labels in a separate pane from clickable popups.
+        self.map_view.page().runJavaScript(f"""
+            (() => {{
+                const map = window[{json.dumps(self.map_name)}];
+                if (!map) return;
+                map.getPane('tooltipPane').style.display = {json.dumps('' if self.labels.isChecked() else 'none')};
+                if (!map.trackLine) return;
+                if ({json.dumps(self.track.isChecked())}) {{
+                    map.trackLine.addTo(map).bringToBack();
+                }} else {{
+                    map.trackLine.remove();
+                }}
+            }})();
+        """)
 
     def request_imagery_key(self):
         """Store an entered key in the OS vault and return it for the current run."""
