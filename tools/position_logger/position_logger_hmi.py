@@ -1,10 +1,12 @@
 """Desktop controls for the same capture used by position_logger.py."""
 
 import math
+import multiprocessing
 import re
 import sys
 import time
 from argparse import Namespace
+from contextlib import ExitStack
 from pathlib import Path
 from threading import Event
 
@@ -17,9 +19,9 @@ from PySide6.QtWidgets import (
 from serial.tools import list_ports
 
 if __package__:
-    from .position_logger import DATA_DIR, open_receiver, run_logger
+    from .position_logger import DATA_DIR, bluetooth_session, read_nodes, run_logger
 else:
-    from position_logger import DATA_DIR, open_receiver, run_logger
+    from position_logger import DATA_DIR, bluetooth_session, read_nodes, run_logger
 
 # Share the viewer's map while keeping both scripts directly executable.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -70,10 +72,54 @@ class BluetoothScan(QThread):
             self.error = str(exc) or type(exc).__name__
 
 
+# Spawn avoids inheriting Qt and Bluetooth threads. A thread timeout alone
+# would leave the SDK's blocked disconnect and exit handlers in the GUI.
+BLE_CONTEXT = multiprocessing.get_context("spawn")
+DISCONNECT_SECONDS = 10
+
+
+def run_bluetooth(worker, port, *capture_args):
+    """Relay one BLE session to Qt, bounding only the final disconnect."""
+    reader, writer = BLE_CONTEXT.Pipe(duplex=False)
+    process = BLE_CONTEXT.Process(target=bluetooth_session, args=(writer, port, *capture_args))
+    with reader, writer:
+        process.start()
+        writer.close()
+        try:
+            while True:
+                event, values = reader.recv()
+                if event == "done":
+                    worker.error = values[0]
+                    break
+                if event == "nodes":
+                    worker.nodes = values[0]
+                    worker.disconnecting.emit(len(worker.nodes))
+                elif event == "ready":
+                    start, worker.args.output = values
+                    worker.ready.emit(start)
+                else:
+                    getattr(worker, event).emit(*values)
+        except EOFError as exc:
+            raise ConnectionError("Bluetooth worker exited before returning a result") from exc
+        finally:
+            worker.message.emit(f"[BLE] Disconnecting (up to {DISCONNECT_SECONDS}s)…")
+            process.join(DISCONNECT_SECONDS)
+            if process.is_alive():
+                process.kill()
+                process.join()
+                worker.message.emit("[BLE] Disconnect timed out. Released the Bluetooth worker.")
+            elif process.exitcode:
+                worker.message.emit(f"[BLE] Worker exited with code {process.exitcode}")
+            else:
+                worker.message.emit("[BLE] Receiver closed")
+            process.close()
+
+
 class NodeLookup(QThread):
     """Read the selected receiver's node database and disconnect before capture."""
 
     progress = Signal(int)
+    disconnecting = Signal(int)
     message = Signal(str)
 
     def __init__(self, port, bluetooth):
@@ -85,42 +131,15 @@ class NodeLookup(QThread):
 
     def run(self):
         try:
-            from pubsub import pub
-
-            seen = set()
-
-            def node_updated(node, interface):
-                number = node.get("num")
-                receiver = getattr(interface.myInfo, "my_node_num", None)
-                if number is not None and number != receiver and number not in seen:
-                    seen.add(number)
-                    self.progress.emit(len(seen))
-
-            # Opening the interface blocks until configuration (including nodes)
-            # arrives. Only one receiver can be open in this app during lookup.
-            pub.subscribe(node_updated, "meshtastic.node.updated")
-            try:
-                radio = open_receiver(
-                    self.port, bluetooth=self.bluetooth, report=self.message.emit,
+            if self.bluetooth:
+                run_bluetooth(self, self.port)
+                return
+            with ExitStack() as cleanup:
+                self.nodes = read_nodes(
+                    self.port, False, self.message.emit, self.progress.emit, cleanup,
                 )
-            finally:
-                pub.unsubscribe(node_updated, "meshtastic.node.updated")
-            try:
-                if not radio.isConnected.is_set():
-                    raise ConnectionError(f"Meshtastic handshake failed on {self.port}")
-                receiver = radio.myInfo.my_node_num
-                # The radio reader may update the database while we build the list.
-                for number, info in (radio.nodesByNum or {}).copy().items():
-                    if number == receiver:
-                        continue
-                    user = info.get("user") or {}
-                    name = (user.get("shortName") or "").strip()
-                    self.nodes.append((name, f"!{number:08x}"))
-                self.nodes.sort(key=lambda item: (item[0].casefold(), item[1]))
-            finally:
-                self.message.emit("[Lookup] Closing receiver connection…")
-                radio.close()
-                self.message.emit("[Lookup] Receiver closed")
+                self.disconnecting.emit(len(self.nodes))
+            self.message.emit("[Lookup] Receiver closed")
         except (Exception, SystemExit) as exc:
             self.error = str(exc) or type(exc).__name__
 
@@ -137,12 +156,16 @@ class CaptureThread(QThread):
     def __init__(self, args):
         super().__init__()
         self.args = args
-        self.stop = Event()
-        self.refresh_receiver = Event()
+        event = BLE_CONTEXT.Event if args.bluetooth else Event
+        self.stop = event()
+        self.refresh_receiver = event()
         self.error = None
 
     def run(self):
         try:
+            if self.args.bluetooth:
+                run_bluetooth(self, self.args.port, self.args, self.stop, self.refresh_receiver)
+                return
             run_logger(
                 self.args, self.stop, self.message.emit, self.ready.emit,
                 on_counts=self.counts.emit, on_position=self.position.emit,
@@ -387,6 +410,7 @@ class LoggerWindow(QWidget):
         self.lookup = NodeLookup(port, self.connection.currentData())
         self.append_message("[Lookup] Loading receiver node database…")
         self.lookup.message.connect(self.append_message)
+        self.lookup.disconnecting.connect(self.lookup_disconnecting)
         self.lookup.progress.connect(self.lookup_progress)
         self.show_lookup_status()
         self.lookup_timer.start()
@@ -394,8 +418,14 @@ class LoggerWindow(QWidget):
         self.lookup.start()
 
     @Slot(int)
+    def lookup_disconnecting(self, count):
+        self.lookup_timer.stop()
+        if not self.closing:
+            self.status.setText(f"{count} nodes loaded • Disconnecting…")
+
+    @Slot(int)
     def lookup_progress(self, count):
-        if self.sender() is self.lookup and self.lookup is not None:
+        if self.sender() is self.lookup and self.lookup_timer.isActive():
             if count == 1 or count % 25 == 0:
                 elapsed = time.monotonic() - self.lookup_started
                 self.append_message(f"[Lookup +{elapsed:.1f}s] Remote nodes received: {count}")

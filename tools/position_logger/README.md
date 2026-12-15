@@ -46,6 +46,8 @@ During **Load nodes**, the status shows elapsed seconds, including time spent co
 
 The live pane keeps the last 3,000 lines across discovery, lookup and recording. Look for elapsed seconds beside each connection step. A “Still waiting” line every ten seconds means setup is pending. It does not confirm radio traffic. A Bluetooth link can be up while Meshtastic is still downloading configuration. Exact milestones depend on the installed Meshtastic version. Share the last few lines when troubleshooting, after removing device identifiers and local paths. No extra log file is created.
 
+The desktop app gives Bluetooth up to 10 seconds to disconnect after lookup or recording. If the SDK stalls, the app ends only the Bluetooth worker and keeps the returned list or closed CSV. The timeout does not limit discovery, node transfer or recording. Allow the receiver to advertise again before reconnecting. The command-line logger uses a direct connection.
+
 ### Which nodes are listed?
 
 **Load nodes** reads the selected LilyGo’s saved node list over the selected connection and closes the connection before recording. It excludes the LilyGo itself and labels missing short names as **Unnamed**. The list may include offline nodes. Check the ID when names match. Only live packets from the selected ID contribute to its counters and only unique positions are saved.

@@ -12,7 +12,7 @@ import time
 from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
-from threading import Event, Thread
+from threading import Event, Lock, Thread
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 NA = "NA"
@@ -256,7 +256,7 @@ def _connect(port, *, bluetooth):
 
 
 def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
-               on_receiver=None, refresh_receiver=None):
+               on_receiver=None, refresh_receiver=None, receiver_cleanup=None):
     """Run one capture until timeout or stop. Notify readiness after the CSV header.
 
     args.port is a serial path unless args.bluetooth selects a BLE address.
@@ -267,8 +267,9 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
     after flushing the row. Either coordinate may be missing.
     Set refresh_receiver to request a single receiver lookup. If available,
     on_receiver receives the reported latitude and longitude.
-    Callbacks run on the caller's thread. Connection and file errors propagate after
-    cleanup so each interface can display the failure in its own way.
+    An optional outer ExitStack can own receiver cleanup so a BLE worker can
+    deliver the result after closing the CSV but before disconnecting.
+    Diagnostic messages may also arrive on SDK and heartbeat threads.
     """
     args.sender = int(args.node[1:], 16)
     if args.output is not None:
@@ -282,7 +283,8 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
     transport = "BLE" if bluetooth else "USB"
     with ExitStack() as resources:
         radio = open_receiver(args.port, bluetooth=bluetooth, report=report)
-        resources.callback(radio.close)
+        cleanup = resources if receiver_cleanup is None else receiver_cleanup
+        cleanup.callback(radio.close)
         # A stop during the handshake must not truncate an existing recording.
         if stop.is_set():
             return
@@ -306,6 +308,79 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
         stream = resources.enter_context(args.output.open(mode, newline="", encoding="utf-8"))
         capture(args, stream, radio, pub, report, stop, on_ready, on_counts, on_position,
                 on_receiver, refresh_receiver)
+
+
+def read_nodes(port, bluetooth, report, progress, cleanup):
+    """Return sorted remote nodes and register the receiver on the caller's ExitStack."""
+    nodes = []
+    from pubsub import pub
+
+    seen = set()
+
+    def node_updated(node, interface):
+        number = node.get("num")
+        receiver = getattr(interface.myInfo, "my_node_num", None)
+        if number is not None and number != receiver and number not in seen:
+            seen.add(number)
+            progress(len(seen))
+
+    # Opening the interface blocks until configuration (including nodes)
+    # arrives. Only one receiver can be open in this app during lookup.
+    pub.subscribe(node_updated, "meshtastic.node.updated")
+    try:
+        radio = open_receiver(
+            port, bluetooth=bluetooth, report=report,
+        )
+    finally:
+        pub.unsubscribe(node_updated, "meshtastic.node.updated")
+    cleanup.callback(radio.close)
+    if not radio.isConnected.is_set():
+        raise ConnectionError(f"Meshtastic handshake failed on {port}")
+    receiver = radio.myInfo.my_node_num
+    # The radio reader may update the database while we build the list.
+    for number, info in (radio.nodesByNum or {}).copy().items():
+        if number == receiver:
+            continue
+        user = info.get("user") or {}
+        name = (user.get("shortName") or "").strip()
+        nodes.append((name, f"!{number:08x}"))
+    nodes.sort(key=lambda item: (item[0].casefold(), item[1]))
+    return nodes
+
+
+def bluetooth_session(pipe, port, args=None, stop=None, refresh=None):
+    """Run one desktop BLE operation. Send the result before SDK teardown.
+
+    The parent can safely end this process after receiving 'done'. At that
+    point the node snapshot has been sent and any CSV has already closed.
+    """
+    lock = Lock()
+
+    def send(event, *values):
+        # SDK callbacks and the setup heartbeat may write concurrently.
+        with lock:
+            pipe.send((event, values))
+
+    def report(line):
+        send("message", line)
+
+    with pipe, ExitStack() as cleanup:
+        try:
+            if args is None:
+                nodes = read_nodes(port, True, report, lambda n: send("progress", n), cleanup)
+                send("nodes", nodes)
+            else:
+                run_logger(
+                    args, stop, report, lambda start: send("ready", start, args.output),
+                    on_counts=lambda *values: send("counts", *values),
+                    on_position=lambda *values: send("position", *values),
+                    on_receiver=lambda *values: send("receiver", *values),
+                    refresh_receiver=refresh, receiver_cleanup=cleanup,
+                )
+        except (Exception, SystemExit) as exc:
+            send("done", str(exc) or type(exc).__name__)
+        else:
+            send("done", None)
 
 
 def main():
