@@ -11,7 +11,7 @@ import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import QSettings, Qt, QUrl
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QFileDialog, QHBoxLayout, QLabel,
@@ -22,6 +22,21 @@ from PySide6.QtWidgets import (
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
+
+
+KEY_SERVICE = "dog-tracker-lora.position-viewer"
+KEY_ACCOUNT = "MapTiler"
+
+
+def credential_store():
+    """Use only the native credential vault, never a plaintext fallback."""
+    if sys.platform == "win32":
+        from keyring.backends.Windows import WinVaultKeyring
+        return WinVaultKeyring()
+    if sys.platform == "darwin":
+        from keyring.backends.macOS import Keyring
+        return Keyring()
+    raise RuntimeError("No supported credential vault")
 
 
 def read_capture(path):
@@ -190,7 +205,9 @@ class Viewer(QWidget):
         self.setWindowTitle("Position receptions")
         self.resize(1200, 780)
         self.map_server = None
+        self.settings = QSettings("dog-tracker-lora", "position-viewer")
         self.imagery_key = os.getenv("MAPTILER_API_KEY", "").strip()
+        self.environment_key = bool(self.imagery_key)
         self.map_name = None
         self.locations = {}
 
@@ -208,6 +225,10 @@ class Viewer(QWidget):
         self.hybrid.setEnabled(False)
         self.hybrid.clicked.connect(self.toggle_hybrid)
         bar.addWidget(self.hybrid)
+        self.change_key = QPushButton("Change key…")
+        self.change_key.clicked.connect(self.replace_key)
+        self.change_key.hide()
+        bar.addWidget(self.change_key)
 
         panes = QSplitter(Qt.Orientation.Vertical)
         layout.addWidget(panes, 1)
@@ -252,7 +273,13 @@ class Viewer(QWidget):
         self.plot([], {})
 
     def open_csv(self):
-        name, _ = QFileDialog.getOpenFileName(self, "Open position log", "", "CSV files (*.csv)")
+        # The logger defaults to the home folder and excludes the checkout.
+        folder = Path(self.settings.value("csvFolder", str(Path.home()), type=str))
+        if not folder.is_dir():
+            folder = Path.home()
+        name, _ = QFileDialog.getOpenFileName(
+            self, "Open position log", str(folder), "CSV files (*.csv)"
+        )
         if not name:
             return
         path = Path(name)
@@ -262,6 +289,8 @@ class Viewer(QWidget):
             QMessageBox.warning(self, "Could not open capture", str(exc))
             return
 
+        self.settings.setValue("csvFolder", str(path.parent))
+        self.change_key.hide()
         # A new capture must never display the previous capture's locations.
         self.map_name = None
         self.table.clearSelection()
@@ -292,11 +321,12 @@ class Viewer(QWidget):
     def map_loaded(self, ok):
         if ok and self.map_name is not None:
             self.hybrid.setEnabled(True)
+            self.change_key.setVisible(bool(self.imagery_key) and not self.environment_key)
             self.toggle_hybrid(self.hybrid.isChecked())
             self.highlight_map()
 
     def request_imagery_key(self):
-        """Return the session key, or an empty string on cancellation."""
+        """Store an entered key in the OS vault and return it for the current run."""
         dialog = QDialog(self)
         dialog.setWindowTitle("Hybrid map")
         layout = QVBoxLayout(dialog)
@@ -307,7 +337,7 @@ class Viewer(QWidget):
         instructions.setOpenExternalLinks(True)
         layout.addWidget(instructions)
         entry = QLineEdit()
-        entry.setPlaceholderText("MapTiler API key for this session")
+        entry.setPlaceholderText("MapTiler API key")
         entry.setEchoMode(QLineEdit.EchoMode.Password)
         layout.addWidget(entry)
         buttons = QDialogButtonBox(
@@ -320,11 +350,35 @@ class Viewer(QWidget):
         accepted = dialog.exec() == QDialog.DialogCode.Accepted
         key = entry.text().strip() if accepted else ""
         dialog.deleteLater()
+        if key:
+            try:
+                credential_store().set_password(KEY_SERVICE, KEY_ACCOUNT, key)
+            except Exception:
+                # Native vault errors vary by platform and can include sensitive details.
+                QMessageBox.warning(
+                    self, "Key available for this session",
+                    "Could not save the key. Check that keyring is installed and "
+                    "your system credential store is unlocked.",
+                )
         return key
+
+    def replace_key(self):
+        key = self.request_imagery_key()
+        if key:
+            self.imagery_key = key
+            if self.hybrid.isChecked():
+                self.toggle_hybrid(True)
 
     def toggle_hybrid(self, checked):
         if checked and not self.imagery_key:
-            self.imagery_key = self.request_imagery_key()
+            try:
+                self.imagery_key = credential_store().get_password(KEY_SERVICE, KEY_ACCOUNT)
+            except Exception:
+                # Keep Street usable even when the OS vault is locked or unavailable.
+                self.imagery_key = None
+            if not self.imagery_key:
+                self.imagery_key = self.request_imagery_key()
+            self.change_key.setVisible(bool(self.imagery_key))
             if not self.imagery_key:
                 self.hybrid.setChecked(False)
                 return
@@ -344,8 +398,14 @@ class Viewer(QWidget):
                 const street = window[{json.dumps(self.street_name)}];
                 if (!map || !street) return;
                 if ({json.dumps(checked)}) {{
+                    const url = {json.dumps(url)};
+                    if (map.hybridTiles && map.hybridUrl !== url) {{
+                        map.hybridTiles.remove();
+                        map.hybridTiles = null;
+                    }}
                     if (!map.hybridTiles) {{
-                        map.hybridTiles = L.tileLayer({json.dumps(url)}, {{
+                        map.hybridUrl = url;
+                        map.hybridTiles = L.tileLayer(url, {{
                             maxNativeZoom: 20, maxZoom: 24,
                             attribution: {json.dumps(attribution)}
                         }});
