@@ -142,6 +142,43 @@ def build_map(positions):
     return view
 
 
+def position_summary(positions):
+    """Report the spherical mean and horizontal RMS radius of valid receptions."""
+    if not positions:
+        return "Mean position unavailable • No valid coordinates"
+
+    # Average unit vectors so points across the date line stay close together.
+    # A shared map dot still contributes once per reception.
+    vectors = []
+    for (latitude, longitude), numbers in positions.items():
+        lat, lon = math.radians(latitude), math.radians(longitude)
+        vector = (math.cos(lat) * math.cos(lon), math.cos(lat) * math.sin(lon), math.sin(lat))
+        vectors.append((vector, len(numbers)))
+
+    count = sum(weight for _, weight in vectors)
+    total = [math.fsum(vector[i] * weight for vector, weight in vectors) for i in range(3)]
+    length = math.hypot(*total)
+    if length < count * 1e-12:
+        return "Mean position undefined • No unique centre"
+    centre = tuple(component / length for component in total)
+    x, y, z = centre
+    lat = math.degrees(math.atan2(z, math.hypot(x, y)))
+    lon = math.degrees(math.atan2(y, x))
+    mean = f"Mean lat/lon   {lat:.7f}°, {lon:.7f}°"
+    if count == 1:
+        return mean + "\nGPS spread requires two positions"
+
+    # Chord distance retains precision for fixes only centimetres apart.
+    earth_radius_m = 6_371_008.8
+    squared_distances = []
+    for vector, weight in vectors:
+        half_chord = min(1.0, math.dist(vector, centre) / 2)
+        distance = 2 * earth_radius_m * math.asin(half_chord)
+        squared_distances.append(weight * distance ** 2)
+    radius = math.sqrt(math.fsum(squared_distances) / count)
+    return mean + f"\nGPS spread (RMS radius)   {radius:.2f} m"
+
+
 class Viewer(QWidget):
     """Show reception timing, a resizable map and the raw rows in one window."""
 
@@ -171,7 +208,6 @@ class Viewer(QWidget):
         self.axes = figure.add_subplot()
         self.canvas = FigureCanvasQTAgg(figure)
         self.charts.addWidget(self.canvas)
-        self.plot([])
         self.map_view = QWebEngineView()
         self.charts.addWidget(self.map_view)
         self.charts.setChildrenCollapsible(False)
@@ -181,8 +217,23 @@ class Viewer(QWidget):
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.verticalHeader().hide()
-        panes.addWidget(self.table)
-        panes.setSizes([470, 240])
+        lower = QSplitter(Qt.Orientation.Horizontal)
+        panes.addWidget(lower)
+        lower.addWidget(self.table)
+        panel = QWidget()
+        stats = QVBoxLayout(panel)
+        stats.setContentsMargins(10, 4, 6, 0)
+        self.position_stats = QLabel()
+        self.gap_stats = QLabel()
+        stats.addWidget(self.position_stats)
+        stats.addWidget(self.gap_stats)
+        histogram = Figure(figsize=(4, 2), dpi=100, layout="constrained")
+        self.histogram = histogram.add_subplot()
+        stats.addWidget(FigureCanvasQTAgg(histogram))
+        lower.addWidget(panel)
+        lower.setSizes([740, 440])
+        panes.setSizes([400, 310])
+        self.plot([], {})
 
     def open_csv(self):
         name, _ = QFileDialog.getOpenFileName(self, "Open position log", "", "CSV files (*.csv)")
@@ -214,7 +265,7 @@ class Viewer(QWidget):
         self.table.resizeColumnsToContents()
         self.table.scrollToTop()
         self.table.horizontalScrollBar().setValue(0)
-        self.plot(gaps)
+        self.plot(gaps, positions)
         if positions:
             self.show_map(positions)
 
@@ -230,13 +281,33 @@ class Viewer(QWidget):
         self.map_view.show()
         self.charts.setSizes([1_000, 1_000])
 
-    def plot(self, gaps):
+    def plot_histogram(self, valid):
+        ax = self.histogram
+        ax.clear()
+        if valid:
+            ax.set_axis_on()
+            mean = statistics.fmean(valid)
+            spread = f"{statistics.pstdev(valid):.3f} s" if len(valid) > 1 else "N/A"
+            self.gap_stats.setText(f"Mean gap   {mean:.3f} s    •    Std dev   {spread}")
+            bins = min(30, math.ceil(math.sqrt(len(valid)))) if min(valid) < max(valid) else 1
+            ax.hist(valid, bins=bins, color="#086b83", edgecolor="white")
+            ax.set(xlabel="Reception gap (seconds)", ylabel="Count")
+            ax.yaxis.set_major_locator(MaxNLocator(integer=True))
+            ax.ticklabel_format(axis="x", useOffset=False)
+        else:
+            self.gap_stats.setText("No measured reception gaps")
+            ax.set_axis_off()
+        ax.figure.canvas.draw_idle()
+
+    def plot(self, gaps, positions):
         ax = self.axes
         ax.clear()
         ax.set(xlabel="Reception number", ylabel="Gap (seconds)")
         ax.xaxis.set_major_locator(MaxNLocator(integer=True))
         ax.grid(axis="y", color="#dce4ec")
         valid = [gap for gap in gaps if math.isfinite(gap)]
+        self.position_stats.setText(position_summary(positions))
+        self.plot_histogram(valid)
         summary = f"{len(gaps)} receptions   •   {len(valid)} measured gaps"
         if valid:
             summary += (f"   •   Median {statistics.median(valid):.2f} s"
