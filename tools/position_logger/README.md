@@ -1,0 +1,162 @@
+# Measure Heltec position arrivals at the LilyGo
+
+## Purpose
+
+Measure how often the LilyGo receives unique Heltec position packets, even when the coordinates repeat. Save the readings to a local CSV for the [position viewer](../position_viewer/README.md).
+
+Use the [desktop controls](#desktop-controls) or the command line on [macOS](#install-dependencies-on-macos) or [Windows](#windows-in-vs-code). Connect the LilyGo CLIENT by USB data cable and close other serial monitors. The proposed bench has a stationary, battery-powered Heltec V4 TRACKER with L76K outdoors about 5 m away. The proposed settings are firmware 2.7.26 on both nodes, MediumFast, a shared private secondary channel, a 30 s position broadcast interval, 10 s GPS updates, and Smart Position off. The logger does not configure either radio or require flashing.
+
+## Desktop controls
+
+Install the dependencies once using the [macOS](#install-dependencies-on-macos) or [Windows](#install-python-and-dependencies) section below. If you already installed the command-line logger, repeat the pip install command below to install the HMI and map dependencies.
+
+1. Open the repository in VS Code with the Microsoft Python extension. From **Python: Select Interpreter** choose the project's `.venv` interpreter.
+2. Open [position_logger_hmi.py](position_logger_hmi.py) and click **Run Python File** (▶). This opens the logger window.
+3. Choose the LilyGo from **LilyGo serial port**. If several ports appear, unplug the board, click **Refresh**, then reconnect it and refresh again. Choose the port that appeared.
+4. Click **Load nodes**. Under **Node to record**, choose a device by short name and ID (for example, `DOG1 - !1234abcd`). You can also type the ID directly with or without the leading `!`. Choose a duration in minutes (default 20) or check **Run until stopped** for field recording. Click **Start logging**.
+5. Wait for **Logging**. Green lines identify packets from your Heltec, including duplicates and other packet types. Only lines marked **saved** produce CSV rows. The live pane retains the most recent 3,000 lines.
+6. Click **Stop** to finish early or let the timer expire. Closing the window also requests a clean stop. If the board is still connecting, allow the handshake to finish or time out.
+
+**Run until stopped** disables the minutes field and shows elapsed hours, minutes and seconds from the start of capture. Click **Stop** to finish and close the CSV. Uncheck the box to restore the previous duration. Keep the computer awake and the USB connection active throughout the run.
+
+For timed recordings, the time bar starts at 100% once logging begins and counts down to 0% alongside hours, minutes and seconds remaining. Stopping early freezes the time left. **Packets from selected node** counts every live packet from the specified sender, including repeated IDs and other packet types. **Unique positions saved** counts CSV data rows. Both totals reset on Start and remain visible after capture.
+
+The window displays each run's new timestamped CSV path in `tools/position_logger/data/`. Open it in the [viewer](../position_viewer/README.md) once logging finishes. On error, read the last diagnostic line, check the USB cable and port, close competing serial monitors and refresh the list before trying again.
+
+### Which nodes are listed?
+
+**Load nodes** reads the selected LilyGo’s saved node list over USB and closes the connection before recording. It excludes the LilyGo itself and labels missing short names as **Unnamed**. The list may include offline nodes. Check the ID when names match. Only live packets from the selected ID contribute to its counters and only unique positions are saved.
+
+Select **Load nodes** again to refresh the list. If the tracker is missing, type its ID directly or wait for the LilyGo to receive its node information. Switching ports clears the list. During recording, stop before changing the target.
+
+## Live map
+
+After **Start logging**, the right pane waits for the selected node's first saved position with valid coordinates. Drag the divider to resize it. Zoom with the wheel or +/− controls. The map pans when a new point falls outside the visible area and keeps your zoom.
+
+- **Labels** shows CSV reception numbers. Click a dot to see coordinates and every reception recorded at that location. For example, **4 +2** groups reception 4 with two later readings.
+- **Track** connects consecutive valid fixes in recording order. A saved row without usable coordinates keeps its CSV number and breaks the line. The selected node's other packet types and duplicate IDs do not add points.
+- **Hybrid** uses the [viewer's imagery settings](../position_viewer/README.md#hybrid-checkbox), including its saved MapTiler key. Street is the default.
+
+The map remains available after Stop and resets at the next Start. The shared map module lives at `tools/position_map.py`. Keep both tool folders in the checkout. The map downloads online libraries and requests tiles for the viewed area. CSV capture and diagnostics run independently of map loading. If the map is offline, open the CSV in the viewer once connectivity returns.
+
+## Install dependencies on macOS
+
+Open the repository folder in VS Code. Choose **Terminal → New Terminal** and run `python3 --version`. If Python is missing or older than 3.10, download the [Python 3 macOS installer](https://www.python.org/downloads/macos/), run the installer, then open a fresh terminal and check the version again.
+
+From the repository root, create a private Python environment once and install the logger dependencies.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r tools/position_logger/requirements.txt
+```
+
+Meshtastic provides the radio API, PyPubSub supplies the `pubsub` event listener, and pyserial provides `serial` for USB communication and port discovery. Pip installs their dependencies automatically.
+
+Check the installation before connecting the radio:
+
+```sh
+python -m pip check
+python -c "from meshtastic.serial_interface import SerialInterface; from pubsub import pub; import serial; print('Logger imports OK')"
+python tools/position_logger/position_logger.py --help
+```
+
+Expect no broken requirements, `Logger imports OK`, and the command options. If an import fails, run `python -m pip --version` and check that its path includes this project's `.venv`. Reactivate the environment and repeat the install command if needed.
+
+## Run the logger on macOS
+
+In each new VS Code terminal, run `source .venv/bin/activate` from the repository root. If using the VS Code Python extension, choose **Python: Select Interpreter** in the Command Palette and select `.venv/bin/python`.
+
+```sh
+python -m serial.tools.list_ports -v
+```
+
+Identify the LilyGo port by comparing the port list with the cable disconnected and connected. Substitute the actual port and Heltec node ID below. Keep the ID in single quotes for the Mac shell.
+
+```sh
+python tools/position_logger/position_logger.py --port /dev/cu.usbmodem1234 \
+  --node '!1234abcd' --minutes 20
+```
+
+## Windows in VS Code
+
+Open the repository folder in VS Code. Choose **Terminal → New Terminal** and select **PowerShell** from the terminal profile menu. Run all commands from the repository root, where you can see the `tools` folder.
+
+### Install Python and dependencies
+
+Run `py -3 --version`. If Python is missing or older than 3.10, install [Python for Windows](https://www.python.org/downloads/windows/), restart VS Code and check again. If only `python --version` works and reports Python 3.10 or newer, use `python` in place of `py -3` below.
+
+Create the Windows virtual environment once. These commands call its Python interpreter directly, so you can skip PowerShell activation.
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r tools/position_logger/requirements.txt
+```
+
+With the Microsoft Python extension installed, press **Ctrl+Shift+P**, choose **Python: Select Interpreter** and select `.venv\Scripts\python.exe`.
+
+Check the dependencies and command options before connecting the LilyGo.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -c "from meshtastic.serial_interface import SerialInterface; from pubsub import pub; import serial; print('Logger imports OK')"
+.\.venv\Scripts\python.exe .\tools\position_logger\position_logger.py --help
+```
+
+Expect no broken requirements, `Logger imports OK` and the logger's command options.
+
+### Find the COM port and start logging
+
+Run this once with the LilyGo unplugged and again after connecting its USB data cable.
+
+```powershell
+.\.venv\Scripts\python.exe -m serial.tools.list_ports -v
+```
+
+Use the newly listed port. You can also check **Device Manager → Ports (COM & LPT)**. Close any serial monitor using that port. Replace `COM5` and `!1234abcd` with the LilyGo port and the Heltec node ID.
+
+```powershell
+.\.venv\Scripts\python.exe .\tools\position_logger\position_logger.py --port COM5 --node '!1234abcd' --minutes 20
+```
+
+To find the CSV, open `tools/position_logger/data/` in the repository.
+
+## Capture options on both platforms
+
+The default duration is 20 minutes. For field recording, replace `--minutes 20` in either command above with `--until-stopped` and press Ctrl-C to finish. Use only one duration option. The HMI and CLI automatically create `data/` beside the logger scripts. Git ignores this folder. Filenames use local recording start time after connection, including microseconds, followed by the sender ID and `_rawData.csv`. The CSV timestamps remain UTC.
+
+To override the filename in the CLI, use `--output` with a path in the data folder or outside the repository. An explicit path overwrites any existing file after connection. Keep the CSV private. Press Ctrl-C to finish early. On connection failure check the USB data cable, selected device and competing serial clients. After a disconnect, restart the logger.
+
+## Live terminal diagnostics
+
+The same commands enable diagnostics automatically. Look for the USB connection message followed by the listening line. Every 10 seconds, the status line shows the Meshtastic API connection state, total packet events, time since the last packet and unique positions saved. The connection state comes from the API's local flag. A quiet radio can still show connected.
+
+If the packet count rises while unique positions stay at zero, compare the sender and type on the RX lines with your Heltec ID and `POSITION_APP`. Ignored packets appear only in the terminal. The logger prints metadata without message contents or coordinates and creates only the position CSV.
+
+### Simulated terminal excerpt
+
+```text
+[USB] Connecting to COM5...
+[USB] Meshtastic connected on COM5
+Listening for !1234abcd on COM5. CSV: C:\dog-tracker-lora\tools\position_logger\data\2026-01-01_10-00-00-123456_!1234abcd_rawData.csv
+[STATUS +10s] API connected | packets=0 | last RX=none yet | unique positions=0
+2026-01-01T10:00:12.000+00:00 [RX] from=!abcdef12 type=TELEMETRY_APP id=201 ignored (outside filter)
+2026-01-01T10:00:15.000+00:00 [RX] from=!1234abcd type=POSITION_APP id=4191 saved #1 gap_s=NA
+[STATUS +20s] API connected | packets=2 | last RX=5.0s ago | unique positions=1
+...
+2026-01-01T10:00:45.200+00:00 [RX] from=!1234abcd type=POSITION_APP id=9123 saved #2 gap_s=30.200
+...
+Unique=2  elapsed_s=60.0  duplicates=0  missing_id=0
+Gap seconds: median=30.20  min=30.20  max=30.20  over_45s=0
+Seconds since last arrival (or start): 14.8
+```
+
+## Reading the results
+
+Each CSV row is the first live position event for one mesh packet ID from the selected sender in this run. Equal coordinates count again with a new ID. Missing IDs are excluded and tallied. Node database entries, other packet types and packets marked as MQTT arrivals are excluded. This captures decoded positions across channels, including relayed packets. RSSI and SNR describe the receiving hop when supplied.
+
+UTC timestamps mark delivery to the Python callback. Gaps use the computer's monotonic clock. CSV columns include coordinates in degrees, altitude in metres, satellites in view, position precision bits (coordinate resolution), RSSI in dBm and SNR in dB. `NA` means unavailable, including the first gap. Packet fields and link metrics depend on what the radios and API report.
+
+About 40 unique arrivals in 20 minutes, with a median gap near 30 s, is a nominal expectation. Gaps above 45 s are flagged for inspection. This heuristic can highlight delayed or possibly missed updates. A gap alone cannot distinguish transmitter scheduling, radio loss, relay timing, USB buffering or host delays. The capture measures neither time of transmission nor GPS fix freshness. Startup and shutdown can cut through a broadcast interval. With fewer than two unique arrivals no interarrival statistic is available.
+
+API references: [SerialInterface](https://python.meshtastic.org/serial_interface.html) and [mesh packet events](https://python.meshtastic.org/mesh_interface.html).

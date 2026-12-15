@@ -1,0 +1,227 @@
+"""Measure position packet arrivals through a USB-connected Meshtastic node."""
+
+import argparse
+import csv
+import math
+import queue
+import re
+import statistics
+import sys
+import time
+from contextlib import ExitStack
+from datetime import datetime, timezone
+from pathlib import Path
+from threading import Event
+
+DATA_DIR = Path(__file__).resolve().parent / "data"
+NA = "NA"
+LONG_GAP = 45.0
+STATUS_INTERVAL = 10.0
+FIELDS = ("received_utc", "gap_s", "sender", "packet_id", "latitude_deg",
+          "longitude_deg", "altitude_m", "sats_in_view", "precision_bits",
+          "rx_rssi_dbm", "rx_snr_db")
+
+
+def coordinate(position, axis):
+    if position.get(axis) is not None:
+        return position[axis]
+    scaled = position.get(axis + "I")
+    return scaled / 10_000_000 if scaled is not None else None
+
+
+def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on_position=None):
+    events = queue.Queue()
+    seen = set()
+    gaps = []
+    duplicates = unidentified = 0
+    previous = None
+
+    def on_receive(packet, interface):
+        if interface is radio:
+            # Timestamp on delivery, before CSV or terminal I/O can delay processing.
+            events.put((time.monotonic(), datetime.now(timezone.utc), packet))
+
+    def on_loss(interface):
+        if interface is radio:
+            events.put((time.monotonic(), None, None))
+
+    writer = csv.writer(stream)
+    writer.writerow(FIELDS)
+    stream.flush()
+    with ExitStack() as subscriptions:
+        for callback, topic in ((on_loss, "meshtastic.connection.lost"),
+                                (on_receive, "meshtastic.receive")):
+            pub.subscribe(callback, topic)
+            subscriptions.callback(pub.unsubscribe, callback, topic)
+        if not radio.isConnected.is_set():
+            raise ConnectionError("LilyGo disconnected before capture started")
+        start = time.monotonic()
+        # An open-ended run still wakes for periodic status and Stop requests.
+        deadline = math.inf if args.minutes is None else start + args.minutes * 60
+        next_status = start + STATUS_INTERVAL
+        received = 0
+        last_rx = None
+        node_packets = 0
+        on_ready(start)
+        report(f"Listening for {args.node} on {args.port}. CSV: {args.output}")
+        try:
+            while not stop.is_set():
+                now = time.monotonic()
+                if now >= next_status and now < deadline:
+                    if not radio.isConnected.is_set():
+                        raise ConnectionError("Serial connection lost")
+                    age = "none yet" if last_rx is None else f"{now - last_rx:.1f}s ago"
+                    report(f"[STATUS +{now - start:.0f}s] API connected | packets={received} | "
+                          f"last RX={age} | unique positions={len(seen)}")
+                    next_status = now + STATUS_INTERVAL
+
+                # Wake for status even when the mesh is quiet. Drain queued arrivals
+                # by their callback timestamps at the end of the capture window.
+                timeout = max(0, min(next_status, deadline) - now)
+                # Bound Stop latency even if the radio is silent.
+                timeout = min(timeout, 0.25)
+                try:
+                    arrival, utc, packet = events.get(timeout=timeout)
+                except queue.Empty:
+                    if time.monotonic() >= deadline:
+                        break
+                    continue
+                if arrival < start or arrival >= deadline:
+                    if arrival >= deadline:
+                        break
+                    continue
+                if packet is None:
+                    raise ConnectionError("LilyGo serial connection lost")
+                received += 1
+                last_rx = arrival
+                stamp = utc.isoformat(timespec="milliseconds")
+                sender = packet.get("from")
+                # Count all selected-node traffic before the CSV filter and deduplication.
+                if sender == args.sender:
+                    node_packets += 1
+                    if on_counts:
+                        on_counts(node_packets, len(seen))
+                source = f"!{sender:08x}" if isinstance(sender, int) else NA
+                decoded = packet.get("decoded") or {}
+                port = decoded.get("portnum", "unknown")
+                packet_id = packet.get("id")
+                # Show metadata only. Other nodes' payloads can contain private messages.
+                label = f"{stamp} [RX] from={source} type={port} id={packet_id or NA}"
+                if sender != args.sender or port != "POSITION_APP" or packet.get("viaMqtt"):
+                    reason = "MQTT" if packet.get("viaMqtt") else "outside filter"
+                    report(f"{label} ignored ({reason})")
+                    continue
+                if not packet_id:
+                    # A packet without a usable mesh ID cannot establish a unique arrival.
+                    unidentified += 1
+                    report(f"{label} ignored (missing ID)")
+                    continue
+                if packet_id in seen:
+                    duplicates += 1
+                    report(f"{label} ignored (duplicate)")
+                    continue
+                pos = decoded.get("position") or {}
+                gap = None if previous is None else arrival - previous
+                gap_text = NA if gap is None else f"{gap:.3f}"
+                latitude = coordinate(pos, "latitude")
+                longitude = coordinate(pos, "longitude")
+                row = (stamp, gap_text, args.node, packet_id, latitude,
+                       longitude, pos.get("altitude"), pos.get("satsInView"),
+                       pos.get("precisionBits"), packet.get("rxRssi"), packet.get("rxSnr"))
+                writer.writerow(NA if value is None else value for value in row)
+                stream.flush()
+                seen.add(packet_id)
+                if on_position:
+                    on_position(len(seen), latitude, longitude)
+                if on_counts:
+                    on_counts(node_packets, len(seen))
+                previous = arrival
+                if gap is not None:
+                    gaps.append(gap)
+                report(f"{label} saved #{len(seen)} gap_s={gap_text}")
+        finally:
+            elapsed = min(time.monotonic(), deadline) - start
+            report(f"Unique={len(seen)}  elapsed_s={elapsed:.1f}  "
+                  f"duplicates={duplicates}  missing_id={unidentified}")
+            if gaps:
+                report(f"Gap seconds: median={statistics.median(gaps):.2f}  "
+                      f"min={min(gaps):.2f}  max={max(gaps):.2f}  "
+                      f"over_45s={sum(g > LONG_GAP for g in gaps)}")
+            else:
+                report("Gap statistics need at least two unique arrivals.")
+            silence = min(time.monotonic(), deadline) - (previous if previous is not None else start)
+            report(f"Seconds since last arrival (or start): {silence:.1f}")
+
+
+def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None):
+    """Run one capture until timeout or stop. Notify readiness after the CSV header.
+
+    Set args.minutes to None for manual stop. on_ready receives the monotonic
+    start time after connection. The optional on_counts callback
+    receives selected-node packet and saved-position totals whenever either changes.
+    on_position receives the one-based saved row number, latitude and longitude
+    after flushing the row. Either coordinate may be missing.
+    Callbacks run on the caller's thread. Serial and file errors propagate after
+    cleanup so each interface can display the failure in its own way.
+    """
+    args.sender = int(args.node[1:], 16)
+    if args.output is not None:
+        args.output = args.output.expanduser().resolve()
+        # Only the ignored capture directory may hold recordings in this checkout.
+        if args.output.is_relative_to(DATA_DIR.parents[2]) and not args.output.is_relative_to(DATA_DIR):
+            raise ValueError(f"Choose a path inside {DATA_DIR} or outside the repository")
+    from meshtastic.serial_interface import SerialInterface
+    from pubsub import pub
+
+    with ExitStack() as resources:
+        report(f"[USB] Connecting to {args.port}...")
+        radio = SerialInterface(devPath=args.port)
+        resources.callback(radio.close)
+        # A stop during the handshake must not truncate an existing recording.
+        if stop.is_set():
+            return
+        if not radio.isConnected.is_set():
+            raise ConnectionError(f"Meshtastic handshake failed on {args.port}")
+        report(f"[USB] Meshtastic connected on {args.port}")
+        # Name the recording after the USB handshake, independent of the launch directory.
+        automatic = args.output is None
+        if automatic or args.output.parent == DATA_DIR:
+            DATA_DIR.mkdir(exist_ok=True)
+        if automatic:
+            stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S-%f")
+            args.output = DATA_DIR / f"{stamp}_{args.node}_rawData.csv"
+        mode = "x" if automatic else "w"
+        stream = resources.enter_context(args.output.open(mode, newline="", encoding="utf-8"))
+        capture(args, stream, radio, pub, report, stop, on_ready, on_counts, on_position)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", required=True, help="LilyGo USB serial device path")
+    parser.add_argument("--node", required=True, help="Heltec node ID, e.g. '!1234abcd'")
+    duration = parser.add_mutually_exclusive_group()
+    duration.add_argument("--minutes", type=float, default=20, help="capture duration (default 20)")
+    duration.add_argument("--until-stopped", dest="minutes", action="store_const", const=None,
+                          help="record until Ctrl-C")
+    parser.add_argument("--output", type=Path, help="Override the automatic data/ filename and overwrite the selected CSV")
+    args = parser.parse_args()
+    if not re.fullmatch(r"![0-9a-fA-F]{8}", args.node):
+        parser.error("--node requires ! followed by eight hexadecimal digits")
+    if args.minutes is not None and not 0 < args.minutes <= 525600:
+        parser.error("--minutes must be positive and at most one year")
+    try:
+        run_logger(args, Event(), lambda line: print(line, flush=True), lambda start: None)
+    except ImportError as exc:
+        print(f"Install the meshtastic package in the active environment: {exc}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("Capture interrupted.")
+        return 130
+    except Exception as exc:
+        print(f"Logger stopped: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
