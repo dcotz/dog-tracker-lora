@@ -149,7 +149,6 @@ class Viewer(QWidget):
         super().__init__()
         self.setWindowTitle("Position receptions")
         self.resize(1200, 780)
-        self.positions = {}
         self.map_server = None
 
         layout = QVBoxLayout(self)
@@ -158,10 +157,6 @@ class Viewer(QWidget):
         open_button = QPushButton("Open CSV…")
         open_button.clicked.connect(self.open_csv)
         bar.addWidget(open_button)
-        self.map_button = QPushButton("Open map")
-        self.map_button.setEnabled(False)
-        self.map_button.clicked.connect(self.toggle_map)
-        bar.addWidget(self.map_button)
         self.filename = QLabel("Choose a position logger CSV")
         self.filename.setTextFormat(Qt.TextFormat.PlainText)
         bar.addWidget(self.filename, 1)
@@ -206,10 +201,8 @@ class Viewer(QWidget):
         self.map_view.setUrl(QUrl("about:blank"))
         if self.map_server is not None:
             self.map_server.pages.clear()
-        self.positions = group_positions(header, rows)
-        mapped = sum(len(numbers) for numbers in self.positions.values())
-        self.map_button.setText("Open map")
-        self.map_button.setEnabled(bool(mapped))
+        positions = group_positions(header, rows)
+        mapped = sum(len(numbers) for numbers in positions.values())
         self.filename.setText(f"{path.name}    •    {mapped}/{len(rows)} with coordinates")
         self.table.clear()
         self.table.setColumnCount(len(header) + 1)
@@ -222,26 +215,20 @@ class Viewer(QWidget):
         self.table.scrollToTop()
         self.table.horizontalScrollBar().setValue(0)
         self.plot(gaps)
+        if positions:
+            self.show_map(positions)
 
-    def toggle_map(self):
-        if not self.map_view.isHidden():
-            self.map_view.hide()
-            self.map_button.setText("Open map")
+    def show_map(self, positions):
+        try:
+            html = build_map(positions).get_root().render()
+            if self.map_server is None:
+                self.map_server = MapServer()
+            self.map_view.setUrl(QUrl(self.map_server.publish(html)))
+        except (ImportError, OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Could not open map", str(exc))
             return
-
-        # Load street tiles only on request. Reuse the page to preserve pan and zoom.
-        if self.map_server is None or not self.map_server.pages:
-            try:
-                html = build_map(self.positions).get_root().render()
-                if self.map_server is None:
-                    self.map_server = MapServer()
-                self.map_view.setUrl(QUrl(self.map_server.publish(html)))
-            except (ImportError, OSError, ValueError) as exc:
-                QMessageBox.warning(self, "Could not open map", str(exc))
-                return
         self.map_view.show()
         self.charts.setSizes([1_000, 1_000])
-        self.map_button.setText("Hide map")
 
     def plot(self, gaps):
         ax = self.axes
