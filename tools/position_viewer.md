@@ -24,8 +24,9 @@ If you already installed the viewer, repeat the pip install command above to add
 
 Click **Open CSV…** and select a file saved by the [position logger](https://github.com/dcotz/dog-tracker-lora/pull/3). The viewer reads a local snapshot. Reopen the file to refresh it after more receptions. You can use the viewer without connecting either radio.
 
-- The graph plots seconds since the previous reception against the reception number in file order. Point 2 measures the interval from row 1 to row 2. The dashed 30-second line is a reference for the proposed bench setup.
+- The graph plots seconds since the previous reception against the reception number in file order. Point 2 measures the interval from row 1 to row 2. The vertical scale follows the measured intervals in each capture.
 - The summary uses measured intervals only. The first reception has no preceding interval. Blank or NA gaps break the line. A file with fewer than two receptions still shows its raw rows.
+- Select a table row or use the up and down arrow keys. Orange rings highlight its measured gap and GPS location. The map keeps its zoom and pans when needed. A label identifies the selected reception even when several share a dot. A missing gap or coordinate clears the corresponding highlight. The first reception can have a map highlight only.
 - Match the graph's reception number to the first table column. All subsequent columns come from the CSV. Scroll horizontally for signal readings or drag the divider to enlarge the table.
 
 The viewer uses the logger's monotonic gap_s values and requires received_utc and gap_s headers. A long gap alone cannot establish whether the sender transmitted. Coordinates are visible in the table, so keep screenshots private.
@@ -37,7 +38,7 @@ Drag the divider beside the raw table to resize the panel. Each CSV loads a fres
 - **Mean lat/lon** is the spherical average of all valid coordinates. A dot representing five receptions contributes five readings.
 - **GPS spread** is the root-mean-square horizontal distance in metres from that centre. Larger deviations have more influence. For a stationary tracker this describes repeatability. A moving capture includes actual movement, and absolute accuracy requires a known reference position.
 - **Mean gap** is the average recorded interval. **Std dev** is the population standard deviation in seconds across the measured gaps in this capture.
-- **Histogram** bars count intervals in each range of seconds. A cluster near 30 seconds indicates consistent timing around the proposed interval. Longer intervals may appear as a separate group.
+- **Histogram** bars count intervals in each range of seconds. Compare the main cluster with the broadcast interval configured for that run. Longer intervals may appear as a separate group.
 
 The position and gap calculations independently skip missing values. Each spread needs at least two valid readings of its kind. The first reception has no preceding gap.
 
