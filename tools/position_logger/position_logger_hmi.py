@@ -11,7 +11,7 @@ from threading import Event
 from PySide6.QtCore import QThread, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
-    QApplication, QComboBox, QFormLayout, QHBoxLayout, QLabel,
+    QApplication, QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel,
     QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QSplitter, QVBoxLayout, QWidget,
 )
 from serial.tools import list_ports
@@ -121,7 +121,12 @@ class LoggerWindow(QWidget):
         self.minutes.setRange(1, 525600)
         self.minutes.setValue(20)
         self.minutes.setSuffix(" min")
-        form.addRow("Duration", self.minutes)
+        duration = QHBoxLayout()
+        duration.addWidget(self.minutes, 1)
+        self.until_stopped = QCheckBox("Run until stopped")
+        self.until_stopped.toggled.connect(self.duration_changed)
+        duration.addWidget(self.until_stopped)
+        form.addRow("Duration", duration)
 
         controls = QHBoxLayout()
         layout.addLayout(controls)
@@ -148,7 +153,7 @@ class LoggerWindow(QWidget):
         progress.addWidget(self.time_left)
         self.timer = QTimer(self)
         self.timer.setInterval(250)
-        self.timer.timeout.connect(self.update_remaining)
+        self.timer.timeout.connect(self.update_clock)
         self.totals = QLabel()
         self.update_counts(0, 0)
         layout.addWidget(self.totals)
@@ -282,15 +287,15 @@ class LoggerWindow(QWidget):
             self.node.setEditText(self.node.itemText(index))
         else:
             self.node.setEditText(node)
-        args = Namespace(port=port, node=node, minutes=self.minutes.value(), output=None)
+        minutes = None if self.until_stopped.isChecked() else self.minutes.value()
+        args = Namespace(port=port, node=node, minutes=minutes, output=None)
         self.output.setText(f"CSV folder: {DATA_DIR}")
         self.map_view.reset_capture()
         self.map_message.setText("Waiting for a saved position with valid coordinates…")
         self.map_message.show()
         self.log.clear()
         self.update_counts(0, 0)
-        self.remaining.setValue(0)
-        self.time_left.setText("Time left —")
+        self.duration_changed(self.until_stopped.isChecked())
         self.status.setText("Connecting…")
         self.set_running(True)
         self.worker = CaptureThread(args)
@@ -301,9 +306,17 @@ class LoggerWindow(QWidget):
         self.worker.finished.connect(self.finished)
         self.worker.start()
 
+    def duration_changed(self, manual):
+        self.minutes.setEnabled(not manual)
+        self.remaining.setVisible(not manual)
+        self.remaining.setValue(0)
+        self.time_left.setText("Elapsed 00:00:00" if manual else "Time left —")
+
     def set_inputs_enabled(self, enabled):
-        for widget in (self.port, self.node, self.minutes, self.refresh, self.start_button, self.load_nodes):
+        for widget in (self.port, self.node, self.until_stopped, self.refresh,
+                       self.start_button, self.load_nodes):
             widget.setEnabled(enabled)
+        self.minutes.setEnabled(enabled and not self.until_stopped.isChecked())
 
     def set_running(self, running):
         self.set_inputs_enabled(not running)
@@ -314,27 +327,32 @@ class LoggerWindow(QWidget):
         self.totals.setText(f"Packets from selected node: {packets}    •    Unique positions saved: {saved}")
 
     @Slot(float)
-    def capture_ready(self, deadline):
+    def capture_ready(self, start):
         self.output.setText(f"CSV: {self.worker.args.output}")
         if not self.worker.stop.is_set():
-            self.deadline = deadline
-            self.duration = self.worker.args.minutes * 60
-            self.update_remaining()
+            self.started_at = start
+            minutes = self.worker.args.minutes
+            self.duration = None if minutes is None else minutes * 60
+            self.update_clock()
             self.timer.start()
             self.status.setText(f"Logging • {self.worker.args.port} • {self.worker.args.node}")
 
     @Slot()
-    def update_remaining(self):
-        # Recompute from the capture clock so slow redraws never accumulate drift.
-        seconds = max(0, self.deadline - time.monotonic())
-        self.display_remaining(seconds)
-
-    def display_remaining(self, seconds):
-        percent = math.ceil(100 * seconds / self.duration)
-        minutes, seconds_left = divmod(math.ceil(seconds), 60)
+    def update_clock(self):
+        # Use the capture clock so handshake time and delayed redraws do not count.
+        elapsed = time.monotonic() - self.started_at
+        if self.duration is None:
+            prefix = "Elapsed"
+            seconds = int(elapsed)
+        else:
+            remaining = max(0, self.duration - elapsed)
+            percent = math.ceil(100 * remaining / self.duration)
+            self.remaining.setValue(percent)
+            prefix = f"{percent}% left  •"
+            seconds = math.ceil(remaining)
+        minutes, seconds_left = divmod(seconds, 60)
         hours, minutes = divmod(minutes, 60)
-        self.remaining.setValue(percent)
-        self.time_left.setText(f"{percent}% left  •  {hours:02}:{minutes:02}:{seconds_left:02}")
+        self.time_left.setText(f"{prefix} {hours:02}:{minutes:02}:{seconds_left:02}")
 
     @Slot(str)
     def append_message(self, line):
@@ -351,6 +369,8 @@ class LoggerWindow(QWidget):
         self.log.ensureCursorVisible()
 
     def stop_logging(self):
+        if self.timer.isActive():
+            self.update_clock()
         self.timer.stop()
         self.worker.stop.set()
         self.stop_button.setEnabled(False)
@@ -366,7 +386,7 @@ class LoggerWindow(QWidget):
             if self.worker.stop.is_set():
                 self.status.setText("Stopped")
             else:
-                self.display_remaining(0)
+                self.update_clock()
                 self.status.setText("Completed")
         if not self.map_view.locations:
             self.map_message.setText("No valid coordinates received.")

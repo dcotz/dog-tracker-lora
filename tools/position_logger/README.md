@@ -13,11 +13,13 @@ Install the dependencies once using the [macOS](#install-dependencies-on-macos) 
 1. Open the repository in VS Code with the Microsoft Python extension. From **Python: Select Interpreter** choose the project's `.venv` interpreter.
 2. Open [position_logger_hmi.py](position_logger_hmi.py) and click **Run Python File** (▶). This opens the logger window.
 3. Choose the LilyGo from **LilyGo serial port**. If several ports appear, unplug the board, click **Refresh**, then reconnect it and refresh again. Choose the port that appeared.
-4. Click **Load nodes**. Under **Node to record**, choose a device by short name and ID (for example, `DOG1 - !1234abcd`). You can also type the ID directly with or without the leading `!`. Set the duration in minutes (default 20) and click **Start logging**.
+4. Click **Load nodes**. Under **Node to record**, choose a device by short name and ID (for example, `DOG1 - !1234abcd`). You can also type the ID directly with or without the leading `!`. Choose a duration in minutes (default 20) or check **Run until stopped** for field recording. Click **Start logging**.
 5. Wait for **Logging**. Green lines identify packets from your Heltec, including duplicates and other packet types. Only lines marked **saved** produce CSV rows. The live pane retains the most recent 3,000 lines.
 6. Click **Stop** to finish early or let the timer expire. Closing the window also requests a clean stop. If the board is still connecting, allow the handshake to finish or time out.
 
-The time bar starts at 100% once logging begins and counts down to 0% alongside hours, minutes and seconds remaining. Stopping early freezes the time left. **Packets from selected node** counts every live packet from the specified sender, including repeated IDs and other packet types. **Unique positions saved** counts CSV data rows. Both totals reset on Start and remain visible after capture.
+**Run until stopped** disables the minutes field and shows elapsed hours, minutes and seconds from the start of capture. Click **Stop** to finish and close the CSV. Uncheck the box to restore the previous duration. Keep the computer awake and the USB connection active throughout the run.
+
+For timed recordings, the time bar starts at 100% once logging begins and counts down to 0% alongside hours, minutes and seconds remaining. Stopping early freezes the time left. **Packets from selected node** counts every live packet from the specified sender, including repeated IDs and other packet types. **Unique positions saved** counts CSV data rows. Both totals reset on Start and remain visible after capture.
 
 The window displays each run's new timestamped CSV path in `tools/position_logger/data/`. Open it in the [viewer](../position_viewer/README.md) once logging finishes. On error, read the last diagnostic line, check the USB cable and port, close competing serial monitors and refresh the list before trying again.
 
@@ -121,7 +123,7 @@ To find the CSV, open `tools/position_logger/data/` in the repository.
 
 ## Capture options on both platforms
 
-Omitting `--minutes` selects 20 minutes. The HMI and CLI automatically create `data/` beside the logger scripts. Git ignores this folder. Filenames use local recording start time after connection, including microseconds, followed by the sender ID and `_rawData.csv`. The CSV timestamps remain UTC.
+The default duration is 20 minutes. For field recording, replace `--minutes 20` in either command above with `--until-stopped` and press Ctrl-C to finish. Use only one duration option. The HMI and CLI automatically create `data/` beside the logger scripts. Git ignores this folder. Filenames use local recording start time after connection, including microseconds, followed by the sender ID and `_rawData.csv`. The CSV timestamps remain UTC.
 
 To override the filename in the CLI, use `--output` with a path in the data folder or outside the repository. An explicit path overwrites any existing file after connection. Keep the CSV private. Press Ctrl-C to finish early. On connection failure check the USB data cable, selected device and competing serial clients. After a disconnect, restart the logger.
 

@@ -56,12 +56,13 @@ def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on
         if not radio.isConnected.is_set():
             raise ConnectionError("LilyGo disconnected before capture started")
         start = time.monotonic()
-        deadline = start + args.minutes * 60
+        # An open-ended run still wakes for periodic status and Stop requests.
+        deadline = math.inf if args.minutes is None else start + args.minutes * 60
         next_status = start + STATUS_INTERVAL
         received = 0
         last_rx = None
         node_packets = 0
-        on_ready(deadline)
+        on_ready(start)
         report(f"Listening for {args.node} on {args.port}. CSV: {args.output}")
         try:
             while not stop.is_set():
@@ -155,7 +156,8 @@ def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on
 def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None):
     """Run one capture until timeout or stop. Notify readiness after the CSV header.
 
-    on_ready receives the monotonic deadline. The optional on_counts callback
+    Set args.minutes to None for manual stop. on_ready receives the monotonic
+    start time after connection. The optional on_counts callback
     receives selected-node packet and saved-position totals whenever either changes.
     on_position receives the one-based saved row number, latitude and longitude
     after flushing the row. Either coordinate may be missing.
@@ -197,15 +199,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", required=True, help="LilyGo USB serial device path")
     parser.add_argument("--node", required=True, help="Heltec node ID, e.g. '!1234abcd'")
-    parser.add_argument("--minutes", type=float, default=20, help="capture duration (default 20)")
+    duration = parser.add_mutually_exclusive_group()
+    duration.add_argument("--minutes", type=float, default=20, help="capture duration (default 20)")
+    duration.add_argument("--until-stopped", dest="minutes", action="store_const", const=None,
+                          help="record until Ctrl-C")
     parser.add_argument("--output", type=Path, help="Override the automatic data/ filename and overwrite the selected CSV")
     args = parser.parse_args()
     if not re.fullmatch(r"![0-9a-fA-F]{8}", args.node):
         parser.error("--node requires ! followed by eight hexadecimal digits")
-    if not math.isfinite(args.minutes) or not 0 < args.minutes <= 525600:
+    if args.minutes is not None and not 0 < args.minutes <= 525600:
         parser.error("--minutes must be positive and at most one year")
     try:
-        run_logger(args, Event(), lambda line: print(line, flush=True), lambda deadline: None)
+        run_logger(args, Event(), lambda line: print(line, flush=True), lambda start: None)
     except ImportError as exc:
         print(f"Install the meshtastic package in the active environment: {exc}", file=sys.stderr)
         return 1
