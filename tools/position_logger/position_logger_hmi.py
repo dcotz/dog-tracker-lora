@@ -88,7 +88,7 @@ class CaptureThread(QThread):
     ready = Signal(float)
     counts = Signal(int, int)
     position = Signal(int, object, object)
-    receiver = Signal(float, float, bool)
+    receiver = Signal(float, float)
 
     def __init__(self, args):
         super().__init__()
@@ -216,12 +216,14 @@ class LoggerWindow(QWidget):
         self.receiver_button.setEnabled(False)
         self.receiver_button.clicked.connect(self.request_receiver)
         toolbar.addWidget(self.receiver_button)
+        self.distance = QCheckBox("Distance")
+        self.distance.setEnabled(False)
+        self.distance.setToolTip("Show distance from the receiver to the latest tracker position")
+        toolbar.addWidget(self.distance)
         toolbar.addStretch()
         self.map_view = PositionMap(toolbar)
-        self.distance = QCheckBox("Distance")
-        self.distance.setToolTip("Show distance from the receiver to the latest tracker position")
         self.distance.toggled.connect(self.map_view.set_distance_visible)
-        toolbar.addWidget(self.distance)
+        self.map_view.receiver_displayed.connect(self.distance.setEnabled)
         self.map_message = QLabel("Start logging to see positions here.")
         self.map_message.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.map_message.setWordWrap(True)
@@ -235,6 +237,7 @@ class LoggerWindow(QWidget):
 
     @Slot(str)
     def map_error(self, message):
+        self.distance.setEnabled(False)
         self.map_view.hide()
         self.map_message.setText(message)
         self.map_message.show()
@@ -250,9 +253,9 @@ class LoggerWindow(QWidget):
         if self.worker is not None:
             self.worker.refresh_receiver.set()
 
-    @Slot(float, float, bool)
-    def plot_receiver(self, latitude, longitude, manual):
-        self.map_view.set_receiver(latitude, longitude, manual)
+    @Slot(float, float)
+    def plot_receiver(self, latitude, longitude):
+        self.map_view.set_receiver(latitude, longitude)
         if not self.map_view.isHidden():
             self.map_message.hide()
 
@@ -349,7 +352,7 @@ class LoggerWindow(QWidget):
         args = Namespace(port=port, node=node, minutes=minutes, output=None, short_name=short_name)
         self.output.setText(f"CSV folder: {DATA_DIR}")
         self.map_view.reset_capture()
-        self.map_message.setText("Waiting for tracker or receiver coordinates…")
+        self.map_message.setText("Waiting for tracker coordinates…")
         self.map_message.show()
         self.log.clear()
         self.update_counts(0, 0)

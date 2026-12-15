@@ -92,6 +92,7 @@ class PositionMap(QWebEngineView):
     """Display numbered fixes with shared layer controls in the supplied toolbar."""
 
     unavailable = Signal(str)
+    receiver_displayed = Signal(bool)
 
     def __init__(self, bar):
         super().__init__()
@@ -139,6 +140,7 @@ class PositionMap(QWebEngineView):
     def reset_capture(self):
         """Clear the previous recording, retaining checkbox and credential choices."""
         self.locations.clear()
+        self.receiver_displayed.emit(False)
         self.receiver = None
         self.focus_receiver = False
         self.live = False
@@ -162,12 +164,10 @@ class PositionMap(QWebEngineView):
         if positions:
             self.show_map(positions)
 
-    def set_receiver(self, latitude, longitude, manual):
+    def set_receiver(self, latitude, longitude):
         """Move the single USB receiver marker independently of numbered fixes."""
-        if self.receiver == (latitude, longitude) and not manual:
-            return
         self.receiver = (latitude, longitude)
-        self.focus_receiver = self.focus_receiver or manual
+        self.focus_receiver = True
         if self.map_name is None:
             self.show_map([self.receiver])
         elif self.loaded:
@@ -177,6 +177,7 @@ class PositionMap(QWebEngineView):
     def draw_receiver(self):
         if self.receiver is None:
             return
+        name = self.map_name
         # A pin above the coordinate keeps a coincident tracker dot visible.
         self.page().runJavaScript(f"""
             (() => {{
@@ -207,9 +208,15 @@ class PositionMap(QWebEngineView):
                     map.fitBounds([point, map.lastPoint], {{padding: [45, 45], maxZoom: map.getZoom()}});
                     map.receiverFramed = true;
                 }}
+                return map.hasLayer(map.receiverPin);
             }})();
-        """)
+        """, 0, lambda visible: self.receiver_drawn(name, visible))
         self.focus_receiver = False
+
+    def receiver_drawn(self, name, visible):
+        # A late browser callback must not enable Distance for a new recording.
+        if name == self.map_name:
+            self.receiver_displayed.emit(bool(visible))
 
     def append_position(self, number, latitude, longitude):
         """Accept saved rows in ascending order, keeping gaps for unusable coordinates."""
