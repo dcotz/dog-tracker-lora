@@ -208,8 +208,6 @@ class Viewer(QWidget):
         self.hybrid.setEnabled(False)
         self.hybrid.clicked.connect(self.toggle_hybrid)
         bar.addWidget(self.hybrid)
-        self.summary = QLabel()
-        layout.addWidget(self.summary)
 
         panes = QSplitter(Qt.Orientation.Vertical)
         layout.addWidget(panes, 1)
@@ -239,12 +237,15 @@ class Viewer(QWidget):
         stats = QVBoxLayout(panel)
         stats.setContentsMargins(10, 4, 6, 0)
         self.position_stats = QLabel()
+        self.summary = QLabel()
+        self.summary.setWordWrap(True)
         self.gap_stats = QLabel()
         stats.addWidget(self.position_stats)
+        stats.addWidget(self.summary)
         stats.addWidget(self.gap_stats)
         histogram = Figure(figsize=(4, 2), dpi=100, layout="constrained")
         self.histogram = histogram.add_subplot()
-        stats.addWidget(FigureCanvasQTAgg(histogram))
+        stats.addWidget(FigureCanvasQTAgg(histogram), 1)
         lower.addWidget(panel)
         lower.setSizes([740, 440])
         panes.setSizes([400, 310])
@@ -435,7 +436,7 @@ class Viewer(QWidget):
         self.plot_histogram(valid)
         summary = f"{len(gaps)} receptions   •   {len(valid)} measured gaps"
         if valid:
-            summary += (f"   •   Median {statistics.median(valid):.2f} s"
+            summary += (f"\nMedian {statistics.median(valid):.2f} s"
                         f"   •   Min {min(valid):.2f} s   •   Max {max(valid):.2f} s")
             ax.plot(range(1, len(gaps) + 1), gaps, "o-", color="#086b83", markersize=4)
             ax.set_xlim(0.9, len(gaps) + 0.1)
