@@ -8,7 +8,7 @@ Use the [desktop controls](#desktop-controls) or the command line on [macOS](#in
 
 ## Desktop controls
 
-Install the dependencies once using the [macOS](#install-dependencies-on-macos) or [Windows](#install-python-and-dependencies) section below. If you already installed the command-line logger, repeat the pip install command to add PySide6.
+Install the dependencies once using the [macOS](#install-dependencies-on-macos) or [Windows](#install-python-and-dependencies) section below. If you already installed the command-line logger, repeat the pip install command below to install the HMI and map dependencies.
 
 1. Open the repository in VS Code with the Microsoft Python extension. From **Python: Select Interpreter** choose the project's `.venv` interpreter.
 2. Open [position_logger_hmi.py](position_logger_hmi.py) and click **Run Python File** (▶). This opens the logger window.
@@ -20,6 +20,16 @@ Install the dependencies once using the [macOS](#install-dependencies-on-macos) 
 The time bar starts at 100% once logging begins and counts down to 0% alongside hours, minutes and seconds remaining. Stopping early freezes the time left. **Packets from selected node** counts every live packet from the specified sender, including repeated IDs and other packet types. **Unique positions saved** counts CSV data rows. Both totals reset on Start and remain visible after capture.
 
 The window displays each run's new timestamped CSV path in `tools/position_logger/data/`. Open it in the [viewer](../position_viewer/README.md) once logging finishes. On error, read the last diagnostic line, check the USB cable and port, close competing serial monitors and refresh the list before trying again.
+
+## Live map
+
+After **Start logging**, the right pane waits for the selected node's first saved position with valid coordinates. Drag the divider to resize it. Zoom with the wheel or +/− controls. The map pans when a new point falls outside the visible area and keeps your zoom.
+
+- **Labels** shows CSV reception numbers. Click a dot to see coordinates and every reception recorded at that location. For example, **4 +2** groups reception 4 with two later readings.
+- **Track** connects consecutive valid fixes in recording order. A saved row without usable coordinates keeps its CSV number and breaks the line. The selected node's other packet types and duplicate IDs do not add points.
+- **Hybrid** uses the [viewer's imagery settings](../position_viewer/README.md#hybrid-checkbox), including its saved MapTiler key. Street is the default.
+
+The map remains available after Stop and resets at the next Start. The shared map module lives at `tools/position_map.py`. Keep both tool folders in the checkout. The map downloads online libraries and requests tiles for the viewed area. CSV capture and diagnostics run independently of map loading. If the map is offline, open the CSV in the viewer once connectivity returns.
 
 ## Install dependencies on macOS
 

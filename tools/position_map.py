@@ -1,0 +1,409 @@
+"""Shared embedded GPS map for live and recorded position captures."""
+
+import json
+import os
+import secrets
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import quote
+
+from PySide6.QtCore import QUrl, Signal
+from PySide6.QtWebEngineWidgets import QWebEngineView
+from PySide6.QtWidgets import (
+    QCheckBox, QDialog, QDialogButtonBox, QLabel, QLineEdit, QMessageBox,
+    QPushButton, QVBoxLayout,
+)
+
+
+KEY_SERVICE = "dog-tracker-lora.position-viewer"
+KEY_ACCOUNT = "MapTiler"
+
+
+def credential_store():
+    """Use only the native credential vault, never a plaintext fallback."""
+    if sys.platform == "win32":
+        from keyring.backends.Windows import WinVaultKeyring
+        return WinVaultKeyring()
+    if sys.platform == "darwin":
+        from keyring.backends.macOS import Keyring
+        return Keyring()
+    raise RuntimeError("No supported credential vault")
+
+
+class MapHandler(BaseHTTPRequestHandler):
+    """Serve only generated map pages on the viewer's loopback port."""
+
+    def do_GET(self):
+        page = self.server.pages.get(self.path)
+        if self.headers.get("Host") != self.server.authority or page is None:
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(page)))
+        self.send_header("Cache-Control", "no-store")
+        # Give tile requests a browser origin without disclosing the private page path.
+        self.send_header("Referrer-Policy", "strict-origin")
+        self.end_headers()
+        self.wfile.write(page)
+
+    def log_message(self, format, *args):
+        # Keep private map URLs out of terminal logs.
+        pass
+
+
+class MapServer(ThreadingHTTPServer):
+    """Keep only the current map in memory."""
+
+    def __init__(self):
+        super().__init__(("127.0.0.1", 0), MapHandler)
+        self.authority = f"127.0.0.1:{self.server_port}"
+        self.pages = {}
+        threading.Thread(target=self.serve_forever, daemon=True).start()
+
+    def publish(self, html):
+        path = "/" + secrets.token_urlsafe(24)
+        self.pages = {path: html.encode("utf-8")}
+        return f"http://{self.authority}{path}"
+
+
+def build_map(positions):
+    """Build a switchable map with one anchored dot per distinct reported location."""
+    import folium
+
+    points = list(positions)
+    # Magnify the last available street tiles for metre-scale inspection.
+    view = folium.Map(location=points[0], tiles=None, zoom_start=19,
+                      max_zoom=24, control_scale=True)
+    # Switch only base layers so marker popups, selection and zoom survive changes.
+    street = folium.TileLayer(
+        tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        attr='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        name="Street", overlay=False, max_native_zoom=19, max_zoom=24,
+    ).add_to(view)
+    if len(points) > 1:
+        view.fit_bounds(points, padding=(45, 45), max_zoom=23)
+
+    return view, street.get_name()
+
+
+class PositionMap(QWebEngineView):
+    """Display numbered fixes with shared layer controls in the supplied toolbar."""
+
+    unavailable = Signal(str)
+
+    def __init__(self, bar):
+        super().__init__()
+        self.map_server = None
+        self.live = False
+        self.loaded = False
+        self.selected_number = None
+        self.imagery_key = os.getenv("MAPTILER_API_KEY", "").strip()
+        self.environment_key = bool(self.imagery_key)
+        self.map_name = None
+        self.locations = {}
+
+        self.hybrid = QCheckBox("Hybrid")
+        self.hybrid.setToolTip("Show satellite imagery with road and place labels")
+        self.hybrid.setEnabled(False)
+        self.hybrid.clicked.connect(self.toggle_hybrid)
+        bar.addWidget(self.hybrid)
+        self.labels = QCheckBox("Labels")
+        self.labels.setChecked(True)
+        self.labels.setToolTip("Show reception numbers above GPS points")
+        self.track = QCheckBox("Track")
+        self.track.setToolTip("Connect consecutive GPS readings in reception order")
+        for control in (self.labels, self.track):
+            control.setEnabled(False)
+            control.clicked.connect(self.update_overlays)
+            bar.addWidget(control)
+        self.change_key = QPushButton("Change key…")
+        self.change_key.clicked.connect(self.replace_key)
+        self.change_key.hide()
+        bar.addWidget(self.change_key)
+
+        self.loadFinished.connect(self.map_loaded)
+        self.hide()
+
+    def shutdown(self):
+        """Release the loopback server after the Qt event loop exits."""
+        self.map_name = None
+        if self.map_server is not None:
+            self.map_server.shutdown()
+            self.map_server.server_close()
+
+    def reset_capture(self):
+        """Clear the previous recording, retaining checkbox and credential choices."""
+        self.locations.clear()
+        self.live = False
+        self.loaded = False
+        self.selected_number = None
+        self.change_key.hide()
+        # A new capture must never display the previous capture's locations.
+        self.map_name = None
+        self.labels.setEnabled(False)
+        self.track.setEnabled(False)
+        self.hybrid.setEnabled(False)
+        self.stop()
+        self.hide()
+        self.setUrl(QUrl("about:blank"))
+        if self.map_server is not None:
+            self.map_server.pages.clear()
+
+    def show_positions(self, positions):
+        """Load a complete capture grouped by coordinate with one-based row numbers."""
+        self.locations = {number: point for point, numbers in positions.items() for number in numbers}
+        if positions:
+            self.show_map(positions)
+
+    def append_position(self, number, latitude, longitude):
+        """Accept saved rows in ascending order, keeping gaps for unusable coordinates."""
+        try:
+            point = float(latitude), float(longitude)
+        except (ValueError, TypeError):
+            return
+        if not (-90 <= point[0] <= 90 and -180 <= point[1] <= 180):
+            return
+        self.live = True
+        self.locations[number] = point
+        if self.map_name is None:
+            self.show_map([point])
+        elif self.loaded:
+            self.draw_fixes([(number, point)], follow=True)
+
+    def map_loaded(self, ok):
+        if self.map_name is None or self.url() != self.capture_url:
+            return
+        if not ok:
+            self.unavailable.emit("Map unavailable. Check your internet connection.")
+            return
+        # An HTML page can finish loading even if the Leaflet CDN is unreachable.
+        name = self.map_name
+        self.page().runJavaScript(
+            f"Boolean(window[{json.dumps(name)}] && window.L)", 0,
+            lambda ready: self.finish_loading(name, ready),
+        )
+
+    def finish_loading(self, name, ready):
+        if name != self.map_name:
+            return
+        if not ready:
+            self.unavailable.emit("Map libraries unavailable. Check your internet connection.")
+            return
+        self.loaded = True
+        self.hybrid.setEnabled(True)
+        self.labels.setEnabled(True)
+        # Replay any positions received while the page was loading, in CSV order.
+        self.draw_fixes(sorted(self.locations.items()), follow=self.live)
+        self.update_overlays()
+        self.highlight_map()
+        self.change_key.setVisible(bool(self.imagery_key) and not self.environment_key)
+        self.toggle_hybrid(self.hybrid.isChecked())
+
+    def draw_fixes(self, fixes, follow):
+        if any(number - 1 in self.locations for number, _ in fixes):
+            self.track.setEnabled(True)
+        # The browser retains the markers and path, so a live update sends only
+        # the new point and never replaces the map or resets the user's zoom.
+        self.page().runJavaScript(f"""
+            (() => {{
+                const map = window[{json.dumps(self.map_name)}];
+                if (!map) return;
+                if (!map.fixes) {{
+                    map.fixes = new Map();
+                    map.trackLine = L.featureGroup();
+                }}
+                for (const [number, point] of {json.dumps(fixes)}) {{
+                    if (number <= map.lastNumber) continue;
+                    const key = point.join(',');
+                    let fix = map.fixes.get(key);
+                    if (!fix) {{
+                        const dot = L.circleMarker(point, {{
+                            radius: 6, color: 'white', weight: 2,
+                            fillColor: '#086b83', fillOpacity: 1
+                        }}).addTo(map);
+                        dot.bindTooltip(String(number), {{permanent: true, direction: 'top'}});
+                        fix = {{dot, numbers: []}};
+                        map.fixes.set(key, fix);
+                        dot.bindPopup(() => '<b>Receptions</b> ' + fix.numbers.join(', ') +
+                            '<br>Latitude ' + point[0].toFixed(7) +
+                            '<br>Longitude ' + point[1].toFixed(7), {{maxWidth: 320}});
+                    }}
+                    fix.numbers.push(number);
+                    if (fix.numbers.length > 1) {{
+                        fix.dot.setTooltipContent(fix.numbers[0] + ' +' + (fix.numbers.length - 1));
+                    }}
+                    if (number === map.lastNumber + 1) {{
+                        if (!map.segment) {{
+                            map.segment = L.polyline([map.lastPoint], {{
+                                color: '#d93665', weight: 3, opacity: 0.9,
+                                interactive: false, smoothFactor: 0
+                            }}).addTo(map.trackLine);
+                            map.segment.bringToBack();
+                        }}
+                        map.segment.addLatLng(point);
+                    }} else {{
+                        map.segment = null;
+                    }}
+                    map.lastNumber = number;
+                    map.lastPoint = point;
+                }}
+                if ({json.dumps(follow)}) {{
+                    map.panInside(map.lastPoint, {{padding: [35, 40], animate: false}});
+                }}
+            }})();
+        """)
+
+    def update_overlays(self):
+        # Leaflet keeps number labels in a separate pane from clickable popups.
+        display = '' if self.labels.isChecked() else 'none'
+        self.page().runJavaScript(f"""
+            (() => {{
+                const map = window[{json.dumps(self.map_name)}];
+                if (!map) return;
+                map.getPane('tooltipPane').style.display = {json.dumps(display)};
+                if (!map.trackLine) return;
+                if ({json.dumps(self.track.isChecked())}) {{
+                    map.trackLine.addTo(map).bringToBack();
+                }} else {{
+                    map.trackLine.remove();
+                }}
+            }})();
+        """)
+
+    def request_imagery_key(self):
+        """Store an entered key in the OS vault and return it for the current run."""
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Hybrid map")
+        layout = QVBoxLayout(dialog)
+        instructions = QLabel(
+            '<a href="https://cloud.maptiler.com/account/keys/">Get a MapTiler API key</a>'
+            '<br>Sign in or create an account, then paste your key below.'
+        )
+        instructions.setOpenExternalLinks(True)
+        layout.addWidget(instructions)
+        entry = QLineEdit()
+        entry.setPlaceholderText("MapTiler API key")
+        entry.setEchoMode(QLineEdit.EchoMode.Password)
+        layout.addWidget(entry)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        entry.setFocus()
+        accepted = dialog.exec() == QDialog.DialogCode.Accepted
+        key = entry.text().strip() if accepted else ""
+        dialog.deleteLater()
+        if key:
+            try:
+                credential_store().set_password(KEY_SERVICE, KEY_ACCOUNT, key)
+            except Exception:
+                # Native vault errors vary by platform and can include sensitive details.
+                QMessageBox.warning(
+                    self, "Key available for this session",
+                    "Could not save the key. Check that keyring is installed and "
+                    "your system credential store is unlocked.",
+                )
+        return key
+
+    def replace_key(self):
+        key = self.request_imagery_key()
+        if key:
+            self.imagery_key = key
+            if self.hybrid.isChecked():
+                self.toggle_hybrid(True)
+
+    def toggle_hybrid(self, checked):
+        if checked and not self.imagery_key:
+            try:
+                self.imagery_key = credential_store().get_password(KEY_SERVICE, KEY_ACCOUNT)
+            except Exception:
+                # Keep Street usable even when the OS vault is locked or unavailable.
+                self.imagery_key = None
+            if not self.imagery_key:
+                self.imagery_key = self.request_imagery_key()
+            self.change_key.setVisible(bool(self.imagery_key))
+            if not self.imagery_key:
+                self.hybrid.setChecked(False)
+                return
+
+        # Swap just the tile layer so the map keeps its viewport and selection.
+        url = ("https://api.maptiler.com/maps/hybrid-v4/256/{z}/{x}/{y}.png?key="
+               + quote(self.imagery_key, safe=""))
+        attribution = (
+            '<a href="https://www.maptiler.com/" target="_blank">'
+            '<img src="https://api.maptiler.com/resources/logo.svg" height="22" alt="MapTiler"></a> '
+            '<a href="https://www.maptiler.com/copyright/" target="_blank">&copy; MapTiler</a> '
+            '<a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap contributors</a>'
+        )
+        self.page().runJavaScript(f"""
+            (() => {{
+                const map = window[{json.dumps(self.map_name)}];
+                const street = window[{json.dumps(self.street_name)}];
+                if (!map || !street) return;
+                if ({json.dumps(checked)}) {{
+                    const url = {json.dumps(url)};
+                    if (map.hybridTiles && map.hybridUrl !== url) {{
+                        map.hybridTiles.remove();
+                        map.hybridTiles = null;
+                    }}
+                    if (!map.hybridTiles) {{
+                        map.hybridUrl = url;
+                        map.hybridTiles = L.tileLayer(url, {{
+                            maxNativeZoom: 20, maxZoom: 24,
+                            attribution: {json.dumps(attribution)}
+                        }});
+                    }}
+                    street.remove();
+                    map.hybridTiles.addTo(map);
+                }} else {{
+                    if (map.hybridTiles) map.hybridTiles.remove();
+                    street.addTo(map);
+                }}
+            }})();
+        """)
+
+    def show_map(self, positions):
+        try:
+            view, self.street_name = build_map(positions)
+            html = view.get_root().render()
+            if self.map_server is None:
+                self.map_server = MapServer()
+            self.map_name = view.get_name()
+            self.capture_url = QUrl(self.map_server.publish(html))
+            self.setUrl(self.capture_url)
+        except (ImportError, OSError, ValueError) as exc:
+            self.unavailable.emit(f"Could not open map: {exc}")
+            return
+        self.show()
+
+    def select_reception(self, number):
+        """Highlight the given CSV row, or clear the ring for None."""
+        self.selected_number = number
+        self.highlight_map()
+
+    def highlight_map(self):
+        if self.map_name is None:
+            return
+        # A separate ring preserves the original dot and its grouped popup.
+        # Only generated names, row numbers and validated coordinates enter JS.
+        point = self.locations.get(self.selected_number)
+        self.page().runJavaScript(f"""
+            (() => {{
+                const map = window[{json.dumps(self.map_name)}];
+                if (!map) return;
+                if (map.selectionRing) map.selectionRing.remove();
+                const point = {json.dumps(point)};
+                if (!point) return;
+                map.panInside(point, {{padding: [35, 40], animate: false}});
+                map.selectionRing = L.circleMarker(point, {{
+                    radius: 11, color: '#e05216', weight: 4, fill: false, interactive: false
+                }}).addTo(map);
+                map.selectionRing.bindTooltip('Reception {self.selected_number}', {{
+                    permanent: true, direction: 'bottom', offset: [0, 10]
+                }});
+            }})();
+        """)

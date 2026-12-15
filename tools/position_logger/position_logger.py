@@ -29,7 +29,7 @@ def coordinate(position, axis):
     return scaled / 10_000_000 if scaled is not None else None
 
 
-def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None):
+def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on_position=None):
     events = queue.Queue()
     seen = set()
     gaps = []
@@ -122,12 +122,16 @@ def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None):
                 pos = decoded.get("position") or {}
                 gap = None if previous is None else arrival - previous
                 gap_text = NA if gap is None else f"{gap:.3f}"
-                row = (stamp, gap_text, args.node, packet_id, coordinate(pos, "latitude"),
-                       coordinate(pos, "longitude"), pos.get("altitude"), pos.get("satsInView"),
+                latitude = coordinate(pos, "latitude")
+                longitude = coordinate(pos, "longitude")
+                row = (stamp, gap_text, args.node, packet_id, latitude,
+                       longitude, pos.get("altitude"), pos.get("satsInView"),
                        pos.get("precisionBits"), packet.get("rxRssi"), packet.get("rxSnr"))
                 writer.writerow(NA if value is None else value for value in row)
                 stream.flush()
                 seen.add(packet_id)
+                if on_position:
+                    on_position(len(seen), latitude, longitude)
                 if on_counts:
                     on_counts(node_packets, len(seen))
                 previous = arrival
@@ -148,11 +152,13 @@ def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None):
             report(f"Seconds since last arrival (or start): {silence:.1f}")
 
 
-def run_logger(args, stop, report, on_ready, on_counts=None):
+def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None):
     """Run one capture until timeout or stop. Notify readiness after the CSV header.
 
     on_ready receives the monotonic deadline. The optional on_counts callback
     receives selected-node packet and saved-position totals whenever either changes.
+    on_position receives the one-based saved row number, latitude and longitude
+    after flushing the row. Either coordinate may be missing.
     Callbacks run on the caller's thread. Serial and file errors propagate after
     cleanup so each interface can display the failure in its own way.
     """
@@ -184,7 +190,7 @@ def run_logger(args, stop, report, on_ready, on_counts=None):
             args.output = DATA_DIR / f"{stamp}_{args.node}_rawData.csv"
         mode = "x" if automatic else "w"
         stream = resources.enter_context(args.output.open(mode, newline="", encoding="utf-8"))
-        capture(args, stream, radio, pub, report, stop, on_ready, on_counts)
+        capture(args, stream, radio, pub, report, stop, on_ready, on_counts, on_position)
 
 
 def main():

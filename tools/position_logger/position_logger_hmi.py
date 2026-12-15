@@ -5,17 +5,22 @@ import re
 import sys
 import time
 from argparse import Namespace
+from pathlib import Path
 from threading import Event
 
 from PySide6.QtCore import QThread, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
-    QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QVBoxLayout, QWidget,
+    QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QSplitter, QVBoxLayout, QWidget,
 )
 from serial.tools import list_ports
 
 from position_logger import DATA_DIR, run_logger
+
+# Share the viewer's map while keeping both scripts directly executable.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from position_map import PositionMap
 
 
 class CaptureThread(QThread):
@@ -24,6 +29,7 @@ class CaptureThread(QThread):
     message = Signal(str)
     ready = Signal(float)
     counts = Signal(int, int)
+    position = Signal(int, object, object)
 
     def __init__(self, args):
         super().__init__()
@@ -33,7 +39,10 @@ class CaptureThread(QThread):
 
     def run(self):
         try:
-            run_logger(self.args, self.stop, self.message.emit, self.ready.emit, self.counts.emit)
+            run_logger(
+                self.args, self.stop, self.message.emit, self.ready.emit,
+                on_counts=self.counts.emit, on_position=self.position.emit,
+            )
         except (Exception, SystemExit) as exc:
             self.error = str(exc) or type(exc).__name__
 
@@ -46,8 +55,14 @@ class LoggerWindow(QWidget):
         self.worker = None
         self.closing = False
         self.setWindowTitle("Position logger")
-        self.resize(900, 560)
-        layout = QVBoxLayout(self)
+        self.resize(1280, 680)
+        window_layout = QHBoxLayout(self)
+        panes = QSplitter(Qt.Orientation.Horizontal)
+        panes.setChildrenCollapsible(False)
+        window_layout.addWidget(panes)
+        controls_panel = QWidget()
+        panes.addWidget(controls_panel)
+        layout = QVBoxLayout(controls_panel)
         form = QFormLayout()
         layout.addLayout(form)
 
@@ -107,7 +122,36 @@ class LoggerWindow(QWidget):
         self.log.setMaximumBlockCount(3000)
         self.log.setStyleSheet("background: #12202c; color: #e0e9ef; padding: 6px;")
         layout.addWidget(self.log, 1)
+
+        map_panel = QWidget()
+        panes.addWidget(map_panel)
+        map_layout = QVBoxLayout(map_panel)
+        toolbar = QHBoxLayout()
+        map_layout.addLayout(toolbar)
+        toolbar.addWidget(QLabel("Live positions"), 1)
+        self.map_view = PositionMap(toolbar)
+        self.map_message = QLabel("Start logging to see positions here.")
+        self.map_message.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.map_message.setWordWrap(True)
+        self.map_message.setTextFormat(Qt.TextFormat.PlainText)
+        map_layout.addWidget(self.map_message, 1)
+        map_layout.addWidget(self.map_view, 1)
+        self.map_view.unavailable.connect(self.map_error)
+        panes.setSizes([620, 640])
         self.scan_ports()
+
+    @Slot(str)
+    def map_error(self, message):
+        self.map_view.hide()
+        self.map_message.setText(message)
+        self.map_message.show()
+
+    @Slot(int, object, object)
+    def plot_position(self, number, latitude, longitude):
+        # The queued signal keeps WebEngine work off the capture thread.
+        self.map_view.append_position(number, latitude, longitude)
+        if not self.map_view.isHidden():
+            self.map_message.hide()
 
     def scan_ports(self):
         previous = self.port.currentData()
@@ -143,6 +187,9 @@ class LoggerWindow(QWidget):
         self.node.setText(node)
         args = Namespace(port=port, node=node, minutes=self.minutes.value(), output=None)
         self.output.setText(f"CSV folder: {DATA_DIR}")
+        self.map_view.reset_capture()
+        self.map_message.setText("Waiting for a saved position with valid coordinates…")
+        self.map_message.show()
         self.log.clear()
         self.update_counts(0, 0)
         self.remaining.setValue(0)
@@ -153,6 +200,7 @@ class LoggerWindow(QWidget):
         self.worker.message.connect(self.append_message)
         self.worker.ready.connect(self.capture_ready)
         self.worker.counts.connect(self.update_counts)
+        self.worker.position.connect(self.plot_position)
         self.worker.finished.connect(self.finished)
         self.worker.start()
 
@@ -220,6 +268,8 @@ class LoggerWindow(QWidget):
             else:
                 self.display_remaining(0)
                 self.status.setText("Completed")
+        if not self.map_view.locations:
+            self.map_message.setText("No valid coordinates received.")
         self.worker.deleteLater()
         self.worker = None
         self.set_running(False)
@@ -240,4 +290,7 @@ if __name__ == "__main__":
     app = QApplication(sys.argv)
     window = LoggerWindow()
     window.show()
-    sys.exit(app.exec())
+    try:
+        sys.exit(app.exec())
+    finally:
+        window.map_view.shutdown()
