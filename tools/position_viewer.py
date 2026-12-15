@@ -3,9 +3,11 @@
 import csv
 import math
 import statistics
-import tempfile
+import secrets
+import threading
 import tkinter as tk
 import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
@@ -65,6 +67,43 @@ def group_positions(header, rows):
     return positions
 
 
+class MapHandler(BaseHTTPRequestHandler):
+    """Serve only generated map pages on the viewer's loopback port."""
+
+    def do_GET(self):
+        page = self.server.pages.get(self.path)
+        if self.headers.get("Host") != self.server.authority or page is None:
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(page)))
+        self.send_header("Cache-Control", "no-store")
+        # Give tile requests a browser origin without disclosing the private page path.
+        self.send_header("Referrer-Policy", "strict-origin")
+        self.end_headers()
+        self.wfile.write(page)
+
+    def log_message(self, format, *args):
+        # Keep private map URLs out of terminal logs.
+        pass
+
+
+class MapServer(ThreadingHTTPServer):
+    """Keep capture pages in memory until the viewer exits."""
+
+    def __init__(self):
+        super().__init__(("127.0.0.1", 0), MapHandler)
+        self.authority = f"127.0.0.1:{self.server_port}"
+        self.pages = {}
+        threading.Thread(target=self.serve_forever, daemon=True).start()
+
+    def publish(self, html):
+        path = "/" + secrets.token_urlsafe(24)
+        self.pages[path] = html.encode("utf-8")
+        return f"http://{self.authority}{path}"
+
+
 def build_map(positions):
     """Build a street map with one anchored dot per distinct reported location."""
     import folium
@@ -73,7 +112,13 @@ def build_map(positions):
     # Magnify the last available street tiles for metre-scale inspection.
     view = folium.Map(location=points[0], tiles=None, zoom_start=19,
                       max_zoom=24, control_scale=True)
-    folium.TileLayer("OpenStreetMap", max_native_zoom=19, max_zoom=24).add_to(view)
+    # Keep the points and scale usable if a provider returns a block image.
+    folium.TileLayer(
+        tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        attr='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        name="Street map", overlay=True, max_native_zoom=19, max_zoom=24,
+    ).add_to(view)
+    folium.LayerControl(collapsed=False).add_to(view)
     if len(points) > 1:
         view.fit_bounds(points, padding=(45, 45), max_zoom=23)
 
@@ -105,7 +150,7 @@ class Viewer:
         bar.pack(fill="x")
         ttk.Button(bar, text="Open CSV…", command=self.open_csv).pack(side="left")
         self.positions = {}
-        self.map_files = tempfile.TemporaryDirectory(prefix="position-viewer-")
+        self.map_server = None
         self.map_button = ttk.Button(bar, text="Open map", command=self.open_map, state="disabled")
         self.map_button.pack(side="left", padx=(8, 0))
         self.filename = ttk.Label(bar, text="Choose a position logger CSV")
@@ -169,13 +214,11 @@ class Viewer:
     def open_map(self):
         try:
             view = build_map(self.positions)
-            # A unique file keeps earlier browser tabs tied to their own capture.
-            with tempfile.NamedTemporaryFile(
-                dir=self.map_files.name, suffix=".html", delete=False
-            ) as output:
-                path = Path(output.name)
-            view.save(str(path))
-            if not webbrowser.open_new_tab(path.resolve().as_uri()):
+            # Local files lack the HTTP origin required by the tile service.
+            if self.map_server is None:
+                self.map_server = MapServer()
+            url = self.map_server.publish(view.get_root().render())
+            if not webbrowser.open_new_tab(url):
                 raise webbrowser.Error("Check your default browser settings.")
         except ImportError as exc:
             messagebox.showerror("Map dependency missing",
@@ -215,4 +258,6 @@ if __name__ == "__main__":
     try:
         window.mainloop()
     finally:
-        app.map_files.cleanup()
+        if app.map_server is not None:
+            app.map_server.shutdown()
+            app.map_server.server_close()
