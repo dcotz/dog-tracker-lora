@@ -11,7 +11,7 @@ from threading import Event
 from PySide6.QtCore import QThread, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
-    QApplication, QComboBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
+    QApplication, QComboBox, QFormLayout, QHBoxLayout, QLabel,
     QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QSplitter, QVBoxLayout, QWidget,
 )
 from serial.tools import list_ports
@@ -21,6 +21,38 @@ from position_logger import DATA_DIR, run_logger
 # Share the viewer's map while keeping both scripts directly executable.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from position_map import PositionMap
+
+
+class NodeLookup(QThread):
+    """Read the selected receiver's node database and release USB before capture."""
+
+    def __init__(self, port):
+        super().__init__()
+        self.port = port
+        self.nodes = []
+        self.error = None
+
+    def run(self):
+        try:
+            from meshtastic.serial_interface import SerialInterface
+
+            radio = SerialInterface(devPath=self.port)
+            try:
+                if not radio.isConnected.is_set():
+                    raise ConnectionError(f"Meshtastic handshake failed on {self.port}")
+                receiver = radio.myInfo.my_node_num
+                # The radio reader may update the database while we build the list.
+                for number, info in (radio.nodesByNum or {}).copy().items():
+                    if number == receiver:
+                        continue
+                    user = info.get("user") or {}
+                    name = (user.get("shortName") or "").strip() or "Unnamed"
+                    self.nodes.append((name, f"!{number:08x}"))
+                self.nodes.sort(key=lambda item: (item[0].casefold(), item[1]))
+            finally:
+                radio.close()
+        except (Exception, SystemExit) as exc:
+            self.error = str(exc) or type(exc).__name__
 
 
 class CaptureThread(QThread):
@@ -53,6 +85,7 @@ class LoggerWindow(QWidget):
     def __init__(self):
         super().__init__()
         self.worker = None
+        self.lookup = None
         self.closing = False
         self.setWindowTitle("Position logger")
         self.resize(1280, 680)
@@ -73,9 +106,17 @@ class LoggerWindow(QWidget):
         ports.addWidget(self.port, 1)
         ports.addWidget(self.refresh)
         form.addRow("LilyGo serial port", ports)
-        self.node = QLineEdit()
-        self.node.setPlaceholderText("!1234abcd")
-        form.addRow("Heltec node ID", self.node)
+        nodes = QHBoxLayout()
+        self.node = QComboBox()
+        self.node.setEditable(True)
+        self.node.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.node.lineEdit().setPlaceholderText("Load nodes or type !1234abcd")
+        self.load_nodes = QPushButton("Load nodes")
+        self.load_nodes.clicked.connect(self.read_nodes)
+        self.port.currentIndexChanged.connect(self.port_changed)
+        nodes.addWidget(self.node, 1)
+        nodes.addWidget(self.load_nodes)
+        form.addRow("Node to record", nodes)
         self.minutes = QSpinBox()
         self.minutes.setRange(1, 525600)
         self.minutes.setValue(20)
@@ -138,6 +179,7 @@ class LoggerWindow(QWidget):
         map_layout.addWidget(self.map_view, 1)
         self.map_view.unavailable.connect(self.map_error)
         panes.setSizes([620, 640])
+        self.load_nodes.setEnabled(False)
         self.scan_ports()
 
     @Slot(str)
@@ -173,9 +215,59 @@ class LoggerWindow(QWidget):
         self.status.setText("Idle")
         self.start_button.setEnabled(True)
 
+    def port_changed(self):
+        self.node.clear()
+        self.node.clearEditText()
+        self.load_nodes.setEnabled(bool(self.port.currentData()))
+
+    def selected_id(self):
+        # Editable combo boxes keep the previous index while a new ID is typed.
+        index = self.node.currentIndex()
+        if index >= 0 and self.node.currentText() == self.node.itemText(index):
+            return self.node.itemData(index)
+        return self.node.currentText().strip().lower()
+
+    def read_nodes(self):
+        port = self.port.currentData()
+        if not port or self.worker or self.lookup:
+            return
+        self.set_inputs_enabled(False)
+        self.status.setText(f"Reading known nodes from {port}…")
+        self.lookup = NodeLookup(port)
+        self.lookup.finished.connect(self.nodes_loaded)
+        self.lookup.start()
+
+    @Slot()
+    def nodes_loaded(self):
+        lookup = self.lookup
+        self.lookup = None
+        lookup.deleteLater()
+        if self.closing:
+            self.close()
+            return
+        self.set_inputs_enabled(True)
+        if lookup.error:
+            self.status.setText(f"Node lookup failed: {lookup.error}")
+            return
+        previous = self.selected_id()
+        self.node.clear()
+        for name, node_id in lookup.nodes:
+            self.node.addItem(f"{name} - {node_id}", node_id)
+        # Never silently pick the first device or change an existing target.
+        index = self.node.findData(previous)
+        self.node.setCurrentIndex(index)
+        if index < 0:
+            self.node.setEditText(previous)
+        if lookup.nodes:
+            self.status.setText(f"{len(lookup.nodes)} known nodes loaded")
+            if index < 0 and not previous:
+                self.node.showPopup()
+        else:
+            self.status.setText("No remote nodes found. Type an ID or try Load nodes again.")
+
     def start_logging(self):
         port = self.port.currentData()
-        node = self.node.text().strip().lower()
+        node = self.selected_id()
         if not port:
             self.status.setText("Select the LilyGo serial port.")
             return
@@ -184,7 +276,12 @@ class LoggerWindow(QWidget):
             self.node.setFocus()
             return
         node = "!" + node.removeprefix("!")
-        self.node.setText(node)
+        index = self.node.findData(node)
+        if index >= 0:
+            self.node.setCurrentIndex(index)
+            self.node.setEditText(self.node.itemText(index))
+        else:
+            self.node.setEditText(node)
         args = Namespace(port=port, node=node, minutes=self.minutes.value(), output=None)
         self.output.setText(f"CSV folder: {DATA_DIR}")
         self.map_view.reset_capture()
@@ -204,9 +301,12 @@ class LoggerWindow(QWidget):
         self.worker.finished.connect(self.finished)
         self.worker.start()
 
+    def set_inputs_enabled(self, enabled):
+        for widget in (self.port, self.node, self.minutes, self.refresh, self.start_button, self.load_nodes):
+            widget.setEnabled(enabled)
+
     def set_running(self, running):
-        for widget in (self.port, self.node, self.minutes, self.refresh, self.start_button):
-            widget.setEnabled(not running)
+        self.set_inputs_enabled(not running)
         self.stop_button.setEnabled(running)
 
     @Slot(int, int)
@@ -278,7 +378,11 @@ class LoggerWindow(QWidget):
 
     def closeEvent(self, event):
         # A USB handshake can still be in progress. Never destroy a running QThread.
-        if self.worker is not None:
+        if self.lookup is not None:
+            self.closing = True
+            self.status.setText("Waiting for node lookup to release the port…")
+            event.ignore()
+        elif self.worker is not None:
             self.closing = True
             self.stop_logging()
             event.ignore()
