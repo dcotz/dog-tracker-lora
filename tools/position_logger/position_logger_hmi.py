@@ -16,7 +16,10 @@ from PySide6.QtWidgets import (
 )
 from serial.tools import list_ports
 
-from position_logger import DATA_DIR, run_logger
+if __package__:
+    from .position_logger import DATA_DIR, run_logger
+else:
+    from position_logger import DATA_DIR, run_logger
 
 # Share the viewer's map while keeping both scripts directly executable.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -82,7 +85,10 @@ class CaptureThread(QThread):
 class LoggerWindow(QWidget):
     """Configure one logging run and follow its status without blocking the UI."""
 
-    def __init__(self):
+    recording_ready = Signal(object)
+
+    def __init__(self, session_bar=None):
+        """Optionally place recording status and Stop in a shared window toolbar."""
         super().__init__()
         self.worker = None
         self.lookup = None
@@ -136,13 +142,18 @@ class LoggerWindow(QWidget):
         self.stop_button.clicked.connect(self.stop_logging)
         self.stop_button.setEnabled(False)
         controls.addWidget(self.start_button)
-        controls.addWidget(self.stop_button)
+        # In the combined app these controls stay accessible during CSV review.
+        status_bar = controls if session_bar is None else session_bar
         self.status = QLabel()
         self.status.setWordWrap(True)
         self.status.setTextFormat(Qt.TextFormat.PlainText)
-        controls.addWidget(self.status, 1)
+        status_bar.addWidget(self.status, 1)
+        status_bar.addWidget(self.stop_button)
         progress = QHBoxLayout()
-        layout.addLayout(progress)
+        if session_bar is None:
+            layout.addLayout(progress)
+        else:
+            session_bar.addLayout(progress, 1)
         self.remaining = QProgressBar()
         self.remaining.setRange(0, 100)
         self.remaining.setTextVisible(False)
@@ -156,7 +167,10 @@ class LoggerWindow(QWidget):
         self.timer.timeout.connect(self.update_clock)
         self.totals = QLabel()
         self.update_counts(0, 0)
-        layout.addWidget(self.totals)
+        if session_bar is None:
+            layout.addWidget(self.totals)
+        else:
+            session_bar.addWidget(self.totals)
         self.output = QLabel(f"CSV folder: {DATA_DIR}")
         self.output.setTextFormat(Qt.TextFormat.PlainText)
         self.output.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -248,7 +262,7 @@ class LoggerWindow(QWidget):
         self.lookup = None
         lookup.deleteLater()
         if self.closing:
-            self.close()
+            self.window().close()
             return
         self.set_inputs_enabled(True)
         if lookup.error:
@@ -265,7 +279,7 @@ class LoggerWindow(QWidget):
             self.node.setEditText(previous)
         if lookup.nodes:
             self.status.setText(f"{len(lookup.nodes)} known nodes loaded")
-            if index < 0 and not previous:
+            if index < 0 and not previous and self.isVisible():
                 self.node.showPopup()
         else:
             self.status.setText("No remote nodes found. Type an ID or try Load nodes again.")
@@ -329,6 +343,7 @@ class LoggerWindow(QWidget):
     @Slot(float)
     def capture_ready(self, start):
         self.output.setText(f"CSV: {self.worker.args.output}")
+        self.recording_ready.emit(self.worker.args.output)
         if not self.worker.stop.is_set():
             self.started_at = start
             minutes = self.worker.args.minutes
@@ -394,20 +409,23 @@ class LoggerWindow(QWidget):
         self.worker = None
         self.set_running(False)
         if self.closing:
-            self.close()
+            self.window().close()
 
-    def closeEvent(self, event):
+    def request_close(self):
+        """Return True when safe to exit, otherwise close the host after USB cleanup."""
         # A USB handshake can still be in progress. Never destroy a running QThread.
         if self.lookup is not None:
             self.closing = True
             self.status.setText("Waiting for node lookup to release the port…")
-            event.ignore()
-        elif self.worker is not None:
+            return False
+        if self.worker is not None:
             self.closing = True
             self.stop_logging()
-            event.ignore()
-        else:
-            event.accept()
+            return False
+        return True
+
+    def closeEvent(self, event):
+        event.setAccepted(self.request_close())
 
 
 if __name__ == "__main__":

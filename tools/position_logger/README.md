@@ -1,5 +1,7 @@
 # Measure Heltec position arrivals at the LilyGo
 
+For recording and analysis in one window, use the [combined position app](../../README.md#position-app) with the repository's root requirements file.
+
 ## Purpose
 
 Measure how often the LilyGo receives unique Heltec position packets, even when the coordinates repeat. Save the readings to a local CSV for the [position viewer](../position_viewer/README.md).

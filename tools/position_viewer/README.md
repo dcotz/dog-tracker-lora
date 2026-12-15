@@ -1,5 +1,7 @@
 # Position CSV viewer
 
+For recording and analysis in one window, use the [combined position app](../../README.md#position-app) with the repository's root requirements file.
+
 ## Purpose
 
 Inspect a saved position CSV in one window. Compare reception intervals, locate readings on the map and review GPS spread alongside raw packet data.
