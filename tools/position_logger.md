@@ -2,16 +2,37 @@
 
 Run this host-side logger in the VS Code terminal on the Mac. Connect the LilyGo CLIENT by USB data cable and close other serial monitors. The proposed bench has a stationary, battery-powered Heltec V4 TRACKER with L76K outdoors about 5 m away. The proposed settings are firmware 2.7.26 on both nodes, MediumFast, a shared private secondary channel, a 30 s position broadcast interval, 10 s GPS updates, and Smart Position off. The logger does not configure either radio or require flashing.
 
-## Install and run
+## Install dependencies on macOS
 
-From the repository root with Python 3.10 or newer:
+Open the repository folder in VS Code. Choose **Terminal → New Terminal** and run `python3 --version`. If Python is missing or older than 3.10, download the [Python 3 macOS installer](https://www.python.org/downloads/macos/), run the installer, then open a fresh terminal and check the version again.
+
+From the repository root, create a private Python environment once and install the logger's dependencies:
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install 'meshtastic>=2.7,<3'
-python -m serial.tools.list_ports -v
+python -m pip install --upgrade pip
+python -m pip install 'meshtastic>=2.7,<3' PyPubSub pyserial
+```
+
+Meshtastic provides the radio API, PyPubSub supplies the `pubsub` event listener, and pyserial provides `serial` for USB communication and port discovery. Pip installs their dependencies automatically. The remaining imports come with Python.
+
+Check the installation before connecting the radio:
+
+```sh
+python -m pip check
+python -c "from meshtastic.serial_interface import SerialInterface; from pubsub import pub; import serial; print('Logger imports OK')"
 python tools/position_logger.py --help
+```
+
+Expect no broken requirements, `Logger imports OK`, and the command options. If an import fails, run `python -m pip --version` and check that its path includes this project's `.venv`. Reactivate the environment and repeat the install command if needed.
+
+## Run the logger
+
+In each new VS Code terminal, run `source .venv/bin/activate` from the repository root. If using the VS Code Python extension, choose **Python: Select Interpreter** in the Command Palette and select `.venv/bin/python`.
+
+```sh
+python -m serial.tools.list_ports -v
 ```
 
 Identify the LilyGo port by comparing the port list with the cable disconnected and connected. Substitute the actual port and Heltec node ID below. Keep the ID in single quotes for the Mac shell. Use a fresh filename for each run; the parent directory must already exist.
