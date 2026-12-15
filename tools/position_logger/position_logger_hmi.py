@@ -72,7 +72,7 @@ class NodeLookup(QThread):
                     if number == receiver:
                         continue
                     user = info.get("user") or {}
-                    name = (user.get("shortName") or "").strip() or "Unnamed"
+                    name = (user.get("shortName") or "").strip()
                     self.nodes.append((name, f"!{number:08x}"))
                 self.nodes.sort(key=lambda item: (item[0].casefold(), item[1]))
             finally:
@@ -290,8 +290,9 @@ class LoggerWindow(QWidget):
             return
         previous = self.selected_id()
         self.node.clear()
-        for name, node_id in lookup.nodes:
-            self.node.addItem(f"{name} - {node_id}", node_id)
+        for index, (name, node_id) in enumerate(lookup.nodes):
+            self.node.addItem(f"{name or 'Unnamed'} - {node_id}", node_id)
+            self.node.setItemData(index, name, Qt.ItemDataRole.UserRole + 1)
         # Never silently pick the first device or change an existing target.
         index = self.node.findData(previous)
         self.node.setCurrentIndex(index)
@@ -322,7 +323,8 @@ class LoggerWindow(QWidget):
         else:
             self.node.setEditText(node)
         minutes = None if self.until_stopped.isChecked() else self.minutes.value()
-        args = Namespace(port=port, node=node, minutes=minutes, output=None)
+        short_name = self.node.itemData(index, Qt.ItemDataRole.UserRole + 1) if index >= 0 else None
+        args = Namespace(port=port, node=node, minutes=minutes, output=None, short_name=short_name)
         self.output.setText(f"CSV folder: {DATA_DIR}")
         self.map_view.reset_capture()
         self.map_message.setText("Waiting for a saved position with valid coordinates…")

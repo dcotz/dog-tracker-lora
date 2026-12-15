@@ -189,7 +189,13 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None):
             DATA_DIR.mkdir(exist_ok=True)
         if automatic:
             stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S-%f")
-            args.output = DATA_DIR / f"{stamp}_{args.node}_rawData.csv"
+            # Manual IDs and CLI recordings can use the receiver's node database.
+            info = (radio.nodesByNum or {}).get(args.sender) or {}
+            short_name = getattr(args, "short_name", None) or (info.get("user") or {}).get("shortName")
+            # A radio-supplied name must remain a single portable filename component.
+            safe_name = re.sub(r"[^\w.-]+", "_", short_name or "").strip("._-")
+            prefix = f"{safe_name}_" if safe_name else ""
+            args.output = DATA_DIR / f"{stamp}_{prefix}{args.node}_rawData.csv"
         mode = "x" if automatic else "w"
         stream = resources.enter_context(args.output.open(mode, newline="", encoding="utf-8"))
         capture(args, stream, radio, pub, report, stop, on_ready, on_counts, on_position)

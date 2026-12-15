@@ -131,7 +131,7 @@ To find the CSV, open `tools/position_logger/data/` in the repository.
 
 ## Capture options on both platforms
 
-The default duration is 20 minutes. For field recording, replace `--minutes 20` in either command above with `--until-stopped` and press Ctrl-C to finish. Use only one duration option. The HMI and CLI automatically create `data/` beside the logger scripts. Git ignores this folder. Filenames use local recording start time after connection, including microseconds, followed by the sender ID and `_rawData.csv`. The CSV timestamps remain UTC.
+The default duration is 20 minutes. For field recording, replace `--minutes 20` in either command above with `--until-stopped` and press Ctrl-C to finish. Use only one duration option. The HMI and CLI automatically create `data/` beside the logger scripts. Git ignores this folder. Filenames use local recording start time after connection, including microseconds, followed by the short name, sender ID and `_rawData.csv`. For example, `2026-01-01_10-00-00-123456_DOG1_!1234abcd_rawData.csv`. Spaces and filename-unsafe characters become underscores. When the short name is unavailable, the timestamp is followed directly by the ID. The CSV timestamps remain UTC.
 
 To override the filename in the CLI, use `--output` with a path in the data folder or outside the repository. An explicit path overwrites any existing file after connection. Keep the CSV private. Press Ctrl-C to finish early. On connection failure check the USB data cable, selected device and competing serial clients. After a disconnect, restart the logger.
 
@@ -146,7 +146,7 @@ If the packet count rises while unique positions stay at zero, compare the sende
 ```text
 [USB] Connecting to COM5...
 [USB] Meshtastic connected on COM5
-Listening for !1234abcd on COM5. CSV: C:\dog-tracker-lora\tools\position_logger\data\2026-01-01_10-00-00-123456_!1234abcd_rawData.csv
+Listening for !1234abcd on COM5. CSV: C:\dog-tracker-lora\tools\position_logger\data\2026-01-01_10-00-00-123456_DOG1_!1234abcd_rawData.csv
 [STATUS +10s] API connected | packets=0 | last RX=none yet | unique positions=0
 2026-01-01T10:00:12.000+00:00 [RX] from=!abcdef12 type=TELEMETRY_APP id=201 ignored (outside filter)
 2026-01-01T10:00:15.000+00:00 [RX] from=!1234abcd type=POSITION_APP id=4191 saved #1 gap_s=NA
