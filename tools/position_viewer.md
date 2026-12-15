@@ -6,7 +6,7 @@ Open the repository folder in VS Code and choose **Terminal → New Terminal**. 
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "matplotlib>=3.6,<4"
+.\.venv\Scripts\python.exe -m pip install "matplotlib>=3.6,<4" "folium>=0.16,<1"
 .\.venv\Scripts\python.exe .\tools\position_viewer.py
 ```
 
@@ -14,11 +14,11 @@ py -3 -m venv .venv
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install 'matplotlib>=3.6,<4'
+.venv/bin/python -m pip install 'matplotlib>=3.6,<4' 'folium>=0.16,<1'
 .venv/bin/python tools/position_viewer.py
 ```
 
-For later launches, repeat only the last command. If Python reports a missing tkinter or _tkinter module, use a Python installation with Tcl/Tk enabled and create the virtual environment with that interpreter.
+If you already installed the viewer, repeat the pip install command above to add Folium. For later launches, repeat only the last command. If Python reports a missing tkinter or _tkinter module, use a Python installation with Tcl/Tk enabled and create the virtual environment with that interpreter.
 
 ## Inspect a capture
 
@@ -29,3 +29,13 @@ Click **Open CSV…** and select a file saved by the [position logger](https://g
 - Match the graph's reception number to the first table column. All subsequent columns come from the CSV. Scroll horizontally for signal readings or drag the divider to enlarge the table.
 
 The viewer uses the logger's monotonic gap_s values and requires received_utc and gap_s headers. A long gap alone cannot establish whether the sender transmitted. Coordinates are visible in the table, so keep screenshots private.
+
+## Map reported GPS positions
+
+After opening a capture, click **Open map** to launch a street map in your default browser. Zoom in to separate nearby readings and use the scale bar to estimate their spread. The blue dots mark the reported locations. The numbers above them match the reception numbers in the table and graph.
+
+- Click a dot to see its latitude, longitude and all reception numbers at that location. For example, **7 +3** means reception 7 and three more readings shared exactly the same coordinates.
+- The count beside the filename shows how many rows have usable coordinates. Missing, nonnumeric or out-of-range values stay in the table and are skipped on the map. The button is disabled if no coordinate pairs are available.
+- For a stationary tracker, the spread shows repeatability. To evaluate absolute accuracy, compare readings with an independently known location. Several readings can cluster tightly away from the true position. Radio coordinate resolution can also hide small movements.
+
+The map uses a temporary local HTML file containing the plotted coordinates. The viewer removes it on normal exit. The browser needs internet access for map libraries and OpenStreetMap tiles. Tile requests reveal the viewed area to the provider. The graph and table work offline.
