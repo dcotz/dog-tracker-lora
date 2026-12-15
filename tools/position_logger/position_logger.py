@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import logging
 import math
 import queue
 import re
@@ -11,7 +12,7 @@ import time
 from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
-from threading import Event
+from threading import Event, Thread
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 NA = "NA"
@@ -175,7 +176,71 @@ def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on
             report(f"Seconds since last arrival (or start): {silence:.1f}")
 
 
-def open_receiver(port, *, bluetooth):
+# Translate only known milestones. Raw Meshtastic debug records can contain
+# private configuration, coordinates and entire packets. Wording varies by SDK.
+CONNECTION_STEPS = {
+    "Scanning for BLE devices": "Scanning for the selected receiver",
+    "BLE connected": "Bluetooth link established",
+    "Mesh configure starting": "Starting Meshtastic configuration download",
+    "No reply to want_config": "No configuration reply yet, retrying",
+    "Received myinfo:": "Receiver identity received",
+    "Received device metadata:": "Device metadata received",
+    "Config complete ID ": "Configuration transfer complete",
+}
+
+
+def open_receiver(port, *, bluetooth, report):
+    """Report timed setup milestones and return an open receiver for the caller to close."""
+    started = time.monotonic()
+    transport = "BLE" if bluetooth else "USB"
+    done = Event()
+    last_step = "Opening receiver"
+
+    def write(message):
+        report(f"[{transport} +{time.monotonic() - started:.1f}s] {message}")
+
+    def waiting():
+        while not done.wait(10):
+            write(f"Still waiting for setup. Last step: {last_step}")
+
+    def observe(logger, resources):
+        original_level = logger.getEffectiveLevel()
+
+        def milestone(record):
+            nonlocal last_step
+            for prefix, message in CONNECTION_STEPS.items():
+                if str(record.msg).startswith(prefix):
+                    last_step = message
+                    write(message)
+                    break
+            # Keep newly enabled SDK debug traffic out of other log handlers.
+            return record.levelno >= original_level
+
+        logger.addFilter(milestone)
+        resources.callback(logger.removeFilter, milestone)
+        resources.callback(logger.setLevel, logger.level)
+        logger.setLevel(logging.DEBUG)
+
+    write(f"Opening receiver {port}")
+    with ExitStack() as resources:
+        for module in ("meshtastic.mesh_interface", "meshtastic.ble_interface"):
+            observe(logging.getLogger(module), resources)
+        # Both SDK constructors block while the radio sends its configuration.
+        heartbeat = Thread(target=waiting, daemon=True)
+        heartbeat.start()
+        try:
+            radio = _connect(port, bluetooth=bluetooth)
+        except (Exception, SystemExit) as exc:
+            write(f"Setup failed after '{last_step}' ({type(exc).__name__})")
+            raise
+        finally:
+            done.set()
+            heartbeat.join()
+    write("Handshake complete" if radio.isConnected.is_set() else "Handshake incomplete")
+    return radio
+
+
+def _connect(port, *, bluetooth):
     """Open one explicit serial path or BLE address. The caller must close it."""
     if not port:
         # BLEInterface can otherwise connect to an arbitrary nearby receiver.
@@ -216,8 +281,7 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
     bluetooth = getattr(args, "bluetooth", False)
     transport = "BLE" if bluetooth else "USB"
     with ExitStack() as resources:
-        report(f"[{transport}] Connecting to {args.port}...")
-        radio = open_receiver(args.port, bluetooth=bluetooth)
+        radio = open_receiver(args.port, bluetooth=bluetooth, report=report)
         resources.callback(radio.close)
         # A stop during the handshake must not truncate an existing recording.
         if stop.is_set():

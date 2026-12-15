@@ -16,7 +16,7 @@ Install the dependencies once using the [macOS](#install-dependencies-on-macos) 
 2. Open [position_logger_hmi.py](position_logger_hmi.py) and click **Run Python File** (▶). This opens the logger window.
 3. Choose **USB serial** (default) or [**Bluetooth LE**](#bluetooth-le) under **Connection**, then select the LilyGo under **Receiver**. For USB, close other serial monitors. If several ports appear, unplug the board, click **Refresh**, then reconnect it and refresh again. Choose the port that appeared.
 4. Click **Load nodes**. Under **Node to record**, choose a device by short name and ID (for example, `DOG1 - !1234abcd`). You can also type the ID directly with or without the leading `!`. Choose a duration in minutes (default 20) or check **Run until stopped** for field recording. Click **Start logging**.
-5. Wait for **Logging**. Green lines identify packets from your Heltec, including duplicates and other packet types. Only lines marked **saved** produce CSV rows. The live pane retains the most recent 3,000 lines.
+5. Wait for **Logging**. Green lines identify packets from your Heltec, including duplicates and other packet types. Only lines marked **saved** produce CSV rows.
 6. Click **Stop** to finish early or let the timer expire. Closing the window also requests a clean stop. If the board is still connecting, allow the handshake to finish or time out.
 
 **Run until stopped** disables the minutes field and shows elapsed hours, minutes and seconds from the start of capture. Click **Stop** to finish and close the CSV. Uncheck the box to restore the previous duration. Keep the computer awake and the receiver connection active throughout the run.
@@ -43,6 +43,8 @@ Open **Node to record** to see all loaded devices. Type any part of a short name
 If two devices share a short name, use the displayed ID to choose the right one. Recording uses the selected ID. You can also type a complete node ID even if the device is absent from the list.
 
 During **Load nodes**, the status shows elapsed seconds, including time spent connecting. The counter advances on distinct remote node updates from the receiver. It can stay at zero during Bluetooth discovery and pairing. Elapsed time alone does not confirm data transfer. The final count comes from the completed receiver database.
+
+The live pane keeps the last 3,000 lines across discovery, lookup and recording. Look for elapsed seconds beside each connection step. A “Still waiting” line every ten seconds means setup is pending. It does not confirm radio traffic. A Bluetooth link can be up while Meshtastic is still downloading configuration. Exact milestones depend on the installed Meshtastic version. Share the last few lines when troubleshooting, after removing device identifiers and local paths. No extra log file is created.
 
 ### Which nodes are listed?
 
@@ -161,7 +163,7 @@ If the packet count rises while unique positions stay at zero, compare the sende
 ### Simulated terminal excerpt
 
 ```text
-[USB] Connecting to COM5...
+[USB +0.0s] Opening receiver COM5
 [USB] Meshtastic connected on COM5
 Listening for !1234abcd on COM5. CSV: C:\dog-tracker-lora\tools\position_logger\data\2026-01-01_10-00-00-123456_DOG1_!1234abcd_rawData.csv
 [STATUS +10s] API connected | packets=0 | last RX=none yet | unique positions=0

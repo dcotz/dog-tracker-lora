@@ -74,6 +74,7 @@ class NodeLookup(QThread):
     """Read the selected receiver's node database and disconnect before capture."""
 
     progress = Signal(int)
+    message = Signal(str)
 
     def __init__(self, port, bluetooth):
         super().__init__()
@@ -99,7 +100,9 @@ class NodeLookup(QThread):
             # arrives. Only one receiver can be open in this app during lookup.
             pub.subscribe(node_updated, "meshtastic.node.updated")
             try:
-                radio = open_receiver(self.port, bluetooth=self.bluetooth)
+                radio = open_receiver(
+                    self.port, bluetooth=self.bluetooth, report=self.message.emit,
+                )
             finally:
                 pub.unsubscribe(node_updated, "meshtastic.node.updated")
             try:
@@ -115,7 +118,9 @@ class NodeLookup(QThread):
                     self.nodes.append((name, f"!{number:08x}"))
                 self.nodes.sort(key=lambda item: (item[0].casefold(), item[1]))
             finally:
+                self.message.emit("[Lookup] Closing receiver connection…")
                 radio.close()
+                self.message.emit("[Lookup] Receiver closed")
         except (Exception, SystemExit) as exc:
             self.error = str(exc) or type(exc).__name__
 
@@ -310,6 +315,8 @@ class LoggerWindow(QWidget):
         if self.connection.currentData():
             self.set_inputs_enabled(False)
             self.status.setText("Scanning for Meshtastic Bluetooth LE receivers…")
+            self.scan_started = time.monotonic()
+            self.append_message("[BLE] Starting receiver discovery…")
             self.scan = BluetoothScan()
             self.scan.finished.connect(self.scan_finished)
             self.scan.start()
@@ -335,6 +342,9 @@ class LoggerWindow(QWidget):
         if self.closing:
             self.window().close()
             return
+        elapsed = time.monotonic() - self.scan_started
+        result = f"Scan failed: {scan.error}" if scan.error else f"Receivers found: {len(scan.devices)}"
+        self.append_message(f"[BLE +{elapsed:.1f}s] {result}")
         if scan.error:
             self.status.setText(f"Bluetooth scan failed: {scan.error}")
         elif not scan.devices:
@@ -375,6 +385,8 @@ class LoggerWindow(QWidget):
         self.lookup_started = time.monotonic()
         self.lookup_count = 0
         self.lookup = NodeLookup(port, self.connection.currentData())
+        self.append_message("[Lookup] Loading receiver node database…")
+        self.lookup.message.connect(self.append_message)
         self.lookup.progress.connect(self.lookup_progress)
         self.show_lookup_status()
         self.lookup_timer.start()
@@ -384,6 +396,9 @@ class LoggerWindow(QWidget):
     @Slot(int)
     def lookup_progress(self, count):
         if self.sender() is self.lookup and self.lookup is not None:
+            if count == 1 or count % 25 == 0:
+                elapsed = time.monotonic() - self.lookup_started
+                self.append_message(f"[Lookup +{elapsed:.1f}s] Remote nodes received: {count}")
             self.lookup_count = count
             self.show_lookup_status()
 
@@ -408,6 +423,9 @@ class LoggerWindow(QWidget):
             self.window().close()
             return
         self.set_inputs_enabled(True)
+        elapsed = time.monotonic() - self.lookup_started
+        result = f"Failed: {lookup.error}" if lookup.error else f"Loaded {len(lookup.nodes)} nodes"
+        self.append_message(f"[Lookup +{elapsed:.1f}s] {result}")
         if lookup.error:
             self.status.setText(f"Node lookup failed: {lookup.error}")
             return
@@ -455,7 +473,7 @@ class LoggerWindow(QWidget):
         self.map_view.reset_capture()
         self.map_message.setText("Waiting for tracker coordinates…")
         self.map_message.show()
-        self.log.clear()
+        self.append_message("[Record] Starting a new session…")
         self.update_counts(0, 0)
         self.duration_changed(self.until_stopped.isChecked())
         self.status.setText("Connecting…")
@@ -522,9 +540,9 @@ class LoggerWindow(QWidget):
     @Slot(str)
     def append_message(self, line):
         # Match the complete sender field, including ignored packets and duplicates.
-        target = f"[RX] from={self.worker.args.node} "
+        target = self.worker is not None and f"[RX] from={self.worker.args.node} " in line
         style = QTextCharFormat()
-        style.setForeground(QColor("#65ed99" if target in line else "#e0e9ef"))
+        style.setForeground(QColor("#65ed99" if target else "#e0e9ef"))
         cursor = self.log.textCursor()
         cursor.movePosition(QTextCursor.MoveOperation.End)
         if not self.log.document().isEmpty():
