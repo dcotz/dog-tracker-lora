@@ -19,7 +19,7 @@ Install the dependencies once using the [macOS](#install-dependencies-on-macos) 
 
 The time bar starts at 100% once logging begins and counts down to 0% alongside hours, minutes and seconds remaining. Stopping early freezes the time left. **Packets from selected node** counts every live packet from the specified sender, including repeated IDs and other packet types. **Unique positions saved** counts CSV data rows. Both totals reset on Start and remain visible after capture.
 
-The window displays each run's new timestamped CSV path in your home folder. Open it in the [viewer](../position_viewer/README.md) once logging finishes. On error, read the last diagnostic line, check the USB cable and port, close competing serial monitors and refresh the list before trying again.
+The window displays each run's new timestamped CSV path in `tools/position_logger/data/`. Open it in the [viewer](../position_viewer/README.md) once logging finishes. On error, read the last diagnostic line, check the USB cable and port, close competing serial monitors and refresh the list before trying again.
 
 ## Install dependencies on macOS
 
@@ -53,11 +53,11 @@ In each new VS Code terminal, run `source .venv/bin/activate` from the repositor
 python -m serial.tools.list_ports -v
 ```
 
-Identify the LilyGo port by comparing the port list with the cable disconnected and connected. Substitute the actual port and Heltec node ID below. Keep the ID in single quotes for the Mac shell. The parent directory must already exist. Reusing the filename overwrites the previous CSV.
+Identify the LilyGo port by comparing the port list with the cable disconnected and connected. Substitute the actual port and Heltec node ID below. Keep the ID in single quotes for the Mac shell.
 
 ```sh
 python tools/position_logger/position_logger.py --port /dev/cu.usbmodem1234 \
-  --node '!1234abcd' --minutes 20 --output "$HOME/heltec-bench-01.csv"
+  --node '!1234abcd' --minutes 20
 ```
 
 ## Windows in VS Code
@@ -98,14 +98,16 @@ Run this once with the LilyGo unplugged and again after connecting its USB data 
 Use the newly listed port. You can also check **Device Manager → Ports (COM & LPT)**. Close any serial monitor using that port. Replace `COM5` and `!1234abcd` with the LilyGo port and the Heltec node ID.
 
 ```powershell
-.\.venv\Scripts\python.exe .\tools\position_logger\position_logger.py --port COM5 --node '!1234abcd' --minutes 20 --output "$env:USERPROFILE\heltec-bench-01.csv"
+.\.venv\Scripts\python.exe .\tools\position_logger\position_logger.py --port COM5 --node '!1234abcd' --minutes 20
 ```
 
-To find the CSV, enter `%USERPROFILE%` in the File Explorer address bar. Reusing the filename overwrites the previous CSV.
+To find the CSV, open `tools/position_logger/data/` in the repository.
 
 ## Capture options on both platforms
 
-Omitting `--minutes` selects 20 minutes. Omitting `--output` creates a timestamped CSV in your home directory. Once the radio connects, the logger replaces the selected file with a fresh CSV header, even if no positions arrive. To keep earlier runs, omit `--output` or use a different filename. Choose a path outside this checkout. Keep the CSV private. Press Ctrl-C to finish early. On connection failure check the USB data cable, selected device and competing serial clients. After a disconnect, restart the logger.
+Omitting `--minutes` selects 20 minutes. The HMI and CLI automatically create `data/` beside the logger scripts. Git ignores this folder. Filenames use local recording start time after connection, including microseconds, followed by the sender ID and `_rawData.csv`. The CSV timestamps remain UTC.
+
+To override the filename in the CLI, use `--output` with a path in the data folder or outside the repository. An explicit path overwrites any existing file after connection. Keep the CSV private. Press Ctrl-C to finish early. On connection failure check the USB data cable, selected device and competing serial clients. After a disconnect, restart the logger.
 
 ## Live terminal diagnostics
 
@@ -118,7 +120,7 @@ If the packet count rises while unique positions stay at zero, compare the sende
 ```text
 [USB] Connecting to COM5...
 [USB] Meshtastic connected on COM5
-Listening for !1234abcd on COM5. CSV: C:\Users\Example\heltec-bench-01.csv
+Listening for !1234abcd on COM5. CSV: C:\dog-tracker-lora\tools\position_logger\data\2026-01-01_10-00-00-123456_!1234abcd_rawData.csv
 [STATUS +10s] API connected | packets=0 | last RX=none yet | unique positions=0
 2026-01-01T10:00:12.000+00:00 [RX] from=!abcdef12 type=TELEMETRY_APP id=201 ignored (outside filter)
 2026-01-01T10:00:15.000+00:00 [RX] from=!1234abcd type=POSITION_APP id=4191 saved #1 gap_s=NA

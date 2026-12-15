@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from threading import Event
 
+DATA_DIR = Path(__file__).resolve().parent / "data"
 NA = "NA"
 LONG_GAP = 45.0
 STATUS_INTERVAL = 10.0
@@ -156,10 +157,11 @@ def run_logger(args, stop, report, on_ready, on_counts=None):
     cleanup so each interface can display the failure in its own way.
     """
     args.sender = int(args.node[1:], 16)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    args.output = (args.output or Path.home() / f"heltec-position-{stamp}.csv").expanduser().resolve()
-    if args.output.is_relative_to(Path(__file__).resolve().parents[2]):
-        raise ValueError("choose an output path outside the repository for location privacy")
+    if args.output is not None:
+        args.output = args.output.expanduser().resolve()
+        # Only the ignored capture directory may hold recordings in this checkout.
+        if args.output.is_relative_to(DATA_DIR.parents[2]) and not args.output.is_relative_to(DATA_DIR):
+            raise ValueError(f"Choose a path inside {DATA_DIR} or outside the repository")
     from meshtastic.serial_interface import SerialInterface
     from pubsub import pub
 
@@ -173,7 +175,15 @@ def run_logger(args, stop, report, on_ready, on_counts=None):
         if not radio.isConnected.is_set():
             raise ConnectionError(f"Meshtastic handshake failed on {args.port}")
         report(f"[USB] Meshtastic connected on {args.port}")
-        stream = resources.enter_context(args.output.open("w", newline="", encoding="utf-8"))
+        # Name the recording after the USB handshake, independent of the launch directory.
+        automatic = args.output is None
+        if automatic or args.output.parent == DATA_DIR:
+            DATA_DIR.mkdir(exist_ok=True)
+        if automatic:
+            stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S-%f")
+            args.output = DATA_DIR / f"{stamp}_{args.node}_rawData.csv"
+        mode = "x" if automatic else "w"
+        stream = resources.enter_context(args.output.open(mode, newline="", encoding="utf-8"))
         capture(args, stream, radio, pub, report, stop, on_ready, on_counts)
 
 
@@ -182,7 +192,7 @@ def main():
     parser.add_argument("--port", required=True, help="LilyGo USB serial device path")
     parser.add_argument("--node", required=True, help="Heltec node ID, e.g. '!1234abcd'")
     parser.add_argument("--minutes", type=float, default=20, help="capture duration (default 20)")
-    parser.add_argument("--output", type=Path, help="CSV outside the checkout (overwrites existing file after connection)")
+    parser.add_argument("--output", type=Path, help="Override the automatic data/ filename and overwrite the selected CSV")
     args = parser.parse_args()
     if not re.fullmatch(r"![0-9a-fA-F]{8}", args.node):
         parser.error("--node requires ! followed by eight hexadecimal digits")

@@ -5,8 +5,6 @@ import re
 import sys
 import time
 from argparse import Namespace
-from datetime import datetime, timezone
-from pathlib import Path
 from threading import Event
 
 from PySide6.QtCore import QThread, Qt, QTimer, Signal, Slot
@@ -17,7 +15,7 @@ from PySide6.QtWidgets import (
 )
 from serial.tools import list_ports
 
-from position_logger import run_logger
+from position_logger import DATA_DIR, run_logger
 
 
 class CaptureThread(QThread):
@@ -98,7 +96,7 @@ class LoggerWindow(QWidget):
         self.totals = QLabel()
         self.update_counts(0, 0)
         layout.addWidget(self.totals)
-        self.output = QLabel("CSV files are saved in your home folder.")
+        self.output = QLabel(f"CSV folder: {DATA_DIR}")
         self.output.setTextFormat(Qt.TextFormat.PlainText)
         self.output.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.output.setWordWrap(True)
@@ -143,10 +141,8 @@ class LoggerWindow(QWidget):
             return
         node = "!" + node.removeprefix("!")
         self.node.setText(node)
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-        path = Path.home() / f"heltec-position-{stamp}.csv"
-        args = Namespace(port=port, node=node, minutes=self.minutes.value(), output=path)
-        self.output.setText(f"CSV: {path}")
+        args = Namespace(port=port, node=node, minutes=self.minutes.value(), output=None)
+        self.output.setText(f"CSV folder: {DATA_DIR}")
         self.log.clear()
         self.update_counts(0, 0)
         self.remaining.setValue(0)
@@ -171,6 +167,7 @@ class LoggerWindow(QWidget):
 
     @Slot(float)
     def capture_ready(self, deadline):
+        self.output.setText(f"CSV: {self.worker.args.output}")
         if not self.worker.stop.is_set():
             self.deadline = deadline
             self.duration = self.worker.args.minutes * 60

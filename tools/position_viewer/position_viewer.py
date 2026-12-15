@@ -282,10 +282,11 @@ class Viewer(QWidget):
         self.plot([], {})
 
     def open_csv(self):
-        # The logger defaults to the home folder and excludes the checkout.
+        data_dir = Path(__file__).resolve().parents[1] / "position_logger" / "data"
         folder = Path(self.settings.value("csvFolder", str(Path.home()), type=str))
-        if not folder.is_dir():
-            folder = Path.home()
+        # Migrate the former home-folder default while retaining custom folders.
+        if folder == Path.home() or not folder.is_dir():
+            folder = data_dir if data_dir.is_dir() else Path.home()
         name, _ = QFileDialog.getOpenFileName(
             self, "Open position log", str(folder), "CSV files (*.csv)"
         )

@@ -269,3 +269,6 @@ secrets.h
 Thumbs.db
 *.swp
 *~
+
+# Local GPS recordings
+/tools/position_logger/data/

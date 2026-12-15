@@ -28,7 +28,7 @@ For later launches, repeat only the last command.
 
 ## Inspect a capture
 
-Click **Open CSV…** and select a file saved by the [position logger](../position_logger/README.md). The picker starts in your home folder, the logger's default output location. After a successful open it remembers that folder across runs. If the folder disappears it falls back to your home folder. The viewer reads a local snapshot. Reopen the file to refresh it after more receptions. You can use the viewer without connecting either radio.
+Click **Open CSV…** and select a file saved by the [position logger](../position_logger/README.md). The picker opens the logger’s `tools/position_logger/data/` folder when available and remembers custom folders. It falls back to your home folder before the first recording. The viewer reads a local snapshot. Reopen the file to refresh it after more receptions. You can use the viewer without connecting either radio.
 
 - The graph plots seconds since the previous reception against the reception number in file order. Point 2 measures the interval from row 1 to row 2. The vertical scale follows the measured intervals in each capture.
 - The summary uses measured intervals only. The first reception has no preceding interval. Blank or NA gaps break the line. A file with fewer than two receptions still shows its raw rows.
