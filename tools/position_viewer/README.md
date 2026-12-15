@@ -28,6 +28,17 @@ python3 -m venv .venv
 
 For later launches, repeat only the last command.
 
+## Review a multi-tracker run
+
+The [logger](../position_logger/README.md#record-several-trackers-together) creates one CSV per tracker for both USB and Bluetooth recordings. Files from the same run share a start timestamp. For example, a simulated run might produce these files in `tools/position_logger/data/`.
+
+```text
+2026-01-01_10-00-00-123456_BERY_!1234abcd_rawData.csv
+2026-01-01_10-00-00-123456_TIFF_!5678ef90_rawData.csv
+```
+
+Use **Review recording** in the combined app to pick a tracker from the latest run. For an earlier run or the standalone viewer, click **Open CSV…** and choose a file by timestamp and node ID. Each graph, table, map and summary covers the selected file. Open the other file to switch trackers. The **Record** tab shows both live tracks and their distances together.
+
 ## Inspect a capture
 
 Click **Open CSV…** and select a file saved by the [position logger](../position_logger/README.md). The picker opens the logger’s `tools/position_logger/data/` folder when available and remembers custom folders. It falls back to your home folder before the first recording. The viewer reads a local snapshot. Reopen the file to refresh it after more receptions. You can use the viewer without connecting either radio.
