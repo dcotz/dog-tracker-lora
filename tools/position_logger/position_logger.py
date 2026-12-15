@@ -149,7 +149,7 @@ def main():
     args.sender = int(args.node[1:], 16)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     args.output = (args.output or Path.home() / f"heltec-position-{stamp}.csv").expanduser().resolve()
-    if args.output.is_relative_to(Path(__file__).resolve().parents[1]):
+    if args.output.is_relative_to(Path(__file__).resolve().parents[2]):
         parser.error("choose an output path outside the repository for location privacy")
     try:
         from meshtastic.serial_interface import SerialInterface

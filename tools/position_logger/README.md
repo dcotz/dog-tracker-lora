@@ -1,27 +1,31 @@
 # Measure Heltec position arrivals at the LilyGo
 
+## Purpose
+
+Measure how often the LilyGo receives unique Heltec position packets, even when the coordinates repeat. Save the readings to a local CSV for the [position viewer](../position_viewer/README.md).
+
 Run this host-side logger in the VS Code terminal on [macOS](#install-dependencies-on-macos) or [Windows](#windows-in-vs-code). Connect the LilyGo CLIENT by USB data cable and close other serial monitors. The proposed bench has a stationary, battery-powered Heltec V4 TRACKER with L76K outdoors about 5 m away. The proposed settings are firmware 2.7.26 on both nodes, MediumFast, a shared private secondary channel, a 30 s position broadcast interval, 10 s GPS updates, and Smart Position off. The logger does not configure either radio or require flashing.
 
 ## Install dependencies on macOS
 
 Open the repository folder in VS Code. Choose **Terminal → New Terminal** and run `python3 --version`. If Python is missing or older than 3.10, download the [Python 3 macOS installer](https://www.python.org/downloads/macos/), run the installer, then open a fresh terminal and check the version again.
 
-From the repository root, create a private Python environment once and install the dependencies for both the logger and viewer.
+From the repository root, create a private Python environment once and install the logger dependencies.
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
+python -m pip install -r tools/position_logger/requirements.txt
 ```
 
-Meshtastic provides the radio API, PyPubSub supplies the `pubsub` event listener, and pyserial provides `serial` for USB communication and port discovery. Pip installs their dependencies automatically. The shared requirements file also installs the viewer packages.
+Meshtastic provides the radio API, PyPubSub supplies the `pubsub` event listener, and pyserial provides `serial` for USB communication and port discovery. Pip installs their dependencies automatically.
 
 Check the installation before connecting the radio:
 
 ```sh
 python -m pip check
 python -c "from meshtastic.serial_interface import SerialInterface; from pubsub import pub; import serial; print('Logger imports OK')"
-python tools/position_logger.py --help
+python tools/position_logger/position_logger.py --help
 ```
 
 Expect no broken requirements, `Logger imports OK`, and the command options. If an import fails, run `python -m pip --version` and check that its path includes this project's `.venv`. Reactivate the environment and repeat the install command if needed.
@@ -37,7 +41,7 @@ python -m serial.tools.list_ports -v
 Identify the LilyGo port by comparing the port list with the cable disconnected and connected. Substitute the actual port and Heltec node ID below. Keep the ID in single quotes for the Mac shell. The parent directory must already exist. Reusing the filename overwrites the previous CSV.
 
 ```sh
-python tools/position_logger.py --port /dev/cu.usbmodem1234 \
+python tools/position_logger/position_logger.py --port /dev/cu.usbmodem1234 \
   --node '!1234abcd' --minutes 20 --output "$HOME/heltec-bench-01.csv"
 ```
 
@@ -53,7 +57,7 @@ Create the Windows virtual environment once. These commands call its Python inte
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r tools/position_logger/requirements.txt
 ```
 
 With the Microsoft Python extension installed, press **Ctrl+Shift+P**, choose **Python: Select Interpreter** and select `.venv\Scripts\python.exe`.
@@ -63,7 +67,7 @@ Check the dependencies and command options before connecting the LilyGo.
 ```powershell
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -c "from meshtastic.serial_interface import SerialInterface; from pubsub import pub; import serial; print('Logger imports OK')"
-.\.venv\Scripts\python.exe .\tools\position_logger.py --help
+.\.venv\Scripts\python.exe .\tools\position_logger\position_logger.py --help
 ```
 
 Expect no broken requirements, `Logger imports OK` and the logger's command options.
@@ -79,7 +83,7 @@ Run this once with the LilyGo unplugged and again after connecting its USB data 
 Use the newly listed port. You can also check **Device Manager → Ports (COM & LPT)**. Close any serial monitor using that port. Replace `COM5` and `!1234abcd` with the LilyGo port and the Heltec node ID.
 
 ```powershell
-.\.venv\Scripts\python.exe .\tools\position_logger.py --port COM5 --node '!1234abcd' --minutes 20 --output "$env:USERPROFILE\heltec-bench-01.csv"
+.\.venv\Scripts\python.exe .\tools\position_logger\position_logger.py --port COM5 --node '!1234abcd' --minutes 20 --output "$env:USERPROFILE\heltec-bench-01.csv"
 ```
 
 To find the CSV, enter `%USERPROFILE%` in the File Explorer address bar. Reusing the filename overwrites the previous CSV.

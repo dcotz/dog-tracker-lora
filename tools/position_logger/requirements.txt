@@ -1,0 +1,4 @@
+# Position logger
+meshtastic>=2.7,<3
+PyPubSub
+pyserial

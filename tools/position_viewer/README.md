@@ -1,28 +1,34 @@
 # Position CSV viewer
 
-Open the repository folder in VS Code and choose **Terminal → New Terminal**. Use 64-bit Python 3.10 or newer. If you already have the logger's virtual environment in this checkout, skip the first command for your platform.
+## Purpose
+
+Inspect a saved position CSV in one window. Compare reception intervals, locate readings on the map and review GPS spread alongside raw packet data.
+
+## Installation and launch
+
+Run the commands below from the repository root. Open the repository folder in VS Code and choose **Terminal → New Terminal**. Use 64-bit Python 3.10 or newer. If you already have the logger's virtual environment in this checkout, skip the first command for your platform.
 
 ## Windows PowerShell
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe .\tools\position_viewer.py
+.\.venv\Scripts\python.exe -m pip install -r tools/position_viewer/requirements.txt
+.\.venv\Scripts\python.exe .\tools\position_viewer\position_viewer.py
 ```
 
 ## macOS
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python tools/position_viewer.py
+.venv/bin/python -m pip install -r tools/position_viewer/requirements.txt
+.venv/bin/python tools/position_viewer/position_viewer.py
 ```
 
-The shared requirements file installs both tools. For later launches, repeat only the last command.
+For later launches, repeat only the last command.
 
 ## Inspect a capture
 
-Click **Open CSV…** and select a file saved by the [position logger](https://github.com/dcotz/dog-tracker-lora/pull/3). The picker starts in your home folder, the logger's default output location. After a successful open it remembers that folder across runs. If the folder disappears it falls back to your home folder. The viewer reads a local snapshot. Reopen the file to refresh it after more receptions. You can use the viewer without connecting either radio.
+Click **Open CSV…** and select a file saved by the [position logger](../position_logger/README.md). The picker starts in your home folder, the logger's default output location. After a successful open it remembers that folder across runs. If the folder disappears it falls back to your home folder. The viewer reads a local snapshot. Reopen the file to refresh it after more receptions. You can use the viewer without connecting either radio.
 
 - The graph plots seconds since the previous reception against the reception number in file order. Point 2 measures the interval from row 1 to row 2. The vertical scale follows the measured intervals in each capture.
 - The summary uses measured intervals only. The first reception has no preceding interval. Blank or NA gaps break the line. A file with fewer than two receptions still shows its raw rows.
