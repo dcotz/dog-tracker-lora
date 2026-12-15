@@ -96,6 +96,7 @@ class PositionMap(QWebEngineView):
     def __init__(self, bar):
         super().__init__()
         self.map_server = None
+        self.distance_visible = False
         self.receiver = None
         self.focus_receiver = False
         self.live = False
@@ -171,6 +172,7 @@ class PositionMap(QWebEngineView):
             self.show_map([self.receiver])
         elif self.loaded:
             self.draw_receiver()
+            self.update_distance()
 
     def draw_receiver(self):
         if self.receiver is None:
@@ -225,6 +227,46 @@ class PositionMap(QWebEngineView):
             self.draw_fixes([(number, point)], follow=True)
             if len(self.locations) == 1:
                 self.draw_receiver()
+            self.update_distance()
+
+    def set_distance_visible(self, visible):
+        """Show the live receiver-to-tracker distance once both endpoints exist."""
+        self.distance_visible = visible
+        self.update_distance()
+
+    def update_distance(self):
+        if not self.loaded or self.receiver is None or not self.locations:
+            return
+        # The route and numbered labels are independent overlays. Use a separate
+        # pane so hiding the numbers keeps the distance legible.
+        self.page().runJavaScript(f"""
+            (() => {{
+                const map = window[{json.dumps(self.map_name)}];
+                if (!map || !map.receiverPin || !map.lastPoint) return;
+                if (map.distanceOverlay) {{
+                    map.distanceOverlay.remove();
+                    map.distanceOverlay = null;
+                }}
+                if (!{json.dumps(self.distance_visible)}) return;
+
+                const receiver = map.receiverPin.getLatLng();
+                const tracker = L.latLng(map.lastPoint);
+                const metres = map.distance(receiver, tracker);
+                const text = metres < 1000
+                    ? metres.toFixed(2) + ' m'
+                    : (metres / 1000).toFixed(2) + ' km';
+                const line = L.polyline([receiver, tracker], {{
+                    color: '#cf2828', weight: 3, dashArray: '7 5', interactive: false
+                }});
+                // Place the label halfway along the projected line, even at zero distance.
+                const middle = map.project(receiver).add(map.project(tracker)).divideBy(2);
+                const label = L.tooltip({{
+                    pane: 'popupPane', direction: 'center', permanent: true, opacity: 1, interactive: false
+                }}).setLatLng(map.unproject(middle)).setContent(text);
+                map.distanceOverlay = L.layerGroup([line, label]).addTo(map);
+                line.bringToBack();
+            }})();
+        """)
 
     def map_loaded(self, ok):
         if self.map_name is None or self.url() != self.capture_url:
@@ -251,6 +293,7 @@ class PositionMap(QWebEngineView):
         # Replay any positions received while the page was loading, in CSV order.
         self.draw_fixes(sorted(self.locations.items()), follow=self.live)
         self.draw_receiver()
+        self.update_distance()
         self.update_overlays()
         self.highlight_map()
         self.change_key.setVisible(bool(self.imagery_key) and not self.environment_key)
