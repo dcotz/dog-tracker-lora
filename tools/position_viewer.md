@@ -6,7 +6,7 @@ Open the repository folder in VS Code and choose **Terminal → New Terminal**. 
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "matplotlib>=3.6,<4" "folium>=0.16,<1" "PySide6>=6.6,<7" "keyring>=25.6,<26"
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe .\tools\position_viewer.py
 ```
 
@@ -14,11 +14,11 @@ py -3 -m venv .venv
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install 'matplotlib>=3.6,<4' 'folium>=0.16,<1' 'PySide6>=6.6,<7' 'keyring>=25.6,<26'
+.venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python tools/position_viewer.py
 ```
 
-If you already installed the viewer, repeat the pip install command above to add keyring for Windows Credential Manager or macOS Keychain. For later launches, repeat only the last command.
+The shared requirements file installs both tools. For later launches, repeat only the last command.
 
 ## Inspect a capture
 
