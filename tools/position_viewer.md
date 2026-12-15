@@ -32,10 +32,10 @@ The viewer uses the logger's monotonic gap_s values and requires received_utc an
 
 ## Map reported GPS positions
 
-After opening a capture, click **Open map** to show a street map beside the interval graph, above the raw table. Zoom with the mouse wheel or +/− controls and drag to pan. Drag the divider to resize the map. **Hide map** gives the graph the full width and preserves the map view for this capture. Opening another CSV resets the map. Zoom in to separate nearby readings and use the scale bar to estimate their spread. The blue dots mark the reported locations. The numbers above them match the reception numbers in the table and graph.
+Opening a capture with valid coordinates automatically displays a street map beside the interval graph, above the raw table. Zoom with the mouse wheel or +/− controls and drag to pan. Drag the divider to resize the map. Opening another CSV resets the map. Zoom in to separate nearby readings and use the scale bar to estimate their spread. The blue dots mark the reported locations. The numbers above them match the reception numbers in the table and graph.
 
 - Click a dot to see its latitude, longitude and all reception numbers at that location. For example, **7 +3** means reception 7 and three more readings shared exactly the same coordinates.
-- The count beside the filename shows how many rows have usable coordinates. Missing, nonnumeric or out-of-range values stay in the table and are skipped on the map. The button is disabled if no coordinate pairs are available.
+- The count beside the filename shows how many rows have usable coordinates. Missing, nonnumeric or out-of-range values stay in the table and are skipped on the map. If no valid pairs are available, the graph uses the full width above the table.
 - For a stationary tracker, the spread shows repeatability. To evaluate absolute accuracy, compare readings with an independently known location. Several readings can cluster tightly away from the true position. Radio coordinate resolution can also hide small movements.
 
 If the background shows **403 Access blocked**, clear **Street map** in the upper-right corner to inspect numbered dots against a plain background with the scale bar.
