@@ -1,5 +1,7 @@
 # Position CSV viewer
 
+For recording and analysis in one window, use the [combined position app](../../README.md#position-app) with the repository's root requirements file.
+
 ## Purpose
 
 Inspect a saved position CSV in one window. Compare reception intervals, locate readings on the map and review GPS spread alongside raw packet data.
@@ -55,6 +57,10 @@ Opening a capture with valid coordinates automatically displays a street map bes
 - Click a dot to see its latitude, longitude and all reception numbers at that location. For example, **7 +3** means reception 7 and three more readings shared exactly the same coordinates.
 - The count beside the filename shows how many rows have usable coordinates. Missing, nonnumeric or out-of-range values stay in the table and are skipped on the map. If no valid pairs are available, the graph uses the full width above the table.
 - For a stationary tracker, the spread shows repeatability. To evaluate absolute accuracy, compare readings with an independently known location. Several readings can cluster tightly away from the true position. Radio coordinate resolution can also hide small movements.
+
+### Measure from a manual receiver
+
+Right-click the map to place a red receiver pin. Right-click again to move it. Check **Distance** to measure from the pin to the last valid tracker point in the CSV. Selecting a table row highlights that reading while the distance stays tied to the latest point. The manual pin belongs to this snapshot and clears when another capture loads. This works without a connected radio.
 
 ### Labels and Track
 

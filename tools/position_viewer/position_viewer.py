@@ -180,12 +180,15 @@ class Viewer(QWidget):
         )
         if not name:
             return
-        path = Path(name)
+        self.load_capture(Path(name))
+
+    def load_capture(self, path):
+        """Display a CSV snapshot and return success, preserving the prior view on read errors."""
         try:
             header, rows, gaps = read_capture(path)
         except (OSError, ValueError, csv.Error) as exc:
             QMessageBox.warning(self, "Could not open capture", str(exc))
-            return
+            return False
 
         self.settings.setValue("csvFolder", str(path.parent))
         self.map_view.reset_capture()
@@ -207,6 +210,7 @@ class Viewer(QWidget):
         if positions:
             self.map_view.show_positions(positions)
             self.charts.setSizes([1_000, 1_000])
+        return True
 
     def highlight_selection(self):
         rows = self.table.selectionModel().selectedRows()

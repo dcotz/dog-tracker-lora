@@ -1,5 +1,7 @@
 # Measure Heltec position arrivals at the LilyGo
 
+For recording and analysis in one window, use the [combined position app](../../README.md#position-app) with the repository's root requirements file.
+
 ## Purpose
 
 Measure how often the LilyGo receives unique Heltec position packets, even when the coordinates repeat. Save the readings to a local CSV for the [position viewer](../position_viewer/README.md).
@@ -23,6 +25,12 @@ For timed recordings, the time bar starts at 100% once logging begins and counts
 
 The window displays each run's new timestamped CSV path in `tools/position_logger/data/`. Open it in the [viewer](../position_viewer/README.md) once logging finishes. On error, read the last diagnostic line, check the USB cable and port, close competing serial monitors and refresh the list before trying again.
 
+### Find a node by short name
+
+Open **Node to record** to see all loaded devices. Type any part of a short name or node ID to narrow the list. For example, typing `dog` matches `DOG1 - !1234abcd`. Click a match or use the arrow keys and Enter. Reopen the dropdown to start a new search.
+
+If two devices share a short name, use the displayed ID to choose the right one. Recording uses the selected ID. You can also type a complete node ID even if the device is absent from the list.
+
 ### Which nodes are listed?
 
 **Load nodes** reads the selected LilyGo’s saved node list over USB and closes the connection before recording. It excludes the LilyGo itself and labels missing short names as **Unnamed**. The list may include offline nodes. Check the ID when names match. Only live packets from the selected ID contribute to its counters and only unique positions are saved.
@@ -31,8 +39,12 @@ Select **Load nodes** again to refresh the list. If the tracker is missing, type
 
 ## Live map
 
-After **Start logging**, the right pane waits for the selected node's first saved position with valid coordinates. Drag the divider to resize it. Zoom with the wheel or +/− controls. The map pans when a new point falls outside the visible area and keeps your zoom.
+After **Start logging**, the right pane opens when the first valid tracker position arrives or you request an available receiver position. Drag the divider to resize it. Zoom with the wheel or +/− controls. The map pans when a new point falls outside the visible area and keeps your zoom.
 
+- **Red pin** marks the USB receiver's last known position. The logger reads the local Meshtastic node record only when you click **Get receiver position** during recording. The map centres on the result. Click again to update the pin. Click the pin to see its coordinates. This reads the latest available report without forcing a GPS fix or transmitting a position request. If no valid position is available, the map stays as it was. Starting a new capture clears the pin.
+- **Manual receiver** — right-click the live map to place or move the red pin. Click the pin to check the source and coordinates. **Get receiver position** replaces it when a valid radio position is available. You can also right-click a saved capture in Review for indoor testing. Manual placement affects only that map and never writes to the radio or CSV.
+- **Distance** draws a dashed red line between the receiver and the most recent valid tracker point. The checkbox beside **Get receiver position** stays greyed out until the red pin appears. If the tracker has no valid fix yet, the line appears once one arrives. The midpoint label updates when either position changes and uses two decimals, for example `853.42 m` or `1.25 km` from 1,000 metres onward. It measures horizontal separation using the last known positions, independently of **Track** and **Labels**.
+- **Blue dots** represent the selected tracker. Only tracker readings contribute to the CSV, numbered points, track and position statistics. The red pin is live-only.
 - **Labels** shows CSV reception numbers. Click a dot to see coordinates and every reception recorded at that location. For example, **4 +2** groups reception 4 with two later readings.
 - **Track** connects consecutive valid fixes in recording order. A saved row without usable coordinates keeps its CSV number and breaks the line. The selected node's other packet types and duplicate IDs do not add points.
 - **Hybrid** uses the [viewer's imagery settings](../position_viewer/README.md#hybrid-checkbox), including its saved MapTiler key. Street is the default.
@@ -123,7 +135,7 @@ To find the CSV, open `tools/position_logger/data/` in the repository.
 
 ## Capture options on both platforms
 
-The default duration is 20 minutes. For field recording, replace `--minutes 20` in either command above with `--until-stopped` and press Ctrl-C to finish. Use only one duration option. The HMI and CLI automatically create `data/` beside the logger scripts. Git ignores this folder. Filenames use local recording start time after connection, including microseconds, followed by the sender ID and `_rawData.csv`. The CSV timestamps remain UTC.
+The default duration is 20 minutes. For field recording, replace `--minutes 20` in either command above with `--until-stopped` and press Ctrl-C to finish. Use only one duration option. The HMI and CLI automatically create `data/` beside the logger scripts. Git ignores this folder. Filenames use local recording start time after connection, including microseconds, followed by the short name, sender ID and `_rawData.csv`. For example, `2026-01-01_10-00-00-123456_DOG1_!1234abcd_rawData.csv`. Spaces and filename-unsafe characters become underscores. When the short name is unavailable, the timestamp is followed directly by the ID. The CSV timestamps remain UTC.
 
 To override the filename in the CLI, use `--output` with a path in the data folder or outside the repository. An explicit path overwrites any existing file after connection. Keep the CSV private. Press Ctrl-C to finish early. On connection failure check the USB data cable, selected device and competing serial clients. After a disconnect, restart the logger.
 
@@ -138,7 +150,7 @@ If the packet count rises while unique positions stay at zero, compare the sende
 ```text
 [USB] Connecting to COM5...
 [USB] Meshtastic connected on COM5
-Listening for !1234abcd on COM5. CSV: C:\dog-tracker-lora\tools\position_logger\data\2026-01-01_10-00-00-123456_!1234abcd_rawData.csv
+Listening for !1234abcd on COM5. CSV: C:\dog-tracker-lora\tools\position_logger\data\2026-01-01_10-00-00-123456_DOG1_!1234abcd_rawData.csv
 [STATUS +10s] API connected | packets=0 | last RX=none yet | unique positions=0
 2026-01-01T10:00:12.000+00:00 [RX] from=!abcdef12 type=TELEMETRY_APP id=201 ignored (outside filter)
 2026-01-01T10:00:15.000+00:00 [RX] from=!1234abcd type=POSITION_APP id=4191 saved #1 gap_s=NA

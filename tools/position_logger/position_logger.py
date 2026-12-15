@@ -29,7 +29,23 @@ def coordinate(position, axis):
     return scaled / 10_000_000 if scaled is not None else None
 
 
-def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on_position=None):
+def receiver_position(radio):
+    """Read the connected node's last reported coordinates without transmitting."""
+    info = radio.getMyNodeInfo() or {}
+    position = info.get("position") or {}
+    try:
+        lat = float(coordinate(position, "latitude"))
+        lon = float(coordinate(position, "longitude"))
+    except (TypeError, ValueError, OverflowError):
+        return None
+    # Radios without a fix can report a zero pair. Either axis alone may be zero.
+    if (lat, lon) == (0, 0) or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return None
+    return lat, lon
+
+
+def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on_position=None,
+            on_receiver=None, refresh_receiver=None):
     events = queue.Queue()
     seen = set()
     gaps = []
@@ -67,6 +83,12 @@ def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on
         try:
             while not stop.is_set():
                 now = time.monotonic()
+                if (on_receiver and refresh_receiver is not None
+                        and refresh_receiver.is_set() and now < deadline):
+                    refresh_receiver.clear()
+                    point = receiver_position(radio)
+                    if point is not None:
+                        on_receiver(*point)
                 if now >= next_status and now < deadline:
                     if not radio.isConnected.is_set():
                         raise ConnectionError("Serial connection lost")
@@ -153,7 +175,8 @@ def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on
             report(f"Seconds since last arrival (or start): {silence:.1f}")
 
 
-def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None):
+def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
+               on_receiver=None, refresh_receiver=None):
     """Run one capture until timeout or stop. Notify readiness after the CSV header.
 
     Set args.minutes to None for manual stop. on_ready receives the monotonic
@@ -161,6 +184,8 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None):
     receives selected-node packet and saved-position totals whenever either changes.
     on_position receives the one-based saved row number, latitude and longitude
     after flushing the row. Either coordinate may be missing.
+    Set refresh_receiver to request a single receiver lookup. If available,
+    on_receiver receives the reported latitude and longitude.
     Callbacks run on the caller's thread. Serial and file errors propagate after
     cleanup so each interface can display the failure in its own way.
     """
@@ -189,10 +214,17 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None):
             DATA_DIR.mkdir(exist_ok=True)
         if automatic:
             stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S-%f")
-            args.output = DATA_DIR / f"{stamp}_{args.node}_rawData.csv"
+            # Manual IDs and CLI recordings can use the receiver's node database.
+            info = (radio.nodesByNum or {}).get(args.sender) or {}
+            short_name = getattr(args, "short_name", None) or (info.get("user") or {}).get("shortName")
+            # A radio-supplied name must remain a single portable filename component.
+            safe_name = re.sub(r"[^\w.-]+", "_", short_name or "").strip("._-")
+            prefix = f"{safe_name}_" if safe_name else ""
+            args.output = DATA_DIR / f"{stamp}_{prefix}{args.node}_rawData.csv"
         mode = "x" if automatic else "w"
         stream = resources.enter_context(args.output.open(mode, newline="", encoding="utf-8"))
-        capture(args, stream, radio, pub, report, stop, on_ready, on_counts, on_position)
+        capture(args, stream, radio, pub, report, stop, on_ready, on_counts, on_position,
+                on_receiver, refresh_receiver)
 
 
 def main():

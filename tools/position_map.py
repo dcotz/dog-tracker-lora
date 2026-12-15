@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import quote
 
 from PySide6.QtCore import QUrl, Signal
+from PySide6.QtGui import QContextMenuEvent
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (
     QCheckBox, QDialog, QDialogButtonBox, QLabel, QLineEdit, QMessageBox,
@@ -96,6 +97,9 @@ class PositionMap(QWebEngineView):
     def __init__(self, bar):
         super().__init__()
         self.map_server = None
+        self.receiver = None
+        self.manual_receiver = False
+        self.focus_receiver = False
         self.live = False
         self.loaded = False
         self.selected_number = None
@@ -104,6 +108,12 @@ class PositionMap(QWebEngineView):
         self.map_name = None
         self.locations = {}
 
+        self.distance = QCheckBox("Distance")
+        self.distance.setEnabled(False)
+        self.distance.setToolTip("Right-click the map to place the receiver, then measure to the latest tracker point")
+        self.distance.toggled.connect(self.update_distance)
+        bar.addWidget(self.distance)
+        bar.addStretch()
         self.hybrid = QCheckBox("Hybrid")
         self.hybrid.setToolTip("Show satellite imagery with road and place labels")
         self.hybrid.setEnabled(False)
@@ -136,6 +146,10 @@ class PositionMap(QWebEngineView):
     def reset_capture(self):
         """Clear the previous recording, retaining checkbox and credential choices."""
         self.locations.clear()
+        self.distance.setEnabled(False)
+        self.receiver = None
+        self.manual_receiver = False
+        self.focus_receiver = False
         self.live = False
         self.loaded = False
         self.selected_number = None
@@ -157,6 +171,100 @@ class PositionMap(QWebEngineView):
         if positions:
             self.show_map(positions)
 
+    def contextMenuEvent(self, event):
+        """Place a receiver at the clicked map location without changing the radio."""
+        if not self.loaded or event.reason() != QContextMenuEvent.Reason.Mouse:
+            return super().contextMenuEvent(event)
+        event.accept()
+        name = self.map_name
+        # Convert Qt widget coordinates to browser pixels before Leaflet unprojects
+        # the point. This accounts for display scaling and the current map viewport.
+        x = event.pos().x() / self.width()
+        y = event.pos().y() / self.height()
+        self.page().runJavaScript(f"""
+            (() => {{
+                const map = window[{json.dumps(name)}];
+                if (!map) return null;
+                const x = {x} * window.innerWidth;
+                const y = {y} * window.innerHeight;
+                const target = document.elementFromPoint(x, y);
+                if (!target || target.closest('.leaflet-control, .leaflet-popup')) return null;
+                const rect = map.getContainer().getBoundingClientRect();
+                const point = map.containerPointToLatLng([x - rect.left, y - rect.top]).wrap();
+                return JSON.stringify([point.lat, point.lng]);
+            }})();
+        """, 0, lambda point: self.place_manual_receiver(name, point))
+
+    def place_manual_receiver(self, name, coordinates):
+        """Ignore clicks from a page that has since been replaced."""
+        if name != self.map_name or not coordinates:
+            return
+        try:
+            lat, lon = json.loads(coordinates)
+            lat, lon = float(lat), float(lon)
+        except (TypeError, ValueError):
+            return
+        if -90 <= lat <= 90 and -180 <= lon <= 180:
+            self.set_receiver(lat, lon, manual=True)
+
+    def set_receiver(self, latitude, longitude, *, manual=False):
+        """Move the receiver pin, preserving the viewport for a manual placement."""
+        self.receiver = (latitude, longitude)
+        self.manual_receiver = manual
+        self.focus_receiver = not manual
+        if self.map_name is None:
+            self.show_map([self.receiver])
+        elif self.loaded:
+            self.draw_receiver()
+            self.update_distance()
+
+    def draw_receiver(self):
+        if self.receiver is None:
+            return
+        name = self.map_name
+        # A pin above the coordinate keeps a coincident tracker dot visible.
+        self.page().runJavaScript(f"""
+            (() => {{
+                const map = window[{json.dumps(self.map_name)}];
+                if (!map) return;
+                const point = {json.dumps(self.receiver)};
+                const title = {json.dumps("Receiver • manual" if self.manual_receiver else "Receiver • last known")};
+                if (!map.receiverPin) {{
+                    const icon = L.divIcon({{
+                        className: 'receiver-pin', iconSize: [22, 22], iconAnchor: [11, 26],
+                        popupAnchor: [0, -26],
+                        html: '<div style="width:18px;height:18px;background:#d71920;' +
+                              'border:2px solid white;border-radius:50% 50% 50% 0;' +
+                              'transform:rotate(-45deg);box-shadow:0 1px 4px #333"></div>'
+                    }});
+                    map.receiverPin = L.marker(point, {{icon, title}}).addTo(map);
+                    map.receiverPin.bindPopup(() => {{
+                        const pos = map.receiverPin.getLatLng();
+                        return '<b>' + map.receiverPin.options.title + '</b><br>Latitude ' + pos.lat.toFixed(7) +
+                               '<br>Longitude ' + pos.lng.toFixed(7);
+                    }});
+                }} else {{
+                    map.receiverPin.options.title = title;
+                    map.receiverPin.getElement().title = title;
+                    map.receiverPin.setLatLng(point);
+                    if (map.receiverPin.isPopupOpen()) map.receiverPin.getPopup().update();
+                }}
+                if ({json.dumps(self.focus_receiver)}) {{
+                    map.panTo(point, {{animate: false}});
+                }} else if (!{json.dumps(self.manual_receiver)} && !map.receiverFramed && map.lastPoint) {{
+                    map.fitBounds([point, map.lastPoint], {{padding: [45, 45], maxZoom: map.getZoom()}});
+                    map.receiverFramed = true;
+                }}
+                return map.hasLayer(map.receiverPin);
+            }})();
+        """, 0, lambda visible: self.receiver_drawn(name, visible))
+        self.focus_receiver = False
+
+    def receiver_drawn(self, name, visible):
+        # A late browser callback must not enable Distance for a new recording.
+        if name == self.map_name:
+            self.distance.setEnabled(bool(visible))
+
     def append_position(self, number, latitude, longitude):
         """Accept saved rows in ascending order, keeping gaps for unusable coordinates."""
         try:
@@ -171,6 +279,43 @@ class PositionMap(QWebEngineView):
             self.show_map([point])
         elif self.loaded:
             self.draw_fixes([(number, point)], follow=True)
+            if len(self.locations) == 1:
+                self.draw_receiver()
+            self.update_distance()
+
+    def update_distance(self):
+        if not self.loaded or self.receiver is None or not self.locations:
+            return
+        # The route and numbered labels are independent overlays. Use a separate
+        # pane so hiding the numbers keeps the distance legible.
+        self.page().runJavaScript(f"""
+            (() => {{
+                const map = window[{json.dumps(self.map_name)}];
+                if (!map || !map.receiverPin || !map.lastPoint) return;
+                if (map.distanceOverlay) {{
+                    map.distanceOverlay.remove();
+                    map.distanceOverlay = null;
+                }}
+                if (!{json.dumps(self.distance.isChecked())}) return;
+
+                const receiver = map.receiverPin.getLatLng();
+                const tracker = L.latLng(map.lastPoint);
+                const metres = map.distance(receiver, tracker);
+                const text = metres < 1000
+                    ? metres.toFixed(2) + ' m'
+                    : (metres / 1000).toFixed(2) + ' km';
+                const line = L.polyline([receiver, tracker], {{
+                    color: '#cf2828', weight: 3, dashArray: '7 5', interactive: false
+                }});
+                // Place the label halfway along the projected line, even at zero distance.
+                const middle = map.project(receiver).add(map.project(tracker)).divideBy(2);
+                const label = L.tooltip({{
+                    pane: 'popupPane', direction: 'center', permanent: true, opacity: 1, interactive: false
+                }}).setLatLng(map.unproject(middle)).setContent(text);
+                map.distanceOverlay = L.layerGroup([line, label]).addTo(map);
+                line.bringToBack();
+            }})();
+        """)
 
     def map_loaded(self, ok):
         if self.map_name is None or self.url() != self.capture_url:
@@ -196,6 +341,8 @@ class PositionMap(QWebEngineView):
         self.labels.setEnabled(True)
         # Replay any positions received while the page was loading, in CSV order.
         self.draw_fixes(sorted(self.locations.items()), follow=self.live)
+        self.draw_receiver()
+        self.update_distance()
         self.update_overlays()
         self.highlight_map()
         self.change_key.setVisible(bool(self.imagery_key) and not self.environment_key)

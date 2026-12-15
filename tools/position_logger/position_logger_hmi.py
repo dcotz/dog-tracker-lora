@@ -11,16 +11,42 @@ from threading import Event
 from PySide6.QtCore import QThread, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel,
+    QApplication, QCheckBox, QComboBox, QCompleter, QFormLayout, QHBoxLayout, QLabel,
     QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QSplitter, QVBoxLayout, QWidget,
 )
 from serial.tools import list_ports
 
-from position_logger import DATA_DIR, run_logger
+if __package__:
+    from .position_logger import DATA_DIR, run_logger
+else:
+    from position_logger import DATA_DIR, run_logger
 
 # Share the viewer's map while keeping both scripts directly executable.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from position_map import PositionMap
+
+
+class NodePicker(QComboBox):
+    """Filter known node labels while allowing an unlisted ID to be typed."""
+
+    def __init__(self):
+        super().__init__()
+        self.setEditable(True)
+        self.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.lineEdit().setPlaceholderText("Search by short name or enter a node ID")
+        completion = self.completer()
+        completion.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        completion.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        completion.setFilterMode(Qt.MatchFlag.MatchContains)
+
+    def showPopup(self):
+        # The standard combo popup takes keyboard focus away from the editor.
+        # Use the same completion list for the arrow and for subsequent typing.
+        self.setFocus()
+        self.lineEdit().selectAll()
+        if self.count():
+            self.completer().setCompletionPrefix("")
+            self.completer().complete()
 
 
 class NodeLookup(QThread):
@@ -46,7 +72,7 @@ class NodeLookup(QThread):
                     if number == receiver:
                         continue
                     user = info.get("user") or {}
-                    name = (user.get("shortName") or "").strip() or "Unnamed"
+                    name = (user.get("shortName") or "").strip()
                     self.nodes.append((name, f"!{number:08x}"))
                 self.nodes.sort(key=lambda item: (item[0].casefold(), item[1]))
             finally:
@@ -62,11 +88,13 @@ class CaptureThread(QThread):
     ready = Signal(float)
     counts = Signal(int, int)
     position = Signal(int, object, object)
+    receiver = Signal(float, float)
 
     def __init__(self, args):
         super().__init__()
         self.args = args
         self.stop = Event()
+        self.refresh_receiver = Event()
         self.error = None
 
     def run(self):
@@ -74,6 +102,7 @@ class CaptureThread(QThread):
             run_logger(
                 self.args, self.stop, self.message.emit, self.ready.emit,
                 on_counts=self.counts.emit, on_position=self.position.emit,
+                on_receiver=self.receiver.emit, refresh_receiver=self.refresh_receiver,
             )
         except (Exception, SystemExit) as exc:
             self.error = str(exc) or type(exc).__name__
@@ -82,7 +111,10 @@ class CaptureThread(QThread):
 class LoggerWindow(QWidget):
     """Configure one logging run and follow its status without blocking the UI."""
 
-    def __init__(self):
+    recording_ready = Signal(object)
+
+    def __init__(self, session_bar=None):
+        """Optionally place recording status in a shared window toolbar."""
         super().__init__()
         self.worker = None
         self.lookup = None
@@ -107,10 +139,7 @@ class LoggerWindow(QWidget):
         ports.addWidget(self.refresh)
         form.addRow("LilyGo serial port", ports)
         nodes = QHBoxLayout()
-        self.node = QComboBox()
-        self.node.setEditable(True)
-        self.node.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        self.node.lineEdit().setPlaceholderText("Load nodes or type !1234abcd")
+        self.node = NodePicker()
         self.load_nodes = QPushButton("Load nodes")
         self.load_nodes.clicked.connect(self.read_nodes)
         self.port.currentIndexChanged.connect(self.port_changed)
@@ -128,21 +157,26 @@ class LoggerWindow(QWidget):
         duration.addWidget(self.until_stopped)
         form.addRow("Duration", duration)
 
-        controls = QHBoxLayout()
-        layout.addLayout(controls)
+        self.record_controls = QHBoxLayout()
+        layout.addLayout(self.record_controls)
         self.start_button = QPushButton("Start logging")
         self.start_button.clicked.connect(self.start_logging)
         self.stop_button = QPushButton("Stop")
         self.stop_button.clicked.connect(self.stop_logging)
         self.stop_button.setEnabled(False)
-        controls.addWidget(self.start_button)
-        controls.addWidget(self.stop_button)
+        self.record_controls.addWidget(self.start_button)
+        self.record_controls.addWidget(self.stop_button)
+        # In the combined app these controls stay accessible during CSV review.
+        status_bar = self.record_controls if session_bar is None else session_bar
         self.status = QLabel()
         self.status.setWordWrap(True)
         self.status.setTextFormat(Qt.TextFormat.PlainText)
-        controls.addWidget(self.status, 1)
+        status_bar.addWidget(self.status, 1)
         progress = QHBoxLayout()
-        layout.addLayout(progress)
+        if session_bar is None:
+            layout.addLayout(progress)
+        else:
+            session_bar.addLayout(progress, 1)
         self.remaining = QProgressBar()
         self.remaining.setRange(0, 100)
         self.remaining.setTextVisible(False)
@@ -156,7 +190,10 @@ class LoggerWindow(QWidget):
         self.timer.timeout.connect(self.update_clock)
         self.totals = QLabel()
         self.update_counts(0, 0)
-        layout.addWidget(self.totals)
+        if session_bar is None:
+            layout.addWidget(self.totals)
+        else:
+            session_bar.addWidget(self.totals)
         self.output = QLabel(f"CSV folder: {DATA_DIR}")
         self.output.setTextFormat(Qt.TextFormat.PlainText)
         self.output.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -174,7 +211,11 @@ class LoggerWindow(QWidget):
         map_layout = QVBoxLayout(map_panel)
         toolbar = QHBoxLayout()
         map_layout.addLayout(toolbar)
-        toolbar.addWidget(QLabel("Live positions"), 1)
+        self.receiver_button = QPushButton("Get receiver position")
+        self.receiver_button.setToolTip("Show the USB receiver's latest reported position")
+        self.receiver_button.setEnabled(False)
+        self.receiver_button.clicked.connect(self.request_receiver)
+        toolbar.addWidget(self.receiver_button)
         self.map_view = PositionMap(toolbar)
         self.map_message = QLabel("Start logging to see positions here.")
         self.map_message.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -189,6 +230,7 @@ class LoggerWindow(QWidget):
 
     @Slot(str)
     def map_error(self, message):
+        self.map_view.distance.setEnabled(False)
         self.map_view.hide()
         self.map_message.setText(message)
         self.map_message.show()
@@ -197,6 +239,16 @@ class LoggerWindow(QWidget):
     def plot_position(self, number, latitude, longitude):
         # The queued signal keeps WebEngine work off the capture thread.
         self.map_view.append_position(number, latitude, longitude)
+        if not self.map_view.isHidden():
+            self.map_message.hide()
+
+    def request_receiver(self):
+        if self.worker is not None:
+            self.worker.refresh_receiver.set()
+
+    @Slot(float, float)
+    def plot_receiver(self, latitude, longitude):
+        self.map_view.set_receiver(latitude, longitude)
         if not self.map_view.isHidden():
             self.map_message.hide()
 
@@ -227,8 +279,8 @@ class LoggerWindow(QWidget):
 
     def selected_id(self):
         # Editable combo boxes keep the previous index while a new ID is typed.
-        index = self.node.currentIndex()
-        if index >= 0 and self.node.currentText() == self.node.itemText(index):
+        index = self.node.findText(self.node.currentText())
+        if index >= 0:
             return self.node.itemData(index)
         return self.node.currentText().strip().lower()
 
@@ -248,7 +300,7 @@ class LoggerWindow(QWidget):
         self.lookup = None
         lookup.deleteLater()
         if self.closing:
-            self.close()
+            self.window().close()
             return
         self.set_inputs_enabled(True)
         if lookup.error:
@@ -256,8 +308,9 @@ class LoggerWindow(QWidget):
             return
         previous = self.selected_id()
         self.node.clear()
-        for name, node_id in lookup.nodes:
-            self.node.addItem(f"{name} - {node_id}", node_id)
+        for index, (name, node_id) in enumerate(lookup.nodes):
+            self.node.addItem(f"{name or 'Unnamed'} - {node_id}", node_id)
+            self.node.setItemData(index, name, Qt.ItemDataRole.UserRole + 1)
         # Never silently pick the first device or change an existing target.
         index = self.node.findData(previous)
         self.node.setCurrentIndex(index)
@@ -265,7 +318,7 @@ class LoggerWindow(QWidget):
             self.node.setEditText(previous)
         if lookup.nodes:
             self.status.setText(f"{len(lookup.nodes)} known nodes loaded")
-            if index < 0 and not previous:
+            if index < 0 and not previous and self.isVisible():
                 self.node.showPopup()
         else:
             self.status.setText("No remote nodes found. Type an ID or try Load nodes again.")
@@ -277,7 +330,7 @@ class LoggerWindow(QWidget):
             self.status.setText("Select the LilyGo serial port.")
             return
         if not re.fullmatch(r"!?[0-9a-f]{8}", node):
-            self.status.setText("Enter eight hexadecimal digits, for example !1234abcd.")
+            self.status.setText("Select a matching node or enter its full ID, for example !1234abcd.")
             self.node.setFocus()
             return
         node = "!" + node.removeprefix("!")
@@ -288,10 +341,11 @@ class LoggerWindow(QWidget):
         else:
             self.node.setEditText(node)
         minutes = None if self.until_stopped.isChecked() else self.minutes.value()
-        args = Namespace(port=port, node=node, minutes=minutes, output=None)
+        short_name = self.node.itemData(index, Qt.ItemDataRole.UserRole + 1) if index >= 0 else None
+        args = Namespace(port=port, node=node, minutes=minutes, output=None, short_name=short_name)
         self.output.setText(f"CSV folder: {DATA_DIR}")
         self.map_view.reset_capture()
-        self.map_message.setText("Waiting for a saved position with valid coordinates…")
+        self.map_message.setText("Waiting for tracker coordinates…")
         self.map_message.show()
         self.log.clear()
         self.update_counts(0, 0)
@@ -303,6 +357,7 @@ class LoggerWindow(QWidget):
         self.worker.ready.connect(self.capture_ready)
         self.worker.counts.connect(self.update_counts)
         self.worker.position.connect(self.plot_position)
+        self.worker.receiver.connect(self.plot_receiver)
         self.worker.finished.connect(self.finished)
         self.worker.start()
 
@@ -329,7 +384,9 @@ class LoggerWindow(QWidget):
     @Slot(float)
     def capture_ready(self, start):
         self.output.setText(f"CSV: {self.worker.args.output}")
+        self.recording_ready.emit(self.worker.args.output)
         if not self.worker.stop.is_set():
+            self.receiver_button.setEnabled(True)
             self.started_at = start
             minutes = self.worker.args.minutes
             self.duration = None if minutes is None else minutes * 60
@@ -372,12 +429,14 @@ class LoggerWindow(QWidget):
         if self.timer.isActive():
             self.update_clock()
         self.timer.stop()
+        self.receiver_button.setEnabled(False)
         self.worker.stop.set()
         self.stop_button.setEnabled(False)
         self.status.setText("Stopping… waiting for the serial connection to close.")
 
     @Slot()
     def finished(self):
+        self.receiver_button.setEnabled(False)
         self.timer.stop()
         if self.worker.error:
             self.status.setText("Error • See diagnostics")
@@ -388,26 +447,29 @@ class LoggerWindow(QWidget):
             else:
                 self.update_clock()
                 self.status.setText("Completed")
-        if not self.map_view.locations:
+        if not self.map_view.locations and self.map_view.receiver is None:
             self.map_message.setText("No valid coordinates received.")
         self.worker.deleteLater()
         self.worker = None
         self.set_running(False)
         if self.closing:
-            self.close()
+            self.window().close()
 
-    def closeEvent(self, event):
+    def request_close(self):
+        """Return True when safe to exit, otherwise close the host after USB cleanup."""
         # A USB handshake can still be in progress. Never destroy a running QThread.
         if self.lookup is not None:
             self.closing = True
             self.status.setText("Waiting for node lookup to release the port…")
-            event.ignore()
-        elif self.worker is not None:
+            return False
+        if self.worker is not None:
             self.closing = True
             self.stop_logging()
-            event.ignore()
-        else:
-            event.accept()
+            return False
+        return True
+
+    def closeEvent(self, event):
+        event.setAccepted(self.request_close())
 
 
 if __name__ == "__main__":
