@@ -216,14 +216,7 @@ class LoggerWindow(QWidget):
         self.receiver_button.setEnabled(False)
         self.receiver_button.clicked.connect(self.request_receiver)
         toolbar.addWidget(self.receiver_button)
-        self.distance = QCheckBox("Distance")
-        self.distance.setEnabled(False)
-        self.distance.setToolTip("Show distance from the receiver to the latest tracker position")
-        toolbar.addWidget(self.distance)
-        toolbar.addStretch()
         self.map_view = PositionMap(toolbar)
-        self.distance.toggled.connect(self.map_view.set_distance_visible)
-        self.map_view.receiver_displayed.connect(self.distance.setEnabled)
         self.map_message = QLabel("Start logging to see positions here.")
         self.map_message.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.map_message.setWordWrap(True)
@@ -237,7 +230,7 @@ class LoggerWindow(QWidget):
 
     @Slot(str)
     def map_error(self, message):
-        self.distance.setEnabled(False)
+        self.map_view.distance.setEnabled(False)
         self.map_view.hide()
         self.map_message.setText(message)
         self.map_message.show()

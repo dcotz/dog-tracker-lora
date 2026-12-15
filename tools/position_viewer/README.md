@@ -58,6 +58,10 @@ Opening a capture with valid coordinates automatically displays a street map bes
 - The count beside the filename shows how many rows have usable coordinates. Missing, nonnumeric or out-of-range values stay in the table and are skipped on the map. If no valid pairs are available, the graph uses the full width above the table.
 - For a stationary tracker, the spread shows repeatability. To evaluate absolute accuracy, compare readings with an independently known location. Several readings can cluster tightly away from the true position. Radio coordinate resolution can also hide small movements.
 
+### Measure from a manual receiver
+
+Right-click the map to place a red receiver pin. Right-click again to move it. Check **Distance** to measure from the pin to the last valid tracker point in the CSV. Selecting a table row highlights that reading while the distance stays tied to the latest point. The manual pin belongs to this snapshot and clears when another capture loads. This works without a connected radio.
+
 ### Labels and Track
 
 Use the checkboxes beside **Hybrid** on either background. Both settings carry over when opening another CSV.
