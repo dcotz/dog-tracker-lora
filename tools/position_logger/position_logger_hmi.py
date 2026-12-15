@@ -1,17 +1,19 @@
 """Desktop controls for the same serial capture used by position_logger.py."""
 
+import math
 import re
 import sys
+import time
 from argparse import Namespace
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Event
 
-from PySide6.QtCore import QThread, Qt, Signal, Slot
+from PySide6.QtCore import QThread, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
-    QPlainTextEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget,
+    QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QVBoxLayout, QWidget,
 )
 from serial.tools import list_ports
 
@@ -22,7 +24,8 @@ class CaptureThread(QThread):
     """Own the serial connection until run_logger has closed both radio and CSV."""
 
     message = Signal(str)
-    ready = Signal()
+    ready = Signal(float)
+    counts = Signal(int, int)
 
     def __init__(self, args):
         super().__init__()
@@ -32,7 +35,7 @@ class CaptureThread(QThread):
 
     def run(self):
         try:
-            run_logger(self.args, self.stop, self.message.emit, self.ready.emit)
+            run_logger(self.args, self.stop, self.message.emit, self.ready.emit, self.counts.emit)
         except (Exception, SystemExit) as exc:
             self.error = str(exc) or type(exc).__name__
 
@@ -79,6 +82,22 @@ class LoggerWindow(QWidget):
         self.status.setWordWrap(True)
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         controls.addWidget(self.status, 1)
+        progress = QHBoxLayout()
+        layout.addLayout(progress)
+        self.remaining = QProgressBar()
+        self.remaining.setRange(0, 100)
+        self.remaining.setTextVisible(False)
+        self.remaining.setAccessibleName("Recording time remaining")
+        self.remaining.setValue(0)
+        progress.addWidget(self.remaining, 1)
+        self.time_left = QLabel("Time left —")
+        progress.addWidget(self.time_left)
+        self.timer = QTimer(self)
+        self.timer.setInterval(250)
+        self.timer.timeout.connect(self.update_remaining)
+        self.totals = QLabel()
+        self.update_counts(0, 0)
+        layout.addWidget(self.totals)
         self.output = QLabel("CSV files are saved in your home folder.")
         self.output.setTextFormat(Qt.TextFormat.PlainText)
         self.output.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -129,11 +148,15 @@ class LoggerWindow(QWidget):
         args = Namespace(port=port, node=node, minutes=self.minutes.value(), output=path)
         self.output.setText(f"CSV: {path}")
         self.log.clear()
+        self.update_counts(0, 0)
+        self.remaining.setValue(0)
+        self.time_left.setText("Time left —")
         self.status.setText("Connecting…")
         self.set_running(True)
         self.worker = CaptureThread(args)
         self.worker.message.connect(self.append_message)
         self.worker.ready.connect(self.capture_ready)
+        self.worker.counts.connect(self.update_counts)
         self.worker.finished.connect(self.finished)
         self.worker.start()
 
@@ -142,10 +165,31 @@ class LoggerWindow(QWidget):
             widget.setEnabled(not running)
         self.stop_button.setEnabled(running)
 
-    @Slot()
-    def capture_ready(self):
+    @Slot(int, int)
+    def update_counts(self, packets, saved):
+        self.totals.setText(f"Packets from selected node: {packets}    •    Unique positions saved: {saved}")
+
+    @Slot(float)
+    def capture_ready(self, deadline):
         if not self.worker.stop.is_set():
+            self.deadline = deadline
+            self.duration = self.worker.args.minutes * 60
+            self.update_remaining()
+            self.timer.start()
             self.status.setText(f"Logging • {self.worker.args.port} • {self.worker.args.node}")
+
+    @Slot()
+    def update_remaining(self):
+        # Recompute from the capture clock so slow redraws never accumulate drift.
+        seconds = max(0, self.deadline - time.monotonic())
+        self.display_remaining(seconds)
+
+    def display_remaining(self, seconds):
+        percent = math.ceil(100 * seconds / self.duration)
+        minutes, seconds_left = divmod(math.ceil(seconds), 60)
+        hours, minutes = divmod(minutes, 60)
+        self.remaining.setValue(percent)
+        self.time_left.setText(f"{percent}% left  •  {hours:02}:{minutes:02}:{seconds_left:02}")
 
     @Slot(str)
     def append_message(self, line):
@@ -162,17 +206,23 @@ class LoggerWindow(QWidget):
         self.log.ensureCursorVisible()
 
     def stop_logging(self):
+        self.timer.stop()
         self.worker.stop.set()
         self.stop_button.setEnabled(False)
         self.status.setText("Stopping… waiting for the serial connection to close.")
 
     @Slot()
     def finished(self):
+        self.timer.stop()
         if self.worker.error:
             self.status.setText("Error • See diagnostics")
             self.append_message(f"Logger stopped: {self.worker.error}")
         else:
-            self.status.setText("Stopped" if self.worker.stop.is_set() else "Completed")
+            if self.worker.stop.is_set():
+                self.status.setText("Stopped")
+            else:
+                self.display_remaining(0)
+                self.status.setText("Completed")
         self.worker.deleteLater()
         self.worker = None
         self.set_running(False)

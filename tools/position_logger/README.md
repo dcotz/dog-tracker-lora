@@ -17,6 +17,8 @@ Install the dependencies once using the [macOS](#install-dependencies-on-macos) 
 5. Wait for **Logging**. Green lines identify packets from your Heltec, including duplicates and other packet types. Only lines marked **saved** produce CSV rows. The live pane retains the most recent 3,000 lines.
 6. Click **Stop** to finish early or let the timer expire. Closing the window also requests a clean stop. If the board is still connecting, allow the handshake to finish or time out.
 
+The time bar starts at 100% once logging begins and counts down to 0% alongside hours, minutes and seconds remaining. Stopping early freezes the time left. **Packets from selected node** counts every live packet from the specified sender, including repeated IDs and other packet types. **Unique positions saved** counts CSV data rows. Both totals reset on Start and remain visible after capture.
+
 The window displays each run's new timestamped CSV path in your home folder. Open it in the [viewer](../position_viewer/README.md) once logging finishes. On error, read the last diagnostic line, check the USB cable and port, close competing serial monitors and refresh the list before trying again.
 
 ## Install dependencies on macOS

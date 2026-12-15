@@ -28,7 +28,7 @@ def coordinate(position, axis):
     return scaled / 10_000_000 if scaled is not None else None
 
 
-def capture(args, stream, radio, pub, report, stop, on_ready):
+def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None):
     events = queue.Queue()
     seen = set()
     gaps = []
@@ -59,7 +59,8 @@ def capture(args, stream, radio, pub, report, stop, on_ready):
         next_status = start + STATUS_INTERVAL
         received = 0
         last_rx = None
-        on_ready()
+        node_packets = 0
+        on_ready(deadline)
         report(f"Listening for {args.node} on {args.port}. CSV: {args.output}")
         try:
             while not stop.is_set():
@@ -93,6 +94,11 @@ def capture(args, stream, radio, pub, report, stop, on_ready):
                 last_rx = arrival
                 stamp = utc.isoformat(timespec="milliseconds")
                 sender = packet.get("from")
+                # Count all selected-node traffic before the CSV filter and deduplication.
+                if sender == args.sender:
+                    node_packets += 1
+                    if on_counts:
+                        on_counts(node_packets, len(seen))
                 source = f"!{sender:08x}" if isinstance(sender, int) else NA
                 decoded = packet.get("decoded") or {}
                 port = decoded.get("portnum", "unknown")
@@ -121,6 +127,8 @@ def capture(args, stream, radio, pub, report, stop, on_ready):
                 writer.writerow(NA if value is None else value for value in row)
                 stream.flush()
                 seen.add(packet_id)
+                if on_counts:
+                    on_counts(node_packets, len(seen))
                 previous = arrival
                 if gap is not None:
                     gaps.append(gap)
@@ -139,9 +147,11 @@ def capture(args, stream, radio, pub, report, stop, on_ready):
             report(f"Seconds since last arrival (or start): {silence:.1f}")
 
 
-def run_logger(args, stop, report, on_ready):
+def run_logger(args, stop, report, on_ready, on_counts=None):
     """Run one capture until timeout or stop. Notify readiness after the CSV header.
 
+    on_ready receives the monotonic deadline. The optional on_counts callback
+    receives selected-node packet and saved-position totals whenever either changes.
     Callbacks run on the caller's thread. Serial and file errors propagate after
     cleanup so each interface can display the failure in its own way.
     """
@@ -164,7 +174,7 @@ def run_logger(args, stop, report, on_ready):
             raise ConnectionError(f"Meshtastic handshake failed on {args.port}")
         report(f"[USB] Meshtastic connected on {args.port}")
         stream = resources.enter_context(args.output.open("w", newline="", encoding="utf-8"))
-        capture(args, stream, radio, pub, report, stop, on_ready)
+        capture(args, stream, radio, pub, report, stop, on_ready, on_counts)
 
 
 def main():
@@ -179,7 +189,7 @@ def main():
     if not math.isfinite(args.minutes) or not 0 < args.minutes <= 525600:
         parser.error("--minutes must be positive and at most one year")
     try:
-        run_logger(args, Event(), lambda line: print(line, flush=True), lambda: None)
+        run_logger(args, Event(), lambda line: print(line, flush=True), lambda deadline: None)
     except ImportError as exc:
         print(f"Install the meshtastic package in the active environment: {exc}", file=sys.stderr)
         return 1
