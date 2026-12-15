@@ -73,6 +73,8 @@ class BluetoothScan(QThread):
 class NodeLookup(QThread):
     """Read the selected receiver's node database and disconnect before capture."""
 
+    progress = Signal(int)
+
     def __init__(self, port, bluetooth):
         super().__init__()
         self.port = port
@@ -82,7 +84,24 @@ class NodeLookup(QThread):
 
     def run(self):
         try:
-            radio = open_receiver(self.port, bluetooth=self.bluetooth)
+            from pubsub import pub
+
+            seen = set()
+
+            def node_updated(node, interface):
+                number = node.get("num")
+                receiver = getattr(interface.myInfo, "my_node_num", None)
+                if number is not None and number != receiver and number not in seen:
+                    seen.add(number)
+                    self.progress.emit(len(seen))
+
+            # Opening the interface blocks until configuration (including nodes)
+            # arrives. Only one receiver can be open in this app during lookup.
+            pub.subscribe(node_updated, "meshtastic.node.updated")
+            try:
+                radio = open_receiver(self.port, bluetooth=self.bluetooth)
+            finally:
+                pub.unsubscribe(node_updated, "meshtastic.node.updated")
             try:
                 if not radio.isConnected.is_set():
                     raise ConnectionError(f"Meshtastic handshake failed on {self.port}")
@@ -138,6 +157,9 @@ class LoggerWindow(QWidget):
         super().__init__()
         self.worker = None
         self.scan = None
+        self.lookup_timer = QTimer(self)
+        self.lookup_timer.setInterval(1000)
+        self.lookup_timer.timeout.connect(self.show_lookup_status)
         self.lookup = None
         self.closing = False
         self.setWindowTitle("Position logger")
@@ -350,13 +372,35 @@ class LoggerWindow(QWidget):
         if not port or self.worker or self.lookup:
             return
         self.set_inputs_enabled(False)
-        self.status.setText(f"Reading known nodes from {port}…")
+        self.lookup_started = time.monotonic()
+        self.lookup_count = 0
         self.lookup = NodeLookup(port, self.connection.currentData())
+        self.lookup.progress.connect(self.lookup_progress)
+        self.show_lookup_status()
+        self.lookup_timer.start()
         self.lookup.finished.connect(self.nodes_loaded)
         self.lookup.start()
 
+    @Slot(int)
+    def lookup_progress(self, count):
+        if self.sender() is self.lookup and self.lookup is not None:
+            self.lookup_count = count
+            self.show_lookup_status()
+
+    @Slot()
+    def show_lookup_status(self):
+        if self.closing or self.lookup is None:
+            return
+        elapsed = int(time.monotonic() - self.lookup_started)
+        if self.lookup_count:
+            phase = f"Reading nodes • {self.lookup_count} received"
+        else:
+            phase = "Connecting / waiting for nodes • 0 received"
+        self.status.setText(f"{phase} • {elapsed}s")
+
     @Slot()
     def nodes_loaded(self):
+        self.lookup_timer.stop()
         lookup = self.lookup
         self.lookup = None
         lookup.deleteLater()

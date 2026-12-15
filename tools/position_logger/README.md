@@ -42,6 +42,8 @@ Open **Node to record** to see all loaded devices. Type any part of a short name
 
 If two devices share a short name, use the displayed ID to choose the right one. Recording uses the selected ID. You can also type a complete node ID even if the device is absent from the list.
 
+During **Load nodes**, the status shows elapsed seconds, including time spent connecting. The counter advances on distinct remote node updates from the receiver. It can stay at zero during Bluetooth discovery and pairing. Elapsed time alone does not confirm data transfer. The final count comes from the completed receiver database.
+
 ### Which nodes are listed?
 
 **Load nodes** reads the selected LilyGo’s saved node list over the selected connection and closes the connection before recording. It excludes the LilyGo itself and labels missing short names as **Unnamed**. The list may include offline nodes. Check the ID when names match. Only live packets from the selected ID contribute to its counters and only unique positions are saved.
