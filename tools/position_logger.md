@@ -6,16 +6,15 @@ Run this host-side logger in the VS Code terminal on [macOS](#install-dependenci
 
 Open the repository folder in VS Code. Choose **Terminal → New Terminal** and run `python3 --version`. If Python is missing or older than 3.10, download the [Python 3 macOS installer](https://www.python.org/downloads/macos/), run the installer, then open a fresh terminal and check the version again.
 
-From the repository root, create a private Python environment once and install the logger's dependencies:
+From the repository root, create a private Python environment once and install the dependencies for both the logger and viewer.
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install 'meshtastic>=2.7,<3' PyPubSub pyserial
+python -m pip install -r requirements.txt
 ```
 
-Meshtastic provides the radio API, PyPubSub supplies the `pubsub` event listener, and pyserial provides `serial` for USB communication and port discovery. Pip installs their dependencies automatically. The remaining imports come with Python.
+Meshtastic provides the radio API, PyPubSub supplies the `pubsub` event listener, and pyserial provides `serial` for USB communication and port discovery. Pip installs their dependencies automatically. The shared requirements file also installs the viewer packages.
 
 Check the installation before connecting the radio:
 
@@ -54,8 +53,7 @@ Create the Windows virtual environment once. These commands call its Python inte
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install 'meshtastic>=2.7,<3' PyPubSub pyserial
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
 With the Microsoft Python extension installed, press **Ctrl+Shift+P**, choose **Python: Select Interpreter** and select `.venv\Scripts\python.exe`.
