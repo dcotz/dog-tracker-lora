@@ -214,6 +214,7 @@ class LoggerWindow(QWidget):
     def __init__(self, session_bar=None):
         """Optionally place recording status in a shared window toolbar."""
         super().__init__()
+        self.receiver_guard = None
         self.worker = None
         self.ble = None
         self.connected = False
@@ -461,9 +462,23 @@ class LoggerWindow(QWidget):
             return self.node.itemData(index)
         return self.node.currentText().strip().lower()
 
+    def active_receiver(self):
+        """Return the locked (Bluetooth, endpoint) pair, including idle BLE."""
+        if self.worker or self.lookup or self.ble:
+            return self.connection.currentData(), self.port.currentData()
+        return None
+
+    def receiver_busy(self):
+        if self.receiver_guard:
+            issue = self.receiver_guard((self.connection.currentData(), self.port.currentData()))
+            if issue:
+                self.status.setText(issue)
+                return True
+        return False
+
     def read_nodes(self):
         port = self.port.currentData()
-        if not port or self.worker or self.lookup:
+        if not port or self.worker or self.lookup or self.receiver_busy():
             return
         self.set_inputs_enabled(False)
         self.lookup_started = time.monotonic()
@@ -643,6 +658,8 @@ class LoggerWindow(QWidget):
         port = self.port.currentData()
         if not port:
             self.status.setText("Select a receiver.")
+            return
+        if self.receiver_busy():
             return
         # Preserve direct single-node Start. Include a final pending selection
         # in the visible list so it cannot be silently omitted from the run.
