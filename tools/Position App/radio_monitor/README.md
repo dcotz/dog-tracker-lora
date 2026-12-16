@@ -37,3 +37,5 @@ The time is local host delivery time. A receiver can buffer packets. Decoded tex
 - `poll()` uses the session directory and [packet_row](../shared/packet_format.py). `matches()` applies the same filters to new arrivals and history. Change presentation in the formatter and filter choices in this widget.
 - An increasing dropped count indicates display backlog. It measures neither LoRa packet loss nor logger drops. Log has a separate queue and independent duplicate checks.
 - If the console is empty, check receiver status and both filters. Only packets delivered by the receiver appear. Cached node names alone produce no packet rows. After link loss reconnect on Radio and start again.
+
+**Clear Diagnostic Console** removes currently matching rows from the display history. Rows hidden by filters remain available. Changing filters cannot bring cleared rows back. Packet and dropped-event counts, the sender list, current filters, pending events and subscriptions all continue unchanged.

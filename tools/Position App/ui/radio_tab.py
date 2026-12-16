@@ -1,12 +1,15 @@
 """Qt controls for discovering and managing shared receivers."""
 
-from PySide6.QtCore import QThread, Qt, QTimer
+import time
+
+from PySide6.QtCore import QSettings, QThread, Qt, QTimer
 from PySide6.QtWidgets import (
     QComboBox, QHBoxLayout, QLabel, QListWidget, QPlainTextEdit, QPushButton,
     QTabWidget, QVBoxLayout, QWidget,
 )
 
 from radio.manager import RadioManager
+from ui.desktop import SPACING, build_label, console_header
 
 
 class Discovery(QThread):
@@ -39,6 +42,7 @@ class RadioTab(QWidget):
         self.states = {}
         self.releasing = False
         layout = QVBoxLayout(self)
+        layout.setSpacing(SPACING)
         layout.addWidget(QLabel("Connect once, then start Log or Monitor independently."
                                 if monitor else "Connect a receiver, then open Log."))
         controls = QHBoxLayout()
@@ -46,7 +50,13 @@ class RadioTab(QWidget):
         self.transport = QComboBox()
         self.transport.addItem("USB serial", False)
         self.transport.addItem("Bluetooth LE", True)
+        self.preferences = QSettings("dog-tracker-lora", "position-app")
+        self.transport.setCurrentIndex(int(self.preferences.value("transport") == "BLE"))
         self.receiver = QComboBox()
+        self.receiver.activated.connect(self.remember_receiver)
+        self.receiver.currentIndexChanged.connect(
+            lambda index: self.open_button.setEnabled(index >= 0 and self.scan is None)
+        )
         self.receiver.setPlaceholderText("Select a receiver")
         self.refresh = QPushButton("Refresh")
         self.open_button = QPushButton("Connect")
@@ -60,16 +70,17 @@ class RadioTab(QWidget):
         layout.addWidget(self.status)
         heading = QHBoxLayout()
         layout.addLayout(heading)
-        heading.addWidget(QLabel("Receiver sessions"), 1)
+        self.heading = QLabel("Receiver sessions • Disconnected")
+        heading.addWidget(self.heading, 1)
         self.release = QPushButton("Disconnect selected")
         self.release.setEnabled(False)
         heading.addWidget(self.release)
         self.sessions = QListWidget()
         layout.addWidget(self.sessions, 1)
-        layout.addWidget(QLabel("Connection diagnostics"))
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(500)
+        layout.addLayout(console_header(QLabel("Connection diagnostics"), self.log))
         layout.addWidget(self.log, 2)
         self.transport.currentIndexChanged.connect(self.discover)
         self.refresh.clicked.connect(self.discover)
@@ -80,9 +91,16 @@ class RadioTab(QWidget):
         self.timer.start(150)
         self.discover()
 
+    def remember_receiver(self):
+        endpoint = self.receiver.currentData()
+        if endpoint:
+            self.preferences.setValue(f"receiver/{self.transport_key}", endpoint)
+
     def discover(self):
         if self.scan or self.closing:
             return
+        self.transport_key = "BLE" if self.transport.currentData() else "USB"
+        self.preferences.setValue("transport", self.transport_key)
         self.receiver.clear()
         self.status.setText("Discovering receivers…")
         self.transport.setEnabled(False)
@@ -101,12 +119,20 @@ class RadioTab(QWidget):
         self.refresh.setEnabled(True)
         for port, description in scan.devices:
             self.receiver.addItem(f"{description} — {port}", port)
-        self.receiver.setCurrentIndex(0 if len(scan.devices) == 1 else -1)
-        self.open_button.setEnabled(bool(scan.devices))
+        saved = self.preferences.value(f"receiver/{self.transport_key}", "")
+        # Never substitute the only attached device for a missing saved endpoint.
+        index = self.receiver.findData(saved) if saved else (0 if len(scan.devices) == 1 else -1)
+        self.receiver.setCurrentIndex(index)
+        self.remember_receiver()
+        self.open_button.setEnabled(index >= 0)
         self.status.setText(scan.error or ("Choose a receiver and click Connect." if scan.devices
                                            else "No receivers found. Check the connection and refresh."))
 
+        if saved and index < 0 and not scan.error:
+            self.status.setText("Saved receiver unavailable. Choose a receiver or refresh.")
+
     def open_radio(self):
+        self.remember_receiver()
         try:
             session = self.manager.connect(self.receiver.currentData(), self.transport.currentData())
         except ValueError as exc:
@@ -191,6 +217,7 @@ class RadioTab(QWidget):
             self.sessions.addItems([""] * len(sessions))
             self.sessions.setCurrentRow(sessions.index(previous) if previous in sessions else -1)
             self.states = {s: state for s, state in self.states.items() if s in sessions}
+        self.heading.setText("Receiver sessions" if sessions else "Receiver sessions • Disconnected")
         ready = []
         for index, session in enumerate(sessions):
             while session.diagnostics:
@@ -202,7 +229,17 @@ class RadioTab(QWidget):
             if session.ready:
                 detail += f" • {activity}"
             state = f"{session.label} • {detail} • {len(session.directory())} nodes"
-            self.sessions.item(index).setText(state)
+            # Update elapsed time in place without filling diagnostics each second.
+            row_text = state
+            if session.ready:
+                last = session.last_packet_at
+                if last is None:
+                    row_text += " • No packets yet"
+                else:
+                    age = max(0, int(time.monotonic() - last))
+                    quiet = "Quiet • " if age >= 60 else ""
+                    row_text += f" • {quiet}Last RX {age}s ago"
+            self.sessions.item(index).setText(row_text)
             if self.states.get(session) != detail:
                 self.states[session] = detail
                 message = session.error or state
@@ -218,6 +255,9 @@ class RadioTab(QWidget):
 
     def request_close(self):
         """Stop consumers first and keep the event loop alive during cleanup."""
+        if not self.closing:
+            self.logger.save_preferences()
+            self.preferences.sync()
         self.closing = True
         self.window().setEnabled(False)
         if self.monitor and self.monitor.subscription is not None:
@@ -237,7 +277,7 @@ class RadioWindow(QTabWidget):
 
     def __init__(self, logger):
         super().__init__()
-        self.setWindowTitle("Position logger")
+        self.setWindowTitle(f"Position logger • {build_label()}")
         self.resize(1280, 680)
         self.logger = logger
         self.radio = RadioTab(logger)

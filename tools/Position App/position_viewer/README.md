@@ -104,3 +104,5 @@ The viewer serves the current map from memory on this computer only. The embedde
 3. `group_positions()` maps each valid coordinate to one or more reception numbers. Keep the one-based reception number consistent across table, graph and [map](../shared/position_map.py). The first reception has no preceding gap.
 4. `load_capture()` reads a snapshot. The combined app can open a file while Log is writing it. Reopen to include later rows. Invalid input should leave the last successfully loaded view intact.
 5. The histogram and timing statistics use valid gaps. The map can be unavailable while the table and graph still work. Adjust map behaviour in the shared component and keep plotting logic in the viewer.
+
+The standalone and embedded viewer share [desktop control styling](../ui/desktop.py) with the other tabs. Keep the app’s `ui/` folder alongside the viewer. Review still opens local CSVs without connecting a receiver.

@@ -8,8 +8,8 @@ from argparse import Namespace
 from pathlib import Path
 from threading import Event
 
-from PySide6.QtCore import QThread, Qt, QTimer, Signal, Slot
-from PySide6.QtGui import QColor, QFontDatabase, QTextCharFormat, QTextCursor
+from PySide6.QtCore import QSettings, QThread, Qt, QUrl, QTimer, Signal, Slot
+from PySide6.QtGui import QColor, QDesktopServices, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel,
     QListWidget, QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QSplitter, QVBoxLayout, QWidget,
@@ -25,6 +25,7 @@ from position_logger.position_logger import CaptureStop, DATA_DIR, run_logger
 from shared.node_picker import NodePicker
 from shared.packet_format import packet_row
 from shared.position_map import PositionMap
+from ui.desktop import SELECTED, SPACING, TEXT, configure, console_header
 
 
 class CaptureThread(QThread):
@@ -68,6 +69,7 @@ class LoggerWindow(QWidget):
 
     def __init__(self):
         super().__init__()
+        self.preferences = QSettings("dog-tracker-lora", "position-app")
         self.worker = None
         self.session = None
         self.revision = -1
@@ -81,6 +83,7 @@ class LoggerWindow(QWidget):
         controls_panel = QWidget()
         panes.addWidget(controls_panel)
         layout = QVBoxLayout(controls_panel)
+        layout.setSpacing(SPACING)
         form = QFormLayout()
         layout.addLayout(form)
 
@@ -109,7 +112,11 @@ class LoggerWindow(QWidget):
         self.selection.hide()
         self.minutes = QSpinBox()
         self.minutes.setRange(1, 525600)
-        self.minutes.setValue(20)
+        try:
+            minutes = int(self.preferences.value("minutes", 20))
+        except (TypeError, ValueError, OverflowError):
+            minutes = 20
+        self.minutes.setValue(minutes if 1 <= minutes <= self.minutes.maximum() else 20)
         self.minutes.setSuffix(" min")
         duration = QHBoxLayout()
         duration.addWidget(self.minutes, 1)
@@ -151,13 +158,18 @@ class LoggerWindow(QWidget):
         self.output.setTextFormat(Qt.TextFormat.PlainText)
         self.output.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.output.setWordWrap(True)
-        layout.addWidget(self.output)
-        layout.addWidget(QLabel("All positions  •  Selected trackers in green  •  Local time"))
+        folder_row = QHBoxLayout()
+        folder_row.addWidget(self.output, 1)
+        folder_button = QPushButton("Open Data Folder")
+        folder_button.clicked.connect(self.open_folder)
+        folder_row.addWidget(folder_button)
+        layout.addLayout(folder_row)
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
-        self.log.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
         self.log.setMaximumBlockCount(3000)
-        self.log.setStyleSheet("background: #12202c; color: #e0e9ef; padding: 6px;")
+        legend = QLabel("All positions • Selected trackers in green • Local time")
+        legend.setWordWrap(True)
+        layout.addLayout(console_header(legend, self.log))
         layout.addWidget(self.log, 1)
 
         map_panel = QWidget()
@@ -179,6 +191,7 @@ class LoggerWindow(QWidget):
         map_layout.addWidget(self.map_view, 1)
         self.map_view.unavailable.connect(self.map_error)
         self.map_view.map_ready.connect(self.map_message.hide)
+        self.until_stopped.setChecked(self.preferences.value("duration") == "manual")
         panes.setSizes([620, 640])
         self.start_button.setEnabled(False)
         self.status.setText("Connect a receiver on Radio")
@@ -206,8 +219,56 @@ class LoggerWindow(QWidget):
     def plot_receiver(self, latitude, longitude):
         self.map_view.set_receiver(latitude, longitude)
 
+    def open_folder(self):
+        """Open the same directory the recorder uses, including before first use."""
+        try:
+            DATA_DIR.mkdir(exist_ok=True)
+            if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(DATA_DIR))):
+                self.status.setText(f"Could not open {DATA_DIR}")
+        except OSError as exc:
+            self.status.setText(f"Could not open the recordings folder. {exc}")
+
+    def save_preferences(self):
+        """Save IDs only. A USB port can be reused by a different receiver."""
+        self.preferences.setValue("minutes", self.minutes.value())
+        self.preferences.setValue("duration", "manual" if self.until_stopped.isChecked() else "fixed")
+        if self.session and self.session.local_id:
+            key = f"trackers/{self.session.local_id}"
+            self.preferences.setValue(key + "/added", ",".join(self.targets))
+            # A single tracker can start directly without using Add.
+            choice = self.selected_id().removeprefix("!")
+            pending = "!" + choice if re.fullmatch(r"[0-9a-f]{8}", choice) else ""
+            self.preferences.setValue(key + "/pending", pending)
+        self.preferences.sync()
+
+    def restore_trackers(self):
+        """Restore valid IDs after handshake, using current names from the radio."""
+        key = f"trackers/{self.session.local_id}"
+        directory = self.session.directory()
+        added = str(self.preferences.value(key + "/added", "")).split(",")
+        pending = self.preferences.value(key + "/pending", "")
+        for node in added:
+            if re.fullmatch(r"![0-9a-f]{8}", node) and node != self.session.local_id:
+                self.targets[node] = directory.get(node)
+        for node, name in self.targets.items():
+            self.target_list.addItem(f"{name or 'Unnamed'} - {node}")
+        self.selection.setVisible(bool(self.targets))
+        if (isinstance(pending, str) and re.fullmatch(r"![0-9a-f]{8}", pending)
+                and pending != self.session.local_id):
+            self.node.setCurrentIndex(self.node.findData(pending))
+            if self.node.currentIndex() < 0:
+                self.node.setEditText(pending)
+        restored = set(self.targets) | {self.selected_id()}
+        restored.discard("")
+        if restored:
+            missing = sorted(restored.difference(directory))
+            self.status.setText("Verify IDs absent from the directory: " + ", ".join(missing)
+                                if missing else "Previous tracker selection restored")
+
     def select_receiver(self):
         """A different receiver has a different node directory and selection."""
+        if self.session is not None:
+            self.save_preferences()
         self.session = self.receiver.currentData()
         self.revision = -1
         self.targets.clear()
@@ -218,6 +279,8 @@ class LoggerWindow(QWidget):
         if self.session is None and not self.status.text().startswith("Error"):
             self.status.setText("Connect a receiver on Radio")
         self.sync_directory()
+        if self.session is not None:
+            self.restore_trackers()
         self.start_button.setEnabled(self.session is not None and self.session.ready)
 
     def sync_directory(self):
@@ -246,7 +309,7 @@ class LoggerWindow(QWidget):
         if not self.log.document().isEmpty():
             cursor.insertBlock()
         style = QTextCharFormat()
-        style.setForeground(QColor("#65ed99" if selected else "#e0e9ef"))
+        style.setForeground(QColor(SELECTED if selected else TEXT))
         cursor.insertText(line, style)
         if follow:
             scroll.setValue(scroll.maximum())
@@ -442,6 +505,7 @@ if __name__ == "__main__":
     from ui.radio_tab import RadioWindow
 
     app = QApplication(sys.argv)
+    configure(app)
     window = RadioWindow(LoggerWindow())
     window.show()
     try:

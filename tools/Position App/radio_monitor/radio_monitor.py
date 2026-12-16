@@ -5,11 +5,11 @@ import re
 from collections import deque
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import (
     QComboBox, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget,
 )
 
+from ui.desktop import SPACING, console_header
 from shared.node_picker import NodePicker
 from shared.packet_format import clean, packet_row
 
@@ -29,6 +29,7 @@ class RadioMonitor(QWidget):
         self.timer.timeout.connect(self.poll)
 
         layout = QVBoxLayout(self)
+        layout.setSpacing(SPACING)
         controls = QHBoxLayout()
         layout.addLayout(controls)
         self.receiver = QComboBox()
@@ -69,12 +70,10 @@ class RadioMonitor(QWidget):
         filters.addWidget(self.count)
         self.status = QLabel()
         self.status.setTextFormat(Qt.TextFormat.PlainText)
-        layout.addWidget(self.status)
         self.console = QPlainTextEdit()
         self.console.setReadOnly(True)
         self.console.setMaximumBlockCount(self.history.maxlen)
-        self.console.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
-        self.console.setStyleSheet("background: #12202c; color: #e0e9ef; padding: 8px;")
+        layout.addLayout(console_header(self.status, self.console, self.clear_visible))
         layout.addWidget(self.console, 1)
         self.receiver.currentIndexChanged.connect(self.controls)
         self.start.clicked.connect(self.begin)
@@ -165,6 +164,15 @@ class RadioMonitor(QWidget):
         self.status.setText(f"Listening on {session.label} • Local time • In memory only")
         self.controls()
         self.timer.start()
+
+    def clear_visible(self):
+        # Filters rebuild the console from history. Retain hidden rows and leave
+        # pending subscription messages and cumulative counters untouched.
+        self.history = deque(
+            (row for row in self.history if not self.matches(*row[:2])),
+            maxlen=self.history.maxlen,
+        )
+        self.console.clear()
 
     def halt(self):
         self.timer.stop()

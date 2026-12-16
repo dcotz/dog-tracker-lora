@@ -22,6 +22,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from shared.position_map import PositionMap
+from ui.desktop import SPACING, configure
 
 
 def read_capture(path):
@@ -121,6 +122,7 @@ class Viewer(QWidget):
         self.resize(1200, 780)
         self.settings = QSettings("dog-tracker-lora", "position-viewer")
         layout = QVBoxLayout(self)
+        layout.setSpacing(SPACING)
         bar = QHBoxLayout()
         layout.addLayout(bar)
         open_button = QPushButton("Open CSV…")
@@ -281,6 +283,7 @@ class Viewer(QWidget):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    configure(app)
     window = Viewer()
     window.show()
     try:

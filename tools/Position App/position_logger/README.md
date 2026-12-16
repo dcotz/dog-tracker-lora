@@ -100,7 +100,7 @@ A disconnect request during active recording or monitoring is refused. Closing t
 
 The saved node list excludes the LilyGo itself and labels missing short names as **Unnamed**. The list may include offline nodes. Check the ID when names match. Only live packets from the selected ID contribute to its counters and only unique positions are saved.
 
-The node directory updates from the connected receiver. If the tracker is missing, type its ID directly. Switching receivers clears tracker selections. Stop recording before switching receivers or changing trackers.
+The node directory updates from the connected receiver. If the tracker is missing, type its ID directly. Switching receivers saves the outgoing selection and loads the new receiver’s own saved IDs. Stop recording before switching receivers or changing trackers.
 
 ## Live map
 
@@ -254,3 +254,9 @@ For the CLI alone follow [Qt-free setup](../../radio/README.md#qt-free-install).
 Capture starts after the CSV headers are flushed. Include callback timestamps at or after start and strictly before the earliest of the timed deadline, Stop, window close requesting Stop or CLI Ctrl-C. Use the host monotonic clock, independent of GPS and radio time. The logger drains earlier events through the worker and subscription before closing files. A busy queue can extend finalisation beyond the displayed duration. A link failure is reported after draining delivered data. A failed worker may have unsent events.
 
 Monitor and Log use the same sender and application rules. Numeric `from` takes priority over a valid hexadecimal `fromId`. A decoded port takes priority over a top-level port. Numeric port IDs use Meshtastic names. Encrypted packets are never saved as decoded positions. The selected sender, MQTT, missing-ID and duplicate checks still apply.
+
+## Resuming and finding files
+
+On normal close the desktop logger remembers the minutes, **Run until stopped** and tracker IDs, including a single complete ID in the picker. Names are looked up again after manual connection. An absent ID remains usable like a manually entered ID. Verify it or remove it before Start. A different receiver on the same port has its own tracker list. The CLI does not use desktop settings.
+
+**Open Data Folder** creates the current data directory if needed and asks the system file manager to open it. This leaves existing files untouched. **Clear Diagnostic Console** clears only the Log text. New messages continue, including while recording. Counts, map points and CSV rows are preserved.
