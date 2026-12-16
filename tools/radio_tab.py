@@ -113,8 +113,10 @@ class RadioTab(QWidget):
             self.status.setText(str(exc))
             return
         self.sync()
-        self.sessions.setCurrentRow(self.rows.index(session))
-        self.status.setText(f"{session.label} • {session.status}")
+        # A failed connection may already have finished during sync.
+        if session in self.rows:
+            self.sessions.setCurrentRow(self.rows.index(session))
+            self.status.setText(f"{session.label} • {session.status}")
 
     def users(self, session):
         active = []
@@ -168,14 +170,24 @@ class RadioTab(QWidget):
         if self.closing:
             self.window().close()
             return
+        for closed in self.manager.remove_closed():
+            while closed.diagnostics:
+                self.log.appendPlainText(closed.diagnostics.popleft())
+            message = f"{closed.label} • Disconnected"
+            if closed.error:
+                message += f" • {closed.error}"
+            self.status.setText(message)
+            self.log.appendPlainText(message)
         sessions = list(self.manager.sessions.values())
         if sessions != self.rows:
-            previous = self.sessions.currentRow()
+            # Keep the same receiver selected if rows above it disappear.
+            # Removing the selected receiver must not arm Disconnect for another.
+            row = self.sessions.currentRow()
+            previous = self.rows[row] if row >= 0 else None
             self.sessions.clear()
             self.rows = sessions
             self.sessions.addItems([""] * len(sessions))
-            if sessions:
-                self.sessions.setCurrentRow(max(0, previous))
+            self.sessions.setCurrentRow(sessions.index(previous) if previous in sessions else -1)
             self.states = {s: state for s, state in self.states.items() if s in sessions}
         ready = []
         for index, session in enumerate(sessions):

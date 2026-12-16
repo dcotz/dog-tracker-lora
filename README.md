@@ -23,7 +23,7 @@ The last 2,000 packets stay in memory. Under heavy load the console reports drop
 
 ### Disconnecting and switching receivers
 
-- **Stop** on Log finalises the CSV files. Both USB and Bluetooth stay connected. To release the radio, stop its consumers, select the session on **Radio** and click **Disconnect selected**. Closing the app also finalises recording before releasing receivers.
+- **Stop** on Log finalises the CSV files. Both USB and Bluetooth stay connected. To release the radio, stop its consumers, select the session on **Radio** and click **Disconnect selected**. Once cleanup finishes, the session disappears from the list. Connection diagnostics retain the disconnect message and any errors. Closing the app also finalises recording before releasing receivers.
 - To use two radios, connect both on **Radio**, then select a connected receiver in each tab. Use two USB ports or two Bluetooth addresses. The app blocks mixed USB/Bluetooth sessions because those identifiers could refer to the same physical radio.
 - The receiver selector locks while its tab is running. Stop that tab before switching. If a link drops, check the connection diagnostics on **Radio**, reconnect and restart the affected consumers manually. A new recording creates new files.
 

@@ -29,6 +29,14 @@ class RadioManager:
             session.start()
         return session
 
+    def remove_closed(self):
+        """Return finished sessions for final diagnostics after receiver cleanup."""
+        closed = []
+        for key, session in list(self.sessions.items()):
+            if not session.is_alive():
+                closed.append(self.sessions.pop(key))
+        return closed
+
     def shutdown(self):
         """Request asynchronous shutdown after all consumers have stopped."""
         for session in self.sessions.values():
