@@ -9,7 +9,7 @@ from pathlib import Path
 from threading import Event
 
 from PySide6.QtCore import QThread, Qt, QTimer, Signal, Slot
-from PySide6.QtGui import QFontDatabase
+from PySide6.QtGui import QColor, QFontDatabase, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QCompleter, QFormLayout, QHBoxLayout, QLabel,
     QListWidget, QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QSplitter, QVBoxLayout, QWidget,
@@ -53,7 +53,7 @@ class NodePicker(QComboBox):
 class CaptureThread(QThread):
     """Own a single CSV run on an already connected session."""
 
-    message = Signal(str)
+    message = Signal(str, bool)
     ready = Signal(float)
     counts = Signal(int, int)
     position = Signal(str, int, object, object)
@@ -68,8 +68,8 @@ class CaptureThread(QThread):
         self.error = None
 
     def display_position(self, packet, received):
-        _, _, _, line = packet_row(packet, self.session.directory(), received)
-        self.message.emit(line)
+        node, _, _, line = packet_row(packet, self.session.directory(), received)
+        self.message.emit(line, node in self.args.nodes)
 
     def run(self):
         try:
@@ -174,12 +174,12 @@ class LoggerWindow(QWidget):
         self.output.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.output.setWordWrap(True)
         layout.addWidget(self.output)
-        layout.addWidget(QLabel("Live positions  •  Selected trackers  •  Local time"))
+        layout.addWidget(QLabel("All positions  •  Selected trackers in green  •  Local time"))
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
         self.log.setMaximumBlockCount(3000)
-        self.log.setStyleSheet("background: #12202c; color: #65ed99; padding: 6px;")
+        self.log.setStyleSheet("background: #12202c; color: #e0e9ef; padding: 6px;")
         layout.addWidget(self.log, 1)
 
         map_panel = QWidget()
@@ -261,8 +261,23 @@ class LoggerWindow(QWidget):
             return self.node.itemData(index)
         return self.node.currentText().strip().lower()
 
+    @Slot(str, bool)
+    def append_position_line(self, line, selected):
+        # Insert plain text so radio-supplied names cannot be interpreted as HTML.
+        scroll = self.log.verticalScrollBar()
+        follow = scroll.value() == scroll.maximum()
+        cursor = QTextCursor(self.log.document())
+        cursor.movePosition(QTextCursor.MoveOperation.End)
+        if not self.log.document().isEmpty():
+            cursor.insertBlock()
+        style = QTextCharFormat()
+        style.setForeground(QColor("#65ed99" if selected else "#e0e9ef"))
+        cursor.insertText(line, style)
+        if follow:
+            scroll.setValue(scroll.maximum())
+
     def bind_capture(self, worker):
-        worker.message.connect(self.log.appendPlainText)
+        worker.message.connect(self.append_position_line)
         worker.ready.connect(self.capture_ready)
         worker.counts.connect(self.update_counts)
         worker.position.connect(self.plot_position)

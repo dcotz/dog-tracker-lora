@@ -134,7 +134,7 @@ def capture(args, logs, radio, events, report, stop, on_ready, on_counts=None, o
                     on_counts(node_packets, saved)
             decoded = packet.get("decoded") or {}
             port = decoded.get("portnum", "unknown")
-            if on_raw_position and log is not None and port == "POSITION_APP":
+            if on_raw_position and port == "POSITION_APP":
                 on_raw_position(packet, utc)
             packet_id = packet.get("id")
             # Show metadata only. Other nodes' payloads can contain private messages.
@@ -192,7 +192,7 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
     args.port is a serial path unless args.bluetooth selects a BLE address.
     args.nodes maps selected IDs to optional short names. Before on_ready,
     args.outputs maps each ID to its open CSV path. Counts are combined.
-    on_raw_position receives (packet, UTC arrival) for each selected position
+    on_raw_position receives (packet, UTC arrival) for every received position
     before MQTT, packet ID and duplicate checks. Treat the packet as read-only.
     Disable periodic_status to omit timed reports while keeping event callbacks.
     Set args.minutes to None for manual stop. on_ready receives the monotonic
