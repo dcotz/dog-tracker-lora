@@ -192,7 +192,7 @@ class LoggerWindow(QWidget):
         self.receiver_button.setEnabled(False)
         self.receiver_button.clicked.connect(self.request_receiver)
         toolbar.addWidget(self.receiver_button)
-        self.map_view = PositionMap(toolbar)
+        self.map_view = PositionMap(toolbar, wait_for_map=True)
         self.map_message = QLabel("Start logging to see positions here.")
         self.map_message.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.map_message.setWordWrap(True)
@@ -200,6 +200,7 @@ class LoggerWindow(QWidget):
         map_layout.addWidget(self.map_message, 1)
         map_layout.addWidget(self.map_view, 1)
         self.map_view.unavailable.connect(self.map_error)
+        self.map_view.map_ready.connect(self.map_message.hide)
         panes.setSizes([620, 640])
         self.start_button.setEnabled(False)
         self.status.setText("Connect a receiver on Radio")
@@ -218,8 +219,6 @@ class LoggerWindow(QWidget):
             item = self.target_list.item(list(self.targets).index(node))
             item.setText(f"{self.targets[node] or 'Unnamed'} - {node}    •    {number} saved")
         self.map_view.append_position(number, latitude, longitude, node=node)
-        if not self.map_view.isHidden():
-            self.map_message.hide()
 
     def request_receiver(self):
         if self.worker is not None:
@@ -228,8 +227,6 @@ class LoggerWindow(QWidget):
     @Slot(float, float)
     def plot_receiver(self, latitude, longitude):
         self.map_view.set_receiver(latitude, longitude)
-        if not self.map_view.isHidden():
-            self.map_message.hide()
 
     def select_receiver(self):
         """A different receiver has a different node directory and selection."""
@@ -350,12 +347,12 @@ class LoggerWindow(QWidget):
             minutes=None if self.until_stopped.isChecked() else self.minutes.value(), output=None,
         )
         self.output.setText(f"CSV folder: {DATA_DIR}")
+        self.map_message.setText("Waiting for tracker coordinates…")
+        self.map_message.show()
         self.map_view.reset_capture()
         self.map_view.set_trackers(nodes)
         for index, (node, name) in enumerate(self.targets.items()):
             self.target_list.item(index).setText(f"{name or 'Unnamed'} - {node}    •    0 saved")
-        self.map_message.setText("Waiting for tracker coordinates…")
-        self.map_message.show()
         self.log.clear()
         self.update_counts(0, 0)
         self.duration_changed(self.until_stopped.isChecked())

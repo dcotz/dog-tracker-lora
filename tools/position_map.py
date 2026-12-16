@@ -94,9 +94,12 @@ class PositionMap(QWebEngineView):
     """Display numbered fixes with shared layer controls in the supplied toolbar."""
 
     unavailable = Signal(str)
+    map_ready = Signal()
 
-    def __init__(self, bar):
+    def __init__(self, bar, *, wait_for_map=False):
+        """With wait_for_map, keep the placeholder visible until Leaflet is ready."""
         super().__init__()
+        self.wait_for_map = wait_for_map
         self.map_server = None
         self.receiver = None
         self.manual_receiver = False
@@ -137,6 +140,10 @@ class PositionMap(QWebEngineView):
 
         self.loadFinished.connect(self.map_loaded)
         self.hide()
+        if self.wait_for_map:
+            # Initialise WebEngine before the top-level window is shown. Starting
+            # capture should not create a renderer or navigate to a blank page.
+            self.page()
 
     def shutdown(self):
         """Release the loopback server after the Qt event loop exits."""
@@ -162,9 +169,15 @@ class PositionMap(QWebEngineView):
         self.labels.setEnabled(False)
         self.track.setEnabled(False)
         self.hybrid.setEnabled(False)
-        self.stop()
         self.hide()
-        self.setUrl(QUrl("about:blank"))
+        if self.wait_for_map:
+            # The next valid fix navigates directly to a fresh, unique URL.
+            # Ignore callbacks from the old document via the map_name guard.
+            if self.page().isLoading():
+                self.stop()
+        else:
+            self.stop()
+            self.setUrl(QUrl("about:blank"))
         if self.map_server is not None:
             self.map_server.pages.clear()
 
@@ -359,6 +372,13 @@ class PositionMap(QWebEngineView):
         if not ready:
             self.unavailable.emit("Map libraries unavailable. Check your internet connection.")
             return
+        if self.wait_for_map:
+            self.show()
+            self.map_ready.emit()
+            # Leaflet measured a hidden widget during initialisation.
+            self.page().runJavaScript(
+                f"window[{json.dumps(name)}].invalidateSize({{animate: false}})"
+            )
         self.loaded = True
         self.hybrid.setEnabled(True)
         self.labels.setEnabled(True)
@@ -572,7 +592,8 @@ class PositionMap(QWebEngineView):
         except (ImportError, OSError, ValueError) as exc:
             self.unavailable.emit(f"Could not open map: {exc}")
             return
-        self.show()
+        if not self.wait_for_map:
+            self.show()
 
     def select_reception(self, number):
         """Highlight the given CSV row, or clear the ring for None."""
