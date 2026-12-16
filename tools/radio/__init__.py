@@ -1,1 +1,3 @@
-"""Shared receiver lifecycle for the desktop app and command-line logger."""
+"""Transport-neutral receiver ownership, discovery and packet delivery."""
+
+# Spawned SDK workers import this package before opening their own interface.

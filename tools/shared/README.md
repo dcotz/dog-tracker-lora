@@ -1,0 +1,37 @@
+# Shared desktop components
+
+These are internal libraries. The application imports each module directly. There is no separate executable, radio connection or plugin installation in this folder.
+
+## Install and use
+
+Use the [Windows or macOS setup](../README.md#first-launch) to create a Python 3.10+ virtual environment. From the repository root with that environment active, install and launch the combined app.
+
+```sh
+python -m pip install -r requirements.txt
+python tools/position_app.py
+```
+
+For a smaller installation, follow the [logger](../position_logger/README.md) or [viewer](../position_viewer/README.md) guide. Keep this folder beside both tools. The standalone viewer imports only the map and does not require the Meshtastic SDK.
+
+| File | Used by | Dependencies and responsibility |
+| --- | --- | --- |
+| [position_map.py](position_map.py) | Log and Review | PySide6 with Qt WebEngine, Folium and keyring. Hosts an interactive Leaflet map with numbered fixes, paths, receiver pin, distances and imagery. |
+| [node_picker.py](node_picker.py) | Log and Monitor | PySide6. Provides an editable, case-insensitive search by part of a name or ID. |
+| [packet_format.py](packet_format.py) | Log and Monitor | Python standard library, the radio coordinate helper and Meshtastic port definitions for numeric application IDs. Converts an event to safe plain text. |
+
+## Map integration
+
+Construct `PositionMap` on the GUI thread with a Qt toolbar layout. The map adds its own checkboxes. Keep its parent window alive while browser callbacks run.
+
+- For live data, call `reset_capture()`, then `set_trackers()` with the ID-to-name mapping. Use `append_position()` with the per-tracker CSV row number and sender ID. Missing coordinates create gaps in a track. The live widget waits for the new map before revealing it.
+- For a CSV snapshot, group reception numbers by coordinate and use `show_positions()`. Use `select_reception()` to synchronise the highlighted dot with the selected table row.
+- Right-click to place a manual receiver. Distance uses the last valid point per tracker, which can be stale. Changing the selected Review row does not move that endpoint.
+- The owner calls `shutdown()` after the Qt event loop exits to close the loopback HTTP server. The server serves generated map HTML from memory. Internet access is needed for hosted map libraries and imagery. Tile providers receive requests for the viewed region.
+
+Street tiles use OpenStreetMap. Hybrid imagery needs a [MapTiler key](https://cloud.maptiler.com/account/keys/). The map supports `MAPTILER_API_KEY` and the native Windows or macOS credential store. Keep keys out of source, screenshots and logs. A map loading error should not interrupt capture or CSV analysis.
+
+## Sender and packet contracts
+
+The caller supplies display labels and associates them with node IDs. Do not use the short name as a unique key. Log accepts a manually entered ID. Monitor applies its own selection and filter rules.
+
+`packet_row(packet, directory, received)` accepts the SDK packet snapshot, a sender ID-to-name dictionary and the UTC callback time. It returns sender ID, short name, application type and display line. The application type drives filtering. Never infer it by parsing translated labels. Extend the allow-list in `summary()` for new packet types. Check the [worker snapshot](../radio/worker.py) if a field is unavailable. Avoid displaying arbitrary dictionaries, configuration or encrypted payloads.

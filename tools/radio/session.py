@@ -88,6 +88,8 @@ class ReceiverSession(Thread):
             self._closing.set()
 
     def _handle(self, kind, value):
+        # Control messages update session state directly. A full subscriber
+        # queue must never conceal a disconnect or a node directory change.
         if kind == "status":
             self.status = value
             self.diagnostics.append(value)

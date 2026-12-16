@@ -10,8 +10,8 @@ from PySide6.QtWidgets import (
     QComboBox, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget,
 )
 
-from position_logger.position_logger_hmi import NodePicker
-from position_logger.monitor_receiver import clean, packet_row
+from shared.node_picker import NodePicker
+from shared.packet_format import clean, packet_row
 
 
 class RadioMonitor(QWidget):
@@ -131,6 +131,7 @@ class RadioMonitor(QWidget):
         self.render_history()
 
     def matches(self, node, port):
+        """Apply the same ID and application filters to history and live rows."""
         kind = self.kind.currentData()
         return (not self.filter_id or self.filter_id == node) and (not kind or kind == port)
 
@@ -152,6 +153,8 @@ class RadioMonitor(QWidget):
             return
         self.session = session
         self.total = 0
+        # A new subscription has its own time boundary. Clear the old sender
+        # directory too, since the user may have chosen a different receiver.
         self.history.clear()
         self.kind.setCurrentIndex(0)
         self.names.clear()

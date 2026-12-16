@@ -11,43 +11,19 @@ from threading import Event
 from PySide6.QtCore import QThread, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QFontDatabase, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QCompleter, QFormLayout, QHBoxLayout, QLabel,
+    QApplication, QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel,
     QListWidget, QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QSplitter, QVBoxLayout, QWidget,
 )
 
-if __package__:
-    from .monitor_receiver import packet_row
-    from .position_logger import DATA_DIR, run_logger
-else:
-    from position_logger import DATA_DIR, run_logger
-    from monitor_receiver import packet_row
+# Direct execution starts inside position_logger/. Resolve imports from tools/
+# so the sibling position_logger.py cannot shadow the package of the same name.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-# Share the viewer's map while keeping both scripts directly executable.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from position_map import PositionMap
-
-
-class NodePicker(QComboBox):
-    """Filter known node labels while allowing an unlisted ID to be typed."""
-
-    def __init__(self):
-        super().__init__()
-        self.setEditable(True)
-        self.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        self.lineEdit().setPlaceholderText("Search by short name or enter a node ID")
-        completion = self.completer()
-        completion.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
-        completion.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
-        completion.setFilterMode(Qt.MatchFlag.MatchContains)
-
-    def showPopup(self):
-        # The standard combo popup takes keyboard focus away from the editor.
-        # Use the same completion list for the arrow and for subsequent typing.
-        self.setFocus()
-        self.lineEdit().selectAll()
-        if self.count():
-            self.completer().setCompletionPrefix("")
-            self.completer().complete()
+from position_logger.position_logger import DATA_DIR, run_logger
+from shared.node_picker import NodePicker
+from shared.packet_format import packet_row
+from shared.position_map import PositionMap
 
 
 class CaptureThread(QThread):
@@ -68,6 +44,7 @@ class CaptureThread(QThread):
         self.error = None
 
     def display_position(self, packet, received):
+        """Format all positions before CSV filtering and signal the GUI thread."""
         node, _, _, line = packet_row(packet, self.session.directory(), received)
         self.message.emit(line, node in self.args.nodes)
 
@@ -461,7 +438,7 @@ class LoggerWindow(QWidget):
 
 
 if __name__ == "__main__":
-    from radio_tab import RadioWindow
+    from ui.radio_tab import RadioWindow
 
     app = QApplication(sys.argv)
     window = RadioWindow(LoggerWindow())

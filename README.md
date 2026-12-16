@@ -43,6 +43,10 @@ macOS
 .venv/bin/python tools/position_app.py
 ```
 
+## Code and module guides
+
+Start with the [tools directory guide](tools/README.md) for entry points, dependencies, data flow and the files to edit for each feature. The [Radio backend](tools/radio/README.md) and [Radio tab](tools/ui/README.md) have separate responsibilities. [Monitor](tools/radio_monitor/README.md), [Log](tools/position_logger/README.md) and [Review](tools/position_viewer/README.md) use the [shared components](tools/shared/README.md).
+
 ## Standalone tools
 
 - [Position logger](tools/position_logger/README.md) records live Heltec position packets via a LilyGo connected by USB or Bluetooth LE. Use the [desktop controls](tools/position_logger/README.md#desktop-controls) or the command line.

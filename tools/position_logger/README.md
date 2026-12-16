@@ -8,6 +8,18 @@ Measure how often the LilyGo receives unique position packets from one or more t
 
 Use the [desktop controls](#desktop-controls) or the command line on [macOS](#install-dependencies-on-macos) or [Windows](#windows-in-vs-code). Connect the LilyGo CLIENT by USB data cable or [Bluetooth LE](#bluetooth-le). The proposed bench has a stationary, battery-powered Heltec V4 TRACKER with L76K outdoors about 5 m away. The proposed settings are firmware 2.7.26 on both nodes, MediumFast, a shared private secondary channel, a 30 s position broadcast interval, 10 s GPS updates, and Smart Position off. The logger does not configure either radio or require flashing.
 
+## Module guide
+
+Use this folder as the **Log** tab of the [combined app](../README.md), as a standalone desktop window with Radio and Log, or as a command-line recorder. Keep `radio/`, `shared/` and `ui/` beside it in the checkout. The logger does not require Matplotlib when used on its own.
+
+| File | Responsibility |
+| --- | --- |
+| [position_logger.py](position_logger.py) | CLI argument parsing, session subscription, capture interval, per-tracker files, statistics and callbacks. |
+| [position_logger_hmi.py](position_logger_hmi.py) | Qt controls, background capture thread, live map and status. The standalone entry point creates the [Radio window](../ui/radio_tab.py). |
+| [requirements.txt](requirements.txt) | Meshtastic, PyPubSub and pyserial for receivers. PySide6, Folium and keyring for the interface, map and credentials. |
+
+Run the commands below from the repository root. For the combined app use the root requirements. For the logger alone use the [macOS](#install-dependencies-on-macos) or [Windows](#install-python-and-dependencies) commands in this guide.
+
 ## Desktop controls
 
 Install the dependencies once using the [macOS](#install-dependencies-on-macos) or [Windows](#install-python-and-dependencies) section below. If you already installed the command-line logger, repeat the pip install command below to install the HMI and map dependencies.
@@ -102,7 +114,7 @@ After **Start logging**, the right pane opens when the first valid tracker posit
 - **Track** connects consecutive valid fixes in recording order. A saved row without usable coordinates keeps its CSV number and breaks the line. The selected node's other packet types and duplicate IDs do not add points.
 - **Hybrid** uses the [viewer's imagery settings](../position_viewer/README.md#hybrid-checkbox), including its saved MapTiler key. Street is the default.
 
-The map remains available after Stop and resets at the next Start. The shared map module lives at `tools/position_map.py`. Keep both tool folders in the checkout. The map downloads online libraries and requests tiles for the viewed area. CSV capture and diagnostics run independently of map loading. If the map is offline, open the CSV in the viewer once connectivity returns.
+The map remains available after Stop and resets at the next Start. The shared map module lives at `tools/shared/position_map.py`. Keep the [shared package](../shared/README.md) in the checkout. The map downloads online libraries and requests tiles for the viewed area. CSV capture and diagnostics run independently of map loading. If the map is offline, open the CSV in the viewer once connectivity returns.
 
 ## Install dependencies on macOS
 
@@ -225,3 +237,12 @@ The original `received_utc` marks delivery to the Python callback. The appended 
 About 40 unique arrivals in 20 minutes, with a median gap near 30 s, is a nominal expectation. Gaps above 45 s are flagged for inspection. This heuristic can highlight delayed or possibly missed updates. A gap alone cannot distinguish transmitter scheduling, radio loss, relay timing, USB or Bluetooth buffering or host delays. The capture measures neither time of transmission nor GPS fix freshness. Startup and shutdown can cut through a broadcast interval. With fewer than two unique arrivals no interarrival statistic is available.
 
 API references include [BLEInterface](https://python.meshtastic.org/ble_interface.html), [SerialInterface](https://python.meshtastic.org/serial_interface.html) and [mesh packet events](https://python.meshtastic.org/mesh_interface.html).
+
+
+## Developer notes
+
+- `run_logger()` uses the caller’s ready session when supplied. The CLI creates and releases its own session. The HMI runs capture in `CaptureThread` and signals the GUI thread to update widgets.
+- Each start gets a new subscription. The capture clock begins once the CSV headers are flushed. `on_ready` exposes the files to the Review menu. The raw display callback sees all positions before the selected-node and duplicate checks.
+- `TrackerLog` owns the writer, seen packet IDs, gaps and previous arrival for one sender. Equal packet IDs on different senders must remain independent. Headers come from `FIELDS`. Keep the [viewer reader](../position_viewer/position_viewer.py) compatible with older files.
+- All selected files share the same run interval. Each accepted position is flushed before the GUI receives its saved-row callback. During shutdown the context stack closes files before the session subscription is released. Preserve that order when adding outputs.
+- For a connection problem inspect [Radio](../radio/README.md). For an incorrect line of text inspect [packet formatting](../shared/packet_format.py). For a wrong row count inspect the filtering and duplicate checks in `capture()`.

@@ -1,4 +1,4 @@
-"""Format packet snapshots for the in-memory monitor."""
+"""Format receiver snapshots for Log and Monitor without opening a radio."""
 
 import re
 
@@ -37,6 +37,8 @@ def metrics(data, fields):
 
 
 def summary(port, decoded):
+    # Decoded SDK dictionaries may contain configuration or binary data. Only
+    # supported application fields belong in a user-visible packet summary.
     if port in ("TEXT_MESSAGE_APP", "TEXT_MESSAGE_COMPRESSED_APP"):
         text = decoded.get("text")
         if text is None and port == "TEXT_MESSAGE_APP":

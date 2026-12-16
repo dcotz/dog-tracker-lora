@@ -18,6 +18,8 @@ from PySide6.QtWidgets import (
 )
 
 
+# These identifiers must survive package moves so existing vault entries work
+# in both standalone launchers and in the combined app.
 KEY_SERVICE = "dog-tracker-lora.position-viewer"
 KEY_ACCOUNT = "MapTiler"
 

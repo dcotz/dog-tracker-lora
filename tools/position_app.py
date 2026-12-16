@@ -8,8 +8,8 @@ from PySide6.QtWidgets import (
 
 from position_logger.position_logger_hmi import LoggerWindow
 from position_viewer.position_viewer import Viewer
-from radio_monitor import RadioMonitor
-from radio_tab import RadioTab
+from radio_monitor.radio_monitor import RadioMonitor
+from ui.radio_tab import RadioTab
 
 
 class PositionApp(QWidget):
@@ -57,6 +57,8 @@ class PositionApp(QWidget):
             self.tabs.setCurrentWidget(self.viewer)
 
     def closeEvent(self, event):
+        # Inactive tabs do not receive their own close event. Radio coordinates
+        # CSV finalisation and retries this close when the workers have exited.
         event.setAccepted(self.radio.request_close())
 
 

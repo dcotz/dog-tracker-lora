@@ -137,6 +137,8 @@ def serve(port, bluetooth, pipe, stop):
     lost = Event()
 
     def receive(packet, interface):
+        # Stamp once before queueing. Both consumers see the same arrival even
+        # when the GUI renders later or a different sender is being recorded.
         arrival, utc = time.monotonic(), datetime.now(timezone.utc)
         number = packet.get("from")
         if isinstance(number, int):

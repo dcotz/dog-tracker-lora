@@ -16,6 +16,8 @@ class RadioManager:
         return (ble if bluetooth else usb).discover()
 
     def connect(self, port, bluetooth=False):
+        """Start or reuse an asynchronous session. Check ready before subscribing."""
+        # A USB port and BLE address cannot establish distinct physical identities.
         if not port:
             raise ValueError("Choose a receiver first")
         key = bluetooth, (ble if bluetooth else usb).key(port)

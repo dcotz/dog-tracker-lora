@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from threading import Event
 
+# Direct CLI launches and spawned receiver processes need the same package root.
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -71,6 +72,8 @@ class TrackerLog:
 
 def capture(args, logs, radio, events, report, stop, on_ready, on_counts=None, on_position=None,
             on_receiver=None, refresh_receiver=None, *, periodic_status=True, on_raw_position=None):
+    # Aggregate counters span senders. Only the matching TrackerLog advances
+    # its gap clock and packet-ID history for an accepted position.
     saved = 0
     if not radio.ready:
         raise ConnectionError("Receiver disconnected before capture started")

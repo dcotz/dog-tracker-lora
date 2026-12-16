@@ -167,6 +167,8 @@ class RadioTab(QWidget):
             combo.currentIndexChanged.emit(index)
 
     def sync(self):
+        # The GUI polls session snapshots. A tab with an active consumer keeps
+        # its selected session until that consumer releases its subscription.
         if self.closing:
             self.window().close()
             return

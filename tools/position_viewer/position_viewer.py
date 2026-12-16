@@ -17,9 +17,11 @@ from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
 
 
-# Both tools run directly from their own subdirectories.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from position_map import PositionMap
+# The standalone viewer needs the same tools/ import root as the launcher.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from shared.position_map import PositionMap
 
 
 def read_capture(path):
@@ -190,6 +192,7 @@ class Viewer(QWidget):
             QMessageBox.warning(self, "Could not open capture", str(exc))
             return False
 
+        # A failed open must not change the default folder for the next attempt.
         self.settings.setValue("csvFolder", str(path.parent))
         self.map_view.reset_capture()
         self.table.clearSelection()
