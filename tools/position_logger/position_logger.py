@@ -70,14 +70,13 @@ class TrackerLog:
 
 
 def capture(args, logs, radio, events, report, stop, on_ready, on_counts=None, on_position=None,
-            on_receiver=None, refresh_receiver=None):
+            on_receiver=None, refresh_receiver=None, *, periodic_status=True):
     saved = 0
     if not radio.ready:
         raise ConnectionError("Receiver disconnected before capture started")
     start = time.monotonic()
-    # An open-ended run still wakes for periodic status and Stop requests.
     deadline = math.inf if args.minutes is None else start + args.minutes * 60
-    next_status = start + STATUS_INTERVAL
+    next_status = start + STATUS_INTERVAL if periodic_status else math.inf
     received = 0
     last_rx = None
     node_packets = 0
@@ -185,12 +184,13 @@ def release_session(session):
 
 
 def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
-               on_receiver=None, refresh_receiver=None, radio=None):
+               on_receiver=None, refresh_receiver=None, radio=None, *, periodic_status=True):
     """Run one capture until timeout or stop. Notify readiness after the CSV header.
 
     args.port is a serial path unless args.bluetooth selects a BLE address.
     args.nodes maps selected IDs to optional short names. Before on_ready,
     args.outputs maps each ID to its open CSV path. Counts are combined.
+    Disable periodic_status to omit timed reports while keeping event callbacks.
     Set args.minutes to None for manual stop. on_ready receives the monotonic
     start time after connection. The optional on_counts callback
     receives selected-node packet and saved-position totals whenever either changes.
@@ -254,7 +254,7 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
             args.outputs[node] = path
         args.output = next(iter(args.outputs.values()))
         capture(args, logs, radio, subscription.events, report, stop, on_ready, on_counts, on_position,
-                on_receiver, refresh_receiver)
+                on_receiver, refresh_receiver, periodic_status=periodic_status)
 
 
 def main():

@@ -71,7 +71,7 @@ class CaptureThread(QThread):
                 self.args, self.stop, self.message.emit, self.ready.emit,
                 on_counts=self.counts.emit, on_position=self.position.emit,
                 on_receiver=self.receiver.emit, refresh_receiver=self.refresh_receiver,
-                radio=self.session,
+                radio=self.session, periodic_status=False,
             )
         except (Exception, SystemExit) as exc:
             self.error = str(exc) or type(exc).__name__
