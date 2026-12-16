@@ -77,11 +77,9 @@ def summary(port, decoded):
     return ""
 
 
-def packet_row(packet, directory, received):
-    """Return sender ID, short name, application and display line for one receive callback."""
-    stamp = received.astimezone().strftime("%H:%M:%S.%f")[:-3]
-    node, name = sender_info(packet, directory)
-    decoded = packet.get("decoded")
+def application(packet):
+    """Use one classification for CSV eligibility and both display panes."""
+    decoded = packet.get("decoded") or {}
     if not isinstance(decoded, dict):
         decoded = {}
     port = decoded.get("portnum", packet.get("portnum"))
@@ -98,6 +96,17 @@ def packet_row(packet, directory, received):
     # Only the receiver's explicit encrypted flag qualifies for this filter.
     if packet.get("encrypted"):
         port = "Encrypted"
+    return port
+
+
+def packet_row(packet, directory, received):
+    """Return sender ID, short name, application and display line for one receive callback."""
+    stamp = received.astimezone().strftime("%H:%M:%S.%f")[:-3]
+    node, name = sender_info(packet, directory)
+    decoded = packet.get("decoded")
+    if not isinstance(decoded, dict):
+        decoded = {}
+    port = application(packet)
     try:
         detail = summary(port, decoded)
     except (TypeError, ValueError, AttributeError, OverflowError):

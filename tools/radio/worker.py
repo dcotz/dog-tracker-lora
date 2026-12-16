@@ -2,10 +2,11 @@
 
 import logging
 import queue
+import signal
 import time
 from contextlib import ExitStack
 from datetime import datetime, timezone
-from threading import Event, Thread
+from threading import Event, Lock, Thread
 
 from . import bluetooth as ble, usb
 
@@ -133,10 +134,13 @@ def serve(port, bluetooth, pipe, stop):
     """Timestamp once at the SDK callback and serialize events from one thread."""
     from pubsub import pub
 
+    # The CLI parent handles Ctrl-C and drains its subscription before teardown.
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
     pending = queue.SimpleQueue()
+    ordering = Lock()
     lost = Event()
 
-    def receive(packet, interface):
+    def enqueue_packet(packet, interface):
         # Stamp once before queueing. Both consumers see the same arrival even
         # when the GUI renders later or a different sender is being recorded.
         arrival, utc = time.monotonic(), datetime.now(timezone.utc)
@@ -146,6 +150,12 @@ def serve(port, bluetooth, pipe, stop):
             if info:
                 updated(info, interface)
         pending.put(("packet", (arrival, utc, packet_snapshot(packet))))
+
+    def receive(packet, interface):
+        # Serialize timestamp assignment through enqueue, including overlapping
+        # callbacks. A later packet or progress marker proves the earlier prefix.
+        with ordering:
+            enqueue_packet(packet, interface)
 
     def updated(node, interface):
         if isinstance(node.get("num"), int):
@@ -159,8 +169,19 @@ def serve(port, bluetooth, pipe, stop):
 
     # SDK setup blocks. Keep progress flowing during the initial database transfer.
     def pump():
+        next_marker = time.monotonic() + 0.25
         while True:
-            event = pending.get()
+            # Advance even on a quiet mesh or a continuous stream of node updates.
+            # The marker must follow all packets stamped before it in the FIFO.
+            if time.monotonic() >= next_marker:
+                with ordering:
+                    now = time.monotonic()
+                    pending.put(("progress", now))
+                next_marker = now + 0.25
+            try:
+                event = pending.get(timeout=max(0, next_marker - time.monotonic()))
+            except queue.Empty:
+                continue
             if event is None:
                 return
             pipe.send(event)
@@ -198,7 +219,8 @@ def serve(port, bluetooth, pipe, stop):
                         previous = point
                     stop.wait(0.25)
         except (Exception, SystemExit) as exc:
-            pending.put(("error", type(exc).__name__))
+            with ordering:
+                pending.put(("error", type(exc).__name__))
         finally:
             pending.put(("closing", None))
             pending.put(None)

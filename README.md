@@ -79,3 +79,9 @@ python -m pip install -r requirements.txt
 ```
 
 See the [logger guide](tools/Position%20App/position_logger/README.md) for USB and Bluetooth setup and capture commands and the [viewer guide](tools/Position%20App/position_viewer/README.md) for opening CSVs and setting up optional Hybrid imagery.
+
+### Recording safety and headless use
+
+The [radio-only setup](tools/radio/README.md#qt-free-install) also runs the CLI without Qt. For the full app see the [Windows and macOS launch commands](tools/Position%20App/README.md#first-launch) and [smoke checklist](tools/Position%20App/README.md#smoke-checklist).
+
+New recordings use `tools/Position App/position_logger/data/`. Older recordings remain in `tools/position_logger/data/`. Both are ignored by Git. Open either location in Review. There is no automatic migration. An existing CLI output is protected unless you deliberately supply both `--output` and `--overwrite`. Stop waits for eligible packets already in transit before closing the CSVs.

@@ -202,7 +202,7 @@ To find the CSV, open `tools/Position App/position_logger/data/` in the reposito
 
 The default duration is 20 minutes. For field recording, replace `--minutes 20` in either command above with `--until-stopped` and press Ctrl-C to finish. Use only one duration option. The HMI and CLI automatically create `data/` beside the logger scripts. Git ignores this folder. Filenames use local recording start time after connection, including microseconds, followed by the short name, sender ID and `_rawData.csv`. For example, `2026-01-01_10-00-00-123456_DOG1_!1234abcd_rawData.csv`. Spaces and filename-unsafe characters become underscores. When the short name is unavailable, the timestamp is followed directly by the ID. The CSV timestamps remain UTC.
 
-To override the filename in the CLI, use `--output` with a path in the data folder or outside the repository. An explicit path overwrites any existing file after connection. Keep the CSV private. Press Ctrl-C to finish early. On USB connection failure check the USB data cable, selected device and competing serial clients. After a disconnect, restart the logger.
+To override the filename in the CLI, use `--output` with a path in the data folder or outside the repository. Existing paths are refused before connecting. Creation is exclusive even if another process creates the file during setup. To deliberately replace a disposable file, pass `--output "path/to/example.csv" --overwrite` for one tracker. Automatic names always use exclusive creation. The overwrite flag requires an explicit path. Keep the CSV private. Press Ctrl-C to finish early. On USB connection failure check the USB data cable, selected device and competing serial clients. After a disconnect, restart the logger.
 
 ## Live terminal diagnostics
 
@@ -246,3 +246,11 @@ API references include [BLEInterface](https://python.meshtastic.org/ble_interfac
 - `TrackerLog` owns the writer, seen packet IDs, gaps and previous arrival for one sender. Equal packet IDs on different senders must remain independent. Headers come from `FIELDS`. Keep the [viewer reader](../position_viewer/position_viewer.py) compatible with older files.
 - All selected files share the same run interval. Each accepted position is flushed before the GUI receives its saved-row callback. During shutdown the context stack closes files before the session subscription is released. Preserve that order when adding outputs.
 - For a connection problem inspect [Radio](../../radio/README.md). For an incorrect line of text inspect [packet formatting](../shared/packet_format.py). For a wrong row count inspect the filtering and duplicate checks in `capture()`.
+
+## Capture boundary and existing recordings
+
+For the CLI alone follow [Qt-free setup](../../radio/README.md#qt-free-install). New automatic files go to `tools/Position App/position_logger/data/`. Older recordings stay in `tools/position_logger/data/`. Open them directly in Review. Neither folder is migrated.
+
+Capture starts after the CSV headers are flushed. Include callback timestamps at or after start and strictly before the earliest of the timed deadline, Stop, window close requesting Stop or CLI Ctrl-C. Use the host monotonic clock, independent of GPS and radio time. The logger drains earlier events through the worker and subscription before closing files. A busy queue can extend finalisation beyond the displayed duration. A link failure is reported after draining delivered data. A failed worker may have unsent events.
+
+Monitor and Log use the same sender and application rules. Numeric `from` takes priority over a valid hexadecimal `fromId`. A decoded port takes priority over a top-level port. Numeric port IDs use Meshtastic names. Encrypted packets are never saved as decoded positions. The selected sender, MQTT, missing-ID and duplicate checks still apply.

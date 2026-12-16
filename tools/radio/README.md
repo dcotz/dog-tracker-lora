@@ -4,7 +4,29 @@ This internal Python package supplies the combined app, the standalone logger HM
 
 ## Reuse in another application
 
-Install only the backend dependencies with `python -m pip install -r "tools/Position App/radio/requirements.txt"` from the repository root. Make `tools/` importable in your launcher, then use `from radio.manager import RadioManager`. Create one manager per application inside the main guard so spawned workers can import the launcher safely. Share sessions across consumers in that process. Keep presentation, persistence and packet filtering in the consuming app. See [the manager](manager.py) and [session](session.py) for the API and the lifecycle below for cleanup.
+Install only the backend dependencies with `python -m pip install -r tools/radio/requirements.txt` from the repository root. Make `tools/` importable in your launcher, then use `from radio.manager import RadioManager`. Create one manager per application inside the main guard so spawned workers can import the launcher safely. Share sessions across consumers in that process. Keep presentation, persistence and packet filtering in the consuming app. See [the manager](manager.py) and [session](session.py) for the API and the lifecycle below for cleanup.
+
+## Qt-free install
+
+From the repository root use a separate Python 3.10+ environment. This includes the Meshtastic SDK, serial and PubSub dependencies and supports the CLI in this checkout. No desktop libraries are required.
+
+Windows PowerShell
+
+```powershell
+py -3 -m venv .radio-env
+.\.radio-env\Scripts\python.exe -m pip install -r tools/radio/requirements.txt
+.\.radio-env\Scripts\python.exe "tools/Position App/position_logger/position_logger.py" --help
+```
+
+macOS
+
+```sh
+python3 -m venv .radio-env
+.radio-env/bin/python -m pip install -r tools/radio/requirements.txt
+.radio-env/bin/python "tools/Position App/position_logger/position_logger.py" --help
+```
+
+See the [logger guide](../Position%20App/position_logger/README.md) for capture arguments. Keep the checkout intact. For another app use only the backend API below.
 
 ## Install and use
 
@@ -29,7 +51,7 @@ Use **Radio → Connect** for desktop access. For the CLI run `python "tools/Pos
 | `session.py` | Read worker events off the GUI thread, maintain the node directory and dispatch packets to private subscriber queues. |
 | [Radio tab](../Position%20App/ui/radio_tab.py) | Show connections and errors, offer ready sessions to idle tabs and coordinate window close. |
 
-## Connection lifecycle
+## Supported API and connection lifecycle
 
 1. Call `RadioManager.discover(bluetooth)` off the UI thread. The adapter returns endpoint and display-description pairs. Preserve the endpoint exactly, including macOS UUIDs.
 2. `manager.connect(port, bluetooth)` starts or reuses a session. It returns before the handshake completes. Wait for `ready` and observe `status`, `diagnostics` and `error`. The label is for display. Endpoint identity uses a normalised transport-specific key.
@@ -47,3 +69,29 @@ Each SDK process owns one interface. This isolates global PubSub callbacks and a
 Every consumer calls `session.unsubscribe(subscription)` when finished. Log registers cleanup before opening CSVs so the files close first. The GUI refuses to disconnect a busy receiver. On link loss, readiness clears, consumers finish, and the session waits for their release before starting the ten-second worker cleanup deadline. Explicit app exit stops the monitor and requests recording finalisation before disconnecting. The worker owns no CSV. The command-line logger owns its own session, with the same capture engine and cleanup order.
 
 The manager is local to one app instance. USB paths and BLE addresses do not provide a common physical ID. Use distinct endpoints on one transport for concurrent independent receivers.
+
+## Consumer contract
+
+Serialise manager calls on one owner thread. Use `manager.remove_closed()` to collect finished sessions and their errors. Use `manager.shutdown()` after every consumer has released its subscription, then wait for the threads outside the UI loop. A caller that forgets to unsubscribe can block shutdown indefinitely. There is deliberately no forced CSV timeout.
+
+```python
+import queue
+
+def consume(session, stop, handle):
+    """Example live display. Call off the UI thread after session.ready."""
+    subscription = session.subscribe(capacity=512)
+    try:
+        while session.ready and not stop.is_set():
+            try:
+                event = subscription.events.get(timeout=0.25)
+            except queue.Empty:
+                continue
+            handle(*event)
+    finally:
+        session.unsubscribe(subscription)
+    return subscription.dropped
+```
+
+Use an uncapped subscription for capture. Close writers before unsubscribing, including on exceptions. A local empty queue cannot establish a cutoff. The receiver orders packet timestamps and periodic progress markers under one lock. When `session.progress >= cutoff`, all earlier packets have been dispatched to subscribers. Check the FIFO **after** reading progress. An ordered arrival at or beyond cutoff also proves the earlier prefix is complete. Markers stay outside subscriber FIFOs. On link loss drain available events and surface the failure. A crashed process cannot guarantee delivery of unsent packets.
+
+The setup deadline is 180 seconds from worker launch for either transport, independent of status updates. Call `session.disconnect()` to cancel a pending connection. Normal cleanup gets up to ten seconds before forced worker termination. Discovery is separate from connection setup. Keep SDK adapters, pipe messages and worker internals private.

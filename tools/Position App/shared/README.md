@@ -35,3 +35,5 @@ Street tiles use OpenStreetMap. Hybrid imagery needs a [MapTiler key](https://cl
 The caller supplies display labels and associates them with node IDs. Do not use the short name as a unique key. Log accepts a manually entered ID. Monitor applies its own selection and filter rules.
 
 `packet_row(packet, directory, received)` accepts the SDK packet snapshot, a sender ID-to-name dictionary and the UTC callback time. It returns sender ID, short name, application type and display line. The application type drives filtering. Never infer it by parsing translated labels. Extend the allow-list in `summary()` for new packet types. Check the [worker snapshot](../../radio/worker.py) if a field is unavailable. Avoid displaying arbitrary dictionaries, configuration or encrypted payloads.
+
+The Qt-free CLI and both live panes use `sender_info()` and `application()` from `packet_format.py`. Keep sender fallback, numeric port translation and encrypted classification here. CSV eligibility stays in the logger.

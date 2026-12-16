@@ -21,7 +21,7 @@ if not __package__:
     app_dir = Path(__file__).resolve().parents[1]
     sys.path[:0] = [str(app_dir), str(app_dir.parent)]
 
-from position_logger.position_logger import DATA_DIR, run_logger
+from position_logger.position_logger import CaptureStop, DATA_DIR, run_logger
 from shared.node_picker import NodePicker
 from shared.packet_format import packet_row
 from shared.position_map import PositionMap
@@ -40,7 +40,7 @@ class CaptureThread(QThread):
         super().__init__()
         self.args = args
         self.session = session
-        self.stop = Event()
+        self.stop = CaptureStop()
         self.refresh_receiver = Event()
         self.error = None
 
