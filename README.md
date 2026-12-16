@@ -6,7 +6,8 @@ Open [tools/position_app.py](tools/position_app.py) in VS Code with the project'
 
 - **Radio** owns discovery and connections. Choose **USB serial** and a port, or [**Bluetooth LE**](tools/position_logger/README.md#bluetooth-le) and a discovered device. Click **Connect** and wait for **Connected**. Sessions use `type-interface-shortName`, for example `USB-COM6-SLVR`. If the receiver has no short name, its ID is used when available. The first receiver is selected in both tabs.
 - **Record** and **Radio Monitor** can run together on that one connection, in either start order. Start or stop each independently. To [record multiple trackers](tools/position_logger/README.md#record-several-trackers-together), select each tracker and click **Add**. Each has its own CSV and distance line.
-- **Review recording** lets you open one tracker CSV from the most recent run. It becomes available when the CSV is ready. Click again to refresh the snapshot while logging or after stopping.
+- Recording status, progress, time, counters and controls stay on **Record**. Switching tabs leaves capture running. Return to **Record** to stop it.
+- **Record → Review recording** lets you open one tracker CSV from the most recent run. It becomes available when the CSV is ready. Click again to refresh the snapshot while logging or after stopping.
 - **Review → Open CSV…** opens any saved recording, even without a radio connected. Switching tabs preserves the open file and the recording session. Closing the window requests a clean stop from any tab.
 
 ### Radio Monitor

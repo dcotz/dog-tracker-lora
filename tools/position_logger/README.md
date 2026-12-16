@@ -37,7 +37,7 @@ Both connection types support simultaneous logging. The computer connects to one
 1. Choose Berry in **Tracker** and click **Add**. Repeat for Tiffany. You can also add full node IDs. The list ignores duplicate IDs. Select a row and click **Remove** to drop it.
 2. Click **Start logging** once. A pending tracker in the search box is also included. To record just one tracker with an empty list, select it and start directly.
 3. Watch the saved count beside each added tracker. The top counters total all selected trackers. **Stop** or the timer ends all files together. Each file has the same start timestamp, its own short name when known and its own node ID. A tracker with no arrivals gets a header-only CSV. A file write failure stops the shared run.
-4. In the combined app, use **Review recording** to choose a file from the latest run. Review shows one tracker at a time. Use **Open CSV…** for older runs.
+4. In the combined app, use **Record → Review recording** to choose a file from the latest run. Review shows one tracker at a time. Use **Open CSV…** for older runs.
 
 Packet IDs, reception numbers, summaries and gaps are independent for each sender. Live points and tracks use separate colours. **Track** never joins different trackers. **Distance** labels each tracker with a valid position using its short name or ID. A line stays at the last valid position even if a tracker stops reporting.
 

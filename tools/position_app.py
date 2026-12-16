@@ -3,7 +3,7 @@
 import sys
 
 from PySide6.QtWidgets import (
-    QApplication, QHBoxLayout, QMenu, QPushButton, QTabWidget, QVBoxLayout, QWidget,
+    QApplication, QMenu, QPushButton, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from position_logger.position_logger_hmi import LoggerWindow
@@ -22,11 +22,9 @@ class PositionApp(QWidget):
         self.recording = None
         self.recording_menu = QMenu(self)
         layout = QVBoxLayout(self)
-        self.session = QHBoxLayout()
-        layout.addLayout(self.session)
         self.tabs = QTabWidget()
         layout.addWidget(self.tabs, 1)
-        self.logger = LoggerWindow(session_bar=self.session)
+        self.logger = LoggerWindow()
         self.viewer = Viewer()
         self.monitor = RadioMonitor()
         self.radio = RadioTab(self.logger, self.monitor)
@@ -34,25 +32,12 @@ class PositionApp(QWidget):
         self.tabs.addTab(self.logger, "Record")
         self.tabs.addTab(self.viewer, "Review")
         self.tabs.addTab(self.monitor, "Radio Monitor")
-        self.tabs.currentChanged.connect(self.place_stop_button)
 
         self.review_button = QPushButton("Review recording")
         self.review_button.setEnabled(False)
         self.review_button.clicked.connect(lambda: self.review_recording() if not self.review_button.menu() else None)
-        self.tabs.setCornerWidget(self.review_button)
+        self.logger.record_controls.addWidget(self.review_button)
         self.logger.recording_ready.connect(self.set_recording)
-
-    def place_stop_button(self, index):
-        # Move the same button so stopping and enabled state stay in sync across tabs.
-        button = self.logger.stop_button
-        if self.tabs.widget(index) is self.logger:
-            self.session.removeWidget(button)
-            self.logger.record_controls.addWidget(button)
-        else:
-            self.logger.record_controls.removeWidget(button)
-            self.session.insertWidget(1, button)
-        button.setText("Stop recording" if self.tabs.widget(index) is self.monitor else "Stop")
-        button.show()
 
     def set_recording(self, paths):
         # All files have flushed headers, even before a tracker's first packet.

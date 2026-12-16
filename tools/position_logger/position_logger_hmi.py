@@ -88,8 +88,7 @@ class LoggerWindow(QWidget):
 
     recording_ready = Signal(object)
 
-    def __init__(self, session_bar=None):
-        """Optionally place recording status in a shared window toolbar."""
+    def __init__(self):
         super().__init__()
         self.worker = None
         self.session = None
@@ -150,17 +149,12 @@ class LoggerWindow(QWidget):
         self.stop_button.setEnabled(False)
         self.record_controls.addWidget(self.start_button)
         self.record_controls.addWidget(self.stop_button)
-        # In the combined app these controls stay accessible during CSV review.
-        status_bar = self.record_controls if session_bar is None else session_bar
         self.status = QLabel()
         self.status.setWordWrap(True)
         self.status.setTextFormat(Qt.TextFormat.PlainText)
-        status_bar.addWidget(self.status, 1)
+        layout.addWidget(self.status)
         progress = QHBoxLayout()
-        if session_bar is None:
-            layout.addLayout(progress)
-        else:
-            session_bar.addLayout(progress, 1)
+        layout.addLayout(progress)
         self.remaining = QProgressBar()
         self.remaining.setRange(0, 100)
         self.remaining.setTextVisible(False)
@@ -174,10 +168,7 @@ class LoggerWindow(QWidget):
         self.timer.timeout.connect(self.update_clock)
         self.totals = QLabel()
         self.update_counts(0, 0)
-        if session_bar is None:
-            layout.addWidget(self.totals)
-        else:
-            session_bar.addWidget(self.totals)
+        layout.addWidget(self.totals)
         self.output = QLabel(f"CSV folder: {DATA_DIR}")
         self.output.setTextFormat(Qt.TextFormat.PlainText)
         self.output.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
