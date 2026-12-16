@@ -5,6 +5,7 @@ import csv
 import math
 import queue
 import re
+import signal
 import statistics
 import sys
 import time
@@ -12,14 +13,15 @@ from contextlib import ExitStack
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from threading import Event
 
 # Direct CLI launches and spawned receiver processes need the same package root.
 if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    app_dir = Path(__file__).resolve().parents[1]
+    sys.path[:0] = [str(app_dir), str(app_dir.parent)]
 
 from radio.manager import RadioManager
 from radio.worker import coordinate
+from shared.packet_format import application, sender_info
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 NA = "NA"
@@ -39,6 +41,18 @@ def receiver_timestamp(packet):
         return datetime.fromtimestamp(seconds, timezone.utc).isoformat(timespec="seconds")
     except (ValueError, OverflowError, OSError):
         return NA
+
+
+class CaptureStop:
+    """Keep the first Stop instant even when a CSV write delays the capture loop."""
+
+    cutoff = math.inf
+
+    def is_set(self):
+        return self.cutoff < math.inf
+
+    def set(self):
+        self.cutoff = min(self.cutoff, time.monotonic())
 
 
 @dataclass
@@ -89,9 +103,9 @@ def capture(args, logs, radio, events, report, stop, on_ready, on_counts=None, o
     try:
         while True:
             now = time.monotonic()
-            # Drain packets already delivered to this subscriber on Stop or
-            # link loss. No display queue participates in this decision.
-            if stop.is_set() or not radio.ready:
+            if stop.is_set():
+                deadline = min(deadline, getattr(stop, "cutoff", now))
+            if not radio.ready:
                 deadline = min(deadline, now)
             if (on_receiver and refresh_receiver is not None
                     and refresh_receiver.is_set() and now < deadline):
@@ -105,19 +119,19 @@ def capture(args, logs, radio, events, report, stop, on_ready, on_counts=None, o
                       f"last RX={age} | unique positions={saved}")
                 next_status = now + STATUS_INTERVAL
 
-            # Wake for status even when the mesh is quiet. Drain queued arrivals
-            # by their callback timestamps at the end of the capture window.
-            timeout = max(0, min(next_status, deadline) - now)
-            # Bound Stop latency even if the radio is silent.
-            timeout = min(timeout, 0.25)
+            # An empty local FIFO alone says nothing about packets still in IPC.
+            # Read progress BEFORE checking the FIFO so a delivery racing the
+            # previous get cannot be skipped. No later event can predate it.
+            if not radio.ready and events.empty():
+                raise ConnectionError("Receiver connection lost")
+            if radio.progress >= deadline and events.empty():
+                break
             try:
-                arrival, utc, packet = events.get(timeout=timeout)
+                arrival, utc, packet = events.get(timeout=0.25)
             except queue.Empty:
-                if time.monotonic() >= deadline:
-                    if not radio.ready:
-                        raise ConnectionError("Receiver connection lost")
-                    break
                 continue
+            if stop.is_set():
+                deadline = min(deadline, getattr(stop, "cutoff", time.monotonic()))
             if arrival < start or arrival >= deadline:
                 if arrival >= deadline:
                     break
@@ -127,16 +141,16 @@ def capture(args, logs, radio, events, report, stop, on_ready, on_counts=None, o
             received += 1
             last_rx = arrival
             stamp = utc.isoformat(timespec="milliseconds")
-            sender = packet.get("from")
+            source, _ = sender_info(packet, {})
+            source = source or NA
             # Count all selected-node traffic before the CSV filter and deduplication.
-            source = f"!{sender:08x}" if isinstance(sender, int) else NA
             log = logs.get(source)
             if log is not None:
                 node_packets += 1
                 if on_counts:
                     on_counts(node_packets, saved)
             decoded = packet.get("decoded") or {}
-            port = decoded.get("portnum", "unknown")
+            port = application(packet)
             if on_raw_position and port == "POSITION_APP":
                 on_raw_position(packet, utc)
             packet_id = packet.get("id")
@@ -220,6 +234,9 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
         if args.output.is_relative_to(DATA_DIR.parents[3]) and not args.output.is_relative_to(DATA_DIR):
             raise ValueError(f"Choose a path inside {DATA_DIR} or outside the repository")
 
+        if args.output.exists() and not getattr(args, "overwrite", False):
+            raise FileExistsError(f"{args.output} exists. Choose another file or use --overwrite.")
+
     bluetooth = getattr(args, "bluetooth", False)
     transport = "BLE" if bluetooth else "USB"
     with ExitStack() as resources:
@@ -229,7 +246,7 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
             while radio.is_alive() and not radio.ready and not stop.is_set():
                 while radio.diagnostics:
                     report(radio.diagnostics.popleft())
-                stop.wait(0.1)
+                time.sleep(0.1)
         if stop.is_set():
             return
         if not radio.ready:
@@ -255,7 +272,7 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
                 safe_name = re.sub(r"[^\w.-]+", "_", name or "").strip("._-")
                 prefix = f"{safe_name}_" if safe_name else ""
                 path = DATA_DIR / f"{stamp}_{prefix}{node}_rawData.csv"
-            mode = "x" if automatic else "w"
+            mode = "w" if not automatic and getattr(args, "overwrite", False) else "x"
             stream = resources.enter_context(path.open(mode, newline="", encoding="utf-8"))
             logs[node] = TrackerLog(stream)
             args.outputs[node] = path
@@ -275,8 +292,11 @@ def main():
     duration.add_argument("--minutes", type=float, default=20, help="capture duration (default 20)")
     duration.add_argument("--until-stopped", dest="minutes", action="store_const", const=None,
                           help="record until Ctrl-C")
-    parser.add_argument("--output", type=Path, help="Override the automatic data/ filename and overwrite the selected CSV")
+    parser.add_argument("--output", type=Path, help="Choose a new single-tracker CSV path")
+    parser.add_argument("--overwrite", action="store_true", help="Allow replacing an existing --output file")
     args = parser.parse_args()
+    if args.overwrite and not args.output:
+        parser.error("--overwrite requires --output")
     args.bluetooth = args.ble is not None
     if args.bluetooth:
         args.port = args.ble.strip()
@@ -287,8 +307,11 @@ def main():
         parser.error("--output is only available for one tracker")
     if args.minutes is not None and not 0 < args.minutes <= 525600:
         parser.error("--minutes must be positive and at most one year")
+    stop = CaptureStop()
+    # Ctrl-C requests the same ordered drain as the desktop Stop button.
+    previous = signal.signal(signal.SIGINT, lambda *_: stop.set())
     try:
-        run_logger(args, Event(), lambda line: print(line, flush=True), lambda start: None)
+        run_logger(args, stop, lambda line: print(line, flush=True), lambda start: None)
     except ImportError as exc:
         print(f"Install the meshtastic package in the active environment: {exc}", file=sys.stderr)
         return 1
@@ -298,7 +321,9 @@ def main():
     except Exception as exc:
         print(f"Logger stopped: {exc}", file=sys.stderr)
         return 1
-    return 0
+    finally:
+        signal.signal(signal.SIGINT, previous)
+    return 130 if stop.is_set() else 0
 
 
 if __name__ == "__main__":

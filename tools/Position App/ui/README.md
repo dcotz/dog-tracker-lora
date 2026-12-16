@@ -35,3 +35,5 @@ Select an idle session row and click **Disconnect selected**. The row disappears
 | `RadioWindow` | Hosts Radio and Log when running the standalone logger HMI. |
 
 Keep transport-specific work in the adapters. Keep tab construction and the Review menu in the combined launcher. A change to this module affects both desktop recording windows.
+
+Select a connecting row and use **Disconnect selected** to cancel USB or BLE setup. A handshake that never completes times out after 180 seconds. Allow up to ten more seconds for worker cleanup before reconnecting. Discovery runs separately. Closing during capture waits for the logger to drain and close its files first.

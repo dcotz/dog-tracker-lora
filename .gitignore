@@ -274,3 +274,6 @@ Thumbs.db
 /tools/position_logger/data/
 
 /tools/Position App/position_logger/data/
+
+# Optional Qt-free radio environment
+/.radio-env/

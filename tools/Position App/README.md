@@ -62,3 +62,21 @@ The [root requirements file](../../requirements.txt) includes the [logger](posit
 - When changing a packet field, check the worker snapshot, shared formatter, CSV writer and viewer reader. Older logs may lack optional columns. Keep receive time, GPS time and host interarrival gaps distinct.
 - Keep recordings in the ignored `tools/Position App/position_logger/data/` folder. Never commit location histories, radio credentials or imagery keys. Use simulated IDs and data in examples.
 - If an import fails, check the VS Code interpreter, run `python -m pip check` inside the environment and confirm the sibling folders are present. For a busy serial port or BLE pairing problem, start with the [Radio guide](ui/README.md).
+
+## Dependency baseline
+
+Two fresh Linux environments used CPython 3.12.16, Meshtastic 2.7.11, Bleak 3.1.0, PyPubSub 4.0.7, pyserial 3.5 and protobuf 7.37.0. The [Qt-free environment](../radio/README.md#qt-free-install) displayed CLI help. The full install added PySide6 6.12.1, folium 0.20.0, keyring 25.7.0 and Matplotlib 3.11.2. The combined window stayed open offscreen for seven seconds with software rendering and cloud device-access warnings. These are installation and startup observations only. Dependency ranges remain in requirements files. Windows, macOS, map rendering and radio operation require separate checks.
+
+## Smoke checklist
+
+1. On Windows and macOS follow First launch in a clean environment. Open Review without a receiver. In a separate Qt-free environment run CLI help.
+2. Repeat with USB and BLE. Cancel a connecting session with **Disconnect selected**. Try an unavailable receiver and confirm failure or the 180-second setup deadline, followed by cleanup and a successful reconnect.
+3. Run Monitor and Log together on one receiver. Compare two senders, change Monitor filters and stop each tab independently. Verify only unique eligible positions reach the selected CSVs.
+4. Try manual Stop, a timed end and window close while packets arrive. Compare callback times at the boundary, reopen the final rows in Review and reconnect. Confirm link loss reports a failure.
+5. For one tracker add `--output` pointing to a disposable existing CSV outside the checkout. Confirm refusal and unchanged contents. Repeat with `--overwrite` only on that disposable file. Verify automatic captures always get fresh files.
+
+## Separate follow-ups
+
+- Backlog visibility. Measure queue depth and oldest event age before choosing warnings.
+- Long runs. Profile packet-ID history, gap samples, map points and memory during disk stalls. Keep recording uncapped until a lossless alternative exists.
+- Standalone distribution can wait for a second backend consumer.

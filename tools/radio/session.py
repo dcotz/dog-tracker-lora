@@ -8,6 +8,7 @@ from threading import Event, Lock, Thread
 
 from .worker import serve
 
+SETUP_SECONDS = 180
 DISCONNECT_SECONDS = 10
 
 
@@ -41,6 +42,7 @@ class ReceiverSession(Thread):
         self.revision = 0
         self.local_id = None
         self.position = None
+        self.progress = 0.0
         self.ready = False
         self.error = None
         self.status = "Connecting…"
@@ -107,6 +109,9 @@ class ReceiverSession(Thread):
                 self.local_id = f"!{value:08x}"
                 self.ready = not self._closing.is_set()
                 self.status = "Connected"
+        elif kind == "progress":
+            # Only the IPC pump writes this, after all prior deliveries.
+            self.progress = value
         elif kind == "packet":
             with self._lock:
                 for consumer in self._subscriptions:
@@ -125,7 +130,12 @@ class ReceiverSession(Thread):
         try:
             process.start()
             writer.close()
+            setup_deadline = time.monotonic() + SETUP_SECONDS
             while not self._closing.is_set():
+                # Heartbeat messages are diagnostics, not successful setup.
+                if not self.ready and time.monotonic() >= setup_deadline:
+                    self.error = f"Setup timed out after {SETUP_SECONDS}s on {self.port}. Reconnect."
+                    break
                 if reader.poll(0.1):
                     self._handle(*reader.recv())
                 elif not process.is_alive():
