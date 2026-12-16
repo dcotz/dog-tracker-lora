@@ -91,7 +91,11 @@ def packet_row(packet, directory, received):
         except ValueError:
             port = f"Port {port}"
     if not isinstance(port, str) or not re.fullmatch(r"[A-Za-z0-9_ ]{1,64}", port):
-        port = "Encrypted" if "encrypted" in packet else "Unknown"
+        port = "Unknown"
+    # The SDK may supply a placeholder application for an opaque packet.
+    # Only the receiver's explicit encrypted flag qualifies for this filter.
+    if packet.get("encrypted"):
+        port = "Encrypted"
     try:
         detail = summary(port, decoded)
     except (TypeError, ValueError, AttributeError, OverflowError):

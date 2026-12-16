@@ -59,6 +59,7 @@ class RadioMonitor(QWidget):
         self.kind.addItem("All messages", None)
         self.kind.addItem("Telemetry", "TELEMETRY_APP")
         self.kind.addItem("Position", "POSITION_APP")
+        self.kind.addItem("Encrypted", "Encrypted")
         self.kind.currentIndexChanged.connect(self.render_history)
         filters.addWidget(self.kind)
         self.current_filter = QLabel("Showing all nodes")
