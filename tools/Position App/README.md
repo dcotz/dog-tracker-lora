@@ -80,3 +80,18 @@ Two fresh Linux environments used CPython 3.12.16, Meshtastic 2.7.11, Bleak 3.1.
 - Backlog visibility. Measure queue depth and oldest event age before choosing warnings.
 - Long runs. Profile packet-ID history, gap samples, map points and memory during disk stalls. Keep recording uncapped until a lossless alternative exists.
 - Standalone distribution can wait for a second backend consumer.
+
+## Desktop preferences
+
+The combined app and standalone logger use per-user Qt settings under `dog-tracker-lora/position-app`. These local preferences contain the last transport, one endpoint per transport, tracker IDs per receiver node ID, minutes and manual duration mode. The endpoint may be a USB port, Bluetooth address or UUID. This store contains no packet history, credentials or coordinates. Review keeps its existing folder settings separately.
+
+Discovery starts on launch. An unavailable saved endpoint leaves the picker unselected even if another device is present. Choose a replacement explicitly or refresh. After you connect, Log restores the selected receiver’s IDs using fresh short names. Verify any IDs absent from the directory. No connection, monitoring or capture starts automatically.
+
+The title shows the software version and an optional short Git HEAD. This identifies the checkout at launch and does not detect uncommitted edits. Shared control and console styling lives in [ui/desktop.py](ui/desktop.py).
+
+### Desktop acceptance checks
+
+1. Choose a receiver, add two trackers and set a timed duration. Close normally and reopen. Check the version, duration and receiver. Connect manually and check the IDs. Repeat with manual duration and a single tracker without Add.
+2. Restart with the receiver missing. Check that another port is not substituted. Reconnect and check missing IDs before recording.
+3. Watch Radio before the first packet, after reception, after a quiet minute and after disconnect. Confirm an unfiltered packet resets the age even if Monitor is stopped.
+4. Open the data folder and compare it with the displayed path. Clear each console while recording. Verify fresh messages, increasing counts, saved rows and uninterrupted connection. Check all four tabs at normal and maximised sizes.

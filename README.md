@@ -85,3 +85,9 @@ See the [logger guide](tools/Position%20App/position_logger/README.md) for USB a
 The [radio-only setup](tools/radio/README.md#qt-free-install) also runs the CLI without Qt. For the full app see the [Windows and macOS launch commands](tools/Position%20App/README.md#first-launch) and [smoke checklist](tools/Position%20App/README.md#smoke-checklist).
 
 New recordings use `tools/Position App/position_logger/data/`. Older recordings remain in `tools/position_logger/data/`. Both are ignored by Git. Open either location in Review. There is no automatic migration. An existing CLI output is protected unless you deliberately supply both `--output` and `--overwrite`. Stop waits for eligible packets already in transit before closing the CSVs.
+
+### Resuming the Position App
+
+The title shows the app version and, when available, the checkout revision. On restart, check the remembered port or BLE device and click **Connect**. Log restores tracker IDs for that receiver and remembers timed or manual duration. Check the selection before starting. Startup only discovers devices.
+
+**Radio** shows packet age for each connection. **Quiet** means at least 60 seconds since the last packet on a connected session. **Log → Open Data Folder** opens the current recordings directory. **Clear Diagnostic Console** affects only the visible history in its tab. See [desktop preferences](tools/Position%20App/README.md#desktop-preferences) for storage and fallback behaviour.

@@ -42,6 +42,7 @@ class ReceiverSession(Thread):
         self.revision = 0
         self.local_id = None
         self.position = None
+        self.last_packet_at = None  # Monotonic callback time, independent of subscribers.
         self.progress = 0.0
         self.ready = False
         self.error = None
@@ -113,6 +114,8 @@ class ReceiverSession(Thread):
             # Only the IPC pump writes this, after all prior deliveries.
             self.progress = value
         elif kind == "packet":
+            if self.ready:
+                self.last_packet_at = value[0]
             with self._lock:
                 for consumer in self._subscriptions:
                     consumer.deliver(value)

@@ -95,3 +95,7 @@ def consume(session, stop, handle):
 Use an uncapped subscription for capture. Close writers before unsubscribing, including on exceptions. A local empty queue cannot establish a cutoff. The receiver orders packet timestamps and periodic progress markers under one lock. When `session.progress >= cutoff`, all earlier packets have been dispatched to subscribers. Check the FIFO **after** reading progress. An ordered arrival at or beyond cutoff also proves the earlier prefix is complete. Markers stay outside subscriber FIFOs. On link loss drain available events and surface the failure. A crashed process cannot guarantee delivery of unsent packets.
 
 The setup deadline is 180 seconds from worker launch for either transport, independent of status updates. Call `session.disconnect()` to cancel a pending connection. Normal cleanup gets up to ten seconds before forced worker termination. Discovery is separate from connection setup. Keep SDK adapters, pipe messages and worker internals private.
+
+### Last packet time
+
+Read `session.last_packet_at` as a monotonic timestamp or `None` before the first packet dispatched while ready. Check `session.ready` first. Compare with `time.monotonic()` in the same host session. This snapshot updates independently of subscriptions and filters. Setup status, directory updates and progress markers do not count. Silence alone cannot establish link loss. The desktop app owns its quiet threshold and labels.

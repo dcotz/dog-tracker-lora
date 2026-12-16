@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 from position_logger.position_logger_hmi import LoggerWindow
 from position_viewer.position_viewer import Viewer
 from radio_monitor.radio_monitor import RadioMonitor
+from ui.desktop import build_label, configure
 from ui.radio_tab import RadioTab
 
 
@@ -21,7 +22,7 @@ class PositionApp(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Dog tracker • Positions")
+        self.setWindowTitle(f"Dog tracker • Positions • {build_label()}")
         self.resize(1360, 820)
         self.recording = None
         self.recording_menu = QMenu(self)
@@ -68,6 +69,7 @@ class PositionApp(QWidget):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    configure(app)
     window = PositionApp()
     window.show()
     try:
