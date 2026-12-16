@@ -29,9 +29,9 @@ class PositionApp(QWidget):
         self.monitor = RadioMonitor()
         self.radio = RadioTab(self.logger, self.monitor)
         self.tabs.addTab(self.radio, "Radio")
-        self.tabs.addTab(self.logger, "Record")
+        self.tabs.addTab(self.monitor, "Monitor")
+        self.tabs.addTab(self.logger, "Log")
         self.tabs.addTab(self.viewer, "Review")
-        self.tabs.addTab(self.monitor, "Radio Monitor")
 
         self.review_button = QPushButton("Review recording")
         self.review_button.setEnabled(False)

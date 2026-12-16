@@ -15,15 +15,15 @@ Install the dependencies once using the [macOS](#install-dependencies-on-macos) 
 1. Open the repository in VS Code with the Microsoft Python extension. From **Python: Select Interpreter** choose the project's `.venv` interpreter.
 2. Open [position_logger_hmi.py](position_logger_hmi.py) and click **Run Python File** (▶). This opens the logger window.
 3. On **Radio**, choose **USB serial** or [**Bluetooth LE**](#bluetooth-le), select the LilyGo and click **Connect**. For USB, close other serial monitors. If several ports appear, compare the **Refresh** results with the cable unplugged and plugged in.
-4. Wait for **Connected**, then open **Record** and check **Connected receiver**. Under **Tracker**, choose a device by short name and ID (for example, `DOG1 - !1234abcd`). You can also type the ID directly with or without the leading `!`. Choose a duration in minutes (default 20) or check **Run until stopped** for field recording. Click **Start logging**.
-5. Wait for **Logging**. The live pane shows only position messages from selected trackers, formatted like Radio Monitor. Raw arrivals include duplicates, MQTT packets and packets without IDs. The CSV still excludes these. Use the saved counters to check how many rows were written.
+4. Wait for **Connected**, then open **Log** and check **Connected receiver**. Under **Tracker**, choose a device by short name and ID (for example, `DOG1 - !1234abcd`). You can also type the ID directly with or without the leading `!`. Choose a duration in minutes (default 20) or check **Run until stopped** for field recording. Click **Start logging**.
+5. Wait for **Logging**. The live pane shows only position messages from selected trackers, formatted like Monitor. Raw arrivals include duplicates, MQTT packets and packets without IDs. The CSV still excludes these. Use the saved counters to check how many rows were written.
 6. Click **Stop** to finish early or let the timer expire. The receiver stays connected for another recording. To release it, stop any active monitor for that receiver and use **Radio → Disconnect selected**.
 
 **Run until stopped** disables the minutes field and shows elapsed hours, minutes and seconds from the start of capture. Click **Stop** to finish and close the CSV. Uncheck the box to restore the previous duration. Keep the computer awake and the receiver connection active throughout the run.
 
 For timed recordings, the time bar starts at 100% once logging begins and counts down to 0% alongside hours, minutes and seconds remaining. Stopping early freezes the time left. **Selected packets** counts every live packet from all selected senders, including repeated IDs and other packet types. **Unique positions saved** counts CSV data rows. Both totals reset on Start and remain visible after capture.
 
-For a single tracker the window shows the CSV path. For multiple trackers it shows the number of CSVs and their folder, `tools/position_logger/data/`. Open a file in the [viewer](../position_viewer/README.md) once logging finishes. On error, check the Record status and Radio diagnostics, check the selected connection, close competing clients and refresh the list before trying again.
+For a single tracker the window shows the CSV path. For multiple trackers it shows the number of CSVs and their folder, `tools/position_logger/data/`. Open a file in the [viewer](../position_viewer/README.md) once logging finishes. On error, check the Log status and Radio diagnostics, check the selected connection, close competing clients and refresh the list before trying again.
 
 ### Record several trackers together
 
@@ -37,7 +37,7 @@ Both connection types support simultaneous logging. The computer connects to one
 1. Choose Berry in **Tracker** and click **Add**. Repeat for Tiffany. You can also add full node IDs. The list ignores duplicate IDs. Select a row and click **Remove** to drop it.
 2. Click **Start logging** once. A pending tracker in the search box is also included. To record just one tracker with an empty list, select it and start directly.
 3. Watch the saved count beside each added tracker. The top counters total all selected trackers. **Stop** or the timer ends all files together. Each file has the same start timestamp, its own short name when known and its own node ID. A tracker with no arrivals gets a header-only CSV. A file write failure stops the shared run.
-4. In the combined app, use **Record → Review recording** to choose a file from the latest run. Review shows one tracker at a time. Use **Open CSV…** for older runs.
+4. In the combined app, use **Log → Review recording** to choose a file from the latest run. Review shows one tracker at a time. Use **Open CSV…** for older runs.
 
 Packet IDs, reception numbers, summaries and gaps are independent for each sender. Live points and tracks use separate colours. **Track** never joins different trackers. **Distance** labels each tracker with a valid position using its short name or ID. A line stays at the last valid position even if a tracker stops reporting.
 
@@ -61,12 +61,12 @@ For Bluetooth on either platform, replace the entire `--port` option and its val
 
 ### Bluetooth LE
 
-The combined app's **Record** tab and the standalone logger use the same controls. The normal requirements install includes BLE support through Meshtastic. No firmware flash is needed.
+The combined app's **Log** tab and the standalone logger use the same controls. The normal requirements install includes BLE support through Meshtastic. No firmware flash is needed.
 
 1. Enable Bluetooth on the computer. The LilyGo must be powered and advertising Meshtastic BLE. Disconnect phone or web clients using it. The Heltec still sends its packets over LoRa.
 2. Select **Bluetooth LE**. Allow about ten seconds for discovery. On macOS, grant Bluetooth access to the launching application in **System Settings → Privacy & Security → Bluetooth** if prompted. On Windows, accept any pairing prompt for your receiver. Use the receiver's pairing PIN if requested.
 3. Verify the receiver name and address under **Radio**. Use **Refresh** if missing. The address on macOS is a UUID.
-4. Click **Connect** once. Allow time for the SDK to scan and download the node database. The diagnostics show milestones and the session row shows the current node count. A two-second pause allows queued traffic to drain. Choose a tracker on **Record** after the session says **Connected**.
+4. Click **Connect** once. Allow time for the SDK to scan and download the node database. The diagnostics show milestones and the session row shows the current node count. A two-second pause allows queued traffic to drain. Choose a tracker on **Log** after the session says **Connected**.
 5. Choose one tracker or add several, then click **Start logging**. **Stop** or the timer closes all CSVs for that run. Start another recording with the same or a different tracker without another scan or download. Each run resets counters, the duplicate filter and the map. Packets delivered while idle are ignored.
 6. Use **Radio → Disconnect selected** to release the receiver after stopping both consumers. If the link drops, check the last saved row and reconnect manually.
 
@@ -80,7 +80,7 @@ If two devices share a short name, use the displayed ID to choose the right one.
 
 The **Radio** tab shows setup progress. The node count includes known devices, even offline nodes. Discovery and pairing can take several seconds before any nodes appear. A session is ready when it says **Connected**.
 
-Radio keeps 500 diagnostic lines. Record keeps up to 3,000 position lines for the current run. The desktop counters update live without periodic status lines. The command-line logger still prints a status line every 10 seconds. Look for elapsed seconds beside each connection step. A “Still waiting” line every ten seconds means setup is pending. It does not confirm radio traffic. A Bluetooth link can be up while Meshtastic is still downloading configuration. Exact milestones depend on the installed Meshtastic version. Share the last few lines when troubleshooting, after removing device identifiers and local paths. No extra log file is created.
+Radio keeps 500 diagnostic lines. Log keeps up to 3,000 position lines for the current run. The desktop counters update live without periodic status lines. The command-line logger still prints a status line every 10 seconds. Look for elapsed seconds beside each connection step. A “Still waiting” line every ten seconds means setup is pending. It does not confirm radio traffic. A Bluetooth link can be up while Meshtastic is still downloading configuration. Exact milestones depend on the installed Meshtastic version. Share the last few lines when troubleshooting, after removing device identifiers and local paths. No extra log file is created.
 
 A disconnect request during active recording or monitoring is refused. Closing the window ends both subscriptions, finalises all CSVs and then releases the receiver. The app gives each receiver worker up to 10 seconds to shut down after consumers finish. A discovery already in progress finishes independently. The CLI owns its own session and releases it on exit.
 

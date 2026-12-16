@@ -39,8 +39,8 @@ class RadioTab(QWidget):
         self.states = {}
         self.releasing = False
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("Connect once, then start Record or Radio Monitor independently."
-                                if monitor else "Connect a receiver, then open Record."))
+        layout.addWidget(QLabel("Connect once, then start Log or Monitor independently."
+                                if monitor else "Connect a receiver, then open Log."))
         controls = QHBoxLayout()
         layout.addLayout(controls)
         self.transport = QComboBox()
@@ -119,9 +119,9 @@ class RadioTab(QWidget):
     def users(self, session):
         active = []
         if self.logger.worker and self.logger.session is session:
-            active.append("Record")
+            active.append("Log")
         if self.monitor and self.monitor.session is session:
-            active.append("Radio Monitor")
+            active.append("Monitor")
         return active
 
     def disconnect_selected(self):
@@ -228,7 +228,7 @@ class RadioWindow(QTabWidget):
         self.logger = logger
         self.radio = RadioTab(logger)
         self.addTab(self.radio, "Radio")
-        self.addTab(logger, "Record")
+        self.addTab(logger, "Log")
 
     def closeEvent(self, event):
         event.setAccepted(self.radio.request_close())

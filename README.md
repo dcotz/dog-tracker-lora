@@ -5,25 +5,25 @@
 Open [tools/position_app.py](tools/position_app.py) in VS Code with the project's `.venv` interpreter and click **Run Python File**. For a fresh checkout, [install the dependencies](#set-up-the-position-logger-and-viewer) first.
 
 - **Radio** owns discovery and connections. Choose **USB serial** and a port, or [**Bluetooth LE**](tools/position_logger/README.md#bluetooth-le) and a discovered device. Click **Connect** and wait for **Connected**. Sessions use `type-interface-shortName`, for example `USB-COM6-SLVR`. If the receiver has no short name, its ID is used when available. The first receiver is selected in both tabs.
-- **Record** and **Radio Monitor** can run together on that one connection, in either start order. Start or stop each independently. To [record multiple trackers](tools/position_logger/README.md#record-several-trackers-together), select each tracker and click **Add**. Each has its own CSV and distance line.
-- Recording status, progress, time, counters and controls stay on **Record**. Switching tabs leaves capture running. Return to **Record** to stop it.
-- **Record → Review recording** lets you open one tracker CSV from the most recent run. It becomes available when the CSV is ready. Click again to refresh the snapshot while logging or after stopping.
+- **Log** and **Monitor** can run together on that one connection, in either start order. Start or stop each independently. To [record multiple trackers](tools/position_logger/README.md#record-several-trackers-together), select each tracker and click **Add**. Each has its own CSV and distance line.
+- Recording status, progress, time, counters and controls stay on **Log**. Switching tabs leaves capture running. Return to **Log** to stop it.
+- **Log → Review recording** lets you open one tracker CSV from the most recent run. It becomes available when the CSV is ready. Click again to refresh the snapshot while logging or after stopping.
 - **Review → Open CSV…** opens any saved recording, even without a radio connected. Switching tabs preserves the open file and the recording session. Closing the window requests a clean stop from any tab.
 
-### Radio Monitor
+### Monitor
 
-Use **Radio Monitor** for a live, read-only view of packets delivered by the connected Meshtastic receiver. It does not change radio settings, send mesh messages or write a CSV.
+Use **Monitor** for a live, read-only view of packets delivered by the connected Meshtastic receiver. It does not change radio settings, send mesh messages or write a CSV.
 
-1. Connect on **Radio**. On **Radio Monitor**, check **Connected receiver**. With multiple devices you can choose a different connected receiver for each idle tab.
+1. Connect on **Radio**. On **Monitor**, check **Connected receiver**. With multiple devices you can choose a different connected receiver for each idle tab.
 2. Click **Start monitor**. The console starts with **All nodes**. Each line shows local callback time, application, sender and available details. The time includes any queueing delay. The monitor shows only packets the receiver delivers to the Python API.
-3. Choose **All messages**, **Telemetry**, **Position** or **Encrypted** to filter retained and incoming packets. This combines with the sender filter. Record shows only selected trackers’ position packets in the same format. Search **Sender** by short name or `!nodeid` and select a match. Check the ID beside duplicate names. You can also enter a full ID and press Enter before the first packet. **All nodes** restores the retained history without reconnecting.
+3. Choose **All messages**, **Telemetry**, **Position** or **Encrypted** to filter retained and incoming packets. This combines with the sender filter. Log shows only selected trackers’ position packets in the same format. Search **Sender** by short name or `!nodeid` and select a match. Check the ID beside duplicate names. You can also enter a full ID and press Enter before the first packet. **All nodes** restores the retained history without reconnecting.
 4. **Stop monitor** ends only the display subscription. Recording continues. Starting the monitor again clears its history and filter. Changing tabs keeps both consumers running.
 
 The last 2,000 packets stay in memory. Under heavy load the console reports dropped packets. Decoded text and coordinates can be sensitive. Unknown or encrypted traffic shows metadata only. **Encrypted** selects packets the receiver delivers as encrypted. Messages already decoded by the receiver keep their application type. No SDK configuration or raw payload dump is displayed.
 
 ### Disconnecting and switching receivers
 
-- **Stop** on Record finalises the CSV files. Both USB and Bluetooth stay connected. To release the radio, stop its consumers, select the session on **Radio** and click **Disconnect selected**. Closing the app also finalises recording before releasing receivers.
+- **Stop** on Log finalises the CSV files. Both USB and Bluetooth stay connected. To release the radio, stop its consumers, select the session on **Radio** and click **Disconnect selected**. Closing the app also finalises recording before releasing receivers.
 - To use two radios, connect both on **Radio**, then select a connected receiver in each tab. Use two USB ports or two Bluetooth addresses. The app blocks mixed USB/Bluetooth sessions because those identifiers could refer to the same physical radio.
 - The receiver selector locks while its tab is running. Stop that tab before switching. If a link drops, check the connection diagnostics on **Radio**, reconnect and restart the affected consumers manually. A new recording creates new files.
 

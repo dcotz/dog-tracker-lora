@@ -37,7 +37,7 @@ The [logger](../position_logger/README.md#record-several-trackers-together) crea
 2026-01-01_10-00-00-123456_TIFF_!5678ef90_rawData.csv
 ```
 
-Use **Record → Review recording** in the combined app to pick a tracker from the latest run. For an earlier run or the standalone viewer, click **Open CSV…** and choose a file by timestamp and node ID. Each graph, table, map and summary covers the selected file. Open the other file to switch trackers. The **Record** tab shows both live tracks and their distances together.
+Use **Log → Review recording** in the combined app to pick a tracker from the latest run. For an earlier run or the standalone viewer, click **Open CSV…** and choose a file by timestamp and node ID. Each graph, table, map and summary covers the selected file. Open the other file to switch trackers. The **Log** tab shows both live tracks and their distances together.
 
 ## Inspect a capture
 
