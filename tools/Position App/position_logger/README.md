@@ -1,6 +1,6 @@
 # Record tracker positions with a LilyGo receiver
 
-For recording and analysis in one window, use the [combined position app](../../README.md#position-app) with the repository's root requirements file.
+For recording and analysis in one window, use the [combined position app](../../../README.md#position-app) with the repository's root requirements file.
 
 ## Purpose
 
@@ -10,7 +10,7 @@ Use the [desktop controls](#desktop-controls) or the command line on [macOS](#in
 
 ## Module guide
 
-Use this folder as the **Log** tab of the [combined app](../README.md), as a standalone desktop window with Radio and Log, or as a command-line recorder. Keep `radio/`, `shared/` and `ui/` beside it in the checkout. The logger does not require Matplotlib when used on its own.
+Use this folder as the **Log** tab of the [combined app](../README.md), as a standalone desktop window with Radio and Log, or as a command-line recorder. Keep `shared/` and `ui/` beside it and the backend at `tools/radio/`. The logger does not require Matplotlib when used on its own.
 
 | File | Responsibility |
 | --- | --- |
@@ -35,7 +35,7 @@ Install the dependencies once using the [macOS](#install-dependencies-on-macos) 
 
 For timed recordings, the time bar starts at 100% once logging begins and counts down to 0% alongside hours, minutes and seconds remaining. Stopping early freezes the time left. **Selected packets** counts every live packet from all selected senders, including repeated IDs and other packet types. **Unique positions saved** counts CSV data rows. Both totals reset on Start and remain visible after capture.
 
-For a single tracker the window shows the CSV path. For multiple trackers it shows the number of CSVs and their folder, `tools/position_logger/data/`. Open a file in the [viewer](../position_viewer/README.md) once logging finishes. On error, check the Log status and Radio diagnostics, check the selected connection, close competing clients and refresh the list before trying again.
+For a single tracker the window shows the CSV path. For multiple trackers it shows the number of CSVs and their folder, `tools/Position App/position_logger/data/`. Open a file in the [viewer](../position_viewer/README.md) once logging finishes. On error, check the Log status and Radio diagnostics, check the selected connection, close competing clients and refresh the list before trying again.
 
 ### Record several trackers together
 
@@ -60,13 +60,13 @@ Run from the repository root after installing the dependencies. Replace the samp
 Windows PowerShell with USB serial
 
 ```powershell
-.\.venv\Scripts\python.exe .\tools\position_logger\position_logger.py --port COM5 --node '!1234abcd' --node '!5678ef90' --minutes 20
+.\.venv\Scripts\python.exe ".\tools\Position App\position_logger\position_logger.py" --port COM5 --node '!1234abcd' --node '!5678ef90' --minutes 20
 ```
 
 macOS with USB serial
 
 ```sh
-.venv/bin/python tools/position_logger/position_logger.py --port /dev/cu.usbmodem1234 --node '!1234abcd' --node '!5678ef90' --minutes 20
+.venv/bin/python "tools/Position App/position_logger/position_logger.py" --port /dev/cu.usbmodem1234 --node '!1234abcd' --node '!5678ef90' --minutes 20
 ```
 
 For Bluetooth on either platform, replace the entire `--port` option and its value with `--ble 'AA:BB:CC:DD:EE:FF'` on Windows or `--ble '12345678-1234-1234-1234-123456789abc'` on macOS. Keep both tracker arguments, for example `--node '!1234abcd' --node '!5678ef90'`. Use automatic filenames for multiple trackers. The explicit `--output` option applies to one tracker only.
@@ -114,7 +114,7 @@ After **Start logging**, the right pane opens when the first valid tracker posit
 - **Track** connects consecutive valid fixes in recording order. A saved row without usable coordinates keeps its CSV number and breaks the line. The selected node's other packet types and duplicate IDs do not add points.
 - **Hybrid** uses the [viewer's imagery settings](../position_viewer/README.md#hybrid-checkbox), including its saved MapTiler key. Street is the default.
 
-The map remains available after Stop and resets at the next Start. The shared map module lives at `tools/shared/position_map.py`. Keep the [shared package](../shared/README.md) in the checkout. The map downloads online libraries and requests tiles for the viewed area. CSV capture and diagnostics run independently of map loading. If the map is offline, open the CSV in the viewer once connectivity returns.
+The map remains available after Stop and resets at the next Start. The shared map module lives at `tools/Position App/shared/position_map.py`. Keep the [shared package](../shared/README.md) in the checkout. The map downloads online libraries and requests tiles for the viewed area. CSV capture and diagnostics run independently of map loading. If the map is offline, open the CSV in the viewer once connectivity returns.
 
 ## Install dependencies on macOS
 
@@ -125,7 +125,7 @@ From the repository root, create a private Python environment once and install t
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r tools/position_logger/requirements.txt
+python -m pip install -r "tools/Position App/position_logger/requirements.txt"
 ```
 
 Meshtastic provides the radio API, PyPubSub supplies the `pubsub` event listener, and pyserial provides `serial` for USB communication and port discovery. Pip installs their dependencies automatically.
@@ -135,7 +135,7 @@ Check the installation before connecting the radio:
 ```sh
 python -m pip check
 python -c "from meshtastic.serial_interface import SerialInterface; from pubsub import pub; import serial; print('Logger imports OK')"
-python tools/position_logger/position_logger.py --help
+python "tools/Position App/position_logger/position_logger.py" --help
 ```
 
 Expect no broken requirements, `Logger imports OK`, and the command options. If an import fails, run `python -m pip --version` and check that its path includes this project's `.venv`. Reactivate the environment and repeat the install command if needed.
@@ -151,7 +151,7 @@ python -m serial.tools.list_ports -v
 Identify the LilyGo port by comparing the port list with the cable disconnected and connected. Substitute the actual port and Heltec node ID below. Keep the ID in single quotes for the Mac shell.
 
 ```sh
-python tools/position_logger/position_logger.py --port /dev/cu.usbmodem1234 \
+python "tools/Position App/position_logger/position_logger.py" --port /dev/cu.usbmodem1234 \
   --node '!1234abcd' --minutes 20
 ```
 
@@ -167,7 +167,7 @@ Create the Windows virtual environment once. These commands call its Python inte
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r tools/position_logger/requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r "tools/Position App/position_logger/requirements.txt"
 ```
 
 With the Microsoft Python extension installed, press **Ctrl+Shift+P**, choose **Python: Select Interpreter** and select `.venv\Scripts\python.exe`.
@@ -177,7 +177,7 @@ Check the dependencies and command options before connecting the LilyGo.
 ```powershell
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -c "from meshtastic.serial_interface import SerialInterface; from pubsub import pub; import serial; print('Logger imports OK')"
-.\.venv\Scripts\python.exe .\tools\position_logger\position_logger.py --help
+.\.venv\Scripts\python.exe ".\tools\Position App\position_logger\position_logger.py" --help
 ```
 
 Expect no broken requirements, `Logger imports OK` and the logger's command options.
@@ -193,10 +193,10 @@ Run this once with the LilyGo unplugged and again after connecting its USB data 
 Use the newly listed port. You can also check **Device Manager → Ports (COM & LPT)**. Close any serial monitor using that port. Replace `COM5` and `!1234abcd` with the LilyGo port and the Heltec node ID.
 
 ```powershell
-.\.venv\Scripts\python.exe .\tools\position_logger\position_logger.py --port COM5 --node '!1234abcd' --minutes 20
+.\.venv\Scripts\python.exe ".\tools\Position App\position_logger\position_logger.py" --port COM5 --node '!1234abcd' --minutes 20
 ```
 
-To find the CSV, open `tools/position_logger/data/` in the repository.
+To find the CSV, open `tools/Position App/position_logger/data/` in the repository.
 
 ## Capture options on both platforms
 
@@ -215,7 +215,7 @@ If the packet count rises while unique positions stay at zero, compare the sende
 ```text
 [USB +0.0s] Opening receiver COM5
 [USB] Meshtastic connected on COM5
-Listening for !1234abcd on COM5. CSV: C:\dog-tracker-lora\tools\position_logger\data\2026-01-01_10-00-00-123456_DOG1_!1234abcd_rawData.csv
+Listening for !1234abcd on COM5. CSV: C:\dog-tracker-lora\tools\Position App\position_logger\data\2026-01-01_10-00-00-123456_DOG1_!1234abcd_rawData.csv
 [STATUS +10s] API connected | packets=0 | last RX=none yet | unique positions=0
 2026-01-01T10:00:12.000+00:00 [RX] from=!abcdef12 type=TELEMETRY_APP id=201 ignored (outside filter)
 2026-01-01T10:00:15.000+00:00 [RX] from=!1234abcd type=POSITION_APP id=4191 saved #1 gap_s=NA
@@ -245,4 +245,4 @@ API references include [BLEInterface](https://python.meshtastic.org/ble_interfac
 - Each start gets a new subscription. The capture clock begins once the CSV headers are flushed. `on_ready` exposes the files to the Review menu. The raw display callback sees all positions before the selected-node and duplicate checks.
 - `TrackerLog` owns the writer, seen packet IDs, gaps and previous arrival for one sender. Equal packet IDs on different senders must remain independent. Headers come from `FIELDS`. Keep the [viewer reader](../position_viewer/position_viewer.py) compatible with older files.
 - All selected files share the same run interval. Each accepted position is flushed before the GUI receives its saved-row callback. During shutdown the context stack closes files before the session subscription is released. Preserve that order when adding outputs.
-- For a connection problem inspect [Radio](../radio/README.md). For an incorrect line of text inspect [packet formatting](../shared/packet_format.py). For a wrong row count inspect the filtering and duplicate checks in `capture()`.
+- For a connection problem inspect [Radio](../../radio/README.md). For an incorrect line of text inspect [packet formatting](../shared/packet_format.py). For a wrong row count inspect the filtering and duplicate checks in `capture()`.

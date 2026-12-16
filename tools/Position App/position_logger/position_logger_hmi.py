@@ -15,10 +15,11 @@ from PySide6.QtWidgets import (
     QListWidget, QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QSplitter, QVBoxLayout, QWidget,
 )
 
-# Direct execution starts inside position_logger/. Resolve imports from tools/
+# Direct execution starts inside position_logger/. Put the app before the script directory
 # so the sibling position_logger.py cannot shadow the package of the same name.
 if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    app_dir = Path(__file__).resolve().parents[1]
+    sys.path[:0] = [str(app_dir), str(app_dir.parent)]
 
 from position_logger.position_logger import DATA_DIR, run_logger
 from shared.node_picker import NodePicker

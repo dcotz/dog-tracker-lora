@@ -16,7 +16,7 @@ from threading import Event
 
 # Direct CLI launches and spawned receiver processes need the same package root.
 if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from radio.manager import RadioManager
 from radio.worker import coordinate
@@ -217,7 +217,7 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
     if args.output is not None:
         args.output = args.output.expanduser().resolve()
         # Only the ignored capture directory may hold recordings in this checkout.
-        if args.output.is_relative_to(DATA_DIR.parents[2]) and not args.output.is_relative_to(DATA_DIR):
+        if args.output.is_relative_to(DATA_DIR.parents[3]) and not args.output.is_relative_to(DATA_DIR):
             raise ValueError(f"Choose a path inside {DATA_DIR} or outside the repository")
 
     bluetooth = getattr(args, "bluetooth", False)
