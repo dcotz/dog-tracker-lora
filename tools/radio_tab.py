@@ -114,7 +114,7 @@ class RadioTab(QWidget):
             return
         self.sync()
         self.sessions.setCurrentRow(self.rows.index(session))
-        self.status.setText(f"{session.port} • {session.status}")
+        self.status.setText(f"{session.label} • {session.status}")
 
     def users(self, session):
         active = []
@@ -138,7 +138,7 @@ class RadioTab(QWidget):
         except RuntimeError as exc:
             self.status.setText(str(exc))
             return
-        self.status.setText(f"Disconnecting {session.port}…")
+        self.status.setText(f"Disconnecting {session.label}…")
         self.sync()
 
     @staticmethod
@@ -148,11 +148,14 @@ class RadioTab(QWidget):
         previous = combo.currentData()
         existing = [combo.itemData(i) for i in range(combo.count())]
         if existing == ready:
+            for index, session in enumerate(ready):
+                if combo.itemText(index) != session.label:
+                    combo.setItemText(index, session.label)
             return
         combo.blockSignals(True)
         combo.clear()
         for session in ready:
-            combo.addItem(session.port, session)
+            combo.addItem(session.label, session)
         index = ready.index(previous) if previous in ready else -1
         if not existing and len(ready) == 1:
             index = 0
@@ -180,12 +183,11 @@ class RadioTab(QWidget):
                 self.log.appendPlainText(session.diagnostics.popleft())
             if session.ready:
                 ready.append(session)
-            label = "Bluetooth LE" if session.bluetooth else "USB"
             activity = " + ".join(self.users(session)) or "Idle"
             detail = session.status if session.is_alive() else "Disconnected"
             if session.ready:
                 detail += f" • {activity}"
-            state = f"{label} • {session.port} • {detail} • {len(session.directory())} nodes"
+            state = f"{session.label} • {detail} • {len(session.directory())} nodes"
             self.sessions.item(index).setText(state)
             if self.states.get(session) != detail:
                 self.states[session] = detail

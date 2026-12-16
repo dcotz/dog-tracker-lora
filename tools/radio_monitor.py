@@ -55,6 +55,12 @@ class RadioMonitor(QWidget):
         reset = QPushButton("All nodes")
         reset.clicked.connect(lambda: self.choose(0))
         filters.addWidget(reset)
+        self.kind = QComboBox()
+        self.kind.addItem("All messages", None)
+        self.kind.addItem("Telemetry", "TELEMETRY_APP")
+        self.kind.addItem("Position", "POSITION_APP")
+        self.kind.currentIndexChanged.connect(self.render_history)
+        filters.addWidget(self.kind)
         self.current_filter = QLabel("Showing all nodes")
         self.current_filter.setTextFormat(Qt.TextFormat.PlainText)
         filters.addWidget(self.current_filter)
@@ -123,9 +129,13 @@ class RadioMonitor(QWidget):
         self.current_filter.setText(f"Showing {self.filter_id or 'all nodes'}")
         self.render_history()
 
+    def matches(self, node, port):
+        kind = self.kind.currentData()
+        return (not self.filter_id or self.filter_id == node) and (not kind or kind == port)
+
     def render_history(self):
         self.console.setPlainText("\n".join(
-            line for node, line in self.history if not self.filter_id or node == self.filter_id
+            line for node, port, line in self.history if self.matches(node, port)
         ))
         self.console.verticalScrollBar().setValue(self.console.verticalScrollBar().maximum())
 
@@ -142,12 +152,13 @@ class RadioMonitor(QWidget):
         self.session = session
         self.total = 0
         self.history.clear()
+        self.kind.setCurrentIndex(0)
         self.names.clear()
         self.picker.clear()
         self.picker.addItem("All nodes", None)
         self.choose(0)
         self.revision = -1
-        self.status.setText(f"Listening on {session.port} • Local time • In memory only")
+        self.status.setText(f"Listening on {session.label} • Local time • In memory only")
         self.controls()
         self.timer.start()
 
@@ -180,11 +191,11 @@ class RadioMonitor(QWidget):
                 _, received, packet = self.subscription.events.get_nowait()
             except queue.Empty:
                 break
-            node, name, line = packet_row(packet, self.directory, received)
+            node, name, port, line = packet_row(packet, self.directory, received)
             self.total += 1
             self.remember(node, name)
-            self.history.append((node, line))
-            if not self.filter_id or self.filter_id == node:
+            self.history.append((node, port, line))
+            if self.matches(node, port):
                 lines.append(line)
         if lines:
             self.console.appendPlainText("\n".join(lines))

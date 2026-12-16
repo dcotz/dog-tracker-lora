@@ -16,14 +16,14 @@ Install the dependencies once using the [macOS](#install-dependencies-on-macos) 
 2. Open [position_logger_hmi.py](position_logger_hmi.py) and click **Run Python File** (▶). This opens the logger window.
 3. On **Radio**, choose **USB serial** or [**Bluetooth LE**](#bluetooth-le), select the LilyGo and click **Connect**. For USB, close other serial monitors. If several ports appear, compare the **Refresh** results with the cable unplugged and plugged in.
 4. Wait for **Connected**, then open **Record** and check **Connected receiver**. Under **Tracker**, choose a device by short name and ID (for example, `DOG1 - !1234abcd`). You can also type the ID directly with or without the leading `!`. Choose a duration in minutes (default 20) or check **Run until stopped** for field recording. Click **Start logging**.
-5. Wait for **Logging**. Green lines identify packets from any selected tracker, including duplicates and other packet types. Only lines marked **saved** produce CSV rows.
+5. Wait for **Logging**. The live pane shows only position messages from selected trackers, formatted like Radio Monitor. Raw arrivals include duplicates, MQTT packets and packets without IDs. The CSV still excludes these. Use the saved counters to check how many rows were written.
 6. Click **Stop** to finish early or let the timer expire. The receiver stays connected for another recording. To release it, stop any active monitor for that receiver and use **Radio → Disconnect selected**.
 
 **Run until stopped** disables the minutes field and shows elapsed hours, minutes and seconds from the start of capture. Click **Stop** to finish and close the CSV. Uncheck the box to restore the previous duration. Keep the computer awake and the receiver connection active throughout the run.
 
 For timed recordings, the time bar starts at 100% once logging begins and counts down to 0% alongside hours, minutes and seconds remaining. Stopping early freezes the time left. **Selected packets** counts every live packet from all selected senders, including repeated IDs and other packet types. **Unique positions saved** counts CSV data rows. Both totals reset on Start and remain visible after capture.
 
-For a single tracker the window shows the CSV path. For multiple trackers it shows the number of CSVs and their folder, `tools/position_logger/data/`. The diagnostics list each path. Open a file in the [viewer](../position_viewer/README.md) once logging finishes. On error, read the last diagnostic line, check the selected connection, close competing clients and refresh the list before trying again.
+For a single tracker the window shows the CSV path. For multiple trackers it shows the number of CSVs and their folder, `tools/position_logger/data/`. Open a file in the [viewer](../position_viewer/README.md) once logging finishes. On error, check the Record status and Radio diagnostics, check the selected connection, close competing clients and refresh the list before trying again.
 
 ### Record several trackers together
 
@@ -80,7 +80,7 @@ If two devices share a short name, use the displayed ID to choose the right one.
 
 The **Radio** tab shows setup progress. The node count includes known devices, even offline nodes. Discovery and pairing can take several seconds before any nodes appear. A session is ready when it says **Connected**.
 
-Radio keeps 500 diagnostic lines. Record keeps the last 3,000 recording messages. The desktop counters update live without periodic status lines. The command-line logger still prints a status line every 10 seconds. Look for elapsed seconds beside each connection step. A “Still waiting” line every ten seconds means setup is pending. It does not confirm radio traffic. A Bluetooth link can be up while Meshtastic is still downloading configuration. Exact milestones depend on the installed Meshtastic version. Share the last few lines when troubleshooting, after removing device identifiers and local paths. No extra log file is created.
+Radio keeps 500 diagnostic lines. Record keeps up to 3,000 position lines for the current run. The desktop counters update live without periodic status lines. The command-line logger still prints a status line every 10 seconds. Look for elapsed seconds beside each connection step. A “Still waiting” line every ten seconds means setup is pending. It does not confirm radio traffic. A Bluetooth link can be up while Meshtastic is still downloading configuration. Exact milestones depend on the installed Meshtastic version. Share the last few lines when troubleshooting, after removing device identifiers and local paths. No extra log file is created.
 
 A disconnect request during active recording or monitoring is refused. Closing the window ends both subscriptions, finalises all CSVs and then releases the receiver. The app gives each receiver worker up to 10 seconds to shut down after consumers finish. A discovery already in progress finishes independently. The CLI owns its own session and releases it on exit.
 

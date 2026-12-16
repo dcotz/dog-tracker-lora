@@ -76,7 +76,7 @@ def summary(port, decoded):
 
 
 def packet_row(packet, directory, received):
-    """Return sender ID, short name and display line for one receive callback."""
+    """Return sender ID, short name, application and display line for one receive callback."""
     stamp = received.astimezone().strftime("%H:%M:%S.%f")[:-3]
     node, name = sender_info(packet, directory)
     decoded = packet.get("decoded")
@@ -100,4 +100,4 @@ def packet_row(packet, directory, received):
     sender = f"{name} ({node})" if name else node or "Unknown sender"
     metadata = metrics(packet, {"id": "", "channel": "", "rxRssi": "dBm", "rxSnr": "dB"})
     line = f"{stamp}  [{LABELS.get(port, port)}]  {sender}  {detail}  {metadata}"
-    return node, name, line.rstrip()
+    return node, name, port, line.rstrip()

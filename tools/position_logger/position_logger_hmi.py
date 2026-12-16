@@ -9,16 +9,18 @@ from pathlib import Path
 from threading import Event
 
 from PySide6.QtCore import QThread, Qt, QTimer, Signal, Slot
-from PySide6.QtGui import QColor, QTextCharFormat, QTextCursor
+from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QCompleter, QFormLayout, QHBoxLayout, QLabel,
     QListWidget, QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QSplitter, QVBoxLayout, QWidget,
 )
 
 if __package__:
+    from .monitor_receiver import packet_row
     from .position_logger import DATA_DIR, run_logger
 else:
     from position_logger import DATA_DIR, run_logger
+    from monitor_receiver import packet_row
 
 # Share the viewer's map while keeping both scripts directly executable.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -65,13 +67,17 @@ class CaptureThread(QThread):
         self.refresh_receiver = Event()
         self.error = None
 
+    def display_position(self, packet, received):
+        _, _, _, line = packet_row(packet, self.session.directory(), received)
+        self.message.emit(line)
+
     def run(self):
         try:
             run_logger(
-                self.args, self.stop, self.message.emit, self.ready.emit,
+                self.args, self.stop, lambda _: None, self.ready.emit,
                 on_counts=self.counts.emit, on_position=self.position.emit,
                 on_receiver=self.receiver.emit, refresh_receiver=self.refresh_receiver,
-                radio=self.session, periodic_status=False,
+                radio=self.session, periodic_status=False, on_raw_position=self.display_position,
             )
         except (Exception, SystemExit) as exc:
             self.error = str(exc) or type(exc).__name__
@@ -177,11 +183,12 @@ class LoggerWindow(QWidget):
         self.output.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.output.setWordWrap(True)
         layout.addWidget(self.output)
-        layout.addWidget(QLabel("Live diagnostics  •  Green lines come from the selected node"))
+        layout.addWidget(QLabel("Live positions  •  Selected trackers  •  Local time"))
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
+        self.log.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
         self.log.setMaximumBlockCount(3000)
-        self.log.setStyleSheet("background: #12202c; color: #e0e9ef; padding: 6px;")
+        self.log.setStyleSheet("background: #12202c; color: #65ed99; padding: 6px;")
         layout.addWidget(self.log, 1)
 
         map_panel = QWidget()
@@ -264,7 +271,7 @@ class LoggerWindow(QWidget):
         return self.node.currentText().strip().lower()
 
     def bind_capture(self, worker):
-        worker.message.connect(self.append_message)
+        worker.message.connect(self.log.appendPlainText)
         worker.ready.connect(self.capture_ready)
         worker.counts.connect(self.update_counts)
         worker.position.connect(self.plot_position)
@@ -343,7 +350,7 @@ class LoggerWindow(QWidget):
             self.target_list.item(index).setText(f"{name or 'Unnamed'} - {node}    •    0 saved")
         self.map_message.setText("Waiting for tracker coordinates…")
         self.map_message.show()
-        self.append_message("[Record] Starting a new session…")
+        self.log.clear()
         self.update_counts(0, 0)
         self.duration_changed(self.until_stopped.isChecked())
         self.status.setText("Starting recording…")
@@ -390,7 +397,7 @@ class LoggerWindow(QWidget):
             self.update_clock()
             self.timer.start()
             target = next(iter(paths)) if len(paths) == 1 else f"{len(paths)} trackers"
-            self.status.setText(f"Logging • {self.worker.args.port} • {target}")
+            self.status.setText(f"Logging • {self.session.label} • {target}")
 
     @Slot()
     def update_clock(self):
@@ -409,22 +416,6 @@ class LoggerWindow(QWidget):
         hours, minutes = divmod(minutes, 60)
         self.time_left.setText(f"{prefix} {hours:02}:{minutes:02}:{seconds_left:02}")
 
-    @Slot(str)
-    def append_message(self, line):
-        # Match the complete sender field, including ignored packets and duplicates.
-        target = self.worker is not None and any(
-            f"[RX] from={node} " in line for node in self.worker.args.nodes
-        )
-        style = QTextCharFormat()
-        style.setForeground(QColor("#65ed99" if target else "#e0e9ef"))
-        cursor = self.log.textCursor()
-        cursor.movePosition(QTextCursor.MoveOperation.End)
-        if not self.log.document().isEmpty():
-            cursor.insertBlock()
-        cursor.insertText(line, style)
-        self.log.setTextCursor(cursor)
-        self.log.ensureCursorVisible()
-
     def stop_logging(self):
         if self.timer.isActive():
             self.update_clock()
@@ -439,8 +430,7 @@ class LoggerWindow(QWidget):
         self.receiver_button.setEnabled(False)
         self.timer.stop()
         if self.worker.error:
-            self.status.setText("Error • See diagnostics")
-            self.append_message(f"Logger stopped: {self.worker.error}")
+            self.status.setText(f"Logger stopped: {self.worker.error}")
         else:
             if self.worker.stop.is_set():
                 self.status.setText("Stopped")

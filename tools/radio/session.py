@@ -49,6 +49,14 @@ class ReceiverSession(Thread):
         self._released = Event()
         self._released.set()
 
+    @property
+    def label(self):
+        """Human-readable receiver identity. Routing still uses the endpoint."""
+        transport = "BLE" if self.bluetooth else "USB"
+        with self._lock:
+            name = self._nodes.get(self.local_id) or self.local_id or "Unknown"
+        return f"{transport}-{self.port}-{' '.join(name.split())}"
+
     def directory(self):
         """Return a stable ID-to-short-name snapshot, including unnamed nodes."""
         with self._lock:
