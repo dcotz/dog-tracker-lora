@@ -9,6 +9,19 @@ Open [tools/position_app.py](tools/position_app.py) in VS Code with the project'
 - **Review recording** lets you open one tracker CSV from the most recent run. It becomes available when the CSV is ready. Click again to refresh the snapshot while logging or after stopping.
 - **Review → Open CSV…** opens any saved recording, even without a radio connected. Switching tabs preserves the open file and the recording session. Closing the window requests a clean stop from either tab.
 
+### Radio Monitor
+
+Use **Radio Monitor** for a live, read-only view of packets delivered by the connected Meshtastic receiver. It does not change radio settings, send mesh messages or write a CSV.
+
+1. Choose **USB serial** and the receiver port, or **Bluetooth LE** and a discovered receiver. Use **Refresh** to scan again. Release other clients first.
+2. Click **Start monitor**. Bluetooth setup may take a minute while the receiver transfers its node database. The console starts with **All nodes**. Each line shows local callback time, application, sender and available details. The time includes any queueing delay. The monitor shows only packets the receiver delivers to the Python API.
+3. Search **Sender** by short name or `!nodeid` and select a match. Check the ID beside duplicate names. You can also enter a full ID and press Enter before the first packet. **All nodes** restores the retained history without reconnecting.
+4. **Stop monitor** releases only the monitor receiver. Starting again clears the console and filter. Changing tabs keeps the monitor running. Closing the app asks both Record and Radio Monitor to finish.
+
+The last 2,000 packets stay in memory. Under heavy load the console reports dropped packets. Decoded text and coordinates can be sensitive. Unknown or encrypted traffic shows metadata only. No SDK configuration or raw payload dump is displayed.
+
+Record and Radio Monitor can use separate ports or separate Bluetooth addresses. Release an occupied receiver before switching tabs to use it there. For an idle Bluetooth connection on Record, click **Disconnect**. Concurrent USB and Bluetooth sessions are blocked because a port and a Bluetooth address can identify the same device.
+
 ### Launch from the repository root
 
 Windows PowerShell

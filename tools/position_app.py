@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
 
 from position_logger.position_logger_hmi import LoggerWindow
 from position_viewer.position_viewer import Viewer
+from radio_monitor import RadioMonitor, conflict
 
 
 class PositionApp(QWidget):
@@ -26,8 +27,13 @@ class PositionApp(QWidget):
         layout.addWidget(self.tabs, 1)
         self.logger = LoggerWindow(session_bar=self.session)
         self.viewer = Viewer()
+        self.monitor = RadioMonitor(self.logger)
+        self.logger.receiver_guard = lambda endpoint: conflict(
+            endpoint, self.monitor.endpoint, "Radio Monitor"
+        )
         self.tabs.addTab(self.logger, "Record")
         self.tabs.addTab(self.viewer, "Review")
+        self.tabs.addTab(self.monitor, "Radio Monitor")
         self.tabs.currentChanged.connect(self.place_stop_button)
 
         self.review_button = QPushButton("Review recording")
@@ -45,6 +51,7 @@ class PositionApp(QWidget):
         else:
             self.logger.record_controls.removeWidget(button)
             self.session.insertWidget(1, button)
+        button.setText("Stop recording" if self.tabs.widget(index) is self.monitor else "Stop")
         button.show()
 
     def set_recording(self, paths):
@@ -66,7 +73,10 @@ class PositionApp(QWidget):
 
     def closeEvent(self, event):
         # Qt does not send close events to inactive tabs when their parent closes.
-        event.setAccepted(self.logger.request_close())
+        # Stop both owners even if one of them needs asynchronous cleanup.
+        monitor_done = self.monitor.request_close()
+        logger_done = self.logger.request_close()
+        event.setAccepted(monitor_done and logger_done)
 
 
 if __name__ == "__main__":
