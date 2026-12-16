@@ -6,6 +6,12 @@ For recording and analysis in one window, use the [combined position app](../../
 
 Inspect a saved position CSV in one window. Compare reception intervals, locate readings on the map and review GPS spread alongside raw packet data.
 
+## Module guide
+
+[Position viewer](position_viewer.py) runs on its own or supplies the **Review** tab of the combined app. It reads a file without connecting to a radio and does not modify the source CSV. Keep [shared/](../shared/README.md) beside the viewer for the map.
+
+The [viewer requirements](requirements.txt) install Matplotlib for plots, PySide6 for the window and Qt WebEngine, Folium for Leaflet map generation and keyring for optional imagery credentials. CSV parsing and statistics use the Python standard library. The standalone viewer needs neither Meshtastic nor a USB driver.
+
 ## Installation and launch
 
 Run the commands below from the repository root. Open the repository folder in VS Code and choose **Terminal → New Terminal**. Use 64-bit Python 3.10 or newer. If you already have the logger's virtual environment in this checkout, skip the first command for your platform.
@@ -37,7 +43,7 @@ The [logger](../position_logger/README.md#record-several-trackers-together) crea
 2026-01-01_10-00-00-123456_TIFF_!5678ef90_rawData.csv
 ```
 
-Use **Review recording** in the combined app to pick a tracker from the latest run. For an earlier run or the standalone viewer, click **Open CSV…** and choose a file by timestamp and node ID. Each graph, table, map and summary covers the selected file. Open the other file to switch trackers. The **Record** tab shows both live tracks and their distances together.
+Use **Log → Review recording** in the combined app to pick a tracker from the latest run. For an earlier run or the standalone viewer, click **Open CSV…** and choose a file by timestamp and node ID. Each graph, table, map and summary covers the selected file. Open the other file to switch trackers. The **Log** tab shows both live tracks and their distances together.
 
 ## Inspect a capture
 
@@ -89,3 +95,12 @@ The first time you check Hybrid, enter a browser API key from [MapTiler Cloud](h
 Imagery resolution and alignment vary by location. Zooming past the available detail enlarges existing pixels.
 
 The viewer serves the current map from memory on this computer only. The embedded web view uses a local HTTP address to send its origin under the [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/). Opening the map requires internet access for map libraries and street tiles. Tile requests reveal the viewed area to the provider. The graph and table work offline.
+
+
+## Developer notes
+
+1. `Viewer.open_csv()` remembers the last successful folder with Qt settings. When that folder is unavailable it looks for the logger’s `data/` folder and falls back to the home folder.
+2. `read_capture()` validates the header and row widths. Required columns are `received_utc` and `gap_s`. Additional columns remain available in the raw table. Preserve file order and the original monotonic gaps. Missing gaps must never become zero.
+3. `group_positions()` maps each valid coordinate to one or more reception numbers. Keep the one-based reception number consistent across table, graph and [map](../shared/position_map.py). The first reception has no preceding gap.
+4. `load_capture()` reads a snapshot. The combined app can open a file while Log is writing it. Reopen to include later rows. Invalid input should leave the last successfully loaded view intact.
+5. The histogram and timing statistics use valid gaps. The map can be unavailable while the table and graph still work. Adjust map behaviour in the shared component and keep plotting logic in the viewer.

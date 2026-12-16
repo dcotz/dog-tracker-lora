@@ -1,0 +1,207 @@
+"""Isolated SDK owner. No Qt widgets, files or consumer-specific processing."""
+
+import logging
+import queue
+import time
+from contextlib import ExitStack
+from datetime import datetime, timezone
+from threading import Event, Thread
+
+from . import bluetooth as ble, usb
+
+
+def coordinate(position, axis):
+    if position.get(axis) is not None:
+        return position[axis]
+    scaled = position.get(axis + "I")
+    return scaled / 10_000_000 if scaled is not None else None
+
+
+def receiver_position(radio):
+    """Read the connected node's last reported coordinates without transmitting."""
+    info = radio.getMyNodeInfo() or {}
+    position = info.get("position") or {}
+    try:
+        lat = float(coordinate(position, "latitude"))
+        lon = float(coordinate(position, "longitude"))
+    except (TypeError, ValueError, OverflowError):
+        return None
+    # Radios without a fix can report a zero pair. Either axis alone may be zero.
+    if (lat, lon) == (0, 0) or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return None
+    return lat, lon
+
+
+def receiver_connected(radio):
+    """Check SDK state and, when exposed, the underlying Bluetooth link.
+
+    The SDK may only clear its flag after a blocking disconnect finishes.
+    Serial and SDK versions without a Bleak client use the SDK flag alone.
+    """
+    if not radio.isConnected.is_set():
+        return False
+    client = getattr(getattr(radio, "client", None), "bleak_client", None)
+    return getattr(client, "is_connected", True)
+
+
+# Translate only known milestones. Raw Meshtastic debug records can contain
+# private configuration, coordinates and entire packets. Wording varies by SDK.
+CONNECTION_STEPS = {
+    "Scanning for BLE devices": "Scanning for the selected receiver",
+    "BLE connected": "Bluetooth link established",
+    "Mesh configure starting": "Starting Meshtastic configuration download",
+    "No reply to want_config": "No configuration reply yet, retrying",
+    "Received myinfo:": "Receiver identity received",
+    "Received device metadata:": "Device metadata received",
+    "Config complete ID ": "Configuration transfer complete",
+}
+
+
+def open_receiver(port, *, bluetooth, report):
+    """Report timed setup milestones and return an open receiver for the caller to close."""
+    started = time.monotonic()
+    transport = "BLE" if bluetooth else "USB"
+    done = Event()
+    last_step = "Opening receiver"
+
+    def write(message):
+        report(f"[{transport} +{time.monotonic() - started:.1f}s] {message}")
+
+    def waiting():
+        while not done.wait(10):
+            write(f"Still waiting for setup. Last step: {last_step}")
+
+    def observe(logger, resources):
+        original_level = logger.getEffectiveLevel()
+
+        def milestone(record):
+            nonlocal last_step
+            for prefix, message in CONNECTION_STEPS.items():
+                if str(record.msg).startswith(prefix):
+                    last_step = message
+                    write(message)
+                    break
+            # Keep newly enabled SDK debug traffic out of other log handlers.
+            return record.levelno >= original_level
+
+        logger.addFilter(milestone)
+        resources.callback(logger.removeFilter, milestone)
+        resources.callback(logger.setLevel, logger.level)
+        logger.setLevel(logging.DEBUG)
+
+    write(f"Opening receiver {port}")
+    with ExitStack() as resources:
+        for module in ("meshtastic.mesh_interface", "meshtastic.ble_interface"):
+            observe(logging.getLogger(module), resources)
+        # Both SDK constructors block while the radio sends its configuration.
+        heartbeat = Thread(target=waiting, daemon=True)
+        heartbeat.start()
+        try:
+            radio = (ble if bluetooth else usb).connect(port)
+        except (Exception, SystemExit) as exc:
+            write(f"Setup failed after '{last_step}' ({type(exc).__name__})")
+            raise
+        finally:
+            done.set()
+            heartbeat.join()
+    write("Handshake complete" if radio.isConnected.is_set() else "Handshake incomplete")
+    return radio
+
+
+def packet_snapshot(packet):
+    """Keep plain receive data, excluding SDK objects and admin/config payloads."""
+    result = {k: packet[k] for k in (
+        "from", "fromId", "id", "channel", "rxTime", "rxRssi", "rxSnr", "viaMqtt", "portnum"
+    ) if k in packet}
+    if "encrypted" in packet:
+        result["encrypted"] = True
+    decoded = packet.get("decoded") or {}
+    data = {}
+    for key in ("portnum", "text", "position", "telemetry", "user", "routing"):
+        value = decoded.get(key)
+        if isinstance(value, dict):
+            value = {k: v for k, v in value.items() if k not in ("raw", "publicKey", "privateKey")}
+        if value is not None:
+            data[key] = value
+    if decoded.get("portnum") == "TEXT_MESSAGE_APP" and "text" not in decoded:
+        data["payload"] = decoded.get("payload")
+    result["decoded"] = data
+    return result
+
+
+def serve(port, bluetooth, pipe, stop):
+    """Timestamp once at the SDK callback and serialize events from one thread."""
+    from pubsub import pub
+
+    pending = queue.SimpleQueue()
+    lost = Event()
+
+    def receive(packet, interface):
+        # Stamp once before queueing. Both consumers see the same arrival even
+        # when the GUI renders later or a different sender is being recorded.
+        arrival, utc = time.monotonic(), datetime.now(timezone.utc)
+        number = packet.get("from")
+        if isinstance(number, int):
+            info = (interface.nodesByNum or {}).get(number)
+            if info:
+                updated(info, interface)
+        pending.put(("packet", (arrival, utc, packet_snapshot(packet))))
+
+    def updated(node, interface):
+        if isinstance(node.get("num"), int):
+            pending.put(("node", (node["num"], (node.get("user") or {}).get("shortName") or "")))
+
+    def on_loss(interface):
+        lost.set()
+
+    def report(message):
+        pending.put(("status", message))
+
+    # SDK setup blocks. Keep progress flowing during the initial database transfer.
+    def pump():
+        while True:
+            event = pending.get()
+            if event is None:
+                return
+            pipe.send(event)
+
+    sender = Thread(target=pump, daemon=True)
+    sender.start()
+    with pipe, ExitStack() as cleanup:
+        try:
+            # One process per receiver isolates global PubSub topics and BLE cleanup.
+            with ExitStack() as listeners:
+                for callback, topic in ((updated, "meshtastic.node.updated"),
+                                        (receive, "meshtastic.receive"),
+                                        (on_loss, "meshtastic.connection.lost")):
+                    pub.subscribe(callback, topic)
+                    listeners.callback(pub.unsubscribe, callback, topic)
+                radio = open_receiver(port, bluetooth=bluetooth, report=report)
+                cleanup.callback(radio.close)
+                if bluetooth:
+                    report("Draining startup traffic…")
+                    stop.wait(2)
+                if stop.is_set():
+                    return
+                if not receiver_connected(radio) or lost.is_set():
+                    raise ConnectionError("Disconnected during setup")
+                for info in (radio.nodesByNum or {}).copy().values():
+                    updated(info, radio)
+                pending.put(("ready", radio.myInfo.my_node_num))
+                previous = None
+                while not stop.is_set():
+                    if not sender.is_alive() or lost.is_set() or not receiver_connected(radio):
+                        raise ConnectionError("Receiver disconnected")
+                    point = receiver_position(radio)
+                    if point != previous:
+                        pending.put(("position", point))
+                        previous = point
+                    stop.wait(0.25)
+        except (Exception, SystemExit) as exc:
+            pending.put(("error", type(exc).__name__))
+        finally:
+            pending.put(("closing", None))
+            pending.put(None)
+            sender.join()
+            # Signal EOF before close() in case the SDK blocks during teardown.
+            pipe.close()

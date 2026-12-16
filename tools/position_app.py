@@ -3,12 +3,13 @@
 import sys
 
 from PySide6.QtWidgets import (
-    QApplication, QHBoxLayout, QMenu, QPushButton, QTabWidget, QVBoxLayout, QWidget,
+    QApplication, QMenu, QPushButton, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from position_logger.position_logger_hmi import LoggerWindow
 from position_viewer.position_viewer import Viewer
-from radio_monitor import RadioMonitor, conflict
+from radio_monitor.radio_monitor import RadioMonitor
+from ui.radio_tab import RadioTab
 
 
 class PositionApp(QWidget):
@@ -21,38 +22,22 @@ class PositionApp(QWidget):
         self.recording = None
         self.recording_menu = QMenu(self)
         layout = QVBoxLayout(self)
-        self.session = QHBoxLayout()
-        layout.addLayout(self.session)
         self.tabs = QTabWidget()
         layout.addWidget(self.tabs, 1)
-        self.logger = LoggerWindow(session_bar=self.session)
+        self.logger = LoggerWindow()
         self.viewer = Viewer()
-        self.monitor = RadioMonitor(self.logger)
-        self.logger.receiver_guard = lambda endpoint: conflict(
-            endpoint, self.monitor.endpoint, "Radio Monitor"
-        )
-        self.tabs.addTab(self.logger, "Record")
+        self.monitor = RadioMonitor()
+        self.radio = RadioTab(self.logger, self.monitor)
+        self.tabs.addTab(self.radio, "Radio")
+        self.tabs.addTab(self.monitor, "Monitor")
+        self.tabs.addTab(self.logger, "Log")
         self.tabs.addTab(self.viewer, "Review")
-        self.tabs.addTab(self.monitor, "Radio Monitor")
-        self.tabs.currentChanged.connect(self.place_stop_button)
 
         self.review_button = QPushButton("Review recording")
         self.review_button.setEnabled(False)
         self.review_button.clicked.connect(lambda: self.review_recording() if not self.review_button.menu() else None)
-        self.tabs.setCornerWidget(self.review_button)
+        self.logger.record_controls.addWidget(self.review_button)
         self.logger.recording_ready.connect(self.set_recording)
-
-    def place_stop_button(self, index):
-        # Move the same button so stopping and enabled state stay in sync across tabs.
-        button = self.logger.stop_button
-        if self.tabs.widget(index) is self.logger:
-            self.session.removeWidget(button)
-            self.logger.record_controls.addWidget(button)
-        else:
-            self.logger.record_controls.removeWidget(button)
-            self.session.insertWidget(1, button)
-        button.setText("Stop recording" if self.tabs.widget(index) is self.monitor else "Stop")
-        button.show()
 
     def set_recording(self, paths):
         # All files have flushed headers, even before a tracker's first packet.
@@ -72,11 +57,9 @@ class PositionApp(QWidget):
             self.tabs.setCurrentWidget(self.viewer)
 
     def closeEvent(self, event):
-        # Qt does not send close events to inactive tabs when their parent closes.
-        # Stop both owners even if one of them needs asynchronous cleanup.
-        monitor_done = self.monitor.request_close()
-        logger_done = self.logger.request_close()
-        event.setAccepted(monitor_done and logger_done)
+        # Inactive tabs do not receive their own close event. Radio coordinates
+        # CSV finalisation and retries this close when the workers have exited.
+        event.setAccepted(self.radio.request_close())
 
 
 if __name__ == "__main__":

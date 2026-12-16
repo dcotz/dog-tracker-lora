@@ -1,0 +1,248 @@
+"""Qt controls for discovering and managing shared receivers."""
+
+from PySide6.QtCore import QThread, Qt, QTimer
+from PySide6.QtWidgets import (
+    QComboBox, QHBoxLayout, QLabel, QListWidget, QPlainTextEdit, QPushButton,
+    QTabWidget, QVBoxLayout, QWidget,
+)
+
+from radio.manager import RadioManager
+
+
+class Discovery(QThread):
+    """Keep blocking platform discovery off the GUI thread."""
+
+    def __init__(self, bluetooth):
+        super().__init__()
+        self.bluetooth = bluetooth
+        self.devices = []
+        self.error = None
+
+    def run(self):
+        try:
+            self.devices = RadioManager.discover(self.bluetooth)
+        except (Exception, SystemExit) as exc:
+            self.error = f"Discovery failed ({type(exc).__name__}). Check permissions and refresh."
+
+
+class RadioTab(QWidget):
+    """Configure receivers once and offer each ready session to both consumers."""
+
+    def __init__(self, logger, monitor=None):
+        super().__init__()
+        self.logger = logger
+        self.monitor = monitor
+        self.manager = RadioManager()
+        self.scan = None
+        self.closing = False
+        self.rows = []
+        self.states = {}
+        self.releasing = False
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel("Connect once, then start Log or Monitor independently."
+                                if monitor else "Connect a receiver, then open Log."))
+        controls = QHBoxLayout()
+        layout.addLayout(controls)
+        self.transport = QComboBox()
+        self.transport.addItem("USB serial", False)
+        self.transport.addItem("Bluetooth LE", True)
+        self.receiver = QComboBox()
+        self.receiver.setPlaceholderText("Select a receiver")
+        self.refresh = QPushButton("Refresh")
+        self.open_button = QPushButton("Connect")
+        controls.addWidget(self.transport)
+        controls.addWidget(self.receiver, 1)
+        controls.addWidget(self.refresh)
+        controls.addWidget(self.open_button)
+        self.status = QLabel()
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
+        self.status.setWordWrap(True)
+        layout.addWidget(self.status)
+        heading = QHBoxLayout()
+        layout.addLayout(heading)
+        heading.addWidget(QLabel("Receiver sessions"), 1)
+        self.release = QPushButton("Disconnect selected")
+        self.release.setEnabled(False)
+        heading.addWidget(self.release)
+        self.sessions = QListWidget()
+        layout.addWidget(self.sessions, 1)
+        layout.addWidget(QLabel("Connection diagnostics"))
+        self.log = QPlainTextEdit()
+        self.log.setReadOnly(True)
+        self.log.setMaximumBlockCount(500)
+        layout.addWidget(self.log, 2)
+        self.transport.currentIndexChanged.connect(self.discover)
+        self.refresh.clicked.connect(self.discover)
+        self.open_button.clicked.connect(self.open_radio)
+        self.release.clicked.connect(self.disconnect_selected)
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.sync)
+        self.timer.start(150)
+        self.discover()
+
+    def discover(self):
+        if self.scan or self.closing:
+            return
+        self.receiver.clear()
+        self.status.setText("Discovering receivers…")
+        self.transport.setEnabled(False)
+        self.refresh.setEnabled(False)
+        self.open_button.setEnabled(False)
+        self.scan = Discovery(self.transport.currentData())
+        self.scan.finished.connect(self.discovered)
+        self.scan.start()
+
+    def discovered(self):
+        scan, self.scan = self.scan, None
+        scan.deleteLater()
+        if self.closing:
+            return
+        self.transport.setEnabled(True)
+        self.refresh.setEnabled(True)
+        for port, description in scan.devices:
+            self.receiver.addItem(f"{description} — {port}", port)
+        self.receiver.setCurrentIndex(0 if len(scan.devices) == 1 else -1)
+        self.open_button.setEnabled(bool(scan.devices))
+        self.status.setText(scan.error or ("Choose a receiver and click Connect." if scan.devices
+                                           else "No receivers found. Check the connection and refresh."))
+
+    def open_radio(self):
+        try:
+            session = self.manager.connect(self.receiver.currentData(), self.transport.currentData())
+        except ValueError as exc:
+            self.status.setText(str(exc))
+            return
+        self.sync()
+        # A failed connection may already have finished during sync.
+        if session in self.rows:
+            self.sessions.setCurrentRow(self.rows.index(session))
+            self.status.setText(f"{session.label} • {session.status}")
+
+    def users(self, session):
+        active = []
+        if self.logger.worker and self.logger.session is session:
+            active.append("Log")
+        if self.monitor and self.monitor.session is session:
+            active.append("Monitor")
+        return active
+
+    def disconnect_selected(self):
+        index = self.sessions.currentRow()
+        if index < 0:
+            return
+        session = self.rows[index]
+        users = self.users(session)
+        if users:
+            self.status.setText("Stop " + " and ".join(users) + " before disconnecting this receiver.")
+            return
+        try:
+            session.disconnect()
+        except RuntimeError as exc:
+            self.status.setText(str(exc))
+            return
+        self.status.setText(f"Disconnecting {session.label}…")
+        self.sync()
+
+    @staticmethod
+    def offer(combo, ready):
+        # Keep an existing choice stable when another endpoint connects. Never
+        # silently switch a consumer to a different radio after link loss.
+        previous = combo.currentData()
+        existing = [combo.itemData(i) for i in range(combo.count())]
+        if existing == ready:
+            for index, session in enumerate(ready):
+                if combo.itemText(index) != session.label:
+                    combo.setItemText(index, session.label)
+            return
+        combo.blockSignals(True)
+        combo.clear()
+        for session in ready:
+            combo.addItem(session.label, session)
+        index = ready.index(previous) if previous in ready else -1
+        if not existing and len(ready) == 1:
+            index = 0
+        combo.setCurrentIndex(index)
+        combo.blockSignals(False)
+        if previous is not combo.currentData():
+            combo.currentIndexChanged.emit(index)
+
+    def sync(self):
+        # The GUI polls session snapshots. A tab with an active consumer keeps
+        # its selected session until that consumer releases its subscription.
+        if self.closing:
+            self.window().close()
+            return
+        for closed in self.manager.remove_closed():
+            while closed.diagnostics:
+                self.log.appendPlainText(closed.diagnostics.popleft())
+            message = f"{closed.label} • Disconnected"
+            if closed.error:
+                message += f" • {closed.error}"
+            self.status.setText(message)
+            self.log.appendPlainText(message)
+        sessions = list(self.manager.sessions.values())
+        if sessions != self.rows:
+            # Keep the same receiver selected if rows above it disappear.
+            # Removing the selected receiver must not arm Disconnect for another.
+            row = self.sessions.currentRow()
+            previous = self.rows[row] if row >= 0 else None
+            self.sessions.clear()
+            self.rows = sessions
+            self.sessions.addItems([""] * len(sessions))
+            self.sessions.setCurrentRow(sessions.index(previous) if previous in sessions else -1)
+            self.states = {s: state for s, state in self.states.items() if s in sessions}
+        ready = []
+        for index, session in enumerate(sessions):
+            while session.diagnostics:
+                self.log.appendPlainText(session.diagnostics.popleft())
+            if session.ready:
+                ready.append(session)
+            activity = " + ".join(self.users(session)) or "Idle"
+            detail = session.status if session.is_alive() else "Disconnected"
+            if session.ready:
+                detail += f" • {activity}"
+            state = f"{session.label} • {detail} • {len(session.directory())} nodes"
+            self.sessions.item(index).setText(state)
+            if self.states.get(session) != detail:
+                self.states[session] = detail
+                message = session.error or state
+                self.status.setText(message)
+                self.log.appendPlainText(message)
+        row = self.sessions.currentRow()
+        self.release.setEnabled(row >= 0 and sessions[row].is_alive())
+        if not self.logger.worker:
+            self.offer(self.logger.receiver, ready)
+            self.logger.sync_directory()
+        if self.monitor and self.monitor.subscription is None:
+            self.offer(self.monitor.receiver, ready)
+
+    def request_close(self):
+        """Stop consumers first and keep the event loop alive during cleanup."""
+        self.closing = True
+        self.window().setEnabled(False)
+        if self.monitor and self.monitor.subscription is not None:
+            self.monitor.halt()
+        if self.logger.closing and self.logger.worker is not None:
+            return False
+        if not self.logger.request_close():
+            return False
+        if not self.releasing:
+            self.releasing = True
+            self.manager.shutdown()
+        return self.scan is None and all(not s.is_alive() for s in self.manager.sessions.values())
+
+
+class RadioWindow(QTabWidget):
+    """Standalone logger host using the same Radio controls as the combined app."""
+
+    def __init__(self, logger):
+        super().__init__()
+        self.setWindowTitle("Position logger")
+        self.resize(1280, 680)
+        self.logger = logger
+        self.radio = RadioTab(logger)
+        self.addTab(self.radio, "Radio")
+        self.addTab(logger, "Log")
+
+    def closeEvent(self, event):
+        event.setAccepted(self.radio.request_close())
