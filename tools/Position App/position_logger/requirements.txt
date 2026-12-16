@@ -1,7 +1,5 @@
 # Position logger
-meshtastic>=2.7,<3
-PyPubSub
-pyserial
+-r ../../radio/requirements.txt
 PySide6>=6.6,<7
 folium>=0.16,<1
 keyring>=25.6,<26

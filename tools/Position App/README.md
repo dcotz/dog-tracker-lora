@@ -1,0 +1,64 @@
+# Position App
+
+[Back to the repository](../../README.md) · [Combined launcher](position_app.py)
+
+Use the combined desktop app for live monitoring, logging and reviewing recordings. The CLI, standalone logger window and standalone viewer are also supported. Keep the whole checkout together. A standalone tool has its own entry point but still imports sibling packages.
+
+## First launch
+
+Use 64-bit Python 3.10 or later with compatible PySide6 wheels. Open the **repository root** in VS Code. In **Terminal → New Terminal**, run the block for your platform. If the environment exists, skip its creation. After setup choose **Python: Select Interpreter** and select the interpreter inside `.venv`.
+
+### Windows PowerShell
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe "tools/Position App/position_app.py"
+```
+
+### macOS
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python "tools/Position App/position_app.py"
+```
+
+## Entry points
+
+Use the same interpreter as above with these paths. In an activated environment use `python`.
+
+| Goal | Command from the repository root | Needs a radio |
+| --- | --- | --- |
+| Radio, Monitor, Log and Review | `python "tools/Position App/position_app.py"` | Only for live work |
+| Radio and Log only | `python "tools/Position App/position_logger/position_logger_hmi.py"` | To record |
+| CLI options | `python "tools/Position App/position_logger/position_logger.py" --help` | Only to record |
+| Open saved recordings | `python "tools/Position App/position_viewer/position_viewer.py"` | No |
+
+## Where to make changes
+
+| Location | Role | Entry point or integration |
+| --- | --- | --- |
+| [position_app.py](position_app.py) | Creates the Qt window, tab order, recording menu and Review handoff | Main launcher |
+| [radio/](../radio/README.md) | Endpoint identity, USB and BLE adapters, SDK worker, subscriptions and shutdown | Internal backend used by desktop and CLI |
+| [ui/](ui/README.md) | Radio tab, discovery controls, receiver selection and close coordination | Embedded in both desktop recording apps |
+| [radio_monitor/](radio_monitor/README.md) | Packet console, history, sender and type filters | Monitor tab in the main app |
+| [position_logger/](position_logger/README.md) | Capture clock, duplicate handling, CSV schema, counters, live map controls | Log tab, standalone HMI and CLI |
+| [position_viewer/](position_viewer/README.md) | CSV validation, statistics, table and plots | Review tab and standalone viewer |
+| [shared/](shared/README.md) | Node picker, packet text and embedded map | Imported by the tabs that use each component |
+
+The [root requirements file](../../requirements.txt) includes the [logger](position_logger/requirements.txt) and [viewer](position_viewer/requirements.txt) dependency lists. Install once for the combined app. These folders are built-in Python packages. There is no plugin installer or registration step.
+
+## Follow one packet
+
+1. **Radio** opens a session. A spawned worker timestamps each Meshtastic receive callback. The session owns the node directory and private subscriber queues.
+2. **Monitor** formats packets and filters its bounded local display. **Log** shows all received positions, but writes only selected, eligible positions. Changing the Monitor filter cannot change the CSV.
+3. **Log** flushes each file header before it announces the paths to the main window. The review menu opens a snapshot of one selected file. Reopen to include later packets.
+4. **Stop** ends one consumer. **Disconnect selected** releases an idle session. Window close waits for file finalisation before the receiver cleanup timeout starts.
+
+## Maintenance notes
+
+- The launchers establish `tools/Position App/` for local imports and add `tools/` for live radio access. Keep window creation inside the main guard because multiprocessing imports the entry module in child processes. Keep package initialisers free of device and GUI work.
+- When changing a packet field, check the worker snapshot, shared formatter, CSV writer and viewer reader. Older logs may lack optional columns. Keep receive time, GPS time and host interarrival gaps distinct.
+- Keep recordings in the ignored `tools/Position App/position_logger/data/` folder. Never commit location histories, radio credentials or imagery keys. Use simulated IDs and data in examples.
+- If an import fails, check the VS Code interpreter, run `python -m pip check` inside the environment and confirm the sibling folders are present. For a busy serial port or BLE pairing problem, start with the [Radio guide](ui/README.md).

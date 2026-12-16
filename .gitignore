@@ -272,3 +272,5 @@ Thumbs.db
 
 # Local GPS recordings
 /tools/position_logger/data/
+
+/tools/Position App/position_logger/data/

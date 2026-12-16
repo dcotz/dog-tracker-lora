@@ -1,6 +1,10 @@
 """Record tracker positions and review saved or in-progress captures in one window."""
 
 import sys
+from pathlib import Path
+
+# Resolve the shared radio backend independently of the working directory.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from PySide6.QtWidgets import (
     QApplication, QMenu, QPushButton, QTabWidget, QVBoxLayout, QWidget,

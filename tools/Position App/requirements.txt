@@ -1,0 +1,2 @@
+-r position_logger/requirements.txt
+-r position_viewer/requirements.txt

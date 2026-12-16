@@ -2,10 +2,10 @@
 
 ## Position app
 
-Open [tools/position_app.py](tools/position_app.py) in VS Code with the project's `.venv` interpreter and click **Run Python File**. For a fresh checkout, [install the dependencies](#set-up-the-position-logger-and-viewer) first.
+Open [tools/Position App/position_app.py](tools/Position%20App/position_app.py) in VS Code with the project's `.venv` interpreter and click **Run Python File**. For a fresh checkout, [install the dependencies](#set-up-the-position-logger-and-viewer) first.
 
-- **Radio** owns discovery and connections. Choose **USB serial** and a port, or [**Bluetooth LE**](tools/position_logger/README.md#bluetooth-le) and a discovered device. Click **Connect** and wait for **Connected**. Sessions use `type-interface-shortName`, for example `USB-COM6-SLVR`. If the receiver has no short name, its ID is used when available. The first receiver is selected in both tabs.
-- **Log** and **Monitor** can run together on that one connection, in either start order. Start or stop each independently. To [record multiple trackers](tools/position_logger/README.md#record-several-trackers-together), select each tracker and click **Add**. Each has its own CSV and distance line.
+- **Radio** owns discovery and connections. Choose **USB serial** and a port, or [**Bluetooth LE**](tools/Position%20App/position_logger/README.md#bluetooth-le) and a discovered device. Click **Connect** and wait for **Connected**. Sessions use `type-interface-shortName`, for example `USB-COM6-SLVR`. If the receiver has no short name, its ID is used when available. The first receiver is selected in both tabs.
+- **Log** and **Monitor** can run together on that one connection, in either start order. Start or stop each independently. To [record multiple trackers](tools/Position%20App/position_logger/README.md#record-several-trackers-together), select each tracker and click **Add**. Each has its own CSV and distance line.
 - Recording status, progress, time, counters and controls stay on **Log**. Switching tabs leaves capture running. Return to **Log** to stop it.
 - **Log → Review recording** lets you open one tracker CSV from the most recent run. It becomes available when the CSV is ready. Click again to refresh the snapshot while logging or after stopping.
 - **Review → Open CSV…** opens any saved recording, even without a radio connected. Switching tabs preserves the open file and the recording session. Closing the window requests a clean stop from any tab.
@@ -34,23 +34,23 @@ See [the radio package guide](tools/radio/README.md) for ownership, packet flow 
 Windows PowerShell
 
 ```powershell
-.\.venv\Scripts\python.exe .\tools\position_app.py
+.\.venv\Scripts\python.exe ".\tools\Position App\position_app.py"
 ```
 
 macOS
 
 ```sh
-.venv/bin/python tools/position_app.py
+.venv/bin/python "tools/Position App/position_app.py"
 ```
 
 ## Code and module guides
 
-Start with the [tools directory guide](tools/README.md) for entry points, dependencies, data flow and the files to edit for each feature. The [Radio backend](tools/radio/README.md) and [Radio tab](tools/ui/README.md) have separate responsibilities. [Monitor](tools/radio_monitor/README.md), [Log](tools/position_logger/README.md) and [Review](tools/position_viewer/README.md) use the [shared components](tools/shared/README.md).
+Start with the [tools directory guide](tools/README.md) for entry points, dependencies, data flow and the files to edit for each feature. The [Radio backend](tools/radio/README.md) and [Radio tab](tools/Position%20App/ui/README.md) have separate responsibilities. [Monitor](tools/Position%20App/radio_monitor/README.md), [Log](tools/Position%20App/position_logger/README.md) and [Review](tools/Position%20App/position_viewer/README.md) use the [shared components](tools/Position%20App/shared/README.md).
 
 ## Standalone tools
 
-- [Position logger](tools/position_logger/README.md) records live Heltec position packets via a LilyGo connected by USB or Bluetooth LE. Use the [desktop controls](tools/position_logger/README.md#desktop-controls) or the command line.
-- [Position viewer](tools/position_viewer/README.md) displays CSV recordings on a map, graph and table with timing and GPS statistics.
+- [Position logger](tools/Position%20App/position_logger/README.md) records live Heltec position packets via a LilyGo connected by USB or Bluetooth LE. Use the [desktop controls](tools/Position%20App/position_logger/README.md#desktop-controls) or the command line.
+- [Position viewer](tools/Position%20App/position_viewer/README.md) displays CSV recordings on a map, graph and table with timing and GPS statistics.
 
 Each guide includes installation and run commands for that tool alone.
 
@@ -78,4 +78,4 @@ If you already have this checkout's `.venv`, run only the second line. In an act
 python -m pip install -r requirements.txt
 ```
 
-See the [logger guide](tools/position_logger/README.md) for USB and Bluetooth setup and capture commands and the [viewer guide](tools/position_viewer/README.md) for opening CSVs and setting up optional Hybrid imagery.
+See the [logger guide](tools/Position%20App/position_logger/README.md) for USB and Bluetooth setup and capture commands and the [viewer guide](tools/Position%20App/position_viewer/README.md) for opening CSVs and setting up optional Hybrid imagery.

@@ -8,7 +8,7 @@ Use the [Windows or macOS setup](../README.md#first-launch) to create a Python 3
 
 ```sh
 python -m pip install -r requirements.txt
-python tools/position_app.py
+python "tools/Position App/position_app.py"
 ```
 
 For a smaller installation, follow the [logger](../position_logger/README.md) or [viewer](../position_viewer/README.md) guide. Keep this folder beside both tools. The standalone viewer imports only the map and does not require the Meshtastic SDK.
@@ -34,4 +34,4 @@ Street tiles use OpenStreetMap. Hybrid imagery needs a [MapTiler key](https://cl
 
 The caller supplies display labels and associates them with node IDs. Do not use the short name as a unique key. Log accepts a manually entered ID. Monitor applies its own selection and filter rules.
 
-`packet_row(packet, directory, received)` accepts the SDK packet snapshot, a sender ID-to-name dictionary and the UTC callback time. It returns sender ID, short name, application type and display line. The application type drives filtering. Never infer it by parsing translated labels. Extend the allow-list in `summary()` for new packet types. Check the [worker snapshot](../radio/worker.py) if a field is unavailable. Avoid displaying arbitrary dictionaries, configuration or encrypted payloads.
+`packet_row(packet, directory, received)` accepts the SDK packet snapshot, a sender ID-to-name dictionary and the UTC callback time. It returns sender ID, short name, application type and display line. The application type drives filtering. Never infer it by parsing translated labels. Extend the allow-list in `summary()` for new packet types. Check the [worker snapshot](../../radio/worker.py) if a field is unavailable. Avoid displaying arbitrary dictionaries, configuration or encrypted payloads.
