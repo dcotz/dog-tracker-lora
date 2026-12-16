@@ -14,7 +14,7 @@ from PySide6.QtCore import QThread, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QCompleter, QFormLayout, QHBoxLayout, QLabel,
-    QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QSplitter, QVBoxLayout, QWidget,
+    QListWidget, QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QSplitter, QVBoxLayout, QWidget,
 )
 from serial.tools import list_ports
 
@@ -109,7 +109,7 @@ class Recorder(QThread):
     message = Signal(str)
     ready = Signal(float)
     counts = Signal(int, int)
-    position = Signal(int, object, object)
+    position = Signal(str, int, object, object)
     receiver = Signal(float, float)
 
 
@@ -180,7 +180,7 @@ class BluetoothSession(Recorder):
                 if event == "nodes":
                     self.connected.emit(values[0])
                 elif event == "ready":
-                    start, self.args.output = values
+                    start, self.args.outputs = values
                     self.ready.emit(start)
                 else:
                     getattr(self, event).emit(*values)
@@ -254,11 +254,26 @@ class LoggerWindow(QWidget):
         self.load_nodes.clicked.connect(self.read_nodes)
         self.port.currentIndexChanged.connect(self.port_changed)
         nodes.addWidget(self.node, 1)
+        self.add_node = QPushButton("Add")
+        self.add_node.clicked.connect(self.add_tracker)
+        nodes.addWidget(self.add_node)
         nodes.addWidget(self.load_nodes)
         self.disconnect_button = QPushButton("Disconnect")
         self.disconnect_button.clicked.connect(self.disconnect_ble)
         nodes.addWidget(self.disconnect_button)
-        form.addRow("Node to record", nodes)
+        form.addRow("Tracker", nodes)
+        self.targets = {}
+        self.selection = QWidget()
+        selected = QHBoxLayout(self.selection)
+        selected.setContentsMargins(0, 0, 0, 0)
+        self.target_list = QListWidget()
+        self.target_list.setMaximumHeight(65)
+        selected.addWidget(self.target_list, 1)
+        self.remove_node = QPushButton("Remove")
+        self.remove_node.clicked.connect(self.remove_tracker)
+        selected.addWidget(self.remove_node)
+        form.addRow(self.selection)
+        self.selection.hide()
         self.minutes = QSpinBox()
         self.minutes.setRange(1, 525600)
         self.minutes.setValue(20)
@@ -348,10 +363,13 @@ class LoggerWindow(QWidget):
         self.map_message.setText(message)
         self.map_message.show()
 
-    @Slot(int, object, object)
-    def plot_position(self, number, latitude, longitude):
+    @Slot(str, int, object, object)
+    def plot_position(self, node, number, latitude, longitude):
         # The queued signal keeps WebEngine work off the capture thread.
-        self.map_view.append_position(number, latitude, longitude)
+        if node in self.targets:
+            item = self.target_list.item(list(self.targets).index(node))
+            item.setText(f"{self.targets[node] or 'Unnamed'} - {node}    •    {number} saved")
+        self.map_view.append_position(number, latitude, longitude, node=node)
         if not self.map_view.isHidden():
             self.map_message.hide()
 
@@ -423,6 +441,9 @@ class LoggerWindow(QWidget):
         self.status.setText("Idle")
 
     def port_changed(self):
+        self.targets.clear()
+        self.target_list.clear()
+        self.selection.hide()
         self.node.clear()
         self.node.clearEditText()
         self.enable_actions(self.connection.isEnabled())
@@ -586,31 +607,64 @@ class LoggerWindow(QWidget):
         else:
             self.status.setText(prefix + "No remote nodes found. Type an ID.")
 
+    def tracker_choice(self):
+        node = self.selected_id()
+        if not re.fullmatch(r"!?[0-9a-f]{8}", node):
+            self.status.setText("Select a tracker or enter its full ID, for example !1234abcd.")
+            self.node.setFocus()
+            return None
+        node = "!" + node.removeprefix("!")
+        index = self.node.findData(node)
+        name = self.node.itemData(index, Qt.ItemDataRole.UserRole + 1) if index >= 0 else None
+        return node, name
+
+    def add_tracker(self):
+        choice = self.tracker_choice()
+        if not choice:
+            return
+        node, name = choice
+        if node not in self.targets:
+            self.targets[node] = name
+            self.target_list.addItem(f"{name or 'Unnamed'} - {node}")
+        self.target_list.setCurrentRow(list(self.targets).index(node))
+        self.selection.show()
+        self.node.setCurrentIndex(-1)
+        self.node.clearEditText()
+        self.node.setFocus()
+
+    def remove_tracker(self):
+        row = self.target_list.currentRow()
+        if row >= 0:
+            del self.targets[list(self.targets)[row]]
+            self.target_list.takeItem(row)
+            self.selection.setVisible(bool(self.targets))
+
     def start_logging(self):
         port = self.port.currentData()
-        node = self.selected_id()
         if not port:
             self.status.setText("Select a receiver.")
             return
-        if not re.fullmatch(r"!?[0-9a-f]{8}", node):
-            self.status.setText("Select a matching node or enter its full ID, for example !1234abcd.")
-            self.node.setFocus()
-            return
-        node = "!" + node.removeprefix("!")
-        index = self.node.findData(node)
-        if index >= 0:
-            self.node.setCurrentIndex(index)
-            self.node.setEditText(self.node.itemText(index))
-        else:
-            self.node.setEditText(node)
-        minutes = None if self.until_stopped.isChecked() else self.minutes.value()
-        short_name = self.node.itemData(index, Qt.ItemDataRole.UserRole + 1) if index >= 0 else None
+        # Preserve direct single-node Start. Include a final pending selection
+        # in the visible list so it cannot be silently omitted from the run.
+        if self.targets and self.node.currentText().strip():
+            if not self.tracker_choice():
+                return
+            self.add_tracker()
+        nodes = self.targets.copy()
+        if not nodes:
+            choice = self.tracker_choice()
+            if not choice:
+                return
+            nodes[choice[0]] = choice[1]
         args = Namespace(
-            port=port, bluetooth=self.connection.currentData(), node=node,
-            minutes=minutes, output=None, short_name=short_name,
+            port=port, bluetooth=self.connection.currentData(), nodes=nodes,
+            minutes=None if self.until_stopped.isChecked() else self.minutes.value(), output=None,
         )
         self.output.setText(f"CSV folder: {DATA_DIR}")
         self.map_view.reset_capture()
+        self.map_view.set_trackers(nodes)
+        for index, (node, name) in enumerate(self.targets.items()):
+            self.target_list.item(index).setText(f"{name or 'Unnamed'} - {node}    •    0 saved")
         self.map_message.setText("Waiting for tracker coordinates…")
         self.map_message.show()
         self.append_message("[Record] Starting a new session…")
@@ -637,6 +691,8 @@ class LoggerWindow(QWidget):
         for widget in (self.connection, self.port, self.refresh):
             widget.setEnabled(enabled and self.ble is None)
         self.node.setEnabled(enabled)
+        self.add_node.setEnabled(enabled)
+        self.remove_node.setEnabled(enabled)
         self.until_stopped.setEnabled(enabled)
         self.enable_actions(enabled)
         self.minutes.setEnabled(enabled and not self.until_stopped.isChecked())
@@ -647,12 +703,14 @@ class LoggerWindow(QWidget):
 
     @Slot(int, int)
     def update_counts(self, packets, saved):
-        self.totals.setText(f"Packets from selected node: {packets}    •    Unique positions saved: {saved}")
+        self.totals.setText(f"Selected packets: {packets}    •    Unique positions saved: {saved}")
 
     @Slot(float)
     def capture_ready(self, start):
-        self.output.setText(f"CSV: {self.worker.args.output}")
-        self.recording_ready.emit(self.worker.args.output)
+        paths = self.worker.args.outputs
+        self.output.setText(f"CSV: {next(iter(paths.values()))}" if len(paths) == 1
+                            else f"{len(paths)} CSVs in {DATA_DIR}")
+        self.recording_ready.emit(paths)
         if not self.worker.stop.is_set():
             self.receiver_button.setEnabled(True)
             self.started_at = start
@@ -660,7 +718,8 @@ class LoggerWindow(QWidget):
             self.duration = None if minutes is None else minutes * 60
             self.update_clock()
             self.timer.start()
-            self.status.setText(f"Logging • {self.worker.args.port} • {self.worker.args.node}")
+            target = next(iter(paths)) if len(paths) == 1 else f"{len(paths)} trackers"
+            self.status.setText(f"Logging • {self.worker.args.port} • {target}")
 
     @Slot()
     def update_clock(self):
@@ -682,7 +741,9 @@ class LoggerWindow(QWidget):
     @Slot(str)
     def append_message(self, line):
         # Match the complete sender field, including ignored packets and duplicates.
-        target = self.worker is not None and f"[RX] from={self.worker.args.node} " in line
+        target = self.worker is not None and any(
+            f"[RX] from={node} " in line for node in self.worker.args.nodes
+        )
         style = QTextCharFormat()
         style.setForeground(QColor("#65ed99" if target else "#e0e9ef"))
         cursor = self.log.textCursor()

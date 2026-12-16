@@ -1,10 +1,10 @@
-# Measure Heltec position arrivals at the LilyGo
+# Record tracker positions with a LilyGo receiver
 
 For recording and analysis in one window, use the [combined position app](../../README.md#position-app) with the repository's root requirements file.
 
 ## Purpose
 
-Measure how often the LilyGo receives unique Heltec position packets, even when the coordinates repeat. Save the readings to a local CSV for the [position viewer](../position_viewer/README.md).
+Measure how often the LilyGo receives unique position packets from one or more trackers, even when coordinates repeat. Save each tracker’s readings to a separate local CSV for the [position viewer](../position_viewer/README.md).
 
 Use the [desktop controls](#desktop-controls) or the command line on [macOS](#install-dependencies-on-macos) or [Windows](#windows-in-vs-code). Connect the LilyGo CLIENT by USB data cable or [Bluetooth LE](#bluetooth-le). The proposed bench has a stationary, battery-powered Heltec V4 TRACKER with L76K outdoors about 5 m away. The proposed settings are firmware 2.7.26 on both nodes, MediumFast, a shared private secondary channel, a 30 s position broadcast interval, 10 s GPS updates, and Smart Position off. The logger does not configure either radio or require flashing.
 
@@ -15,15 +15,49 @@ Install the dependencies once using the [macOS](#install-dependencies-on-macos) 
 1. Open the repository in VS Code with the Microsoft Python extension. From **Python: Select Interpreter** choose the project's `.venv` interpreter.
 2. Open [position_logger_hmi.py](position_logger_hmi.py) and click **Run Python File** (▶). This opens the logger window.
 3. Choose **USB serial** (default) or [**Bluetooth LE**](#bluetooth-le) under **Connection**, then select the LilyGo under **Receiver**. For USB, close other serial monitors. If several ports appear, unplug the board, click **Refresh**, then reconnect it and refresh again. Choose the port that appeared.
-4. Click **Connect** for Bluetooth or **Load nodes** for USB. Under **Node to record**, choose a device by short name and ID (for example, `DOG1 - !1234abcd`). You can also type the ID directly with or without the leading `!`. Choose a duration in minutes (default 20) or check **Run until stopped** for field recording. Click **Start logging**.
-5. Wait for **Logging**. Green lines identify packets from your Heltec, including duplicates and other packet types. Only lines marked **saved** produce CSV rows.
+4. Click **Connect** for Bluetooth or **Load nodes** for USB. Under **Tracker**, choose a device by short name and ID (for example, `DOG1 - !1234abcd`). You can also type the ID directly with or without the leading `!`. Choose a duration in minutes (default 20) or check **Run until stopped** for field recording. Click **Start logging**.
+5. Wait for **Logging**. Green lines identify packets from any selected tracker, including duplicates and other packet types. Only lines marked **saved** produce CSV rows.
 6. Click **Stop** to finish early or let the timer expire. Closing the window also requests a clean stop. If the board is still connecting, allow the handshake to finish or time out.
 
 **Run until stopped** disables the minutes field and shows elapsed hours, minutes and seconds from the start of capture. Click **Stop** to finish and close the CSV. Uncheck the box to restore the previous duration. Keep the computer awake and the receiver connection active throughout the run.
 
-For timed recordings, the time bar starts at 100% once logging begins and counts down to 0% alongside hours, minutes and seconds remaining. Stopping early freezes the time left. **Packets from selected node** counts every live packet from the specified sender, including repeated IDs and other packet types. **Unique positions saved** counts CSV data rows. Both totals reset on Start and remain visible after capture.
+For timed recordings, the time bar starts at 100% once logging begins and counts down to 0% alongside hours, minutes and seconds remaining. Stopping early freezes the time left. **Selected packets** counts every live packet from all selected senders, including repeated IDs and other packet types. **Unique positions saved** counts CSV data rows. Both totals reset on Start and remain visible after capture.
 
-The window displays each run's new timestamped CSV path in `tools/position_logger/data/`. Open it in the [viewer](../position_viewer/README.md) once logging finishes. On error, read the last diagnostic line, check the selected connection, close competing clients and refresh the list before trying again.
+For a single tracker the window shows the CSV path. For multiple trackers it shows the number of CSVs and their folder, `tools/position_logger/data/`. The diagnostics list each path. Open a file in the [viewer](../position_viewer/README.md) once logging finishes. On error, read the last diagnostic line, check the selected connection, close competing clients and refresh the list before trying again.
+
+### Record several trackers together
+
+Both connection types support simultaneous logging. The computer connects to one LilyGo. Berry and Tiffany send positions to it over LoRa.
+
+| Connection | Before selecting trackers | After Stop |
+| --- | --- | --- |
+| USB serial | Select the LilyGo COM port on Windows or serial device on macOS. Click **Load nodes**. The app releases the port after lookup and reopens it once for all trackers when recording starts. | The port closes. Leave the cable connected for another run. |
+| Bluetooth LE | Select the advertising LilyGo, click **Connect** and wait for **BLE connected**. | The link stays open. Use **Disconnect** when finished. |
+
+1. Choose Berry in **Tracker** and click **Add**. Repeat for Tiffany. You can also add full node IDs. The list ignores duplicate IDs. Select a row and click **Remove** to drop it.
+2. Click **Start logging** once. A pending tracker in the search box is also included. To record just one tracker with an empty list, select it and start directly.
+3. Watch the saved count beside each added tracker. The top counters total all selected trackers. **Stop** or the timer ends all files together. Each file has the same start timestamp, its own short name when known and its own node ID. A tracker with no arrivals gets a header-only CSV. A file write failure stops the shared run.
+4. In the combined app, use **Review recording** to choose a file from the latest run. Review shows one tracker at a time. Use **Open CSV…** for older runs.
+
+Packet IDs, reception numbers, summaries and gaps are independent for each sender. Live points and tracks use separate colours. **Track** never joins different trackers. **Distance** labels each tracker with a valid position using its short name or ID. A line stays at the last valid position even if a tracker stops reporting.
+
+#### Command-line examples
+
+Run from the repository root after installing the dependencies. Replace the sample receiver and both tracker IDs. For Bluetooth use the address or UUID shown under **Receiver** and disconnect the desktop app before running the CLI.
+
+Windows PowerShell with USB serial
+
+```powershell
+.\.venv\Scripts\python.exe .\tools\position_logger\position_logger.py --port COM5 --node '!1234abcd' --node '!5678ef90' --minutes 20
+```
+
+macOS with USB serial
+
+```sh
+.venv/bin/python tools/position_logger/position_logger.py --port /dev/cu.usbmodem1234 --node '!1234abcd' --node '!5678ef90' --minutes 20
+```
+
+For Bluetooth on either platform, replace the entire `--port` option and its value with `--ble 'AA:BB:CC:DD:EE:FF'` on Windows or `--ble '12345678-1234-1234-1234-123456789abc'` on macOS. Keep both tracker arguments, for example `--node '!1234abcd' --node '!5678ef90'`. Use automatic filenames for multiple trackers. The explicit `--output` option applies to one tracker only.
 
 ### Bluetooth LE
 
@@ -31,16 +65,16 @@ The combined app's **Record** tab and the standalone logger use the same control
 
 1. Enable Bluetooth on the computer. The LilyGo must be powered and advertising Meshtastic BLE. Disconnect phone or web clients using it. The Heltec still sends its packets over LoRa.
 2. Select **Bluetooth LE**. Allow about ten seconds for discovery. On macOS, grant Bluetooth access to the launching application in **System Settings → Privacy & Security → Bluetooth** if prompted. On Windows, accept any pairing prompt for your receiver. Use the receiver's pairing PIN if requested.
-3. Check the name and address under **Receiver**. Use **Refresh** if missing. The address on macOS is a UUID. Select the LilyGo here and the Heltec under **Node to record**.
+3. Check the name and address under **Receiver**. Use **Refresh** if missing. The address on macOS is a UUID. Select the LilyGo here and the Heltec under **Tracker**.
 4. Click **Connect** once. The SDK scans again and downloads the database. The status shows the elapsed time and node count. After setup the app allows two seconds for queued traffic to arrive before showing **BLE connected**. Large databases can still take a minute or more.
-5. Choose the tracker and click **Start logging**. **Stop** or the timer closes only that CSV. Start another recording with the same or a different tracker without another scan or download. Each run resets counters, the duplicate filter and the map. Packets delivered while idle are ignored.
+5. Choose one tracker or add several, then click **Start logging**. **Stop** or the timer closes all CSVs for that run. Start another recording with the same or a different tracker without another scan or download. Each run resets counters, the duplicate filter and the map. Packets delivered while idle are ignored.
 6. Click **Disconnect** when finished or before switching receivers. Closing the window from either tab stops recording before disconnecting. Closing during discovery or connection waits for setup. If the link drops, check the last saved row and click **Connect** again once the receiver is available.
 
 For the CLI, replace `--port COM5` or the macOS port argument with `--ble 'AA:BB:CC:DD:EE:FF'`, substituting the exact address or UUID shown in **Receiver**. Choose only one connection. If BLE drops, check the last saved row and restart manually. The logger does not reconnect automatically.
 
 ### Find a node by short name
 
-Open **Node to record** to see all loaded devices. Type any part of a short name or node ID to narrow the list. For example, typing `dog` matches `DOG1 - !1234abcd`. Click a match or use the arrow keys and Enter. Reopen the dropdown to start a new search.
+Open **Tracker** to see all loaded devices. Type any part of a short name or node ID to narrow the list. For example, typing `dog` matches `DOG1 - !1234abcd`. Click a match or use the arrow keys and Enter. Reopen the dropdown to start a new search.
 
 If two devices share a short name, use the displayed ID to choose the right one. Recording uses the selected ID. You can also type a complete node ID even if the device is absent from the list.
 
@@ -62,7 +96,7 @@ After **Start logging**, the right pane opens when the first valid tracker posit
 
 - **Red pin** marks the receiver's last known position. The logger reads the local Meshtastic node record only when you click **Get receiver position** during recording. The map centres on the result. Click again to update the pin. Click the pin to see its coordinates. This reads the latest available report without forcing a GPS fix or transmitting a position request. If no valid position is available, the map stays as it was. Starting a new capture clears the pin.
 - **Manual receiver** — right-click the live map to place or move the red pin. Click the pin to check the source and coordinates. **Get receiver position** replaces it when a valid radio position is available. You can also right-click a saved capture in Review for indoor testing. Manual placement affects only that map and never writes to the radio or CSV.
-- **Distance** draws a dashed red line between the receiver and the most recent valid tracker point. The checkbox beside **Get receiver position** stays greyed out until the red pin appears. If the tracker has no valid fix yet, the line appears once one arrives. The midpoint label updates when either position changes and uses two decimals, for example `853.42 m` or `1.25 km` from 1,000 metres onward. It measures horizontal separation using the last known positions, independently of **Track** and **Labels**.
+- **Distance** draws a dashed line from the receiver to each tracker’s most recent valid point. The checkbox beside **Get receiver position** stays greyed out until the red pin appears. If the tracker has no valid fix yet, the line appears once one arrives. Each distance label updates when either position changes and uses two decimals, for example `853.42 m` or `1.25 km` from 1,000 metres onward. It measures horizontal separation using the last known positions, independently of **Track** and **Labels**.
 - **Blue dots** represent the selected tracker. Only tracker readings contribute to the CSV, numbered points, track and position statistics. The red pin is live-only.
 - **Labels** shows CSV reception numbers. Click a dot to see coordinates and every reception recorded at that location. For example, **4 +2** groups reception 4 with two later readings.
 - **Track** connects consecutive valid fixes in recording order. A saved row without usable coordinates keeps its CSV number and breaks the line. The selected node's other packet types and duplicate IDs do not add points.
@@ -162,7 +196,7 @@ To override the filename in the CLI, use `--output` with a path in the data fold
 
 The same commands enable diagnostics automatically. Look for the `[USB]` or `[BLE]` connection message followed by the listening line. Every 10 seconds, the status line shows the Meshtastic API connection state, total packet events, time since the last packet and unique positions saved. The connection state comes from the API's local flag. A quiet radio can still show connected.
 
-If the packet count rises while unique positions stay at zero, compare the sender and type on the RX lines with your Heltec ID and `POSITION_APP`. Ignored packets appear only in the terminal. The logger prints metadata without message contents or coordinates and creates only the position CSV.
+If the packet count rises while unique positions stay at zero, compare the sender and type on the RX lines with your Heltec ID and `POSITION_APP`. Ignored packets appear only in the terminal. The logger prints metadata without message contents or coordinates and creates one position CSV per tracker.
 
 ### Simulated terminal excerpt
 

@@ -1,5 +1,6 @@
 """Shared embedded GPS map for live and recorded position captures."""
 
+import html
 import json
 import os
 import secrets
@@ -107,10 +108,11 @@ class PositionMap(QWebEngineView):
         self.environment_key = bool(self.imagery_key)
         self.map_name = None
         self.locations = {}
+        self.trackers = {}
 
         self.distance = QCheckBox("Distance")
         self.distance.setEnabled(False)
-        self.distance.setToolTip("Right-click the map to place the receiver, then measure to the latest tracker point")
+        self.distance.setToolTip("Right-click the map to place the receiver, then measure to each tracker's latest point")
         self.distance.toggled.connect(self.update_distance)
         bar.addWidget(self.distance)
         bar.addStretch()
@@ -146,6 +148,7 @@ class PositionMap(QWebEngineView):
     def reset_capture(self):
         """Clear the previous recording, retaining checkbox and credential choices."""
         self.locations.clear()
+        self.trackers.clear()
         self.distance.setEnabled(False)
         self.receiver = None
         self.manual_receiver = False
@@ -252,7 +255,7 @@ class PositionMap(QWebEngineView):
                 if ({json.dumps(self.focus_receiver)}) {{
                     map.panTo(point, {{animate: false}});
                 }} else if (!{json.dumps(self.manual_receiver)} && !map.receiverFramed && map.lastPoint) {{
-                    map.fitBounds([point, map.lastPoint], {{padding: [45, 45], maxZoom: map.getZoom()}});
+                    map.fitBounds([point, ...Array.from(map.tracks.values(), t => t.lastPoint)], {{padding: [45, 45], maxZoom: map.getZoom()}});
                     map.receiverFramed = true;
                 }}
                 return map.hasLayer(map.receiverPin);
@@ -265,7 +268,17 @@ class PositionMap(QWebEngineView):
         if name == self.map_name:
             self.distance.setEnabled(bool(visible))
 
-    def append_position(self, number, latitude, longitude):
+    def set_trackers(self, nodes):
+        """Set the ID-to-short-name mapping before appending live fixes."""
+        colors = ("#086b83", "#cb5200", "#703bb0", "#148241", "#ae2266", "#3157cb")
+        for index, (node, name) in enumerate(nodes.items()):
+            # Leaflet treats tooltip strings as HTML. Names come from the radio.
+            label = name or node
+            if name and list(nodes.values()).count(name) > 1:
+                label = f"{name} {node}"
+            self.trackers[node] = (html.escape(label), colors[index % len(colors)])
+
+    def append_position(self, number, latitude, longitude, *, node=""):
         """Accept saved rows in ascending order, keeping gaps for unusable coordinates."""
         try:
             point = float(latitude), float(longitude)
@@ -274,11 +287,12 @@ class PositionMap(QWebEngineView):
         if not (-90 <= point[0] <= 90 and -180 <= point[1] <= 180):
             return
         self.live = True
-        self.locations[number] = point
+        key = (node, number)
+        self.locations[key] = point
         if self.map_name is None:
             self.show_map([point])
         elif self.loaded:
-            self.draw_fixes([(number, point)], follow=True)
+            self.draw_fixes([(key, point)], follow=True)
             if len(self.locations) == 1:
                 self.draw_receiver()
             self.update_distance()
@@ -299,21 +313,30 @@ class PositionMap(QWebEngineView):
                 if (!{json.dumps(self.distance.isChecked())}) return;
 
                 const receiver = map.receiverPin.getLatLng();
-                const tracker = L.latLng(map.lastPoint);
-                const metres = map.distance(receiver, tracker);
-                const text = metres < 1000
-                    ? metres.toFixed(2) + ' m'
-                    : (metres / 1000).toFixed(2) + ' km';
-                const line = L.polyline([receiver, tracker], {{
-                    color: '#cf2828', weight: 3, dashArray: '7 5', interactive: false
-                }});
-                // Place the label halfway along the projected line, even at zero distance.
-                const middle = map.project(receiver).add(map.project(tracker)).divideBy(2);
-                const label = L.tooltip({{
-                    pane: 'popupPane', direction: 'center', permanent: true, opacity: 1, interactive: false
-                }}).setLatLng(map.unproject(middle)).setContent(text);
-                map.distanceOverlay = L.layerGroup([line, label]).addTo(map);
-                line.bringToBack();
+                const overlay = L.layerGroup().addTo(map);
+                map.distanceOverlay = overlay;
+                let index = 0;
+                for (const track of map.tracks.values()) {{
+                    const tracker = L.latLng(track.lastPoint);
+                    const metres = map.distance(receiver, tracker);
+                    const text = metres < 1000
+                        ? metres.toFixed(2) + ' m'
+                        : (metres / 1000).toFixed(2) + ' km';
+                    const line = L.polyline([receiver, tracker], {{
+                        color: track.prefix ? track.color : '#cf2828',
+                        weight: 3, dashArray: '7 5', interactive: false
+                    }}).addTo(overlay);
+                    // Stagger labels along overlapping rays to nearby trackers.
+                    const fraction = map.tracks.size === 1 ? 0.5
+                        : 0.3 + 0.4 * index++ / (map.tracks.size - 1);
+                    const anchor = map.project(receiver).multiplyBy(1 - fraction)
+                        .add(map.project(tracker).multiplyBy(fraction));
+                    L.tooltip({{
+                        pane: 'popupPane', direction: 'center', permanent: true,
+                        opacity: 1, interactive: false
+                    }}).setLatLng(map.unproject(anchor)).setContent(track.prefix + text).addTo(overlay);
+                    line.bringToBack();
+                }}
             }})();
         """)
 
@@ -340,7 +363,8 @@ class PositionMap(QWebEngineView):
         self.hybrid.setEnabled(True)
         self.labels.setEnabled(True)
         # Replay any positions received while the page was loading, in CSV order.
-        self.draw_fixes(sorted(self.locations.items()), follow=self.live)
+        fixes = list(self.locations.items())
+        self.draw_fixes(fixes if self.live else sorted(fixes), follow=self.live)
         self.draw_receiver()
         self.update_distance()
         self.update_overlays()
@@ -349,8 +373,14 @@ class PositionMap(QWebEngineView):
         self.toggle_hybrid(self.hybrid.isChecked())
 
     def draw_fixes(self, fixes, follow):
-        if any(number - 1 in self.locations for number, _ in fixes):
-            self.track.setEnabled(True)
+        # Viewer rows have integer keys. Live rows are unique only within a sender.
+        rows = []
+        for key, point in fixes:
+            node, number = key if isinstance(key, tuple) else ("", key)
+            previous = (node, number - 1) if isinstance(key, tuple) else number - 1
+            if previous in self.locations:
+                self.track.setEnabled(True)
+            rows.append((node, number, point))
         # The browser retains the markers and path, so a live update sends only
         # the new point and never replaces the map or resets the user's zoom.
         self.page().runJavaScript(f"""
@@ -358,46 +388,63 @@ class PositionMap(QWebEngineView):
                 const map = window[{json.dumps(self.map_name)}];
                 if (!map) return;
                 if (!map.fixes) {{
+                    map.tracks = new Map();
                     map.fixes = new Map();
                     map.trackLine = L.featureGroup();
                 }}
-                for (const [number, point] of {json.dumps(fixes)}) {{
-                    if (number <= map.lastNumber) continue;
-                    const key = point.join(',');
+                const styles = {json.dumps(self.trackers)};
+                const multi = Object.keys(styles).length > 1;
+                for (const [node, number, point] of {json.dumps(rows)}) {{
+                    if (!map.tracks.has(node)) {{
+                        const [name, color] = styles[node] || ['', '#086b83'];
+                        map.tracks.set(node, {{color, prefix: multi ? name + ' · ' : ''}});
+                    }}
+                    const track = map.tracks.get(node);
+                    if (number <= track.lastNumber) continue;
+                    const key = node + ':' + point.join(',');
                     let fix = map.fixes.get(key);
                     if (!fix) {{
                         const dot = L.circleMarker(point, {{
                             radius: 6, color: 'white', weight: 2,
-                            fillColor: '#086b83', fillOpacity: 1
+                            fillColor: track.color, fillOpacity: 1
                         }}).addTo(map);
-                        dot.bindTooltip(String(number), {{permanent: true, direction: 'top'}});
+                        dot.bindTooltip(track.prefix + String(number), {{permanent: true, direction: 'top'}});
                         fix = {{dot, numbers: []}};
                         map.fixes.set(key, fix);
-                        dot.bindPopup(() => '<b>Receptions</b> ' + fix.numbers.join(', ') +
+                        dot.bindPopup(() => track.prefix + '<b>Receptions</b> ' + fix.numbers.join(', ') +
                             '<br>Latitude ' + point[0].toFixed(7) +
                             '<br>Longitude ' + point[1].toFixed(7), {{maxWidth: 320}});
                     }}
                     fix.numbers.push(number);
                     if (fix.numbers.length > 1) {{
-                        fix.dot.setTooltipContent(fix.numbers[0] + ' +' + (fix.numbers.length - 1));
+                        fix.dot.setTooltipContent(track.prefix + fix.numbers[0] + ' +' + (fix.numbers.length - 1));
                     }}
-                    if (number === map.lastNumber + 1) {{
-                        if (!map.segment) {{
-                            map.segment = L.polyline([map.lastPoint], {{
-                                color: '#d93665', weight: 3, opacity: 0.9,
+                    if (number === track.lastNumber + 1) {{
+                        if (!track.segment) {{
+                            track.segment = L.polyline([track.lastPoint], {{
+                                color: multi ? track.color : '#d93665', weight: 3, opacity: 0.9,
                                 interactive: false, smoothFactor: 0
                             }}).addTo(map.trackLine);
-                            map.segment.bringToBack();
+                            track.segment.bringToBack();
                         }}
-                        map.segment.addLatLng(point);
+                        track.segment.addLatLng(point);
                     }} else {{
-                        map.segment = null;
+                        track.segment = null;
                     }}
-                    map.lastNumber = number;
+                    track.lastNumber = number;
+                    track.lastPoint = point;
                     map.lastPoint = point;
                 }}
                 if ({json.dumps(follow)}) {{
-                    map.panInside(map.lastPoint, {{padding: [35, 40], animate: false}});
+                    if (multi && map.tracks.size > 1) {{
+                        const latest = Array.from(map.tracks.values(), t => t.lastPoint);
+                        if (map.receiverPin) latest.push(map.receiverPin.getLatLng());
+                        if (latest.some(p => !map.getBounds().contains(p))) {{
+                            map.fitBounds(latest, {{padding: [45, 45], maxZoom: map.getZoom()}});
+                        }}
+                    }} else {{
+                        map.panInside(map.lastPoint, {{padding: [35, 40], animate: false}});
+                    }}
                 }}
             }})();
         """)

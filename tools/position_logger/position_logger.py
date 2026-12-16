@@ -10,6 +10,7 @@ import statistics
 import sys
 import time
 from contextlib import ExitStack
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Event, Lock, Thread
@@ -68,13 +69,39 @@ def receiver_connected(radio):
     return getattr(client, "is_connected", True)
 
 
-def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on_position=None,
+@dataclass
+class TrackerLog:
+    """One sender's CSV and timing state. Packet IDs are scoped to this sender."""
+
+    stream: object
+    seen: set = field(default_factory=set)
+    gaps: list = field(default_factory=list)
+    previous: float | None = None
+    duplicates: int = 0
+    unidentified: int = 0
+    writer: object = field(init=False)
+
+    def __post_init__(self):
+        self.writer = csv.writer(self.stream)
+        self.writer.writerow(FIELDS)
+        self.stream.flush()
+
+    def summarize(self, node, start, end, report):
+        report(f"{node} Unique={len(self.seen)}  elapsed_s={end - start:.1f}  "
+               f"duplicates={self.duplicates}  missing_id={self.unidentified}")
+        if self.gaps:
+            report(f"Gap seconds: median={statistics.median(self.gaps):.2f}  "
+                   f"min={min(self.gaps):.2f}  max={max(self.gaps):.2f}  "
+                   f"over_45s={sum(g > LONG_GAP for g in self.gaps)}")
+        else:
+            report("Gap statistics need at least two unique arrivals.")
+        report(f"Seconds since last arrival (or start): {end - (self.previous or start):.1f}")
+
+
+def capture(args, logs, radio, pub, report, stop, on_ready, on_counts=None, on_position=None,
             on_receiver=None, refresh_receiver=None):
     events = queue.Queue()
-    seen = set()
-    gaps = []
-    duplicates = unidentified = 0
-    previous = None
+    saved = 0
 
     def on_receive(packet, interface):
         if interface is radio:
@@ -85,9 +112,6 @@ def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on
         if interface is radio:
             events.put((time.monotonic(), None, None))
 
-    writer = csv.writer(stream)
-    writer.writerow(FIELDS)
-    stream.flush()
     with ExitStack() as subscriptions:
         for callback, topic in ((on_loss, "meshtastic.connection.lost"),
                                 (on_receive, "meshtastic.receive")):
@@ -103,7 +127,8 @@ def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on
         last_rx = None
         node_packets = 0
         on_ready(start)
-        report(f"Listening for {args.node} on {args.port}. CSV: {args.output}")
+        for node, path in args.outputs.items():
+            report(f"Listening for {node} on {args.port}. CSV: {path}")
         try:
             while not stop.is_set():
                 now = time.monotonic()
@@ -118,7 +143,7 @@ def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on
                 if now >= next_status and now < deadline:
                     age = "none yet" if last_rx is None else f"{now - last_rx:.1f}s ago"
                     report(f"[STATUS +{now - start:.0f}s] API connected | packets={received} | "
-                          f"last RX={age} | unique positions={len(seen)}")
+                          f"last RX={age} | unique positions={saved}")
                     next_status = now + STATUS_INTERVAL
 
                 # Wake for status even when the mesh is quiet. Drain queued arrivals
@@ -143,61 +168,55 @@ def capture(args, stream, radio, pub, report, stop, on_ready, on_counts=None, on
                 stamp = utc.isoformat(timespec="milliseconds")
                 sender = packet.get("from")
                 # Count all selected-node traffic before the CSV filter and deduplication.
-                if sender == args.sender:
+                source = f"!{sender:08x}" if isinstance(sender, int) else NA
+                log = logs.get(source)
+                if log is not None:
                     node_packets += 1
                     if on_counts:
-                        on_counts(node_packets, len(seen))
-                source = f"!{sender:08x}" if isinstance(sender, int) else NA
+                        on_counts(node_packets, saved)
                 decoded = packet.get("decoded") or {}
                 port = decoded.get("portnum", "unknown")
                 packet_id = packet.get("id")
                 # Show metadata only. Other nodes' payloads can contain private messages.
                 label = f"{stamp} [RX] from={source} type={port} id={packet_id or NA}"
-                if sender != args.sender or port != "POSITION_APP" or packet.get("viaMqtt"):
+                if log is None or port != "POSITION_APP" or packet.get("viaMqtt"):
                     reason = "MQTT" if packet.get("viaMqtt") else "outside filter"
                     report(f"{label} ignored ({reason})")
                     continue
                 if not packet_id:
                     # A packet without a usable mesh ID cannot establish a unique arrival.
-                    unidentified += 1
+                    log.unidentified += 1
                     report(f"{label} ignored (missing ID)")
                     continue
-                if packet_id in seen:
-                    duplicates += 1
+                if packet_id in log.seen:
+                    log.duplicates += 1
                     report(f"{label} ignored (duplicate)")
                     continue
                 pos = decoded.get("position") or {}
-                gap = None if previous is None else arrival - previous
+                gap = None if log.previous is None else arrival - log.previous
                 gap_text = NA if gap is None else f"{gap:.3f}"
                 latitude = coordinate(pos, "latitude")
                 longitude = coordinate(pos, "longitude")
-                row = (stamp, gap_text, args.node, packet_id, latitude,
+                row = (stamp, gap_text, source, packet_id, latitude,
                        longitude, pos.get("altitude"), pos.get("satsInView"),
                        pos.get("precisionBits"), packet.get("rxRssi"), packet.get("rxSnr"),
                        receiver_timestamp(packet))
-                writer.writerow(NA if value is None else value for value in row)
-                stream.flush()
-                seen.add(packet_id)
+                log.writer.writerow(NA if value is None else value for value in row)
+                log.stream.flush()
+                log.seen.add(packet_id)
+                saved += 1
                 if on_position:
-                    on_position(len(seen), latitude, longitude)
+                    on_position(source, len(log.seen), latitude, longitude)
                 if on_counts:
-                    on_counts(node_packets, len(seen))
-                previous = arrival
+                    on_counts(node_packets, saved)
+                log.previous = arrival
                 if gap is not None:
-                    gaps.append(gap)
-                report(f"{label} saved #{len(seen)} gap_s={gap_text}")
+                    log.gaps.append(gap)
+                report(f"{label} saved #{len(log.seen)} gap_s={gap_text}")
         finally:
-            elapsed = min(time.monotonic(), deadline) - start
-            report(f"Unique={len(seen)}  elapsed_s={elapsed:.1f}  "
-                  f"duplicates={duplicates}  missing_id={unidentified}")
-            if gaps:
-                report(f"Gap seconds: median={statistics.median(gaps):.2f}  "
-                      f"min={min(gaps):.2f}  max={max(gaps):.2f}  "
-                      f"over_45s={sum(g > LONG_GAP for g in gaps)}")
-            else:
-                report("Gap statistics need at least two unique arrivals.")
-            silence = min(time.monotonic(), deadline) - (previous if previous is not None else start)
-            report(f"Seconds since last arrival (or start): {silence:.1f}")
+            end = min(time.monotonic(), deadline)
+            for node, log in logs.items():
+                log.summarize(node, start, end, report)
 
 
 # Translate only known milestones. Raw Meshtastic debug records can contain
@@ -284,10 +303,12 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
     """Run one capture until timeout or stop. Notify readiness after the CSV header.
 
     args.port is a serial path unless args.bluetooth selects a BLE address.
+    args.nodes maps selected IDs to optional short names. Before on_ready,
+    args.outputs maps each ID to its open CSV path. Counts are combined.
     Set args.minutes to None for manual stop. on_ready receives the monotonic
     start time after connection. The optional on_counts callback
     receives selected-node packet and saved-position totals whenever either changes.
-    on_position receives the one-based saved row number, latitude and longitude
+    on_position receives sender ID, per-file row number, latitude and longitude
     after flushing the row. Either coordinate may be missing.
     Set refresh_receiver to request a single receiver lookup. If available,
     on_receiver receives the reported latitude and longitude.
@@ -295,7 +316,11 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
     subscriptions, counters and duplicate history.
     Diagnostic messages may also arrive on SDK and heartbeat threads.
     """
-    args.sender = int(args.node[1:], 16)
+    # Keep the original single-node namespace usable for direct callers.
+    nodes = getattr(args, "nodes", None) or {args.node: getattr(args, "short_name", None)}
+    nodes = {node.lower(): name for node, name in nodes.items()}
+    if len(nodes) > 1 and args.output is not None:
+        raise ValueError("Multiple trackers require automatic CSV filenames")
     if args.output is not None:
         args.output = args.output.expanduser().resolve()
         # Only the ignored capture directory may hold recordings in this checkout.
@@ -319,18 +344,24 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
         automatic = args.output is None
         if automatic or args.output.parent == DATA_DIR:
             DATA_DIR.mkdir(exist_ok=True)
-        if automatic:
-            stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S-%f")
-            # Manual IDs and CLI recordings can use the receiver's node database.
-            info = (radio.nodesByNum or {}).get(args.sender) or {}
-            short_name = getattr(args, "short_name", None) or (info.get("user") or {}).get("shortName")
-            # A radio-supplied name must remain a single portable filename component.
-            safe_name = re.sub(r"[^\w.-]+", "_", short_name or "").strip("._-")
-            prefix = f"{safe_name}_" if safe_name else ""
-            args.output = DATA_DIR / f"{stamp}_{prefix}{args.node}_rawData.csv"
-        mode = "x" if automatic else "w"
-        stream = resources.enter_context(args.output.open(mode, newline="", encoding="utf-8"))
-        capture(args, stream, radio, pub, report, stop, on_ready, on_counts, on_position,
+        stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S-%f")
+        args.outputs = {}
+        logs = {}
+        for node, short_name in nodes.items():
+            path = args.output
+            if automatic:
+                info = (radio.nodesByNum or {}).get(int(node[1:], 16)) or {}
+                name = short_name or (info.get("user") or {}).get("shortName")
+                # Keep radio-supplied names within one portable filename component.
+                safe_name = re.sub(r"[^\w.-]+", "_", name or "").strip("._-")
+                prefix = f"{safe_name}_" if safe_name else ""
+                path = DATA_DIR / f"{stamp}_{prefix}{node}_rawData.csv"
+            mode = "x" if automatic else "w"
+            stream = resources.enter_context(path.open(mode, newline="", encoding="utf-8"))
+            logs[node] = TrackerLog(stream)
+            args.outputs[node] = path
+        args.output = next(iter(args.outputs.values()))
+        capture(args, logs, radio, pub, report, stop, on_ready, on_counts, on_position,
                 on_receiver, refresh_receiver)
 
 
@@ -407,7 +438,7 @@ def bluetooth_session(pipe, port, stop, refresh):
                 # recordings is retained for the next file.
                 try:
                     run_logger(
-                        args, stop, report, lambda start: send("ready", start, args.output),
+                        args, stop, report, lambda start: send("ready", start, args.outputs),
                         on_counts=lambda *values: send("counts", *values),
                         on_position=lambda *values: send("position", *values),
                         on_receiver=lambda *values: send("receiver", *values),
@@ -432,7 +463,7 @@ def main():
     receiver = parser.add_mutually_exclusive_group(required=True)
     receiver.add_argument("--port", help="Receiver USB serial device path")
     receiver.add_argument("--ble", help="Receiver Bluetooth LE address or macOS UUID")
-    parser.add_argument("--node", required=True, help="Heltec node ID, e.g. '!1234abcd'")
+    parser.add_argument("--node", required=True, action="append", help="Tracker ID, repeat for each tracker")
     duration = parser.add_mutually_exclusive_group()
     duration.add_argument("--minutes", type=float, default=20, help="capture duration (default 20)")
     duration.add_argument("--until-stopped", dest="minutes", action="store_const", const=None,
@@ -442,8 +473,11 @@ def main():
     args.bluetooth = args.ble is not None
     if args.bluetooth:
         args.port = args.ble.strip()
-    if not re.fullmatch(r"![0-9a-fA-F]{8}", args.node):
+    if any(not re.fullmatch(r"![0-9a-fA-F]{8}", node) for node in args.node):
         parser.error("--node requires ! followed by eight hexadecimal digits")
+    args.nodes = dict.fromkeys(node.lower() for node in args.node)
+    if args.output and len(args.nodes) > 1:
+        parser.error("--output is only available for one tracker")
     if args.minutes is not None and not 0 < args.minutes <= 525600:
         parser.error("--minutes must be positive and at most one year")
     try:

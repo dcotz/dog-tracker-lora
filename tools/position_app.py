@@ -3,7 +3,7 @@
 import sys
 
 from PySide6.QtWidgets import (
-    QApplication, QHBoxLayout, QPushButton, QTabWidget, QVBoxLayout, QWidget,
+    QApplication, QHBoxLayout, QMenu, QPushButton, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from position_logger.position_logger_hmi import LoggerWindow
@@ -18,6 +18,7 @@ class PositionApp(QWidget):
         self.setWindowTitle("Dog tracker • Positions")
         self.resize(1360, 820)
         self.recording = None
+        self.recording_menu = QMenu(self)
         layout = QVBoxLayout(self)
         self.session = QHBoxLayout()
         layout.addLayout(self.session)
@@ -31,7 +32,7 @@ class PositionApp(QWidget):
 
         self.review_button = QPushButton("Review recording")
         self.review_button.setEnabled(False)
-        self.review_button.clicked.connect(self.review_recording)
+        self.review_button.clicked.connect(lambda: self.review_recording() if not self.review_button.menu() else None)
         self.tabs.setCornerWidget(self.review_button)
         self.logger.recording_ready.connect(self.set_recording)
 
@@ -46,14 +47,21 @@ class PositionApp(QWidget):
             self.session.insertWidget(1, button)
         button.show()
 
-    def set_recording(self, path):
-        # The logger emits this only after opening the CSV and flushing the header.
-        self.recording = path
-        self.review_button.setToolTip(f"Open a fresh snapshot of {path.name}")
+    def set_recording(self, paths):
+        # All files have flushed headers, even before a tracker's first packet.
+        self.recording_menu.clear()
+        self.recording = next(iter(paths.values()))
+        multiple = len(paths) > 1
+        if multiple:
+            for path in paths.values():
+                action = self.recording_menu.addAction(path.name)
+                action.triggered.connect(lambda checked=False, file=path: self.review_recording(file))
+        self.review_button.setMenu(self.recording_menu if multiple else None)
+        self.review_button.setToolTip("Choose a tracker CSV" if multiple else self.recording.name)
         self.review_button.setEnabled(True)
 
-    def review_recording(self):
-        if self.viewer.load_capture(self.recording):
+    def review_recording(self, path=None):
+        if self.viewer.load_capture(path or self.recording):
             self.tabs.setCurrentWidget(self.viewer)
 
     def closeEvent(self, event):
