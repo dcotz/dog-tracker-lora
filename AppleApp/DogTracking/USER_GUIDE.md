@@ -1,0 +1,196 @@
+# Dog Tracking for iPhone
+**User manual · Version 0.8.0 · Build 13**  
+iOS 16 or later · Meshtastic handheld receiver · Foreground use
+
+Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected dog is from you.
+
+> **Before following a marker, check its age.** A dot can remain on the map after the handheld disconnects. **Handheld connected** confirms the link to your receiver. Only a new position report refreshes a dog’s location.
+
+[Quick start](#quick-start) · [Equipment and setup](#equipment-and-setup) · [Handheld connection](#handheld-connection) · [My dogs](#my-dogs) · [Map controls](#map-controls) · [Position and age](#position-and-age) · [Field checklist](#field-checklist) · [Troubleshooting](#troubleshooting) · [Privacy and storage](#privacy-and-storage)
+
+## Quick start
+
+If the app is already installed and your radios are configured, start here.
+
+1. Turn on the handheld and the dog’s tracker. Take the tracker outdoors with a clear view of the sky.
+2. Open **Dog Tracking** and allow Bluetooth. The app opens on **Map**. An empty map is normal before the first report.
+3. Tap **Tracking → Scan for receivers**. Choose the radio you carry. Pair if prompted and wait for **Connected**.
+4. Under **My dogs**, tap **Add dog**. Enter the dog’s name and pick a colour. Choose a position sender or enter the tracker’s node ID. Tap **Save**.
+5. Keep the app visible. Wait for the next valid report. In **Last position**, check the coordinates and the time received.
+6. Return to **Map**. Tap the middle button on the right to switch from the handheld to the iPhone for your own location. Allow location access if prompted. Tap the bottom button to fit the markers.
+
+**First successful setup** — You should see your dog’s name, coloured dot and report age. With your own position available, you should also see a person symbol and a distance. A second valid report resets the age even if the dot stays still.
+
+## Equipment and setup
+
+| Item | Purpose | What to prepare |
+|---|---|---|
+| Dog tracker | Sends positions over the Meshtastic mesh | Charge it, enable position reports, note the broadcast interval and record its full node ID. Repeat for each dog. |
+| Handheld receiver | Receives tracker reports and passes them to the phone over Bluetooth Low Energy (BLE) | Enable Bluetooth. Check that the handheld can receive and decode the tracker’s position reports. |
+| iPhone | Displays the positions and optionally supplies your location and direction | Install the app, enable Bluetooth and keep the app in the foreground. |
+| Mac with Xcode 16.2 | Installs this development build | Follow [Open in Xcode](README.md#open-in-xcode-162) and [Sign and run](README.md#sign-and-run). The Mac is unnecessary during a walk. |
+
+**How the radios work together**
+
+```text
+Tiffany’s tracker ─┐
+                   ├── Meshtastic mesh ──► Handheld ── Bluetooth ──► iPhone
+Berry’s tracker ───┘
+```
+
+Connect the phone to the handheld. Add each tracker by its **mesh node ID**. The app uses one handheld at a time and can show several dogs.
+
+Use your usual Meshtastic client to configure radios before opening Dog Tracking. Check region, modem preset and compatible channel settings, including channel keys and position sharing. On some ESP32 receivers, enabling Wi-Fi disables Bluetooth. Disconnect other clients from the handheld after setup. Dog Tracking does not write radio settings or request channel keys.
+
+### Permissions
+
+- **Bluetooth** is required for new radio reports. If denied, open **Settings → Privacy & Security → Bluetooth** and enable Dog Tracking.
+- **Location** is optional. Choose the iPhone source on Map, then allow access **While Using the App**. For better precision enable **Precise Location** under **Settings → Privacy & Security → Location Services → Dog Tracking**. You can still see dog reports without granting phone location.
+- Apple Maps imagery may need mobile data or Wi-Fi. The Bluetooth link does not require internet access. Check coverage before relying on map detail outdoors.
+
+## Handheld connection
+
+The upper-left map badge shows the state of the handheld. Open **Tracking → Handheld receiver** for details.
+
+| Map badge | What it means | What to do |
+|---|---|---|
+| **Handheld offline** | No active handheld link. A scan may still be running. | Open Tracking to scan, retry or read the error. |
+| **Handheld connecting…** | The phone is connecting, pairing or synchronising. | Accept any iOS prompt and wait. Use **Cancel** to stop. |
+| **Handheld connected** | The app has completed radio synchronisation. | Verify the handheld’s mesh ID in Tracking, then check each dog’s report age. |
+
+### First connection
+
+1. Tap **Scan for receivers**. The scan lasts up to 15 seconds. **Stop scan** ends it early.
+2. Tap a receiver name. The characters after **Connect** identify the Bluetooth device on this iPhone. They are different from the dog’s mesh node ID.
+3. During **Pair if prompted…**, enter the PIN displayed or configured on the handheld if iOS asks. The app does not save the PIN.
+4. During **Synchronising receiver and node names…**, leave the receiver nearby. A large node directory can take time. A manual link attempt allows 45 seconds, setup and pairing another 45 seconds, and synchronisation up to three minutes.
+5. Once connected, check the handheld ID. A successful connection alone does not populate the dog list.
+
+### Next time and changing receivers
+
+On a fresh launch, the app tries the last successfully synchronised handheld once when Bluetooth becomes available. It allows up to 15 seconds to establish that link. Pairing and synchronisation may still take longer.
+
+- **Retry** attempts the saved Bluetooth identifier again.
+- **Cancel** ends a connection attempt. **Disconnect** ends an established session. Both preserve the saved choice.
+- To switch radios, cancel or disconnect, scan and select another handheld. Only a successful sync replaces the previous choice.
+- After link loss, use **Retry** or scan manually. Switching tabs or returning from the background does not trigger a new attempt.
+
+## My dogs
+
+Go to **Tracking → My dogs**. Each profile links a local dog name and display colour to one unique tracker ID.
+
+| Field | Example | Meaning |
+|---|---|---|
+| Dog name | Tiffany | Your name for the dog. It can differ from the radio name. |
+| Meshtastic short name | TIFF | A label supplied by the mesh. Names may be duplicated or shown as **Unknown**. |
+| Meshtastic node ID | `!1234abcd` | Eight hexadecimal digits, with an optional leading `!`. Use the tracker’s ID. |
+| Display colour | Purple | Colour of the paw in Tracking and the dot on Map. |
+
+*The examples are illustrative. Use the identifiers on your own radios.*
+
+### Add a dog
+
+Tap **Add dog**. Enter a name, choose a display colour and supply the ID in either of these ways.
+
+- **Choose a position sender** lists senders heard since the current connection finished synchronising. A row such as `TIFF - !1234abcd` fills the ID field. Check the full ID before saving. The menu can update while the form is open.
+- **Type the ID** if you already know it. You can create the profile before connecting. Hexadecimal digits are 0–9 and A–F. Preserve leading zeros.
+
+Tap **Save** and wait for the next valid position. The report that made a sender appear in the menu may have arrived before its profile existed. **Cancel** discards your draft.
+
+### Select, edit or remove a dog
+
+Tap a saved row to select it. A checkmark identifies the dog used for **Last position** and the distance line. Other saved dogs continue to update. For example, with Tiffany selected, a new report from Berry updates Berry’s marker without moving Tiffany’s line.
+
+Tap **Edit** to change a profile. Saving selects that dog. A new name or colour preserves its position. **Changing the node ID clears the old position** so it cannot be attributed to another tracker. To remove a dog, tap **Delete profile** and confirm **Delete**. This removes its saved position from the phone and leaves the radio unchanged.
+
+## Map controls
+
+Map opens first and restores the last saved positions before the handheld connects. A dog without a valid position has no dot yet. Drag to pan and pinch to zoom.
+
+### Three buttons on the right
+
+| Button | Symbol | Tap to |
+|---|---|---|
+| Top · Map style | Map or globe | Switch between **Standard** streets and **Hybrid** satellite imagery with road and place labels. No API key is required. |
+| Middle · My position | Antenna or phone | Switch between **Receiver** and **iPhone**. The symbol represents the current source. |
+| Bottom · Fit map | Viewfinder | Frame all available dog markers and your position. The button is dimmed when there are no points to frame. |
+
+The initial choices are **Standard** and **Receiver**. Changing your source affects the person symbol and distance. It does not change the radio connection or a dog’s coordinates.
+
+### What the symbols mean
+
+| Symbol | How to read it |
+|---|---|
+| Coloured dot | A dog’s latest valid reported location. The label shows its name, age and any position warning. |
+| Person in a dark circle | Your position from the source you selected. It disappears if that source is unavailable. |
+| Thin dotted line | Straight-line separation between the person and the selected dog. It can use an old reading. It gives no information about paths, obstacles or safe crossings. |
+| Distance label | Rounded metres below 1 km, such as **345 m**. From 1 km, kilometres with two decimal places, such as **1.25 km**. The label moves aside when markers are close. |
+| Translucent blue cone | The direction the top of the iPhone screen faces. The cone can turn while you stand still. It appears only in iPhone mode with a position and usable compass heading. |
+
+### Which position source should I choose?
+
+**Receiver** uses the handheld’s reported position. Check **Receiver fix** for the GPS timestamp. **Fix time unknown** means the handheld supplied coordinates without a GPS timestamp. They could be cached, fixed or supplied by another device. **Receiver has no reported position** means the phone has no usable coordinates for the handheld. Switch to iPhone if necessary.
+
+**iPhone** uses the phone’s foreground location. A reading such as **iPhone • ±8 m** gives the estimated horizontal uncertainty of the phone’s location. It says nothing about the dog’s GPS accuracy. The app removes an old phone fix after about 30 seconds without a recent sample. It does not switch sources automatically.
+
+For a practical comparison, stand near a known landmark outside and switch sources. Compare both markers with the landmark and check the receiver time. To orient yourself, hold the phone flat, away from magnets or metal, and turn slowly. The cone uses true north when available and magnetic north otherwise. Compare it with the dotted line to see whether you face the selected dog’s last reported point.
+
+## Position and age
+
+Open **Tracking → Last position** for the selected dog’s receipt date and time, age, latitude and longitude. Coordinates are decimal degrees. Negative latitude means south and negative longitude means west. The number of decimal places does not establish accuracy.
+
+**Age starts when this iPhone receives a usable report.** A delayed or relayed message can contain older GPS data. A new report at identical coordinates still resets the age. Restarting the app or switching dogs preserves the original receipt time.
+
+| Time since receipt | Display | Interpretation |
+|---|---|---|
+| 45 seconds | **45 s ago** | Seconds are shown below one minute. |
+| 60–89 seconds | **1 min ago** | Only completed minutes are shown. |
+| 90–119 seconds | **1 min ago · Stale** | The warning starts at exactly 90 seconds, before the next whole minute. |
+| 125 seconds | **2 min ago · Stale** | The last valid point stays visible. |
+
+### Status reference
+
+| Message | Meaning |
+|---|---|
+| **Waiting for a position** | The selected dog has no usable report to show yet. |
+| **Recent position** | A valid report for the selected dog arrived in the current selection less than 90 seconds ago. |
+| **Saved** or **Saved position** | A stored reading. Map also uses **Saved** for dogs outside the current selection, even if they just updated. Check the age. |
+| **No fix** | The selected tracker sent a position message without usable coordinates. The earlier valid point, if any, keeps its original age. |
+| **Stale** | At least 90 seconds have passed since the last usable report. A longer broadcast interval can cause this during normal operation. |
+| **Disconnected** or **No active receiver connection** | New reports cannot arrive over the current link. Previously saved markers can remain visible. |
+
+## Field checklist
+
+**Before leaving**
+
+- Charge the iPhone, handheld and each tracker. Check that the selected profile IDs match the devices fitted to the dogs.
+- Confirm **Handheld connected**. Wait for a new report from each dog and check the positions against your starting location.
+- Choose your own position source. Confirm the person marker is in the expected place. Tap **Fit map** and check the distance line goes to the intended dog.
+
+**During a walk** keep the app visible and the phone unlocked when you need continuous updates. Check the handheld badge and report ages after any interruption. If a location seems wrong, verify the timestamps, selected dog and position source before acting on it.
+
+**After a walk** use **Tracking → Disconnect** to release the handheld for another client. Latest positions remain on this phone. The app does not record a route for playback.
+
+## Troubleshooting
+
+| Symptom | Action |
+|---|---|
+| No handheld in the scan | Check power, Bluetooth permission and receiver BLE mode. Move closer, disconnect other clients and scan again. |
+| **Saved receiver unknown to iOS** | Scan and select the handheld again. Verify its mesh ID after sync. |
+| Pairing, service or sync timeout | Keep the handheld nearby. Confirm the selected device is a Meshtastic receiver and accept the pairing prompt. Cancel and retry. If the receiver restarted, scan again. |
+| **Choose a position sender** is disabled | Wait for a position packet after sync. A known node in the receiver directory alone will not appear. Alternatively enter its ID manually. |
+| **Save** is disabled | Enter a name and a valid unique tracker ID. Check for a duplicate profile, a missing leading zero or the connected handheld’s own ID. |
+| Connected but no dog dot | Verify the dog’s full ID, outdoor GPS fix and broadcast interval. Check that the handheld actually receives and decodes that tracker’s position channel. The app cannot decrypt encrypted payloads itself. |
+| A dot stops moving | Check the age. If it resets, new reports may contain the same coordinates. If it rises, check radio range, power and reporting interval. A gap alone cannot identify where delivery stopped. |
+| Missing distance | Select a dog in **My dogs**. Check that both the person and dog have coordinates and tap **Fit map**. At the same point there may be no visible line length. |
+| Missing person or cone | Check the source. For iPhone, check location permission and go outdoors. Move away from magnetic interference. Receiver mode has no cone. |
+| Map imagery is blank | Check the network and try Standard. Read coordinates and receipt time in **Tracking** while imagery loads. |
+| Storage warning | Unlock the phone and check available space. Verify that changes persist after a successful save. The displayed live fix may be newer than the stored one. |
+
+## Privacy and storage
+
+Dog names, colours, tracker IDs, last valid coordinates, receipt times and the selected dog are saved locally. The app separately remembers the last successfully synced handheld’s name and iOS Bluetooth identifier. The app uses protected files excluded from backup. Deleting the app removes this local data.
+
+The app does not save your own position, send it to the handheld, synchronise profiles to the cloud or maintain a position history. Apple Maps may use the network for imagery. Keep screenshots containing coordinates or device identifiers private.
+
+**Need installation help?** See the [iPhone setup and technical guide](README.md). When reporting a problem, include the app version and build, iPhone and iOS version, receiver firmware, exact status text and the last action you took. Omit PINs, channel keys and private coordinates.
