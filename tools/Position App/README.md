@@ -1,5 +1,7 @@
 # Position App
 
+**[Open the user guide](USER_GUIDE.md)** for setup, all four tabs, maps and troubleshooting. To connect over Wi-Fi, [find the IP on the receiver display](USER_GUIDE.md#wi-fi-lan) and use **Radio → Wi-Fi (LAN)** with TCP port **4403**.
+
 [Back to the repository](../../README.md) · [Combined launcher](position_app.py)
 
 Use the combined desktop app for live monitoring, logging and reviewing recordings. The CLI, standalone logger window and standalone viewer are also supported. Keep the whole checkout together. A standalone tool has its own entry point but still imports sibling packages.

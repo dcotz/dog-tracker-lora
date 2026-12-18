@@ -2,6 +2,8 @@
 
 ## Position app
 
+**[Position App user guide](tools/Position%20App/USER_GUIDE.md)** · [First recording over Wi-Fi](tools/Position%20App/USER_GUIDE.md#first-recording-over-wi-fi) · [Troubleshooting](tools/Position%20App/USER_GUIDE.md#troubleshooting)
+
 Open [tools/Position App/position_app.py](tools/Position%20App/position_app.py) in VS Code with the project's `.venv` interpreter and click **Run Python File**. For a fresh checkout, [install the dependencies](#set-up-the-position-logger-and-viewer) first.
 
 - **Radio** owns discovery and connections. Choose **USB serial** and a port, [**Bluetooth LE**](tools/Position%20App/position_logger/README.md#bluetooth-le) and a discovered device, or [**Wi-Fi (LAN)**](tools/Position%20App/ui/README.md#wi-fi-on-a-local-network) and a receiver host on TCP 4403. Click **Connect** and wait for **Connected**. Sessions use `type-interface-shortName`, for example `USB-COM6-SLVR`. If the receiver has no short name, its ID is used when available. The first receiver is selected in both tabs.
@@ -94,4 +96,4 @@ The title shows the app version and, when available, the checkout revision. On r
 
 ### Local Wi-Fi receiver
 
-Position App 1.1.0 adds the official Meshtastic TCP API to the desktop Radio tab. Enable Wi-Fi on a compatible receiver yourself. This normally disables BLE on that node. Use a trusted LAN only. Never forward TCP 4403 to the internet. See the [configuration and bench checklist](tools/Position%20App/ui/README.md#wi-fi-on-a-local-network). No extra Python packages are required.
+Position App 1.1.0 adds the official Meshtastic TCP API to the desktop Radio tab. After enabling Wi-Fi, cycle through the receiver’s display screens to find its assigned IP address. If your firmware has no Wi-Fi screen, check the router’s DHCP list. In **Radio → Wi-Fi (LAN)** enter that address, leave TCP at **4403** and click **Connect**. This normally disables BLE on that node. Use a trusted LAN only. Never forward TCP 4403 to the internet. See the [configuration and bench checklist](tools/Position%20App/ui/README.md#wi-fi-on-a-local-network). No extra Python packages are required.

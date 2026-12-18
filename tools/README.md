@@ -1,6 +1,6 @@
 # Tools
 
-- [Position App](Position%20App/README.md) contains the desktop launcher, logger, viewer, Monitor, Radio controls and their shared UI components. See [setup and standalone commands](Position%20App/README.md#first-launch).
+- [Position App](Position%20App/README.md) contains the desktop launcher, logger, viewer, Monitor, Radio controls and their shared UI components. See the [Position App user guide](Position%20App/USER_GUIDE.md) or [setup and standalone commands](Position%20App/README.md#first-launch).
 - [Radio](radio/README.md) provides reusable USB, Bluetooth LE and local Wi-Fi TCP sessions for Python applications. It has its own dependencies and no GUI requirement.
 
 From the repository root with your virtual environment active, run

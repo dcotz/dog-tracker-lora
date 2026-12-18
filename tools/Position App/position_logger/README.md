@@ -44,7 +44,7 @@ Both connection types support simultaneous logging. The computer connects to one
 | Connection | Before selecting trackers | After Stop |
 | --- | --- | --- |
 | USB serial | Choose the COM port on Windows or serial device on macOS and click **Connect**. | The port stays open until **Disconnect selected** or app exit. |
-| Wi-Fi (LAN) | Enter the LAN host and native TCP port (default 4403), then connect. | Stop both consumers before disconnecting. |
+| Wi-Fi (LAN) | Use the [IP shown on the receiver’s Wi-Fi screen](../USER_GUIDE.md#wi-fi-lan) and TCP port 4403, then connect. | Stop both consumers before disconnecting. |
 | Bluetooth LE | Select the advertising LilyGo, click **Connect** and wait for **Connected**. | The link stays open. Use **Disconnect selected** when finished. |
 
 1. Choose Berry in **Tracker** and click **Add**. Repeat for Tiffany. You can also add full node IDs. The list ignores duplicate IDs. Select a row and click **Remove** to drop it.
