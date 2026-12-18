@@ -1,0 +1,391 @@
+import Combine
+import MapKit
+import SwiftUI
+import UIKit
+
+/// Show every saved dog. Only the selected dog gets a distance guide.
+struct TrackerMap: View {
+    @ObservedObject var radio: MeshReceiver
+    @ObservedObject var profiles: TrackerProfiles
+    @StateObject private var phone = PhoneLocation()
+    @Environment(\.scenePhase) private var phase
+    @State private var visible = false
+    @State private var usePhone = false
+    @State private var hybrid = false
+    @State private var fitRequest = 0
+    @State private var region = MKCoordinateRegion(
+        center: .init(latitude: 0, longitude: 0),
+        span: .init(latitudeDelta: 150, longitudeDelta: 350)
+    )
+
+    private struct Pin {
+        let coordinate: CLLocationCoordinate2D
+        let dog: MeshReceiver.Reading?
+        var id: UInt32? { dog?.sender } // nil is reserved for the owner.
+    }
+
+    private var owner: CLLocationCoordinate2D? {
+        if usePhone { return phone.fix?.coordinate }
+        guard radio.connected, let point = radio.handheld?.point else { return nil }
+        return .init(latitude: point.latitude, longitude: point.longitude)
+    }
+
+    private var pins: [Pin] {
+        var result = [Pin]()
+        if let owner {
+            result.append(Pin(coordinate: owner, dog: nil))
+        }
+        for dog in profiles.dogs {
+            let live = radio.reading.flatMap { $0.sender == dog.id ? $0 : nil }
+            guard let reading = live ?? dog.last else { continue }
+            let coordinate = CLLocationCoordinate2D(latitude: reading.point.latitude, longitude: reading.point.longitude)
+            result.append(Pin(coordinate: coordinate, dog: reading))
+        }
+        return result
+    }
+
+    private var sourceStatus: String {
+        if usePhone { return phone.status }
+        guard radio.connected else { return "" }
+        guard let handheld = radio.handheld else { return "Receiver has no reported position" }
+        guard let date = handheld.timestamp else { return "Last receiver position • Fix time unknown" }
+        return "Receiver fix • " + date.formatted(date: .abbreviated, time: .standard)
+    }
+
+    var body: some View {
+        MapSurface(pins: pins, region: region, fitRequest: fitRequest, hybrid: hybrid,
+                   usePhone: usePhone, phone: phone, selected: radio.tracker) { pin in
+            if let dog = pin.dog {
+                return AnyView(dogMarker(dog))
+            }
+            return AnyView(Image(systemName: "person.fill")
+                .foregroundColor(.white).padding(7).background(.black, in: Circle())
+                .overlay(Circle().stroke(.white, lineWidth: 2))
+                .accessibilityLabel("My position"))
+        }
+        // Extend only the tiles under the status bar. Keep controls in the safe area
+        // and leave the bottom tab bar and Apple Maps attribution unobstructed.
+        .ignoresSafeArea(.container, edges: [.top, .horizontal])
+        .overlay(alignment: .topLeading) {
+            VStack(alignment: .leading, spacing: 2) {
+                Label(radio.connected ? "Handheld connected" :
+                        (radio.receiverName == nil ? "Handheld offline" : "Handheld connecting…"),
+                      systemImage: radio.connected ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right")
+                    .font(.caption2.bold())
+                if !sourceStatus.isEmpty { Text(sourceStatus) }
+                if !pins.contains(where: { $0.dog != nil }) {
+                    Text(profiles.dogs.isEmpty ? "Add a dog in Tracking" : "Waiting for dog positions")
+                }
+            }
+            .font(.caption)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+            .padding(.trailing, 60)
+            .padding(10)
+            .allowsHitTesting(false)
+        }
+        .overlay(alignment: .trailing) {
+            VStack(spacing: 4) {
+                mapButton(hybrid ? "globe.americas.fill" : "map", label: "Map style") {
+                    hybrid.toggle()
+                }
+                .accessibilityValue(hybrid ? "Hybrid" : "Standard")
+                .accessibilityHint("Switch between street and satellite imagery")
+
+                mapButton(usePhone ? "iphone" : "antenna.radiowaves.left.and.right",
+                          label: "My position") {
+                    usePhone.toggle()
+                }
+                .accessibilityValue(usePhone ? "iPhone" : "Receiver")
+                .accessibilityHint("Switch between receiver and iPhone location")
+
+                mapButton("viewfinder", label: "Fit map", action: fit)
+                    .disabled(pins.isEmpty)
+                    .opacity(pins.isEmpty ? 0.5 : 1)
+            }
+            .padding(.trailing, 8)
+        }
+        .onAppear { visible = true; updatePhone(); fit() }
+        .onDisappear { visible = false; updatePhone() }
+        .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in
+            phone.expireOldFix()
+        }
+        .onChange(of: phase) { _ in updatePhone() }
+        .onChange(of: usePhone) { _ in updatePhone(); fit() }
+        .onChange(of: radio.tracker) { _ in fit() }
+        // Fit newly available markers without undoing manual pans on every GPS update.
+        .onChange(of: pins.count) { _ in fit() }
+    }
+
+    /// Keep a full touch target around each compact symbol.
+    private func mapButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundColor(.primary)
+                .frame(width: 36, height: 36)
+                .background(.regularMaterial, in: Circle())
+                .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(label))
+    }
+
+    private func updatePhone() {
+        phone.setActive(visible && usePhone && phase == .active)
+    }
+
+    private func dogMarker(_ dog: MeshReceiver.Reading) -> some View {
+        let profile = profiles.profile(for: dog.sender)
+        let name = profile?.name ?? TrackerProfile.label(dog.sender)
+        let state = !radio.connected ? "Disconnected" :
+            dog.sender != radio.tracker ? "Saved" : radio.noFix ? "No fix" : radio.reading == nil ? "Saved" : ""
+        return Circle().fill(profile?.tint.color ?? .orange)
+            .frame(width: 19, height: 19)
+            .overlay(Circle().stroke(.white, lineWidth: 2))
+            .shadow(radius: 2)
+            .overlay(alignment: .bottom) {
+                TimelineView(.periodic(from: .now, by: 1)) { tick in
+                    let seconds = max(0, Int(tick.date.timeIntervalSince(dog.received)))
+                    let age = PositionAge.label(seconds)
+                    VStack(spacing: 2) {
+                        Text(name).bold().lineLimit(1)
+                        Text("\(age) ago" + (seconds >= 90 ? " • Stale" : ""))
+                        if !state.isEmpty { Text(state) }
+                    }
+                    .font(.caption).monospacedDigit().foregroundColor(.white)
+                    .padding(6).background(.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 9))
+                    .fixedSize()
+                }
+                .offset(y: -24)
+            }
+    }
+
+    private func fit() {
+        let points = pins.map(\.coordinate)
+        guard let first = points.first else { return }
+        // Unwrap around one marker so nearby dogs across the date line stay together.
+        var south = first.latitude, north = first.latitude
+        var west = first.longitude, east = first.longitude
+        for point in points.dropFirst() {
+            south = min(south, point.latitude)
+            north = max(north, point.latitude)
+            var x = point.longitude
+            if x - first.longitude > 180 { x -= 360 }
+            if x - first.longitude < -180 { x += 360 }
+            west = min(west, x)
+            east = max(east, x)
+        }
+        var longitude = (west + east) / 2
+        if longitude > 180 { longitude -= 360 }
+        if longitude < -180 { longitude += 360 }
+        fitRequest += 1
+        region = MKCoordinateRegion(
+            center: .init(latitude: (south + north) / 2, longitude: longitude),
+            span: .init(latitudeDelta: min(170, max(0.003, (north - south) * 2.6)),
+                        longitudeDelta: min(359, max(0.003, (east - west) * 2)))
+        )
+    }
+
+    // SwiftUI's mapStyle requires iOS 17. MKMapView supports both styles on iOS 16.
+    private struct MapSurface: UIViewRepresentable {
+        let pins: [Pin]
+        let region: MKCoordinateRegion
+        let fitRequest: Int
+        let hybrid: Bool
+        let usePhone: Bool
+        let phone: PhoneLocation
+        let selected: UInt32?
+        let marker: (Pin) -> AnyView
+
+        func makeCoordinator() -> Coordinator { Coordinator() }
+
+        func makeUIView(context: Context) -> MKMapView {
+            let map = MKMapView()
+            let coordinator = context.coordinator
+            map.delegate = coordinator
+            let guide = coordinator.guide
+            guide.frame = map.bounds
+            guide.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            guide.contentMode = .redraw
+            guide.isOpaque = false
+            guide.backgroundColor = .clear
+            guide.isUserInteractionEnabled = false
+            map.addSubview(guide)
+            coordinator.compass = phone.heading.sink { [weak guide] degrees in
+                guide?.heading = degrees
+                guide?.setNeedsDisplay()
+            }
+            return map
+        }
+
+        func updateUIView(_ map: MKMapView, context: Context) {
+            let coordinator = context.coordinator
+            coordinator.guide.update(pins: pins, usePhone: usePhone, selected: selected)
+            let style: MKMapType = hybrid ? .hybrid : .standard
+            if map.mapType != style { map.mapType = style }
+            // Only explicit fits move the camera. Style and location updates preserve user pans.
+            if coordinator.lastFit != fitRequest {
+                coordinator.lastFit = fitRequest
+                map.setRegion(region, animated: false)
+            }
+            let current = Set(pins.map(\.id))
+            for id in Array(coordinator.points.keys) where !current.contains(id) {
+                if let old = coordinator.points.removeValue(forKey: id) { map.removeAnnotation(old) }
+            }
+            for pin in pins {
+                let point = coordinator.points[pin.id] ?? Point()
+                point.content = marker(pin)
+                point.coordinate = pin.coordinate
+                if coordinator.points[pin.id] == nil {
+                    coordinator.points[pin.id] = point
+                    map.addAnnotation(point)
+                } else if let view = map.view(for: point) as? MarkerView {
+                    view.show(point)
+                }
+            }
+        }
+
+        final class Point: MKPointAnnotation {
+            var content = AnyView(EmptyView())
+        }
+
+        final class MarkerView: MKAnnotationView {
+            private var hosted: (UIView & UIContentView)?
+
+            func show(_ point: Point) {
+                // Leave space for the age above the dot while anchoring its centre to GPS.
+                bounds.size = CGSize(width: 190, height: 180)
+                isEnabled = false
+                displayPriority = .required
+                let configuration = UIHostingConfiguration { point.content }
+                    .margins(.all, 0)
+                if let hosted {
+                    hosted.configuration = configuration
+                } else {
+                    let view = configuration.makeContentView()
+                    view.backgroundColor = .clear
+                    view.frame = bounds
+                    addSubview(view)
+                    hosted = view
+                }
+            }
+        }
+
+        // Draw in screen points so dots and compass stay legible at every map zoom.
+        final class Guide: UIView {
+            var heading: CLLocationDirection?
+            private var showHeading = false
+            private var owner: CLLocationCoordinate2D?
+            private var dog: CLLocationCoordinate2D?
+            private var distance = ""
+
+            func update(pins: [Pin], usePhone: Bool, selected: UInt32?) {
+                owner = pins.first { $0.dog == nil }?.coordinate
+                dog = pins.first { $0.dog != nil && $0.id == selected }?.coordinate
+                showHeading = usePhone
+                if let owner, let dog {
+                    let origin = CLLocation(latitude: owner.latitude, longitude: owner.longitude)
+                    let target = CLLocation(latitude: dog.latitude, longitude: dog.longitude)
+                    let metres = origin.distance(from: target)
+                    distance = metres < 1000 ? String(format: "%.0f m", metres)
+                        : String(format: "%.2f km", metres / 1000)
+                }
+                setNeedsDisplay()
+            }
+
+            override func draw(_ rect: CGRect) {
+                guard let map = superview as? MKMapView, let owner else { return }
+                let start = map.convert(owner, toPointTo: self)
+                guard start.x.isFinite, start.y.isFinite else { return }
+                if showHeading, let heading {
+                    // The compass measures the phone's physical top. Account for the
+                    // screen's rotation relative to portrait and the map camera's bearing.
+                    let angle = CGFloat(heading - map.camera.heading) * .pi / 180 + screenOffset
+                    let cone = UIBezierPath()
+                    cone.move(to: start)
+                    cone.addArc(withCenter: start, radius: 78, startAngle: angle - .pi / 6,
+                                endAngle: angle + .pi / 6, clockwise: true)
+                    cone.close()
+                    UIColor.systemBlue.withAlphaComponent(0.32).setFill()
+                    cone.fill()
+                }
+                guard let dog else { return }
+                let end = map.convert(dog, toPointTo: self)
+                guard end.x.isFinite, end.y.isFinite else { return }
+                let dx = end.x - start.x
+                let dy = end.y - start.y
+                let length = hypot(dx, dy)
+                if length > 30 {
+                    // Leave the two icons clear of the line.
+                    let path = UIBezierPath()
+                    path.move(to: CGPoint(x: start.x + 19 * dx / length, y: start.y + 19 * dy / length))
+                    path.addLine(to: CGPoint(x: end.x - 11 * dx / length, y: end.y - 11 * dy / length))
+                    path.lineCapStyle = .round
+                    path.setLineDash([0.1, 6], count: 2, phase: 0)
+                    path.lineWidth = 3.5
+                    UIColor.white.setStroke()
+                    path.stroke()
+                    path.lineWidth = 2
+                    UIColor.black.setStroke()
+                    path.stroke()
+                }
+                drawDistance(from: start, to: end)
+            }
+
+            private var screenOffset: CGFloat {
+                guard let screen = window?.screen else { return -.pi / 2 }
+                let portrait = screen.fixedCoordinateSpace
+                let origin = screen.coordinateSpace.convert(CGPoint.zero, to: portrait)
+                let up = screen.coordinateSpace.convert(CGPoint(x: 0, y: -1), to: portrait)
+                return atan2(up.y - origin.y, up.x - origin.x)
+            }
+
+            private func drawDistance(from a: CGPoint, to b: CGPoint) {
+                let attributes: [NSAttributedString.Key: Any] = [
+                    .font: UIFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold),
+                    .foregroundColor: UIColor.white
+                ]
+                let text = distance as NSString
+                let size = text.size(withAttributes: attributes)
+                var label = CGRect(x: (a.x + b.x - size.width) / 2,
+                                   y: (a.y + b.y - size.height) / 2,
+                                   width: size.width, height: size.height)
+                // Nearby fixes and a vertical line can put the label over the dog age.
+                let dogBadge = CGRect(x: b.x - 95, y: b.y - 90, width: 190, height: 105)
+                let person = CGRect(x: a.x - 20, y: a.y - 20, width: 40, height: 40)
+                let box = label.insetBy(dx: -6, dy: -4)
+                if box.intersects(dogBadge) || box.intersects(person) {
+                    let lower = max(a.y, b.y) + 25
+                    label.origin.y = lower + size.height + 8 < bounds.maxY
+                        ? lower : min(a.y - 25, b.y - 95) - size.height
+                }
+                UIColor.black.withAlphaComponent(0.82).setFill()
+                UIBezierPath(roundedRect: label.insetBy(dx: -6, dy: -4), cornerRadius: 7).fill()
+                text.draw(in: label, withAttributes: attributes)
+            }
+        }
+
+        final class Coordinator: NSObject, MKMapViewDelegate {
+            let guide = Guide()
+            var compass: AnyCancellable?
+
+            func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) {
+                guide.setNeedsDisplay()
+            }
+
+            var lastFit: Int?
+            var points: [UInt32?: Point] = [:]
+
+            func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+                guard let point = annotation as? Point else { return nil }
+                let view = MarkerView(annotation: point, reuseIdentifier: nil)
+                view.show(point)
+                return view
+            }
+        }
+    }
+}

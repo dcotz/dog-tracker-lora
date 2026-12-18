@@ -1,16 +1,12 @@
 # LoRa dog tracker
 
-## iPhone launch check
+## Dog Tracking for iPhone
 
-The [Dog Tracking iPhone app](AppleApp/DogTracking/README.md) is a standalone SwiftUI signing and launch check for Xcode 16.2 and iOS 16 or later. It needs no Python or radio setup.
+**[User manual](AppleApp/DogTracking/USER_GUIDE.md)** · [Quick start](AppleApp/DogTracking/USER_GUIDE.md#quick-start) · [Map controls](AppleApp/DogTracking/USER_GUIDE.md#map-controls) · [Troubleshooting](AppleApp/DogTracking/USER_GUIDE.md#troubleshooting)
 
-```sh
-git clone --branch codex/iphone-test-app https://github.com/dcotz/dog-tracker-lora.git
-cd dog-tracker-lora
-open AppleApp/DogTracking/DogTracking.xcodeproj
-```
+Version **0.8.0 (build 13)** opens on Map with each saved dog’s last position and the handheld connection status. Use **Tracking** to connect a Meshtastic handheld over Bluetooth LE, add dogs and select one for distance and detailed coordinates. Keep the app visible for live reports. The age measures time since iPhone receipt.
 
-Use the feature branch during review and updated `main` after merge. Select the **DogTracking** target, keep automatic signing enabled and select your **Personal Team** under **Signing & Capabilities**. Choose the shared **DogTracking** scheme and your connected iPhone, then press **⌘R**. The phone should display **Dog Tracking**. On the Home Screen, look for a white wolf profile on black. See the [device setup instructions](AppleApp/DogTracking/README.md#sign-and-run) for trust and Developer Mode.
+For installation, follow [Open in Xcode 16.2](AppleApp/DogTracking/README.md#open-in-xcode-162) and [Sign and run](AppleApp/DogTracking/README.md#sign-and-run). Use a physical iPhone running iOS 16 or later. The [device checklist](AppleApp/DogTracking/README.md#physical-acceptance-checklist) covers reconnection, multiple dogs and map behaviour.
 
 ## Position app
 

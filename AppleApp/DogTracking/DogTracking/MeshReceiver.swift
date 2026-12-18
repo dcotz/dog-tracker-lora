@@ -1,0 +1,361 @@
+import Foundation
+import CoreBluetooth
+import Combine
+
+/// One foreground BLE session. CoreBluetooth delegates and commands run on main.
+final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, CBPeripheralDelegate {
+    struct Device: Identifiable, Codable {
+        let id: UUID
+        let name: String
+    }
+
+    struct Reading: Codable {
+        let sender: UInt32
+        let point: TrackerPosition
+        let received: Date
+    }
+
+    private enum GATT {
+        static let service = CBUUID(string: "6BA1B218-15A8-461F-9FA8-5DCAE273EAFD")
+        static let send = CBUUID(string: "F75C76D2-129E-4DAD-A1DD-7866124401E7")
+        static let read = CBUUID(string: "2C55E69E-4993-11ED-B878-0242AC120002")
+        static let notify = CBUUID(string: "ED9DA18C-A800-4F66-A670-AA7547E34453")
+    }
+
+    @Published private(set) var status = "Disconnected"
+    @Published private(set) var devices: [Device] = []
+    @Published private(set) var scanning = false
+    @Published private(set) var receiverName: String?
+    @Published private(set) var connected = false
+    @Published private(set) var senders: [UInt32] = []
+    @Published private(set) var tracker: UInt32?
+    // The profile store filters this live stream by saved ID. Detail state stays selected-only.
+    let positions = PassthroughSubject<Reading, Never>()
+    @Published private(set) var reading: Reading?
+    @Published private(set) var noFix = false
+    @Published private(set) var handheld: (point: TrackerPosition, timestamp: Date?)?
+    @Published private(set) var localID: UInt32?
+
+    @Published private(set) var savedReceiver: Device?
+    @Published private(set) var bluetoothReady = false
+    @Published private(set) var storageWarning: String?
+    private var launchAttemptPending = true
+
+    private var shortNames: [UInt32: String] = [:]
+
+    /// Short names can collide or change. Only the numeric ID selects a tracker.
+    func shortName(for id: UInt32) -> String? { shortNames[id] }
+
+    private var central: CBCentralManager!
+    private var found: [UUID: CBPeripheral] = [:]
+    private var active: CBPeripheral?
+    private var input: CBCharacteristic?
+    private var output: CBCharacteristic?
+    private var requested = false
+    private var acknowledged = false
+    private var synced = false
+    private var readingFrame = false
+    private var notified = false
+    private var timeout: DispatchWorkItem?
+
+    override init() {
+        super.init()
+        do {
+            let data = try Data(contentsOf: receiverFile())
+            savedReceiver = try JSONDecoder().decode(Device.self, from: data)
+        } catch CocoaError.fileReadNoSuchFile {
+            // First launch has no preferred handheld.
+        } catch {
+            storageWarning = "Could not load the last receiver. Scan to select one."
+        }
+        central = CBCentralManager(delegate: self, queue: .main)
+    }
+
+    // The CoreBluetooth identifier belongs to this phone. Keep it out of backups.
+    private func receiverFile() throws -> URL {
+        let directory = try FileManager.default.url(for: .applicationSupportDirectory,
+            in: .userDomainMask, appropriateFor: nil, create: true)
+        return directory.appendingPathComponent("last-receiver.json")
+    }
+
+    private func remember(_ peripheral: CBPeripheral) {
+        let device = Device(id: peripheral.identifier, name: receiverName ?? "Meshtastic")
+        savedReceiver = device
+        do {
+            var url = try receiverFile()
+            try JSONEncoder().encode(device).write(to: url, options: [.atomic, .completeFileProtection])
+            var attributes = URLResourceValues()
+            attributes.isExcludedFromBackup = true
+            try url.setResourceValues(attributes)
+            storageWarning = nil
+        } catch {
+            storageWarning = "Could not persist the receiver preference. \(error.localizedDescription)"
+        }
+    }
+
+    /// Attempt only the saved Bluetooth ID. Names can be shared by nearby radios.
+    func retryReceiver() {
+        guard central.state == .poweredOn, active == nil, !scanning, let savedReceiver else { return }
+        guard let peripheral = central.retrievePeripherals(withIdentifiers: [savedReceiver.id]).first else {
+            status = "Disconnected • Saved receiver unknown to iOS. Scan for receivers."
+            return
+        }
+        beginConnection(peripheral, name: peripheral.name ?? savedReceiver.name, reconnecting: true)
+    }
+
+    func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        bluetoothReady = central.state == .poweredOn
+        if bluetoothReady {
+            guard active == nil, !scanning else { return }
+            status = "Disconnected"
+            // Consume this once, even if the user later cancels or toggles Bluetooth.
+            if launchAttemptPending {
+                launchAttemptPending = false
+                retryReceiver()
+            }
+            return
+        }
+        let reason: String
+        switch central.state {
+        case .unauthorized: reason = "Allow Bluetooth in Settings → Privacy & Security."
+        case .unsupported: reason = "Bluetooth LE unavailable."
+        case .poweredOff: reason = "Turn on Bluetooth."
+        default: reason = "Waiting for Bluetooth."
+        }
+        disconnect(reason)
+    }
+
+    func scan() {
+        guard central.state == .poweredOn, active == nil else { return }
+        found.removeAll()
+        devices.removeAll()
+        scanning = true
+        status = "Searching for receivers…"
+        central.scanForPeripherals(withServices: [GATT.service])
+        armTimeout(15) { [weak self] in self?.stopScan() }
+    }
+
+    func stopScan() {
+        guard scanning else { return }
+        central.stopScan()
+        scanning = false
+        timeout?.cancel()
+        status = devices.isEmpty ? "Disconnected • No receivers found" : "Disconnected • Select a receiver"
+    }
+
+    func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
+                        advertisementData: [String: Any], rssi RSSI: NSNumber) {
+        guard scanning, found[peripheral.identifier] == nil else { return }
+        found[peripheral.identifier] = peripheral
+        let name = advertisementData[CBAdvertisementDataLocalNameKey] as? String
+        devices.append(Device(id: peripheral.identifier, name: name ?? peripheral.name ?? "Meshtastic"))
+    }
+
+    func connect(_ device: Device) {
+        guard active == nil, let peripheral = found[device.id] else { return }
+        beginConnection(peripheral, name: device.name, reconnecting: false)
+    }
+
+    private func beginConnection(_ peripheral: CBPeripheral, name: String, reconnecting: Bool) {
+        stopScan()
+        active = peripheral
+        receiverName = name
+        devices.removeAll()
+        found.removeAll()
+        reading = nil
+        noFix = false
+        status = reconnecting ? "Reconnecting…" : "Connecting…"
+        peripheral.delegate = self
+        central.connect(peripheral)
+        // Limit the wait for an out-of-range saved radio. Pairing gets its own deadline.
+        armTimeout(reconnecting ? 15 : 45) { [weak self] in
+            self?.disconnect("Connection timed out. Retry or scan for receivers.")
+        }
+    }
+
+    /// Keep a historical fix visible on link loss. A new session clears it.
+    func disconnect(_ reason: String = "") {
+        stopScan()
+        timeout?.cancel()
+        if let peripheral = active {
+            active = nil
+            peripheral.delegate = nil
+            central.cancelPeripheralConnection(peripheral)
+        }
+        input = nil
+        output = nil
+        connected = false
+        acknowledged = false
+        synced = false
+        requested = false
+        readingFrame = false
+        notified = false
+        receiverName = nil
+        localID = nil
+        handheld = nil
+        senders.removeAll()
+        shortNames.removeAll()
+        devices.removeAll()
+        found.removeAll()
+        status = reason.isEmpty ? "Disconnected" : "Disconnected • \(reason)"
+    }
+
+    func clearSelection() {
+        tracker = nil
+        reading = nil
+        noFix = false
+    }
+
+    /// Changing sender invalidates both the previous coordinates and their age.
+    func select(_ id: UInt32) {
+        guard id != 0, id != UInt32.max, id != localID, tracker != id else { return }
+        tracker = id
+        reading = nil
+        noFix = false
+    }
+
+    private func armTimeout(_ seconds: Double, action: @escaping () -> Void) {
+        timeout?.cancel()
+        let work = DispatchWorkItem(block: action)
+        timeout = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+    }
+
+    func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        guard peripheral === active else { return }
+        armTimeout(45) { [weak self] in self?.disconnect("Receiver setup timed out.") }
+        status = "Discovering radio service…"
+        peripheral.discoverServices([GATT.service])
+    }
+
+    func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral,
+                        error: Error?) {
+        guard peripheral === active else { return }
+        disconnect(error?.localizedDescription ?? "Connection failed.")
+    }
+
+    func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral,
+                        error: Error?) {
+        guard peripheral === active else { return }
+        disconnect(error?.localizedDescription ?? "Receiver link lost.")
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        guard peripheral === active else { return }
+        guard error == nil, let service = peripheral.services?.first(where: { $0.uuid == GATT.service })
+        else { return disconnect(error?.localizedDescription ?? "Missing Meshtastic service.") }
+        peripheral.discoverCharacteristics([GATT.read, GATT.send, GATT.notify], for: service)
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService,
+                    error: Error?) {
+        guard peripheral === active else { return }
+        let attributes = service.characteristics ?? []
+        input = attributes.first { $0.uuid == GATT.read }
+        output = attributes.first { $0.uuid == GATT.send }
+        guard error == nil, input?.properties.contains(.read) == true,
+              output?.properties.contains(.write) == true,
+              let signal = attributes.first(where: { $0.uuid == GATT.notify }),
+              signal.properties.contains(.notify) else {
+            return disconnect(error?.localizedDescription ?? "Missing Meshtastic characteristics.")
+        }
+        status = "Pair if prompted…"
+        peripheral.setNotifyValue(true, for: signal)
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic,
+                    error: Error?) {
+        guard peripheral === active, characteristic.uuid == GATT.notify else { return }
+        guard error == nil, characteristic.isNotifying, let output else {
+            return disconnect(error?.localizedDescription ?? "Receiver notifications unavailable.")
+        }
+        guard !requested else { return }
+        requested = true
+        status = "Synchronising receiver and node names…"
+        peripheral.writeValue(MeshProtocol.request, for: output, type: .withResponse)
+        armTimeout(180) { [weak self] in self?.disconnect("Radio sync timed out.") }
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic,
+                    error: Error?) {
+        guard peripheral === active, characteristic.uuid == GATT.send else { return }
+        if let error { return disconnect(error.localizedDescription) }
+        acknowledged = true
+        readNext()
+    }
+
+    // FromNum is a wake-up, not a packet count. Keep exactly one read in flight.
+    private func readNext() {
+        guard !readingFrame, let active, let input else { return }
+        readingFrame = true
+        notified = false
+        active.readValue(for: input)
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic,
+                    error: Error?) {
+        guard peripheral === active else { return }
+        if let error { return disconnect(error.localizedDescription) }
+        if characteristic.uuid == GATT.notify {
+            guard acknowledged else { return }
+            notified = true
+            readNext()
+            return
+        }
+        guard characteristic.uuid == GATT.read else { return }
+        readingFrame = false
+        guard let data = characteristic.value, !data.isEmpty else {
+            // A notification racing this empty read must trigger another drain.
+            // Firmware can replay stored positions after config_complete_id.
+            // Wait for the first empty read before allowing positions into the UI.
+            if notified { readNext() }
+            else if synced && localID != nil && !connected {
+                timeout?.cancel()
+                // A BLE link alone does not establish a usable Meshtastic session.
+                remember(peripheral)
+                connected = true
+                status = "Connected"
+            } else if !connected {
+                // Some firmware returns an empty read while preparing configuration.
+                // A missed notification must not strand the initial handshake.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    guard let self, self.active === peripheral, self.acknowledged,
+                          !self.connected else { return }
+                    self.readNext()
+                }
+            }
+            return
+        }
+        if let event = MeshProtocol.decode(data, localID: localID) {
+            switch event {
+            case .identity(let id):
+                localID = id
+                if tracker == id { tracker = nil }
+            case .shortName(let id, let name):
+                // Avoid refreshing the view for every entry in a large directory.
+                if shortNames[id] != name {
+                    if senders.contains(id) || tracker == id { objectWillChange.send() }
+                    shortNames[id] = name
+                }
+            case .handheld(let point, let timestamp):
+                handheld = point.map { (point: $0, timestamp: timestamp) }
+            case .complete:
+                synced = true
+            case .reboot:
+                if connected { return disconnect("Receiver restarted. Scan again.") }
+            case .position(let sender, let point):
+                // Exclude startup backlog and the receiver itself.
+                if connected && sender != localID {
+                    if !senders.contains(sender) { senders.append(sender) }
+                    if sender == tracker { noFix = point == nil }
+                    if let point {
+                        let report = Reading(sender: sender, point: point, received: Date())
+                        if sender == tracker { reading = report }
+                        positions.send(report)
+                    }
+                }
+            }
+        }
+        readNext()
+    }
+}

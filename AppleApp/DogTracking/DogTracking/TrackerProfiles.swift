@@ -1,0 +1,116 @@
+import Foundation
+import Combine
+
+struct TrackerProfile: Identifiable, Codable {
+    enum Tint: String, Codable, CaseIterable {
+        case blue, teal, green, orange, pink, purple, red
+    }
+
+    let id: UInt32
+    var name: String
+    var tint: Tint
+    var last: MeshReceiver.Reading?
+
+    static func label(_ id: UInt32) -> String {
+        String(format: "!%08x", id)
+    }
+
+    static func parse(_ input: String) -> UInt32? {
+        var text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.first == "!" { text.removeFirst() }
+        guard text.count == 8, text.allSatisfy({ $0.isHexDigit }),
+              let id = UInt32(text, radix: 16), id != 0, id != UInt32.max else { return nil }
+        return id
+    }
+}
+
+/// One private snapshot for this installation. Never persist the BLE directory or packets.
+final class TrackerProfiles: ObservableObject {
+    private struct Snapshot: Codable {
+        var dogs: [TrackerProfile] = []
+        var selected: UInt32?
+    }
+
+    @Published private var snapshot = Snapshot()
+    @Published private(set) var warning: String?
+    private var file: URL?
+
+    var dogs: [TrackerProfile] { snapshot.dogs }
+    var selected: UInt32? { snapshot.selected }
+
+    init() {
+        do {
+            let manager = FileManager.default
+            let support = try manager.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                          appropriateFor: nil, create: true)
+            var directory = support.appendingPathComponent("TrackerProfiles", isDirectory: true)
+            try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try directory.setResourceValues(values)
+            let url = directory.appendingPathComponent("profiles-v1.json")
+            if manager.fileExists(atPath: url.path) {
+                snapshot = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: url))
+            }
+            // Only allow writes after loading succeeded. Never replace unreadable data.
+            file = url
+        } catch {
+            warning = "Profiles unavailable. Unlock the phone and reopen the app. Existing data was left untouched."
+        }
+    }
+
+    func profile(for node: UInt32?) -> TrackerProfile? {
+        dogs.first { $0.id == node }
+    }
+
+    /// Keep a newer fix received while the edit sheet was open. Never move a fix to a new ID.
+    func save(_ dog: TrackerProfile, replacing old: UInt32?, live: MeshReceiver.Reading?) -> Bool {
+        guard dog.id == old || profile(for: dog.id) == nil else { return false }
+        var next = snapshot
+        var updated = dog
+        updated.last = live?.sender == dog.id ? live : profile(for: dog.id)?.last
+        if let index = next.dogs.firstIndex(where: { $0.id == old }) {
+            next.dogs[index] = updated
+        } else {
+            next.dogs.append(updated)
+        }
+        next.selected = dog.id
+        return commit(next)
+    }
+
+    func remove(_ id: UInt32) -> Bool {
+        var next = snapshot
+        next.dogs.removeAll { $0.id == id }
+        if next.selected == id { next.selected = nil }
+        return commit(next)
+    }
+
+    func rememberSelection(_ node: UInt32?) {
+        let saved = profile(for: node)?.id
+        guard saved != selected else { return }
+        var next = snapshot
+        next.selected = saved
+        _ = commit(next)
+    }
+
+    func record(_ reading: MeshReceiver.Reading) {
+        guard let index = dogs.firstIndex(where: { $0.id == reading.sender }) else { return }
+        guard dogs[index].last?.received != reading.received else { return }
+        var next = snapshot
+        next.dogs[index].last = reading
+        _ = commit(next)
+    }
+
+    private func commit(_ next: Snapshot) -> Bool {
+        guard let file else { return false }
+        do {
+            try JSONEncoder().encode(next).write(to: file, options: [.atomic, .completeFileProtection])
+            snapshot = next
+            warning = nil
+            return true
+        } catch {
+            warning = "Could not save profiles or the latest position. Check available storage and unlock the phone."
+            return false
+        }
+    }
+}

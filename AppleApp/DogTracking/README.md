@@ -1,6 +1,10 @@
 # Dog Tracking for iPhone
 
-This standalone SwiftUI app checks that you can open the project, sign it, install it and launch it on an iPhone. It shows one static **Dog Tracking** screen. It has no packages, radio connection, maps, location services or backend. No Python setup is needed.
+**0.8.0 (build 13)** · Installation and technical guide · iPhone running iOS 16 or later
+
+**[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
+
+The iPhone connects to a handheld receiver via Bluetooth LE. The handheld receives dog tracker reports over the Meshtastic mesh. The app opens on **Map** with the last saved positions. Open **Tracking** to connect and manage dogs. The Mac is needed for installation only.
 
 ## Open in Xcode 16.2
 
@@ -9,30 +13,89 @@ Use a Mac with Xcode 16.2 and the iOS platform installed. The deployment target 
 For a fresh checkout while this PR is open, run in Terminal
 
 ```sh
-git clone --branch codex/iphone-test-app https://github.com/dcotz/dog-tracker-lora.git
+git clone --branch codex/iphone-ble-checkpoint https://github.com/dcotz/dog-tracker-lora.git
 cd dog-tracker-lora
 open AppleApp/DogTracking/DogTracking.xcodeproj
 ```
 
-In an existing clean checkout, run `git fetch origin` and `git switch codex/iphone-test-app`, then use the same `open` command. After merge, use updated `main` instead. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
+In an existing clean checkout, run `git fetch origin` and `git switch codex/iphone-ble-checkpoint` and `git pull --ff-only origin codex/iphone-ble-checkpoint`, then use the same `open` command. After merge, use updated `main` instead. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
 
 ## Sign and run
 
 1. In **Xcode → Settings → Accounts**, sign in with your Apple Account if needed.
 2. Connect and unlock the iPhone. Accept the trust prompt. If prompted, enable **Settings → Privacy & Security → Developer Mode** on the phone, restart it and confirm.
 3. In the project navigator, click the blue **DogTracking** project. Under **Targets**, select **DogTracking → Signing & Capabilities**.
-4. Leave **Automatically manage signing** checked and select your **Personal Team**. The project has no preset team. If Apple reports that `com.dcotz.DogTracking` is unavailable, choose a unique bundle identifier locally. Keep personal team and signing changes out of commits.
+4. Leave **Automatically manage signing** checked and select your **Personal Team**. Check the selected team after opening the project. The merged device project already includes a signing team. If Apple reports that `com.dcotz.DogTracking` is unavailable, choose a unique bundle identifier locally. Keep personal team and signing changes out of commits.
 5. Select the shared **DogTracking** scheme and your iPhone as the run destination. Press **⌘R**. Allow Xcode to finish device preparation. If iOS asks you to trust the developer, follow the prompt under **Settings → General → VPN & Device Management**, then run again.
+6. Allow Bluetooth when prompted. If access was denied, enable Dog Tracking in **Settings → Privacy & Security → Bluetooth**. Location access is optional and requested when you choose iPhone on the map. Use a physical iPhone for the BLE check.
 
-**Success** means Xcode installs and opens the app and the phone displays **Dog Tracking** in the centre of the screen. No radio or permission prompts are expected from the app. A simulator can show the screen without a team, but only the physical phone verifies device signing.
+## Saved dogs
 
-Return to the Home Screen and look for the white wolf profile on black. Tap it to reopen the app. The launch screen content remains unchanged.
+1. Under **My dogs**, tap **Add dog**. Enter a name such as Tiffany and choose a display colour. Under **Meshtastic node ID**, tap **Choose a position sender** and select the short name and ID. This fills only the ID field. The menu is disabled until a position arrives and updates while the form is open. You can always type the eight hexadecimal digits with or without `!`. The dot beside each colour name previews the matching paw colour. The name is local and can differ from the radio short name. No receiver connection is needed to create a profile.
+2. Tap **Save** to select the dog. Add another profile for Berry using a different node ID. Tap a saved row to switch. A checkmark, coloured paw and node ID identify the selection. Selection controls the detailed reading and distance line. All saved dogs can update on Map.
+3. **Edit** opens the selected row’s details. Saving selects that dog. Changing a name or colour preserves the last fix. Changing the node ID discards the old ID’s saved coordinates. **Cancel** leaves the profile unchanged. **Delete profile** asks for confirmation and removes the profile and its saved fix from the app.
 
-## Project layout
+Each saved dog keeps only its latest valid position and the time the phone received it. A no-fix message never overwrites that point. The timestamp uses the phone’s local date and time. After a restart the last selected saved profile returns independently of the handheld reconnection attempt. A previous reading is labelled historical or **Saved position** until another valid report arrives. Its age continues from the original reception time.
 
-- [DogTrackingApp.swift](DogTracking/DogTrackingApp.swift) is the SwiftUI entry point and the complete screen.
-- [AppIcon](DogTracking/Assets.xcassets/AppIcon.appiconset/AppIcon.png) supplies one opaque 1024 × 1024 PNG. Xcode generates the smaller sizes and iOS applies the corner mask.
-- [Project settings](DogTracking.xcodeproj/project.pbxproj) define one iPhone target, automatic signing and a generated Info.plist.
-- [Shared scheme](DogTracking.xcodeproj/xcshareddata/xcschemes/DogTracking.xcscheme) runs the Debug build.
+Profiles contain sensitive location information. They are stored in a protected file in this app’s Application Support directory, excluded from backup. No cloud sync, route history or radio configuration changes are involved. Deleting the app removes this local data. If a storage warning appears, unlock the phone, check free space and retry. A live reading may be newer than the last successful save.
 
-The iPhone app is version 0.1.0 (build 2). Its version is independent of the desktop Position App.
+## Receive a position
+
+1. Use an already configured receiver with BLE enabled. On a Wi-Fi-enabled ESP32 receiver such as Silver, first restore Bluetooth availability using your usual Meshtastic client. Disconnect the desktop app and other clients using the receiver. Confirm the handheld can decode the tracker’s position channel and that the tracker has a fix. Note the tracker's eight-digit hexadecimal ID.
+2. On first use, open **Dog Tracking**, switch to **Tracking** and tap **Scan for receivers**. Tap the handheld name to connect. The short identifier beside the name is part of the iPhone’s Bluetooth identifier. It is not a mesh node ID. Scanning stops after 15 seconds. Repeat if necessary.
+3. Accept the iOS pairing prompt if shown. Use the PIN shown or configured on the receiver. Wait for **Connected** and check the handheld mesh ID. A manual connection has up to 45 seconds, service discovery and pairing another 45 seconds, and radio synchronisation up to 180 seconds. Large node directories take longer to load. Cancel or scan again to retry.
+4. Select a saved dog under **My dogs**. For a new dog, use **Add dog** to type its ID or choose a live position sender by short name and full ID. Check the ID if names match. Only senders heard after sync appear. Save the profile and wait for its next report.
+5. Keep the app visible. Wait for the next position report from the selected tracker. **Waiting** means no matching report yet. **No fix** means a matching report lacks usable coordinates. Latitude and longitude are decimal degrees. Repeated coordinates on a new report still refresh the age.
+6. **Recent position** becomes **Stale** at 90 seconds without a usable update. This fixed threshold is a first bench setting. Longer configured broadcast intervals can cross it normally. Age starts at iPhone receipt and cannot establish GPS fix age, transmission time or direct radio range. Mesh relays and buffered packets can add delay.
+7. **Disconnect** ends the session. A prior fix stays labelled as historical and continues ageing. Tap **Retry** or scan again to reconnect. The app clears the live reading when connecting and retains the selected profile’s last saved fix. The receiver cannot track itself.
+
+## Reconnect a handheld
+
+After the first successful sync, the app remembers the handheld name and its iOS Bluetooth identifier in a protected local file excluded from backup. No PIN is saved by the app. A successful sync with another handheld replaces this preference. Failed attempts leave the previous choice intact.
+
+On a fresh launch, once Bluetooth is ready, the app tries that identifier once. It waits up to 15 seconds for the Bluetooth link before offering **Retry** and **Scan for receivers**. If iOS no longer recognises the identifier, scan to select the radio again. Matching names alone never trigger a connection.
+
+Use **Cancel** during setup or **Disconnect** when connected to choose another radio. Neither action forgets the preference. Returning from the background, switching tabs or losing the link does not start another automatic attempt.
+
+## Map
+
+The app starts on **Map**, with **Tracking** second. The compact upper-left badge shows whether the handheld is offline, connecting or connected, even with iPhone location selected. Three small buttons on the right show the current map style, the current position source and the viewfinder for **Fit map**, from top to bottom.
+
+1. Map restores every saved dog with a valid last position, even before Bluetooth connects. Each dot uses the saved colour. New valid reports update the matching profile, including dogs outside the current selection. The age above the dot measures time since iPhone receipt. Check that the age resets when another report arrives while Map stays open. Tracking and Map show seconds up to 59 s, then completed minutes only (60–119 s displays as 1 min). After 90 seconds it shows **Stale**. Saved, disconnected and no-fix labels identify historical reports.
+2. **Receiver** is the default for **My position**. The person symbol uses the handheld’s own reported coordinates, which may be cached, fixed or supplied by another device. Compare the displayed GPS time with the current time. If the receiver omits the timestamp, freshness is unknown. If it provides no usable position or disconnects, the symbol disappears.
+3. Tap the middle antenna button to switch to **iPhone**. Tap the phone icon to return to the receiver. When prompted, allow location while using the app. Enable Precise Location for the best available estimate. Check the accuracy estimate in metres. Denying permission should leave the dog visible. Restore access in **Settings → Privacy & Security → Location Services → Dog Tracking**. Switching sources never silently substitutes the other source.
+4. Tap the top map or globe button to switch between **Standard** for streets and **Hybrid** for Apple Maps satellite imagery with road and place labels. No API key is required. Check that switching views keeps the same zoom, selected source and dog age. Imagery coverage and detail vary by location.
+5. Pan or zoom and tap the bottom viewfinder button (**Fit map**) to bring all dogs with positions and your available position back into view. Check both sources outdoors against a known landmark. Apple Maps may require network access for map imagery. The app does not save your own position or send it to the radio.
+6. With your position and the selected dog’s position available, check the dotted line and straight-line distance. The label shows rounded metres below 1 km and kilometres with two decimals from 1 km. For close markers the label moves away from the icons. The distance uses the displayed coordinates, including saved or stale positions. It does not measure walking distance.
+7. Select **iPhone**, hold the phone flat and turn outdoors. The blue cone follows the direction the top of the screen faces, even when stationary. Rotate the map and check the cone against a landmark. It uses true north when available, otherwise magnetic north. The cone hides without a usable compass reading or iPhone position and in receiver mode. Magnetic interference can affect the heading.
+
+[TrackerMap](DogTracking/TrackerMap.swift) uses MapKit. [PhoneLocation](DogTracking/PhoneLocation.swift) requests foreground Core Location and heading updates only while the iPhone source is visible and active. Tracking and Map share one BLE session and profile store.
+
+## Physical acceptance checklist
+
+- Connect a handheld, wait for **Connected**, quit and relaunch with the radio nearby. Verify the same handheld mesh ID. Repeat with it switched off. Check **Retry** after powering it up, then **Cancel** and scan for a different radio. Verify only a completed sync changes the next launch choice.
+- Open **Add dog** before a position arrives. When a sender appears, select it and confirm only the draft ID changes. Cancel and check the active tracker is unchanged. Repeat and save, then verify the saved ID.
+- Save two dogs with different colours and IDs. Receive a position for each in turn. Switch between them and check the names, coordinates and original timestamps. Relaunch and confirm the last dog returns with historical data until a new report arrives.
+- Check duplicate ID rejection, a colour edit, Cancel and confirmed deletion using a disposable profile.
+- Check that directory entries alone do not populate the position sender menu. Confirm a known sender shows its short name and full ID after a live report, and an unnamed sender still works by ID.
+- Confirm the expected receiver identity and select a different saved dog. Check that the distance line follows it. Verify a report from another saved dog moves only its own marker. Relaunch offline and check both positions, their original ages and the handheld badge.
+- With the intended ID selected, compare a new report against a known location. Check coordinate signs and watch the age reset on a subsequent report, including when stationary.
+- If a no-fix report is available, confirm it does not replace or refresh an older valid reading. Silence alone should produce **Stale** after 90 seconds when a valid reading exists.
+- Turn off the handheld or leave BLE range. Confirm **Disconnected**, then reconnect manually. Check that cached directory positions are not presented as new fixes.
+- If no data arrives, check the tracker ID, actual broadcast interval, GPS reception, BLE permissions and whether another client occupies the handheld. The app cannot decode encrypted payloads itself.
+
+- On Map, switch between Standard and Hybrid and between receiver and iPhone location. Verify the badge with Bluetooth disconnected, the distance for the selected dog, compass rotation and Fit map with several markers. Check that the age changes to whole minutes at 60 seconds and becomes stale at 90 seconds.
+
+Screen-lock behaviour and a field walk still need device verification. This version requests no background modes and makes no promise of updates while suspended.
+
+## Implementation and protocol
+
+- [DogTrackingApp.swift](DogTracking/DogTrackingApp.swift) launches [TrackingView](DogTracking/TrackingView.swift). The shared DogTracking scheme still uses the existing wolf icon and automatic signing.
+- [ProfileControls](DogTracking/ProfileControls.swift) handles selection and editing. [TrackerProfiles](DogTracking/TrackerProfiles.swift) validates IDs and atomically saves a local JSON snapshot. Bluetooth access is required for live reports. iPhone location is optional.
+- [MeshReceiver](DogTracking/MeshReceiver.swift) owns discovery, connection, notification subscription and serialised reads on the main queue. It publishes receiver and tracker state independently of SwiftUI. No third-party packages or build generators are required.
+- [MeshProtocol](DogTracking/MeshProtocol.swift) handles a narrow protobuf subset using Foundation. The only application write is `ToRadio.want_config_id` with nonce 69422. A standard handshake supplies the node directory. The app reads short names from NodeInfo and live NODEINFO_APP announcements. Startup packet replay is drained before the receiver becomes ready. It does not change settings or send a mesh packet. Configuration and keys are ignored. Only the local receiver ID can supply a map position from NodeInfo during sync or from its own decoded position packets. Remote directory coordinates never update a dog.
+- The app waits for receiver identity, matching completion and an empty FromRadio read before accepting live frames. FromNum notifications trigger another drain. It uses the sender in MeshPacket, decoded port 3, and signed fixed-width coordinates scaled by 10⁷. It excludes MQTT, encrypted frames, missing axes, invalid ranges, explicit no-fix type and the zero pair. Firmware versions may differ in their startup replay timing. Verify delivery with the actual receiver firmware.
+
+### Official references
+
+[Client API](https://meshtastic.org/docs/development/device/client-api/) · [BLE UUIDs](https://github.com/meshtastic/firmware/blob/4a8598314d4abc541f21f5481d331ce0dbeedd4f/src/BluetoothCommon.h) · [Handshake constants](https://github.com/meshtastic/firmware/blob/4a8598314d4abc541f21f5481d331ce0dbeedd4f/src/mesh/PhoneAPI.h) · [Firmware sync and replay](https://github.com/meshtastic/firmware/blob/4a8598314d4abc541f21f5481d331ce0dbeedd4f/src/mesh/PhoneAPI.cpp) · [Packet definitions](https://github.com/meshtastic/protobufs/blob/43c8ac7b11aca842fb0d350f9959bbad46a22393/meshtastic/mesh.proto) · [Port numbers](https://github.com/meshtastic/protobufs/blob/43c8ac7b11aca842fb0d350f9959bbad46a22393/meshtastic/portnums.proto)
