@@ -52,39 +52,54 @@ struct TrackerMap: View {
     }
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack {
-                Text("My position").font(.headline)
-                Spacer()
-                Button("Fit map", action: fit).disabled(pins.isEmpty)
+        MapSurface(pins: pins, region: region, fitRequest: fitRequest, hybrid: hybrid) { pin in
+            if let dog = pin.dog {
+                return AnyView(dogMarker(dog))
             }
-            Picker("My position", selection: $usePhone) {
-                Text("Receiver").tag(false)
-                Text("iPhone").tag(true)
-            }
-            .pickerStyle(.segmented)
-            Text(sourceStatus).font(.subheadline)
-            if reading == nil {
-                Text(radio.tracker == nil ? "Select a dog in Tracking" : "No dog position available")
-                    .foregroundColor(.secondary)
-            }
-            Picker("Map style", selection: $hybrid) {
-                Text("Standard").tag(false)
-                Text("Hybrid").tag(true)
-            }
-            .pickerStyle(.segmented)
-            MapSurface(pins: pins, region: region, fitRequest: fitRequest, hybrid: hybrid) { pin in
-                if let dog = pin.dog {
-                    return AnyView(dogMarker(dog))
-                }
-                return AnyView(Image(systemName: "person.fill")
-                    .foregroundColor(.white).padding(7).background(.black, in: Circle())
-                    .overlay(Circle().stroke(.white, lineWidth: 2))
-                    .accessibilityLabel("My position"))
-            }
-            .cornerRadius(14)
+            return AnyView(Image(systemName: "person.fill")
+                .foregroundColor(.white).padding(7).background(.black, in: Circle())
+                .overlay(Circle().stroke(.white, lineWidth: 2))
+                .accessibilityLabel("My position"))
         }
-        .padding()
+        // Extend only the tiles under the status bar. Keep controls in the safe area
+        // and leave the bottom tab bar and Apple Maps attribution unobstructed.
+        .ignoresSafeArea(.container, edges: [.top, .horizontal])
+        .overlay(alignment: .topLeading) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(sourceStatus)
+                if reading == nil {
+                    Text(radio.tracker == nil ? "Select a dog in Tracking" : "No dog position available")
+                }
+            }
+            .font(.caption)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+            .padding(.trailing, 60)
+            .padding(10)
+            .allowsHitTesting(false)
+        }
+        .overlay(alignment: .trailing) {
+            VStack(spacing: 4) {
+                mapButton(hybrid ? "globe.americas.fill" : "map", label: "Map style") {
+                    hybrid.toggle()
+                }
+                .accessibilityValue(hybrid ? "Hybrid" : "Standard")
+                .accessibilityHint("Switch between street and satellite imagery")
+
+                mapButton(usePhone ? "iphone" : "antenna.radiowaves.left.and.right",
+                          label: "My position") {
+                    usePhone.toggle()
+                }
+                .accessibilityValue(usePhone ? "iPhone" : "Receiver")
+                .accessibilityHint("Switch between receiver and iPhone location")
+
+                mapButton("viewfinder", label: "Fit map", action: fit)
+                    .disabled(pins.isEmpty)
+                    .opacity(pins.isEmpty ? 0.5 : 1)
+            }
+            .padding(.trailing, 8)
+        }
         .onAppear { visible = true; updatePhone(); fit() }
         .onDisappear { visible = false; updatePhone() }
         .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in
@@ -95,6 +110,22 @@ struct TrackerMap: View {
         .onChange(of: radio.tracker) { _ in fit() }
         // Fit newly available markers without undoing manual pans on every GPS update.
         .onChange(of: pins.count) { _ in fit() }
+    }
+
+    /// Keep a full touch target around each compact symbol.
+    private func mapButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundColor(.primary)
+                .frame(width: 36, height: 36)
+                .background(.regularMaterial, in: Circle())
+                .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(label))
     }
 
     private func updatePhone() {
