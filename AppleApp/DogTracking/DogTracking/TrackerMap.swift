@@ -1,6 +1,7 @@
 import Combine
 import MapKit
 import SwiftUI
+import UIKit
 
 /// The selected dog and the chosen local source share a map, never a data store.
 struct TrackerMap: View {
@@ -10,13 +11,14 @@ struct TrackerMap: View {
     @Environment(\.scenePhase) private var phase
     @State private var visible = false
     @State private var usePhone = false
+    @State private var hybrid = false
+    @State private var fitRequest = 0
     @State private var region = MKCoordinateRegion(
         center: .init(latitude: 0, longitude: 0),
         span: .init(latitudeDelta: 150, longitudeDelta: 350)
     )
 
-    private struct Pin: Identifiable {
-        let id: String
+    private struct Pin {
         let coordinate: CLLocationCoordinate2D
         let dog: MeshReceiver.Reading?
     }
@@ -32,13 +34,11 @@ struct TrackerMap: View {
     private var pins: [Pin] {
         var result = [Pin]()
         if let owner {
-            result.append(Pin(id: "me-\(owner.latitude)-\(owner.longitude)", coordinate: owner, dog: nil))
+            result.append(Pin(coordinate: owner, dog: nil))
         }
         if let reading {
-            let state = "\(radio.connected)-\(radio.noFix)-\(radio.reading == nil)"
             let coordinate = CLLocationCoordinate2D(latitude: reading.point.latitude, longitude: reading.point.longitude)
-            result.append(Pin(id: "\(state)-\(reading.sender)-\(reading.received.timeIntervalSince1970)",
-                              coordinate: coordinate, dog: reading))
+            result.append(Pin(coordinate: coordinate, dog: reading))
         }
         return result
     }
@@ -68,17 +68,19 @@ struct TrackerMap: View {
                 Text(radio.tracker == nil ? "Select a dog in Tracking" : "No dog position available")
                     .foregroundColor(.secondary)
             }
-            Map(coordinateRegion: $region, annotationItems: pins) { pin in
-                MapAnnotation(coordinate: pin.coordinate) {
-                    if let dog = pin.dog {
-                        dogMarker(dog)
-                    } else {
-                        Image(systemName: "person.fill")
-                            .foregroundColor(.white).padding(7).background(.black, in: Circle())
-                            .overlay(Circle().stroke(.white, lineWidth: 2))
-                            .accessibilityLabel("My position")
-                    }
+            Picker("Map style", selection: $hybrid) {
+                Text("Standard").tag(false)
+                Text("Hybrid").tag(true)
+            }
+            .pickerStyle(.segmented)
+            MapSurface(pins: pins, region: region, fitRequest: fitRequest, hybrid: hybrid) { pin in
+                if let dog = pin.dog {
+                    return AnyView(dogMarker(dog))
                 }
+                return AnyView(Image(systemName: "person.fill")
+                    .foregroundColor(.white).padding(7).background(.black, in: Circle())
+                    .overlay(Circle().stroke(.white, lineWidth: 2))
+                    .accessibilityLabel("My position"))
             }
             .cornerRadius(14)
         }
@@ -133,10 +135,94 @@ struct TrackerMap: View {
         var longitude = a.longitude + dx / 2
         if longitude > 180 { longitude -= 360 }
         if longitude < -180 { longitude += 360 }
+        fitRequest += 1
         region = MKCoordinateRegion(
             center: .init(latitude: (a.latitude + b.latitude) / 2, longitude: longitude),
             span: .init(latitudeDelta: min(170, max(0.003, abs(a.latitude - b.latitude) * 2.6)),
                         longitudeDelta: min(359, max(0.003, abs(dx) * 2)))
         )
+    }
+
+    // SwiftUI's mapStyle requires iOS 17. MKMapView supports both styles on iOS 16.
+    private struct MapSurface: UIViewRepresentable {
+        let pins: [Pin]
+        let region: MKCoordinateRegion
+        let fitRequest: Int
+        let hybrid: Bool
+        let marker: (Pin) -> AnyView
+
+        func makeCoordinator() -> Coordinator { Coordinator() }
+
+        func makeUIView(context: Context) -> MKMapView {
+            let map = MKMapView()
+            map.delegate = context.coordinator
+            return map
+        }
+
+        func updateUIView(_ map: MKMapView, context: Context) {
+            let coordinator = context.coordinator
+            let style: MKMapType = hybrid ? .hybrid : .standard
+            if map.mapType != style { map.mapType = style }
+            // Only explicit fits move the camera. Style and location updates preserve user pans.
+            if coordinator.lastFit != fitRequest {
+                coordinator.lastFit = fitRequest
+                map.setRegion(region, animated: false)
+            }
+            for isDog in [false, true] {
+                guard let pin = pins.first(where: { ($0.dog != nil) == isDog }) else {
+                    if let old = coordinator.points.removeValue(forKey: isDog) {
+                        map.removeAnnotation(old)
+                    }
+                    continue
+                }
+                let point = coordinator.points[isDog] ?? Point()
+                point.content = marker(pin)
+                point.coordinate = pin.coordinate
+                if coordinator.points[isDog] == nil {
+                    coordinator.points[isDog] = point
+                    map.addAnnotation(point)
+                } else if let view = map.view(for: point) as? MarkerView {
+                    view.show(point)
+                }
+            }
+        }
+
+        final class Point: MKPointAnnotation {
+            var content = AnyView(EmptyView())
+        }
+
+        final class MarkerView: MKAnnotationView {
+            private var hosted: (UIView & UIContentView)?
+
+            func show(_ point: Point) {
+                // Leave space for the age above the dot while anchoring its centre to GPS.
+                bounds.size = CGSize(width: 190, height: 180)
+                isEnabled = false
+                displayPriority = .required
+                let configuration = UIHostingConfiguration { point.content }
+                    .margins(.all, 0)
+                if let hosted {
+                    hosted.configuration = configuration
+                } else {
+                    let view = configuration.makeContentView()
+                    view.backgroundColor = .clear
+                    view.frame = bounds
+                    addSubview(view)
+                    hosted = view
+                }
+            }
+        }
+
+        final class Coordinator: NSObject, MKMapViewDelegate {
+            var lastFit: Int?
+            var points: [Bool: Point] = [:]
+
+            func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+                guard let point = annotation as? Point else { return nil }
+                let view = MarkerView(annotation: point, reuseIdentifier: nil)
+                view.show(point)
+                return view
+            }
+        }
     }
 }
