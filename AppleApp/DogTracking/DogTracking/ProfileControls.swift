@@ -42,6 +42,28 @@ private struct Draft: Identifiable {
     }
 }
 
+private extension MeshReceiver {
+    func senderLabel(_ id: UInt32) -> String {
+        let name = shortName(for: id) ?? "Unknown"
+        return "\(name) - \(TrackerProfile.label(id))"
+    }
+}
+
+/// Both pickers use the same live list. The caller decides when to switch trackers.
+private struct PositionSenderMenu: View {
+    @ObservedObject var radio: MeshReceiver
+    let choose: (UInt32) -> Void
+
+    var body: some View {
+        Menu("Choose a position sender") {
+            ForEach(radio.senders, id: \.self) { id in
+                Button(radio.senderLabel(id)) { choose(id) }
+            }
+        }
+        .disabled(radio.senders.isEmpty)
+    }
+}
+
 struct ProfileControls: View {
     @ObservedObject var radio: MeshReceiver
     @ObservedObject var profiles: TrackerProfiles
@@ -51,11 +73,6 @@ struct ProfileControls: View {
     private var candidate: UInt32? {
         guard let id = TrackerProfile.parse(entry), id != radio.localID else { return nil }
         return id
-    }
-
-    private func senderLabel(_ id: UInt32) -> String {
-        let name = radio.shortName(for: id) ?? "Unknown"
-        return "\(name) - \(TrackerProfile.label(id))"
     }
 
     private func select(_ id: UInt32) {
@@ -99,7 +116,7 @@ struct ProfileControls: View {
 
         Section {
             if let selected = radio.tracker {
-                LabeledContent("Tracking", value: senderLabel(selected))
+                LabeledContent("Tracking", value: radio.senderLabel(selected))
             }
             Text("Tracker node ID").font(.caption).foregroundColor(.secondary)
             TextField("!1234abcd", text: $entry)
@@ -110,11 +127,7 @@ struct ProfileControls: View {
                 if let id = candidate { select(id) }
             }.disabled(candidate == nil)
             if !radio.senders.isEmpty {
-                Menu("Choose a position sender") {
-                    ForEach(radio.senders, id: \.self) { id in
-                        Button(senderLabel(id)) { select(id) }
-                    }
-                }
+                PositionSenderMenu(radio: radio, choose: select)
             }
         } header: {
             Text("Tracker")
@@ -156,6 +169,17 @@ private struct ProfileEditor: View {
             Form {
                 Section("Dog name") { TextField("Dog name", text: $draft.name) }
                 Section("Meshtastic node ID") {
+                    if draft.original == nil {
+                        PositionSenderMenu(radio: radio) { id in
+                            // Keep the active tracker and local dog name intact until Save.
+                            draft.node = TrackerProfile.label(id)
+                        }
+                        if radio.senders.isEmpty {
+                            Text("Connect and wait for a position, or enter the ID below.")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                    }
                     TextField("!1234abcd", text: $draft.node)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
