@@ -1,6 +1,18 @@
 import SwiftUI
+import UIKit
 
 extension TrackerProfile.Tint {
+    /// Native picker menus can replace a template symbol's tint with system grey.
+    /// Draw the same colour as the profile paw into an original-rendering image.
+    var swatch: Image {
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20))
+        let image = renderer.image { context in
+            context.cgContext.setFillColor(UIColor(color).cgColor)
+            context.cgContext.fillEllipse(in: CGRect(x: 2, y: 2, width: 16, height: 16))
+        }
+        return Image(uiImage: image.withRenderingMode(.alwaysOriginal)).renderingMode(.original)
+    }
+
     var color: Color {
         switch self {
         case .blue: return .blue
@@ -151,8 +163,12 @@ private struct ProfileEditor: View {
                 }
                 Picker("Display colour", selection: $draft.tint) {
                     ForEach(TrackerProfile.Tint.allCases, id: \.self) { tint in
-                        Label(tint.rawValue.capitalized, systemImage: "circle.fill")
-                            .foregroundColor(tint.color).tag(tint)
+                        Label {
+                            Text(tint.rawValue.capitalized)
+                        } icon: {
+                            tint.swatch
+                        }
+                        .tag(tint)
                     }
                 }
                 if let warning = profiles.warning { Text(warning).foregroundColor(.red) }

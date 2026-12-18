@@ -1,6 +1,6 @@
 # Dog Tracking for iPhone
 
-**0.3.0 (build 4)** · Foreground BLE checkpoint · iPhone running iOS 16 or later
+**0.3.0 (build 5)** · Foreground BLE checkpoint · iPhone running iOS 16 or later
 
 The phone connects to the **handheld receiver** over Bluetooth LE. The receiver hears the **tracker** over the Meshtastic mesh. You select one tracker by its mesh ID. The app displays its last usable coordinates and how long ago the phone received them. The phone does not need its own GPS fix, a laptop, a gateway or the desktop app.
 
@@ -30,7 +30,7 @@ In an existing clean checkout, run `git fetch origin` and `git switch codex/ipho
 
 ## Saved dogs
 
-1. Under **My dogs**, tap **Add dog**. Enter a name such as Tiffany, the tracker’s eight-digit hexadecimal node ID with or without `!`, and a display colour. The name is local and can differ from the radio short name. No receiver connection is needed to create a profile.
+1. Under **My dogs**, tap **Add dog**. Enter a name such as Tiffany, the tracker’s eight-digit hexadecimal node ID with or without `!`, and a display colour. The dot beside each colour name previews the matching paw colour. The name is local and can differ from the radio short name. No receiver connection is needed to create a profile.
 2. Tap **Save** to select the dog. Add another profile for Berry using a different node ID. Tap a saved row to switch. A checkmark, coloured paw and node ID identify the selection. Only one dog is monitored at a time.
 3. **Edit** opens the selected row’s details. Saving selects that dog. Changing a name or colour preserves the last fix. Changing the node ID discards the old ID’s saved coordinates. **Cancel** leaves the profile unchanged. **Delete profile** asks for confirmation and removes the profile and its saved fix from the app.
 4. To save a tracker already in use, tap **Add dog** while its unsaved ID is selected. Verify the suggested ID and save. A valid reading belonging to that same ID is retained with its original timestamp.

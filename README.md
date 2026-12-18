@@ -2,7 +2,7 @@
 
 ## iPhone BLE position checkpoint
 
-[Dog Tracking for iPhone](AppleApp/DogTracking/README.md) 0.3.0 (build 4) connects to a handheld Meshtastic receiver and shows one tracker's coordinates, age and connection state. Use Xcode 16.2 and an iPhone running iOS 16 or later.
+[Dog Tracking for iPhone](AppleApp/DogTracking/README.md) 0.3.0 (build 5) connects to a handheld Meshtastic receiver and shows one tracker's coordinates, age and connection state. Use Xcode 16.2 and an iPhone running iOS 16 or later.
 
 ```sh
 git clone --branch codex/iphone-ble-checkpoint https://github.com/dcotz/dog-tracker-lora.git
