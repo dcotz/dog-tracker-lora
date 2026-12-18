@@ -2,7 +2,7 @@
 
 ## iPhone BLE position checkpoint
 
-[Dog Tracking for iPhone](AppleApp/DogTracking/README.md) 0.2.0 (build 3) connects to a handheld Meshtastic receiver and shows one tracker's coordinates, age and connection state. Use Xcode 16.2 and an iPhone running iOS 16 or later.
+[Dog Tracking for iPhone](AppleApp/DogTracking/README.md) 0.3.0 (build 4) connects to a handheld Meshtastic receiver and shows one tracker's coordinates, age and connection state. Use Xcode 16.2 and an iPhone running iOS 16 or later.
 
 ```sh
 git clone --branch codex/iphone-ble-checkpoint https://github.com/dcotz/dog-tracker-lora.git
@@ -10,7 +10,7 @@ cd dog-tracker-lora
 open AppleApp/DogTracking/DogTracking.xcodeproj
 ```
 
-During review use the feature branch. After merge use updated `main`. Select the DogTracking target, your Personal Team, the shared scheme and your iPhone. Press **⌘R** and allow Bluetooth. Scan for the handheld, connect, select a tracker ID and wait for its next position. See [setup and acceptance steps](AppleApp/DogTracking/README.md#receive-a-position). This foreground checkpoint has no map or background tracking.
+During review use the feature branch. After merge use updated `main`. Select the DogTracking target, your Personal Team, the shared scheme and your iPhone. Press **⌘R** and allow Bluetooth. Use [My dogs → Add dog](AppleApp/DogTracking/README.md#saved-dogs) to save a name, tracker node ID and display colour. Connect the handheld and tap a dog to follow it. The app remembers the last selected profile and each saved dog’s latest valid coordinates and reception time on this phone. See [setup and acceptance steps](AppleApp/DogTracking/README.md#receive-a-position). This foreground checkpoint has no map or background tracking.
 
 ## Position app
 

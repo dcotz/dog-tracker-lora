@@ -1,6 +1,6 @@
 # Dog Tracking for iPhone
 
-**0.2.0 (build 3)** · Foreground BLE checkpoint · iPhone running iOS 16 or later
+**0.3.0 (build 4)** · Foreground BLE checkpoint · iPhone running iOS 16 or later
 
 The phone connects to the **handheld receiver** over Bluetooth LE. The receiver hears the **tracker** over the Meshtastic mesh. You select one tracker by its mesh ID. The app displays its last usable coordinates and how long ago the phone received them. The phone does not need its own GPS fix, a laptop, a gateway or the desktop app.
 
@@ -28,17 +28,31 @@ In an existing clean checkout, run `git fetch origin` and `git switch codex/ipho
 
 6. Allow Bluetooth when prompted. If access was denied, enable Dog Tracking in **Settings → Privacy & Security → Bluetooth**. Only Bluetooth access is requested. Use a physical iPhone for the BLE check.
 
+## Saved dogs
+
+1. Under **My dogs**, tap **Add dog**. Enter a name such as Tiffany, the tracker’s eight-digit hexadecimal node ID with or without `!`, and a display colour. The name is local and can differ from the radio short name. No receiver connection is needed to create a profile.
+2. Tap **Save** to select the dog. Add another profile for Berry using a different node ID. Tap a saved row to switch. A checkmark, coloured paw and node ID identify the selection. Only one dog is monitored at a time.
+3. **Edit** opens the selected row’s details. Saving selects that dog. Changing a name or colour preserves the last fix. Changing the node ID discards the old ID’s saved coordinates. **Cancel** leaves the profile unchanged. **Delete profile** asks for confirmation and removes the profile and its saved fix from the app.
+4. To save a tracker already in use, tap **Add dog** while its unsaved ID is selected. Verify the suggested ID and save. A valid reading belonging to that same ID is retained with its original timestamp.
+
+Each saved dog keeps only its latest valid position and the time the phone received it. A no-fix message never overwrites that point. The timestamp uses the phone’s local date and time. After a restart the last selected saved profile returns without automatically connecting. A previous reading is labelled historical or **Saved position** until another valid report arrives. Its age continues from the original reception time. Selecting an unsaved ID clears the remembered selection and leaves the saved dogs intact.
+
+Profiles contain sensitive location information. They are stored in a protected file in this app’s Application Support directory, excluded from backup. No cloud sync, route history or radio configuration changes are involved. Deleting the app removes this local data. If a storage warning appears, unlock the phone, check free space and retry. A live reading may be newer than the last successful save.
+
 ## Receive a position
 
 1. Use an already configured receiver with BLE enabled. On a Wi-Fi-enabled ESP32 receiver such as Silver, first restore Bluetooth availability using your usual Meshtastic client. Disconnect the desktop app and other clients using the receiver. Confirm the handheld can decode the tracker’s position channel and that the tracker has a fix. Note the tracker's eight-digit hexadecimal ID.
 2. Open **Dog Tracking** and tap **Scan for receivers**. Tap the handheld name to connect. The short identifier beside the name is part of the iPhone’s Bluetooth identifier. It is not a mesh node ID. Scanning stops after 15 seconds. Repeat if necessary.
 3. Accept the iOS pairing prompt if shown. Use the PIN shown or configured on the receiver. Wait for **Connected** and check the handheld mesh ID. A connection or pairing attempt can time out after 45 seconds and radio synchronisation after 120 seconds. Cancel or scan again to retry.
-4. Enter the tracker ID, for example `!1234abcd`, and tap **Use tracker ID**. Alternatively, after receiving a position message, open **Choose a position sender**. Only senders heard since initial synchronisation appear. The handheld itself cannot be selected. Switching IDs clears the previous reading.
+4. Tap a saved dog or enter an ID such as `!1234abcd` in **Tracker node ID** and tap **Select tracker**. Alternatively, after receiving a position message, open **Choose a position sender**. Only senders heard since initial synchronisation appear. The handheld itself cannot be selected. Switching IDs clears the live reading and displays only the selected dog’s own saved fix, when available.
 5. Keep the app visible. Wait for the next position report from the selected tracker. **Waiting** means no matching report yet. **No fix** means a matching report lacks usable coordinates. Latitude and longitude are decimal degrees. Repeated coordinates on a new report still refresh the age.
 6. **Recent position** becomes **Stale** at 90 seconds without a usable update. This fixed threshold is a first bench setting. Longer configured broadcast intervals can cross it normally. Age starts at iPhone receipt and cannot establish GPS fix age, transmission time or direct radio range. Mesh relays and buffered packets can add delay.
-7. **Disconnect** ends the session. A prior fix stays labelled as historical and continues ageing. Scan and connect again to start with an empty reading. The tracker ID stays selected in memory unless it matches the handheld. There is no automatic reconnect or saved history.
+7. **Disconnect** ends the session. A prior fix stays labelled as historical and continues ageing. Scan and connect again manually. The app clears the live reading when connecting and retains the selected profile’s last saved fix. The receiver cannot track itself.
 
 ## Physical acceptance checklist
+
+- Save two dogs with different colours and IDs. Receive a position for each in turn. Switch between them and check the names, coordinates and original timestamps. Reopen the app and confirm the last dog returns with historical data and no active connection.
+- Check duplicate ID rejection, a colour edit, Cancel and confirmed deletion using a disposable profile.
 
 - Confirm the expected receiver identity and select a different tracker ID. Check that unrelated traffic does not change the selected coordinates or age.
 - With the intended ID selected, compare a new report against a known location. Check coordinate signs and watch the age reset on a subsequent report, including when stationary.
@@ -51,6 +65,7 @@ Maps, screen-lock behaviour and a field walk are separate checkpoints. This vers
 ## Implementation and protocol
 
 - [DogTrackingApp.swift](DogTracking/DogTrackingApp.swift) launches [TrackingView](DogTracking/TrackingView.swift). The shared DogTracking scheme still uses the existing wolf icon and automatic signing.
+- [ProfileControls](DogTracking/ProfileControls.swift) handles selection and editing. [TrackerProfiles](DogTracking/TrackerProfiles.swift) validates IDs and atomically saves a local JSON snapshot. No new dependencies or permissions are required.
 - [MeshReceiver](DogTracking/MeshReceiver.swift) owns discovery, connection, notification subscription and serialised reads on the main queue. It publishes receiver and tracker state independently of SwiftUI. No third-party packages or build generators are required.
 - [MeshProtocol](DogTracking/MeshProtocol.swift) handles a narrow protobuf subset using Foundation. The only application write is `ToRadio.want_config_id` with firmware nonce 69420. This requests a session handshake and skips the full node database and satellite replay on supporting firmware. It does not change settings or send a mesh packet. Configuration, keys and node database positions are not displayed, stored or logged.
 - The app waits for receiver identity, matching completion and an empty FromRadio read before accepting live frames. FromNum notifications trigger another drain. It uses the sender in MeshPacket, decoded port 3, and signed fixed-width coordinates scaled by 10⁷. It excludes MQTT, encrypted frames, missing axes, invalid ranges, explicit no-fix type and the zero pair. Older firmware can handle the special nonce differently. Verify delivery with the actual receiver firmware.

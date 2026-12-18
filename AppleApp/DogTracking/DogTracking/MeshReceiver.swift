@@ -9,7 +9,8 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         let name: String
     }
 
-    struct Reading {
+    struct Reading: Codable {
+        let sender: UInt32
         let point: TrackerPosition
         let received: Date
     }
@@ -128,6 +129,12 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         devices.removeAll()
         found.removeAll()
         status = reason.isEmpty ? "Disconnected" : "Disconnected • \(reason)"
+    }
+
+    func clearSelection() {
+        tracker = nil
+        reading = nil
+        noFix = false
     }
 
     /// Changing sender invalidates both the previous coordinates and their age.
@@ -260,7 +267,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                     if !senders.contains(sender) { senders.append(sender) }
                     if sender == tracker {
                         noFix = point == nil
-                        if let point { reading = Reading(point: point, received: Date()) }
+                        if let point { reading = Reading(sender: sender, point: point, received: Date()) }
                     }
                 }
             }

@@ -1,7 +1,7 @@
 import Foundation
 
 /// A valid horizontal position in decimal degrees. No phone location is used.
-struct TrackerPosition {
+struct TrackerPosition: Codable {
     let latitude: Double
     let longitude: Double
 }
