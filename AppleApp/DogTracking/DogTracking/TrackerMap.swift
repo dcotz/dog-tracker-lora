@@ -3,7 +3,7 @@ import MapKit
 import SwiftUI
 import UIKit
 
-/// The selected dog and the chosen local source share a map, never a data store.
+/// Show every saved dog. Only the selected dog gets a distance guide.
 struct TrackerMap: View {
     @ObservedObject var radio: MeshReceiver
     @ObservedObject var profiles: TrackerProfiles
@@ -21,10 +21,9 @@ struct TrackerMap: View {
     private struct Pin {
         let coordinate: CLLocationCoordinate2D
         let dog: MeshReceiver.Reading?
+        var id: UInt32? { dog?.sender } // nil is reserved for the owner.
     }
 
-    private var profile: TrackerProfile? { profiles.profile(for: radio.tracker) }
-    private var reading: MeshReceiver.Reading? { radio.reading ?? profile?.last }
     private var owner: CLLocationCoordinate2D? {
         if usePhone { return phone.fix?.coordinate }
         guard radio.connected, let point = radio.handheld?.point else { return nil }
@@ -36,7 +35,9 @@ struct TrackerMap: View {
         if let owner {
             result.append(Pin(coordinate: owner, dog: nil))
         }
-        if let reading {
+        for dog in profiles.dogs {
+            let live = radio.reading.flatMap { $0.sender == dog.id ? $0 : nil }
+            guard let reading = live ?? dog.last else { continue }
             let coordinate = CLLocationCoordinate2D(latitude: reading.point.latitude, longitude: reading.point.longitude)
             result.append(Pin(coordinate: coordinate, dog: reading))
         }
@@ -45,7 +46,7 @@ struct TrackerMap: View {
 
     private var sourceStatus: String {
         if usePhone { return phone.status }
-        guard radio.connected else { return "Receiver disconnected" }
+        guard radio.connected else { return "" }
         guard let handheld = radio.handheld else { return "Receiver has no reported position" }
         guard let date = handheld.timestamp else { return "Last receiver position • Fix time unknown" }
         return "Receiver fix • " + date.formatted(date: .abbreviated, time: .standard)
@@ -53,7 +54,7 @@ struct TrackerMap: View {
 
     var body: some View {
         MapSurface(pins: pins, region: region, fitRequest: fitRequest, hybrid: hybrid,
-                   usePhone: usePhone, phone: phone) { pin in
+                   usePhone: usePhone, phone: phone, selected: radio.tracker) { pin in
             if let dog = pin.dog {
                 return AnyView(dogMarker(dog))
             }
@@ -67,9 +68,13 @@ struct TrackerMap: View {
         .ignoresSafeArea(.container, edges: [.top, .horizontal])
         .overlay(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(sourceStatus)
-                if reading == nil {
-                    Text(radio.tracker == nil ? "Select a dog in Tracking" : "No dog position available")
+                Label(radio.connected ? "Handheld connected" :
+                        (radio.receiverName == nil ? "Handheld offline" : "Handheld connecting…"),
+                      systemImage: radio.connected ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right")
+                    .font(.caption2.bold())
+                if !sourceStatus.isEmpty { Text(sourceStatus) }
+                if !pins.contains(where: { $0.dog != nil }) {
+                    Text(profiles.dogs.isEmpty ? "Add a dog in Tracking" : "Waiting for dog positions")
                 }
             }
             .font(.caption)
@@ -134,8 +139,10 @@ struct TrackerMap: View {
     }
 
     private func dogMarker(_ dog: MeshReceiver.Reading) -> some View {
+        let profile = profiles.profile(for: dog.sender)
         let name = profile?.name ?? TrackerProfile.label(dog.sender)
-        let state = !radio.connected ? "Disconnected" : radio.noFix ? "No fix" : radio.reading == nil ? "Saved" : ""
+        let state = !radio.connected ? "Disconnected" :
+            dog.sender != radio.tracker ? "Saved" : radio.noFix ? "No fix" : radio.reading == nil ? "Saved" : ""
         return Circle().fill(profile?.tint.color ?? .orange)
             .frame(width: 19, height: 19)
             .overlay(Circle().stroke(.white, lineWidth: 2))
@@ -159,19 +166,27 @@ struct TrackerMap: View {
 
     private func fit() {
         let points = pins.map(\.coordinate)
-        guard let a = points.first, let b = points.last else { return }
-        // Choose the shorter arc across the date line.
-        var dx = b.longitude - a.longitude
-        if dx > 180 { dx -= 360 }
-        if dx < -180 { dx += 360 }
-        var longitude = a.longitude + dx / 2
+        guard let first = points.first else { return }
+        // Unwrap around one marker so nearby dogs across the date line stay together.
+        var south = first.latitude, north = first.latitude
+        var west = first.longitude, east = first.longitude
+        for point in points.dropFirst() {
+            south = min(south, point.latitude)
+            north = max(north, point.latitude)
+            var x = point.longitude
+            if x - first.longitude > 180 { x -= 360 }
+            if x - first.longitude < -180 { x += 360 }
+            west = min(west, x)
+            east = max(east, x)
+        }
+        var longitude = (west + east) / 2
         if longitude > 180 { longitude -= 360 }
         if longitude < -180 { longitude += 360 }
         fitRequest += 1
         region = MKCoordinateRegion(
-            center: .init(latitude: (a.latitude + b.latitude) / 2, longitude: longitude),
-            span: .init(latitudeDelta: min(170, max(0.003, abs(a.latitude - b.latitude) * 2.6)),
-                        longitudeDelta: min(359, max(0.003, abs(dx) * 2)))
+            center: .init(latitude: (south + north) / 2, longitude: longitude),
+            span: .init(latitudeDelta: min(170, max(0.003, (north - south) * 2.6)),
+                        longitudeDelta: min(359, max(0.003, (east - west) * 2)))
         )
     }
 
@@ -183,6 +198,7 @@ struct TrackerMap: View {
         let hybrid: Bool
         let usePhone: Bool
         let phone: PhoneLocation
+        let selected: UInt32?
         let marker: (Pin) -> AnyView
 
         func makeCoordinator() -> Coordinator { Coordinator() }
@@ -208,7 +224,7 @@ struct TrackerMap: View {
 
         func updateUIView(_ map: MKMapView, context: Context) {
             let coordinator = context.coordinator
-            coordinator.guide.update(pins: pins, usePhone: usePhone)
+            coordinator.guide.update(pins: pins, usePhone: usePhone, selected: selected)
             let style: MKMapType = hybrid ? .hybrid : .standard
             if map.mapType != style { map.mapType = style }
             // Only explicit fits move the camera. Style and location updates preserve user pans.
@@ -216,18 +232,16 @@ struct TrackerMap: View {
                 coordinator.lastFit = fitRequest
                 map.setRegion(region, animated: false)
             }
-            for isDog in [false, true] {
-                guard let pin = pins.first(where: { ($0.dog != nil) == isDog }) else {
-                    if let old = coordinator.points.removeValue(forKey: isDog) {
-                        map.removeAnnotation(old)
-                    }
-                    continue
-                }
-                let point = coordinator.points[isDog] ?? Point()
+            let current = Set(pins.map(\.id))
+            for id in Array(coordinator.points.keys) where !current.contains(id) {
+                if let old = coordinator.points.removeValue(forKey: id) { map.removeAnnotation(old) }
+            }
+            for pin in pins {
+                let point = coordinator.points[pin.id] ?? Point()
                 point.content = marker(pin)
                 point.coordinate = pin.coordinate
-                if coordinator.points[isDog] == nil {
-                    coordinator.points[isDog] = point
+                if coordinator.points[pin.id] == nil {
+                    coordinator.points[pin.id] = point
                     map.addAnnotation(point)
                 } else if let view = map.view(for: point) as? MarkerView {
                     view.show(point)
@@ -269,9 +283,9 @@ struct TrackerMap: View {
             private var dog: CLLocationCoordinate2D?
             private var distance = ""
 
-            func update(pins: [Pin], usePhone: Bool) {
+            func update(pins: [Pin], usePhone: Bool, selected: UInt32?) {
                 owner = pins.first { $0.dog == nil }?.coordinate
-                dog = pins.first { $0.dog != nil }?.coordinate
+                dog = pins.first { $0.dog != nil && $0.id == selected }?.coordinate
                 showHeading = usePhone
                 if let owner, let dog {
                     let origin = CLLocation(latitude: owner.latitude, longitude: owner.longitude)
@@ -364,7 +378,7 @@ struct TrackerMap: View {
             }
 
             var lastFit: Int?
-            var points: [Bool: Point] = [:]
+            var points: [UInt32?: Point] = [:]
 
             func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
                 guard let point = annotation as? Point else { return nil }

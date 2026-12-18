@@ -14,17 +14,17 @@ struct TrackingView: View {
 
     var body: some View {
         TabView {
-            trackerTab.tabItem { Label("Tracking", systemImage: "pawprint") }
             TrackerMap(radio: radio, profiles: profiles)
                 .tabItem { Label("Map", systemImage: "map") }
+            trackerTab.tabItem { Label("Tracking", systemImage: "pawprint") }
         }
         // Keep saving reports while the map is visible.
         .onAppear {
             if radio.tracker == nil, let id = profiles.selected { radio.select(id) }
         }
         .onChange(of: radio.tracker) { profiles.rememberSelection($0) }
-        .onReceive(radio.$reading) { reading in
-            if let reading { profiles.record(reading) }
+        .onReceive(radio.positions) { reading in
+            profiles.record(reading)
         }
     }
 
@@ -99,7 +99,7 @@ struct TrackingView: View {
                     } else if !radio.connected {
                         Text("No active receiver connection")
                     } else if radio.tracker == nil {
-                        Text("Choose a tracker")
+                        Text("Select a dog in My dogs")
                     } else {
                         Text(radio.noFix ? "No fix • Missing or invalid coordinates" : "Waiting for a position")
                     }

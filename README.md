@@ -2,7 +2,7 @@
 
 ## iPhone BLE position checkpoint
 
-[Dog Tracking for iPhone](AppleApp/DogTracking/README.md) 0.7.0 (build 12) connects to a handheld Meshtastic receiver and shows one tracker's coordinates, age and connection state. Use Xcode 16.2 and an iPhone running iOS 16 or later.
+[Dog Tracking for iPhone](AppleApp/DogTracking/README.md) 0.8.0 (build 13) connects to a handheld Meshtastic receiver and opens on Map with each saved dog’s last position and a handheld status badge. Use Xcode 16.2 and an iPhone running iOS 16 or later.
 
 ```sh
 git clone --branch codex/iphone-ble-checkpoint https://github.com/dcotz/dog-tracker-lora.git
@@ -10,7 +10,7 @@ cd dog-tracker-lora
 open AppleApp/DogTracking/DogTracking.xcodeproj
 ```
 
-During review use the feature branch. After merge use updated `main`. Select the DogTracking target, your Personal Team, the shared scheme and your iPhone. Press **⌘R** and allow Bluetooth. Use [My dogs → Add dog](AppleApp/DogTracking/README.md#saved-dogs) to save a name, tracker node ID and display colour. Scan for the handheld and tap a dog to follow it. On later launches the app tries the last successfully synced handheld once. Use **Cancel**, **Retry** or **Scan for receivers** to change connections. In **Add dog** or **Tracker**, **Choose a position sender** shows the Meshtastic short name followed by the full node ID. The app remembers the last selected profile and each saved dog’s latest valid coordinates and reception time on this phone. See [setup and acceptance steps](AppleApp/DogTracking/README.md#receive-a-position). Open [Map](AppleApp/DogTracking/README.md#map) to see the selected dog’s coloured dot and report age. The full-screen map has three buttons on the right. From top to bottom they switch Standard/Hybrid imagery, switch Receiver/iPhone location and fit the visible markers. A dotted line shows straight-line distance to the dog. In iPhone mode a blue cone shows compass direction when available. Both tabs show seconds under a minute and whole minutes thereafter. Tracking runs in the foreground only.
+During review use the feature branch. After merge use updated `main`. Select the DogTracking target, your Personal Team, the shared scheme and your iPhone. Press **⌘R** and allow Bluetooth. Use [My dogs → Add dog](AppleApp/DogTracking/README.md#saved-dogs) to save a name, tracker node ID and display colour. In **Tracking**, scan for the handheld and tap a dog to follow it. On later launches the app tries the last successfully synced handheld once. Use **Cancel**, **Retry** or **Scan for receivers** to change connections. In **Add dog**, **Choose a position sender** shows the Meshtastic short name followed by the full node ID. The app remembers the last selected profile and each saved dog’s latest valid coordinates and reception time on this phone. See [setup and acceptance steps](AppleApp/DogTracking/README.md#receive-a-position). The [Map](AppleApp/DogTracking/README.md#map) updates each saved dog’s coloured dot and report age. The full-screen map has three buttons on the right. From top to bottom they switch Standard/Hybrid imagery, switch Receiver/iPhone location and fit the visible markers. A dotted line shows straight-line distance to the selected dog. In iPhone mode a blue cone shows compass direction when available. Both tabs show seconds under a minute and whole minutes thereafter. Tracking runs in the foreground only.
 
 ## Position app
 

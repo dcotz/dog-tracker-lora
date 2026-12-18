@@ -34,10 +34,10 @@ private struct Draft: Identifiable {
     var node: String
     var tint: TrackerProfile.Tint
 
-    init(profile: TrackerProfile? = nil, suggested: UInt32? = nil) {
+    init(profile: TrackerProfile? = nil) {
         original = profile?.id
         name = profile?.name ?? ""
-        node = (profile?.id ?? suggested).map(TrackerProfile.label) ?? ""
+        node = profile.map { TrackerProfile.label($0.id) } ?? ""
         tint = profile?.tint ?? .blue
     }
 }
@@ -49,7 +49,7 @@ private extension MeshReceiver {
     }
 }
 
-/// Both pickers use the same live list. The caller decides when to switch trackers.
+/// Choosing a sender only fills the draft ID.
 private struct PositionSenderMenu: View {
     @ObservedObject var radio: MeshReceiver
     let choose: (UInt32) -> Void
@@ -67,18 +67,7 @@ private struct PositionSenderMenu: View {
 struct ProfileControls: View {
     @ObservedObject var radio: MeshReceiver
     @ObservedObject var profiles: TrackerProfiles
-    @State private var entry = ""
     @State private var draft: Draft?
-
-    private var candidate: UInt32? {
-        guard let id = TrackerProfile.parse(entry), id != radio.localID else { return nil }
-        return id
-    }
-
-    private func select(_ id: UInt32) {
-        radio.select(id)
-        entry = ""
-    }
 
     var body: some View {
         Section("My dogs") {
@@ -86,7 +75,7 @@ struct ProfileControls: View {
             ForEach(profiles.dogs) { dog in
                 HStack {
                     Button {
-                        select(dog.id)
+                        radio.select(dog.id)
                     } label: {
                         HStack {
                             Image(systemName: "pawprint.fill").foregroundColor(dog.tint.color)
@@ -104,36 +93,15 @@ struct ProfileControls: View {
                 .buttonStyle(.borderless)
             }
             Button {
-                let current = candidate ?? radio.tracker
-                draft = Draft(suggested: profiles.profile(for: current) == nil ? current : nil)
+                draft = Draft()
             } label: {
                 Label("Add dog", systemImage: "plus.circle")
             }
         }
         .sheet(item: $draft) { item in
-            ProfileEditor(draft: item, radio: radio, profiles: profiles) { entry = "" }
+            ProfileEditor(draft: item, radio: radio, profiles: profiles)
         }
 
-        Section {
-            if let selected = radio.tracker {
-                LabeledContent("Tracking", value: radio.senderLabel(selected))
-            }
-            Text("Tracker node ID").font(.caption).foregroundColor(.secondary)
-            TextField("!1234abcd", text: $entry)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .keyboardType(.asciiCapable)
-            Button("Select tracker") {
-                if let id = candidate { select(id) }
-            }.disabled(candidate == nil)
-            if !radio.senders.isEmpty {
-                PositionSenderMenu(radio: radio, choose: select)
-            }
-        } header: {
-            Text("Tracker")
-        } footer: {
-            Text("Tap a saved dog above or enter eight hexadecimal digits. Only saved dogs keep their last position.")
-        }
     }
 }
 
@@ -142,14 +110,12 @@ private struct ProfileEditor: View {
     @State private var draft: Draft
     @ObservedObject var radio: MeshReceiver
     @ObservedObject var profiles: TrackerProfiles
-    let finished: () -> Void
     @State private var confirmDelete = false
 
-    init(draft: Draft, radio: MeshReceiver, profiles: TrackerProfiles, finished: @escaping () -> Void) {
+    init(draft: Draft, radio: MeshReceiver, profiles: TrackerProfiles) {
         _draft = State(initialValue: draft)
         self.radio = radio
         self.profiles = profiles
-        self.finished = finished
     }
 
     private var name: String { draft.name.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -208,7 +174,6 @@ private struct ProfileEditor: View {
                             Button("Delete", role: .destructive) {
                                 if profiles.remove(original) {
                                     if radio.tracker == original { radio.clearSelection() }
-                                    finished()
                                     dismiss()
                                 }
                             }
@@ -224,7 +189,6 @@ private struct ProfileEditor: View {
                         let profile = TrackerProfile(id: node, name: name, tint: draft.tint)
                         if profiles.save(profile, replacing: draft.original, live: radio.reading) {
                             radio.select(node)
-                            finished()
                             dismiss()
                         }
                     }.disabled(name.isEmpty || issue != nil)

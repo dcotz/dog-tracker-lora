@@ -29,6 +29,8 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     @Published private(set) var connected = false
     @Published private(set) var senders: [UInt32] = []
     @Published private(set) var tracker: UInt32?
+    // The profile store filters this live stream by saved ID. Detail state stays selected-only.
+    let positions = PassthroughSubject<Reading, Never>()
     @Published private(set) var reading: Reading?
     @Published private(set) var noFix = false
     @Published private(set) var handheld: (point: TrackerPosition, timestamp: Date?)?
@@ -342,12 +344,14 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
             case .reboot:
                 if connected { return disconnect("Receiver restarted. Scan again.") }
             case .position(let sender, let point):
-                // Ignore startup backlog, the receiver itself and other trackers.
+                // Exclude startup backlog and the receiver itself.
                 if connected && sender != localID {
                     if !senders.contains(sender) { senders.append(sender) }
-                    if sender == tracker {
-                        noFix = point == nil
-                        if let point { reading = Reading(sender: sender, point: point, received: Date()) }
+                    if sender == tracker { noFix = point == nil }
+                    if let point {
+                        let report = Reading(sender: sender, point: point, received: Date())
+                        if sender == tracker { reading = report }
+                        positions.send(report)
                     }
                 }
             }
