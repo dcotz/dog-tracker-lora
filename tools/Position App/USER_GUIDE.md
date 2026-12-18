@@ -1,0 +1,144 @@
+# Position App user guide
+
+**Version 1.1.0 · Windows and macOS**
+
+Use the desktop app to watch Meshtastic traffic, save a separate CSV for each tracker and review position and timing data. The **receiver** is the radio connected to your computer. A **tracker** is the node whose positions you want to record. The tracker can stay wireless.
+
+[Install](#install-and-launch) · [Radio](#radio) · [Wi-Fi](#wi-fi-lan) · [Monitor](#monitor) · [Log](#log) · [Maps](#maps-and-distance) · [Review](#review) · [Troubleshooting](#troubleshooting)
+
+## First recording over Wi-Fi
+
+Already installed? Start here. If you have only a CSV, skip directly to [Review](#review).
+
+1. Join the receiver to your trusted Wi-Fi network. On a receiver with a display, **cycle through the radio screens until the Wi-Fi information screen shows its IP address**. Silver showed this screen after Wi-Fi was enabled. If your model lacks that screen, check your router’s connected devices or DHCP leases.
+2. On **Radio**, choose **Wi-Fi (LAN)**. Enter the displayed IP in the host box. Leave the TCP port at **4403** and click **Connect**. Wait for **Connected** and check the receiver name.
+3. On **Monitor**, select that receiver and click **Start monitor**. Choose **Position** to identify the tracker by its short name and full node ID.
+4. On **Log**, select the same receiver and tracker. Choose a duration and click **Start logging**. Watch **Unique positions saved** increase. The first saved position has no previous gap.
+5. Click **Stop** and then **Review recording**. Confirm that the table contains the expected sender. Stop Monitor separately and use **Radio → Disconnect selected** when finished.
+
+## Install and launch
+
+Install 64-bit [Python](https://www.python.org/downloads/) 3.10 or later with compatible PySide6 wheels. Python 3.12 is a useful starting point. Clone or download the [repository](https://github.com/dcotz/dog-tracker-lora) and keep the folders together. Open its root in VS Code, where you see `requirements.txt` and `tools/`. Select **Terminal → New Terminal**.
+
+### Windows PowerShell
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe "tools/Position App/position_app.py"
+```
+
+### macOS Terminal
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python "tools/Position App/position_app.py"
+```
+
+Create the environment once. Repeat the install command after dependency changes. For everyday use, run only the last line. Alternatively, in VS Code choose **Python: Select Interpreter**, select the project’s `.venv`, open [position_app.py](position_app.py) and click **Run Python File**. Keep the quotes around paths containing spaces.
+
+The title shows the app version and, when available, the short Git revision. Include both when reporting a problem. The [entry-point list](README.md#entry-points) also covers the standalone viewer, logger and command line. The CLI supports USB and Bluetooth only.
+
+## Radio
+
+Power the receiver and tracker. Make sure the receiver can decode the tracker’s position reports. Check the radios’ region, modem preset and shared channel settings in Meshtastic. The tracker needs position reporting enabled and usable coordinates for map points. The desktop app does not configure the radios. Close other clients using the receiver before connecting.
+
+### Wi-Fi (LAN)
+
+- **Prepare the receiver.** Use Wi-Fi-capable hardware and firmware supporting the native Meshtastic TCP API. In the Meshtastic client, open [Network configuration](https://meshtastic.org/docs/configuration/radio/network/), enter the SSID and password, enable Wi-Fi and save. Allow the radio to restart and join the network. Many ESP32 boards require 2.4 GHz. Enabling Wi-Fi disables Bluetooth on the receiver. Keep a USB data cable available for configuration.
+- **Find its address.** Check the receiver’s Wi-Fi screen first. The exact screen varies by board and firmware. If the address is blank or `0.0.0.0`, wait for the router to assign one. If necessary, look up the receiver in the router’s DHCP client list. The address can change after a restart. An optional DHCP reservation keeps it stable.
+- **Enter the host.** The computer can use Ethernet or Wi-Fi on the same reachable LAN. Enter a private IPv4 address such as `192.168.1.42` (example only) or a local name resolving to a private or link-local IPv4 address. Leave out `http://`, paths and the port. The mesh ID, Bluetooth address and router gateway are different identifiers.
+- **Choose the port.** Use **TCP 4403** unless your receiver service uses another port. The app remembers the host and port locally when you connect. It never needs the Wi-Fi password. Use one consistent name or address for each receiver.
+- **Keep access local.** Use a trusted network. The native API uses plain TCP. Do not forward the port to the internet. Guest network isolation can prevent two devices on the same Wi-Fi from communicating.
+
+### USB serial
+
+Connect the receiver with a data cable. Choose **USB serial** and click **Refresh**. Select the Windows COM port or macOS serial device. If unsure, compare the list with the receiver unplugged and plugged in. Click **Connect**. A charging-only cable can power the radio without creating a port.
+
+### Bluetooth LE
+
+Enable Bluetooth on the computer and make sure the receiver is advertising over BLE. If Wi-Fi was enabled, disable it and restore BLE on the receiver first. Disconnect competing phone or web clients. Choose **Bluetooth LE**, allow discovery to finish, select the receiver and click **Connect**. Accept any system permission or pairing prompt. macOS may show a UUID. A large node directory can take a minute or more to download.
+
+### Sessions and health
+
+- A session row shows the transport, endpoint, receiver name or ID, state and known-node count. Known nodes can be offline. Wait for **Connected** before starting either consumer. A connecting session can be cancelled with **Disconnect selected**.
+- **No packets yet** means the ready session has not delivered a packet. **Last RX** shows seconds since any packet, even when Monitor and Log are stopped. **Quiet** appears after 60 seconds of silence. It does not prove a disconnection or tell you when a particular tracker last reported.
+- Monitor and Log can share one receiver and stop independently. To use different radios, connect distinct endpoints of the same transport and choose one in each tab. Mixed transports are blocked because two addresses could refer to the same physical receiver.
+- Stop the consumers using a session before disconnecting it. Select its row and click **Disconnect selected**. The row disappears after cleanup. Closing the window requests a clean stop and waits for CSV finalisation. Allow shutdown to complete before unplugging the receiver.
+- On restart the app restores transport, endpoint and recording duration. It discovers USB or BLE devices or restores the Wi-Fi fields. Missing saved devices require a new selection. You must still connect and start recording yourself.
+
+## Monitor
+
+Choose **Connected receiver** and click **Start monitor**. Leave **All nodes** selected to see all senders. Search by short name or enter a full ID such as `!1234abcd` and press Enter. IDs disambiguate identical names.
+
+| Message filter | What it shows |
+| --- | --- |
+| All messages | All packet types exposed by the receiver, including readable text where decoded |
+| Telemetry | Available sensor or device measurements |
+| Position | Decoded position reports, including repeated coordinates |
+| Encrypted | Packets explicitly marked encrypted, with metadata only |
+
+Sender and type filters apply together to retained and incoming lines. **All nodes** resets only the sender. Lines use local time. Monitor keeps a bounded in-memory history of up to 2,000 rows. The dropped count concerns display events and cannot establish radio packet loss. Monitor filters never control CSV recording.
+
+**Clear Diagnostic Console** clears visible history in the current tab. In Monitor, filtered-out rows remain available. Clearing leaves incoming events, counts and recording alone. **Stop monitor** releases only this subscription. Starting Monitor again resets its filters and history.
+
+## Log
+
+1. Choose **Connected receiver**. Check any restored tracker IDs. Selections belong to the receiver’s node ID. A saved tracker missing from the current directory can still be entered by ID. Verify it before recording.
+2. For one tracker, type part of a name in **Tracker** and select the match, or enter its full ID. For several, select each and click **Add**. Use **Remove** to correct the list. A final populated picker is included at Start, so check both the list and picker.
+3. Choose 1 to 525,600 minutes (default 20), or tick **Run until stopped** for field use. Click **Start logging**. Timed runs count down from 100% and stop automatically. Manual runs show elapsed time. Keep the computer awake.
+4. The live pane shows all incoming positions. Selected senders appear in green. **Selected packets** counts all packet types from selected nodes. **Unique positions saved** counts accepted position rows across the files. Each tracker has separate timing and duplicate history.
+5. Click **Stop** to finish early. The logger drains eligible arrivals before closing the files. The receiver stays connected. **Review recording** opens the latest capture or a menu of tracker files. During recording it opens a snapshot. Click again to refresh it.
+
+### Find and protect recordings
+
+**Open Data Folder** opens the current directory in Explorer or Finder. It creates the directory if needed. Each tracker gets its own CSV, with a shared local start timestamp, optional short name and node ID. For example, `2026-01-01_10-00-00-123456_DOG1_!1234abcd_rawData.csv` is a simulated filename.
+
+| Location relative to the repository | Contents |
+| --- | --- |
+| `tools/Position App/position_logger/data/` | Current automatic recordings |
+| `tools/position_logger/data/` | Older recordings, left in place |
+
+Both folders are ignored by Git. Protect CSVs and screenshots because they can reveal locations and identifiers. Keep credentials and full configuration dumps private.
+
+A new packet ID counts even at identical coordinates. Repeated IDs from the same sender, missing or unusable IDs, MQTT arrivals and unselected senders do not create rows. Capture uses the host callback time from the start up to, but excluding, the stop instant or deadline. A receiver failure can lose packets still inside the failed device or process.
+
+## Maps and distance
+
+Log shows the live map when coordinates become available. Review maps a CSV automatically. Drag to pan, use the wheel or **+ / −** to zoom, and drag panel dividers to resize. Click dots for coordinates and reception numbers. Several reports at one location can share a dot.
+
+| Control | How to use it |
+| --- | --- |
+| Labels | Hide numbers to inspect crowded points. The dots remain. |
+| Track | Connect consecutive valid positions in reception order. Missing coordinates break the line. Each tracker stays separate. Straight segments only approximate the route. |
+| Get receiver position | During Log, place the red pin using the receiver’s latest cached coordinates. Click again to update. No valid location means no new pin. |
+| Right-click | Place or move a manual receiver pin in Log or Review. This does not change the radio configuration or CSV. |
+| Distance | Available after placing a receiver pin. Draw a line to each tracker’s latest valid point, in metres below 1 km or kilometres otherwise. A selected Review row does not move the distance endpoint. |
+| Hybrid | Switch from street tiles to satellite imagery with labels. **Change key…** replaces the imagery key. |
+
+Street maps need no API key. For Hybrid, create a browser key in [MapTiler Cloud](https://cloud.maptiler.com/account/keys/), tick **Hybrid** and paste the key when prompted. Cancel to stay on Street. The app uses Windows Credential Manager or macOS Keychain when available. See [imagery settings](position_viewer/README.md#hybrid-checkbox) for storage issues and environment configuration.
+
+Map backgrounds need internet access even when the receiver is on a local network. Tile requests reveal the viewed area to the provider. A missing background does not prevent CSV recording or table review.
+
+## Review
+
+Click **Open CSV…** and select one tracker file. No radio is required. Review reads a snapshot and leaves the file unchanged. Open another file to inspect a different tracker. The graph, map and table share reception numbers.
+
+- Select a row or use the arrow keys to highlight its location and gap in orange. Missing values have no corresponding highlight. The first row has no preceding gap.
+- **Timing** uses `gap_s`, measured on the host’s monotonic clock. The graph shows consecutive intervals and the histogram counts gaps by range. Compare the median, mean, extremes and standard deviation with the tracker’s configured broadcast interval. A long gap alone cannot prove a missed transmission. Check for computer sleep or queued arrivals.
+- **Position** uses the mean latitude and longitude and the RMS radius around that centre. For a stationary tracker, a smaller spread means better repeatability. To measure absolute accuracy compare with an independently known location. Movement also increases spread.
+- **Raw data** includes host callback time in UTC, sender, packet ID, coordinates, altitude, satellite and precision fields, RSSI and SNR when supplied. `receiver_rx_utc` is the radio’s reported receive time when available. It depends on the radio clock. `NA` means missing. Review requires `received_utc` and `gap_s` and accepts older files without the receiver timestamp.
+
+## Troubleshooting
+
+| Symptom | Next step |
+| --- | --- |
+| Wi-Fi option missing | Check the title for version 1.1.0 or later and launch the combined app from the intended checkout. |
+| Wi-Fi connection refused or times out | Recheck the radio’s IP screen, port, local network permissions, client isolation and other connected clients. Try the numeric address instead of a name. |
+| Connected but no saved positions | Start Monitor with All nodes and Position. Check the sender ID, shared channel, tracker broadcast settings and the Log selection. Encrypted traffic alone cannot provide decoded coordinates. |
+| CSV rows but no dots | Check the latitude and longitude columns. A position message can arrive without a valid fix. |
+| Recording interrupted | Wait for cleanup, inspect the last saved rows, reconnect manually and start a fresh recording. A silent TCP failure can take time to detect. |
+| Disconnect blocked | Stop Monitor and Log for that receiver, then select its row again. |
+
+For more detail see [Radio](ui/README.md), [Monitor](radio_monitor/README.md), [Log and CLI](position_logger/README.md) and [Review](position_viewer/README.md).

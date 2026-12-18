@@ -17,9 +17,9 @@ For the smaller Radio and Log window, install `python -m pip install -r "tools/P
 
 1. **USB serial** lists available ports. Use a data cable, close serial monitors and use **Refresh** to compare the list before and after plugging in the board.
 2. **Bluetooth LE** discovers advertising Meshtastic devices. Enable Bluetooth and allow the launching application to use it. Disconnect competing clients and accept the operating system pairing prompt if needed. macOS can display a UUID instead of a MAC address.
-3. Select the endpoint and click **Connect**. Watch the node count and setup messages. The SDK downloads the node directory, which can take a minute for a large mesh. A waiting message alone does not confirm packet reception.
+3. For [Wi-Fi (LAN)](#wi-fi-on-a-local-network), enter the host and TCP port. For USB or BLE, select the endpoint and click **Connect**. Watch the node count and setup messages. The SDK downloads the node directory, which can take a minute for a large mesh. A waiting message alone does not confirm packet reception.
 4. The label combines transport, endpoint and the receiver’s own short name, for example `USB-COM6-SLVR`. The receiver ID is the fallback when available. Choose the active session in **Monitor** or **Log**.
-5. Two distinct USB ports or two BLE addresses can run together. Mixed transports are blocked because they can identify the same radio. Stop a consumer before changing its receiver.
+5. Two distinct endpoints of the same transport can run together. Mixed transports are blocked because they can identify the same radio. Stop a consumer before changing its receiver.
 
 Select an idle session row and click **Disconnect selected**. The row disappears after cleanup. Errors remain in diagnostics. If a link drops, check the cable or advertising state, reconnect and restart the affected consumers.
 
@@ -36,12 +36,27 @@ Select an idle session row and click **Disconnect selected**. The row disappears
 
 Keep transport-specific work in the adapters. Keep tab construction and the Review menu in the combined launcher. A change to this module affects both desktop recording windows.
 
-Select a connecting row and use **Disconnect selected** to cancel USB or BLE setup. A handshake that never completes times out after 180 seconds. Allow up to ten more seconds for worker cleanup before reconnecting. Discovery runs separately. Closing during capture waits for the logger to drain and close its files first.
+Select a connecting row and use **Disconnect selected** to cancel USB, BLE or Wi-Fi setup. A handshake that never completes times out after 180 seconds. Allow up to ten more seconds for worker cleanup before reconnecting. Discovery runs separately. Closing during capture waits for the logger to drain and close its files first.
 
 ## Preferences and health
 
-Radio remembers USB or BLE and the last selected endpoint for each transport via QSettings. Device discovery may take time. Missing saved endpoints require a new choice or Refresh. Restoration never invokes Connect. On close, save logger preferences before shutdown can clear the receiver selection.
+Radio remembers USB, BLE or Wi-Fi and the last selected endpoint for each transport via QSettings. Device discovery may take time. Missing saved endpoints require a new choice or Refresh. Restoration never invokes Connect. On close, save logger preferences before shutdown can clear the receiver selection.
 
 Read the session row for connection state. **No packets yet** means no live packet has reached this ready session. **Last RX** measures seconds from the most recent callback for any sender or application. **Quiet** starts at 60 seconds and is informational. It never triggers a disconnect. When the final session is removed the heading reads **Disconnected**. **Clear Diagnostic Console** clears rendered diagnostics only. Queued messages still appear.
 
 [desktop.py](desktop.py) contains the app version, shared layout spacing, colours and controls. Call `configure(app)` once before building the window. `build_label()` optionally adds the Git revision. Git is optional. `console_header(label, console, clear=None)` styles the console and returns a row with a clear button. Supply a display-only callback for views backed by history. This module needs only PySide6 and the standard library.
+
+## Wi-Fi on a local network
+
+1. Use a receiver with Wi-Fi hardware and Meshtastic firmware supporting the TCP API. Follow the official [Network configuration](https://meshtastic.org/docs/configuration/radio/network/) to join your trusted LAN. Use a supported band (typically 2.4 GHz on ESP32). Enabling Wi-Fi disables Bluetooth on that receiver. The desktop app never configures the radio or asks for Wi-Fi credentials.
+2. **Cycle through the receiver’s display screens until the Wi-Fi information screen shows its IP address.** This worked on Silver after enabling Wi-Fi. If your board has no display or the firmware lacks this screen, check the router’s connected devices or DHCP leases. If the IP is blank or `0.0.0.0`, wait for the radio to join the network. See the [user guide](../USER_GUIDE.md#wi-fi-lan). The computer can use Ethernet or Wi-Fi on the same reachable LAN. Guest network isolation, firewall rules and competing API clients can block access. Keep the native TCP API private. It is a plain TCP connection. Do not expose or forward it to the internet.
+3. Select **Radio → Wi-Fi (LAN)**. Enter a local hostname or private IPv4 address without a URL, credentials or port suffix. A hostname must resolve to a private or link-local IPv4 address. Use the IP directly if local DNS fails. Leave **TCP 4403** unless the receiver service uses a different port. This is the native API, separate from the web interface.
+4. Click **Connect**. The app saves host and port locally and waits for the Meshtastic handshake. It does not scan the LAN. Check the receiver identity before choosing a tracker. Use one consistent address per radio, since a name and its IP are different endpoint keys.
+5. On failure check power, the current DHCP address, API availability and LAN access. **Quiet** describes packet age. A lost network path may take time for TCP to detect. After a failure, wait for the row to disappear, reconnect and restart consumers manually. Each new recording gets a new CSV.
+
+### Bench checklist
+
+- Start with the desktop launcher. Confirm Wi-Fi fields restore after restart without a connection. Check that a malformed address is refused and an offline receiver never reaches Connected.
+- Connect to your Wi-Fi receiver. Start Monitor and Log on the same session. Observe a live tracker position, confirm the saved count and open the CSV in Review. Stop either tab and verify the other continues.
+- Stop both, disconnect and reconnect. Interrupt the receiver link during a disposable capture. Confirm loss is reported, the CSV remains readable and manual reconnect starts a fresh session.
+- Disconnect Wi-Fi sessions before switching transport. Repeat the shared capture separately on USB and BLE using a BLE-enabled radio. If using the same receiver, restore its Bluetooth availability first.

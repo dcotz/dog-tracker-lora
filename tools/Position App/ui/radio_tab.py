@@ -4,11 +4,12 @@ import time
 
 from PySide6.QtCore import QSettings, QThread, Qt, QTimer
 from PySide6.QtWidgets import (
-    QComboBox, QHBoxLayout, QLabel, QListWidget, QPlainTextEdit, QPushButton,
+    QComboBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QPlainTextEdit, QPushButton, QSpinBox,
     QTabWidget, QVBoxLayout, QWidget,
 )
 
 from radio.manager import RadioManager
+from radio.wifi import DEFAULT_PORT
 from ui.desktop import SPACING, build_label, console_header
 
 
@@ -48,10 +49,25 @@ class RadioTab(QWidget):
         controls = QHBoxLayout()
         layout.addLayout(controls)
         self.transport = QComboBox()
-        self.transport.addItem("USB serial", False)
-        self.transport.addItem("Bluetooth LE", True)
+        self.transport.addItem("USB serial", "USB")
+        self.transport.addItem("Bluetooth LE", "BLE")
+        self.transport.addItem("Wi-Fi (LAN)", "Wi-Fi")
         self.preferences = QSettings("dog-tracker-lora", "position-app")
-        self.transport.setCurrentIndex(int(self.preferences.value("transport") == "BLE"))
+        self.transport.setCurrentIndex(max(0, self.transport.findData(self.preferences.value("transport", "USB"))))
+        self.host = QLineEdit()
+        self.host.setPlaceholderText("Receiver LAN hostname or private IPv4")
+        self.host.setAccessibleName("Receiver LAN host")
+        self.host.setMaxLength(253)
+        self.host.setText(str(self.preferences.value("wifi/host", "")))
+        self.tcp_port = QSpinBox()
+        self.tcp_port.setRange(1, 65535)
+        self.tcp_port.setPrefix("TCP ")
+        self.tcp_port.setAccessibleName("Receiver TCP port")
+        try:
+            saved_port = int(self.preferences.value("wifi/port", DEFAULT_PORT))
+        except (TypeError, ValueError, OverflowError):
+            saved_port = DEFAULT_PORT
+        self.tcp_port.setValue(saved_port if 1 <= saved_port <= 65535 else DEFAULT_PORT)
         self.receiver = QComboBox()
         self.receiver.activated.connect(self.remember_receiver)
         self.receiver.currentIndexChanged.connect(
@@ -60,7 +76,11 @@ class RadioTab(QWidget):
         self.receiver.setPlaceholderText("Select a receiver")
         self.refresh = QPushButton("Refresh")
         self.open_button = QPushButton("Connect")
+        self.host.textChanged.connect(self.update_wifi_button)
+        self.host.returnPressed.connect(self.open_button.click)
         controls.addWidget(self.transport)
+        controls.addWidget(self.host, 1)
+        controls.addWidget(self.tcp_port)
         controls.addWidget(self.receiver, 1)
         controls.addWidget(self.refresh)
         controls.addWidget(self.open_button)
@@ -96,17 +116,31 @@ class RadioTab(QWidget):
         if endpoint:
             self.preferences.setValue(f"receiver/{self.transport_key}", endpoint)
 
+    def update_wifi_button(self):
+        if self.transport.currentData() == "Wi-Fi":
+            self.open_button.setEnabled(bool(self.host.text().strip()))
+
     def discover(self):
         if self.scan or self.closing:
             return
-        self.transport_key = "BLE" if self.transport.currentData() else "USB"
+        self.transport_key = self.transport.currentData()
         self.preferences.setValue("transport", self.transport_key)
         self.receiver.clear()
+        network = self.transport_key == "Wi-Fi"
+        self.host.setVisible(network)
+        self.tcp_port.setVisible(network)
+        self.receiver.setVisible(not network)
+        self.refresh.setVisible(not network)
+        if network:
+            # Never scan the network or open a saved endpoint on startup.
+            self.update_wifi_button()
+            self.status.setText("Enter the receiver’s LAN host and TCP port, then click Connect.")
+            return
         self.status.setText("Discovering receivers…")
         self.transport.setEnabled(False)
         self.refresh.setEnabled(False)
         self.open_button.setEnabled(False)
-        self.scan = Discovery(self.transport.currentData())
+        self.scan = Discovery(self.transport_key == "BLE")
         self.scan.finished.connect(self.discovered)
         self.scan.start()
 
@@ -132,9 +166,16 @@ class RadioTab(QWidget):
             self.status.setText("Saved receiver unavailable. Choose a receiver or refresh.")
 
     def open_radio(self):
-        self.remember_receiver()
         try:
-            session = self.manager.connect(self.receiver.currentData(), self.transport.currentData())
+            if self.transport_key == "Wi-Fi":
+                host = self.host.text().strip()
+                port = self.tcp_port.value()
+                session = self.manager.connect_wifi(host, port)
+                self.preferences.setValue("wifi/host", host)
+                self.preferences.setValue("wifi/port", port)
+            else:
+                self.remember_receiver()
+                session = self.manager.connect(self.receiver.currentData(), self.transport_key == "BLE")
         except ValueError as exc:
             self.status.setText(str(exc))
             return
@@ -226,6 +267,8 @@ class RadioTab(QWidget):
                 ready.append(session)
             activity = " + ".join(self.users(session)) or "Idle"
             detail = session.status if session.is_alive() else "Disconnected"
+            if not session.ready and detail == "Connected":
+                detail = "Disconnecting…"
             if session.ready:
                 detail += f" • {activity}"
             state = f"{session.label} • {detail} • {len(session.directory())} nodes"

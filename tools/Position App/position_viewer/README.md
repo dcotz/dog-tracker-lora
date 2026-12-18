@@ -36,7 +36,7 @@ For later launches, repeat only the last command.
 
 ## Review a multi-tracker run
 
-The [logger](../position_logger/README.md#record-several-trackers-together) creates one CSV per tracker for both USB and Bluetooth recordings. Files from the same run share a start timestamp. For example, a simulated run might produce these files in `tools/Position App/position_logger/data/`.
+The [logger](../position_logger/README.md#record-several-trackers-together) creates one CSV per tracker for USB, Bluetooth and Wi-Fi recordings. Files from the same run share a start timestamp. For example, a simulated run might produce these files in `tools/Position App/position_logger/data/`.
 
 ```text
 2026-01-01_10-00-00-123456_BERY_!1234abcd_rawData.csv

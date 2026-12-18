@@ -1,6 +1,6 @@
 """Transport selection and receiver ownership. The caller serializes manager operations."""
 
-from . import bluetooth as ble, usb
+from . import bluetooth as ble, usb, wifi
 from .session import ReceiverSession
 
 
@@ -17,16 +17,24 @@ class RadioManager:
 
     def connect(self, port, bluetooth=False):
         """Start or reuse an asynchronous session. Check ready before subscribing."""
-        # A USB port and BLE address cannot establish distinct physical identities.
         if not port:
             raise ValueError("Choose a receiver first")
-        key = bluetooth, (ble if bluetooth else usb).key(port)
+        transport = "BLE" if bluetooth else "USB"
+        return self._connect(transport, port, (ble if bluetooth else usb).key(port))
+
+    def connect_wifi(self, host, port=wifi.DEFAULT_PORT):
+        """Start or reuse a LAN session. Resolution and handshake are asynchronous."""
+        target = wifi.endpoint(host, port)
+        return self._connect("Wi-Fi", target, target)
+
+    def _connect(self, transport, port, identity):
+        key = transport, identity
         for session in self.sessions.values():
-            if session.is_alive() and session.bluetooth != bluetooth:
-                raise ValueError("Disconnect other radios first. USB and BLE may address the same device.")
+            if session.is_alive() and session.transport != transport:
+                raise ValueError("Disconnect other radios first. Different transports may address the same device.")
         session = self.sessions.get(key)
         if session is None or not session.is_alive():
-            session = ReceiverSession(port, bluetooth)
+            session = ReceiverSession(port, transport)
             self.sessions[key] = session
             session.start()
         return session

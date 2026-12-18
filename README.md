@@ -2,9 +2,11 @@
 
 ## Position app
 
+**[Position App user guide](tools/Position%20App/USER_GUIDE.md)** · [First recording over Wi-Fi](tools/Position%20App/USER_GUIDE.md#first-recording-over-wi-fi) · [Troubleshooting](tools/Position%20App/USER_GUIDE.md#troubleshooting)
+
 Open [tools/Position App/position_app.py](tools/Position%20App/position_app.py) in VS Code with the project's `.venv` interpreter and click **Run Python File**. For a fresh checkout, [install the dependencies](#set-up-the-position-logger-and-viewer) first.
 
-- **Radio** owns discovery and connections. Choose **USB serial** and a port, or [**Bluetooth LE**](tools/Position%20App/position_logger/README.md#bluetooth-le) and a discovered device. Click **Connect** and wait for **Connected**. Sessions use `type-interface-shortName`, for example `USB-COM6-SLVR`. If the receiver has no short name, its ID is used when available. The first receiver is selected in both tabs.
+- **Radio** owns discovery and connections. Choose **USB serial** and a port, [**Bluetooth LE**](tools/Position%20App/position_logger/README.md#bluetooth-le) and a discovered device, or [**Wi-Fi (LAN)**](tools/Position%20App/ui/README.md#wi-fi-on-a-local-network) and a receiver host on TCP 4403. Click **Connect** and wait for **Connected**. Sessions use `type-interface-shortName`, for example `USB-COM6-SLVR`. If the receiver has no short name, its ID is used when available. The first receiver is selected in both tabs.
 - **Log** and **Monitor** can run together on that one connection, in either start order. Start or stop each independently. To [record multiple trackers](tools/Position%20App/position_logger/README.md#record-several-trackers-together), select each tracker and click **Add**. Each has its own CSV and distance line.
 - Recording status, progress, time, counters and controls stay on **Log**. Switching tabs leaves capture running. Return to **Log** to stop it.
 - **Log → Review recording** lets you open one tracker CSV from the most recent run. It becomes available when the CSV is ready. Click again to refresh the snapshot while logging or after stopping.
@@ -23,8 +25,8 @@ The last 2,000 packets stay in memory. Under heavy load the console reports drop
 
 ### Disconnecting and switching receivers
 
-- **Stop** on Log finalises the CSV files. Both USB and Bluetooth stay connected. To release the radio, stop its consumers, select the session on **Radio** and click **Disconnect selected**. Once cleanup finishes, the session disappears from the list. Connection diagnostics retain the disconnect message and any errors. Closing the app also finalises recording before releasing receivers.
-- To use two radios, connect both on **Radio**, then select a connected receiver in each tab. Use two USB ports or two Bluetooth addresses. The app blocks mixed USB/Bluetooth sessions because those identifiers could refer to the same physical radio.
+- **Stop** on Log finalises the CSV files. The receiver stays connected on all three transports. To release the radio, stop its consumers, select the session on **Radio** and click **Disconnect selected**. Once cleanup finishes, the session disappears from the list. Connection diagnostics retain the disconnect message and any errors. Closing the app also finalises recording before releasing receivers.
+- To use two radios, connect both on **Radio**, then select a connected receiver in each tab. Use distinct endpoints on one transport. The app blocks mixed transports because those identifiers could refer to the same physical radio.
 - The receiver selector locks while its tab is running. Stop that tab before switching. If a link drops, check the connection diagnostics on **Radio**, reconnect and restart the affected consumers manually. A new recording creates new files.
 
 See [the radio package guide](tools/radio/README.md) for ownership, packet flow and cleanup.
@@ -49,7 +51,7 @@ Start with the [tools directory guide](tools/README.md) for entry points, depend
 
 ## Standalone tools
 
-- [Position logger](tools/Position%20App/position_logger/README.md) records live Heltec position packets via a LilyGo connected by USB or Bluetooth LE. Use the [desktop controls](tools/Position%20App/position_logger/README.md#desktop-controls) or the command line.
+- [Position logger](tools/Position%20App/position_logger/README.md) records live Heltec position packets via a LilyGo connected by USB, Bluetooth LE or local Wi-Fi (desktop). Use the [desktop controls](tools/Position%20App/position_logger/README.md#desktop-controls) or the command line.
 - [Position viewer](tools/Position%20App/position_viewer/README.md) displays CSV recordings on a map, graph and table with timing and GPS statistics.
 
 Each guide includes installation and run commands for that tool alone.
@@ -88,6 +90,10 @@ New recordings use `tools/Position App/position_logger/data/`. Older recordings 
 
 ### Resuming the Position App
 
-The title shows the app version and, when available, the checkout revision. On restart, check the remembered port or BLE device and click **Connect**. Log restores tracker IDs for that receiver and remembers timed or manual duration. Check the selection before starting. Startup only discovers devices.
+The title shows the app version and, when available, the checkout revision. On restart, check the remembered port, BLE device or LAN endpoint and click **Connect**. Log restores tracker IDs for that receiver and remembers timed or manual duration. Check the selection before starting. Startup discovers USB or BLE devices or restores the LAN fields without scanning the network.
 
 **Radio** shows packet age for each connection. **Quiet** means at least 60 seconds since the last packet on a connected session. **Log → Open Data Folder** opens the current recordings directory. **Clear Diagnostic Console** affects only the visible history in its tab. See [desktop preferences](tools/Position%20App/README.md#desktop-preferences) for storage and fallback behaviour.
+
+### Local Wi-Fi receiver
+
+Position App 1.1.0 adds the official Meshtastic TCP API to the desktop Radio tab. After enabling Wi-Fi, cycle through the receiver’s display screens to find its assigned IP address. If your firmware has no Wi-Fi screen, check the router’s DHCP list. In **Radio → Wi-Fi (LAN)** enter that address, leave TCP at **4403** and click **Connect**. This normally disables BLE on that node. Use a trusted LAN only. Never forward TCP 4403 to the internet. See the [configuration and bench checklist](tools/Position%20App/ui/README.md#wi-fi-on-a-local-network). No extra Python packages are required.
