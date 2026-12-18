@@ -10,7 +10,7 @@ cd dog-tracker-lora
 open AppleApp/DogTracking/DogTracking.xcodeproj
 ```
 
-Use the feature branch during review and updated `main` after merge. Select the **DogTracking** target, keep automatic signing enabled and select your **Personal Team** under **Signing & Capabilities**. Choose the shared **DogTracking** scheme and your connected iPhone, then press **⌘R**. The phone should display **Dog Tracking**. See the [device setup instructions](AppleApp/DogTracking/README.md#sign-and-run) for trust and Developer Mode.
+Use the feature branch during review and updated `main` after merge. Select the **DogTracking** target, keep automatic signing enabled and select your **Personal Team** under **Signing & Capabilities**. Choose the shared **DogTracking** scheme and your connected iPhone, then press **⌘R**. The phone should display **Dog Tracking**. On the Home Screen, look for a white wolf profile on black. See the [device setup instructions](AppleApp/DogTracking/README.md#sign-and-run) for trust and Developer Mode.
 
 ## Position app
 
