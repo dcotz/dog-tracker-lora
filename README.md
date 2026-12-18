@@ -1,16 +1,16 @@
 # LoRa dog tracker
 
-## iPhone launch check
+## iPhone BLE position checkpoint
 
-The [Dog Tracking iPhone app](AppleApp/DogTracking/README.md) is a standalone SwiftUI signing and launch check for Xcode 16.2 and iOS 16 or later. It needs no Python or radio setup.
+[Dog Tracking for iPhone](AppleApp/DogTracking/README.md) 0.2.0 (build 3) connects to a handheld Meshtastic receiver and shows one tracker's coordinates, age and connection state. Use Xcode 16.2 and an iPhone running iOS 16 or later.
 
 ```sh
-git clone --branch codex/iphone-test-app https://github.com/dcotz/dog-tracker-lora.git
+git clone --branch codex/iphone-ble-checkpoint https://github.com/dcotz/dog-tracker-lora.git
 cd dog-tracker-lora
 open AppleApp/DogTracking/DogTracking.xcodeproj
 ```
 
-Use the feature branch during review and updated `main` after merge. Select the **DogTracking** target, keep automatic signing enabled and select your **Personal Team** under **Signing & Capabilities**. Choose the shared **DogTracking** scheme and your connected iPhone, then press **⌘R**. The phone should display **Dog Tracking**. On the Home Screen, look for a white wolf profile on black. See the [device setup instructions](AppleApp/DogTracking/README.md#sign-and-run) for trust and Developer Mode.
+During review use the feature branch. After merge use updated `main`. Select the DogTracking target, your Personal Team, the shared scheme and your iPhone. Press **⌘R** and allow Bluetooth. Scan for the handheld, connect, select a tracker ID and wait for its next position. See [setup and acceptance steps](AppleApp/DogTracking/README.md#receive-a-position). This foreground checkpoint has no map or background tracking.
 
 ## Position app
 

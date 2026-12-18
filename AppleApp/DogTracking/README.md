@@ -1,6 +1,8 @@
 # Dog Tracking for iPhone
 
-This standalone SwiftUI app checks that you can open the project, sign it, install it and launch it on an iPhone. It shows one static **Dog Tracking** screen. It has no packages, radio connection, maps, location services or backend. No Python setup is needed.
+**0.2.0 (build 3)** · Foreground BLE checkpoint · iPhone running iOS 16 or later
+
+The phone connects to the **handheld receiver** over Bluetooth LE. The receiver hears the **tracker** over the Meshtastic mesh. You select one tracker by its mesh ID. The app displays its last usable coordinates and how long ago the phone received them. The phone does not need its own GPS fix, a laptop, a gateway or the desktop app.
 
 ## Open in Xcode 16.2
 
@@ -9,30 +11,50 @@ Use a Mac with Xcode 16.2 and the iOS platform installed. The deployment target 
 For a fresh checkout while this PR is open, run in Terminal
 
 ```sh
-git clone --branch codex/iphone-test-app https://github.com/dcotz/dog-tracker-lora.git
+git clone --branch codex/iphone-ble-checkpoint https://github.com/dcotz/dog-tracker-lora.git
 cd dog-tracker-lora
 open AppleApp/DogTracking/DogTracking.xcodeproj
 ```
 
-In an existing clean checkout, run `git fetch origin` and `git switch codex/iphone-test-app`, then use the same `open` command. After merge, use updated `main` instead. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
+In an existing clean checkout, run `git fetch origin` and `git switch codex/iphone-ble-checkpoint`, then use the same `open` command. After merge, use updated `main` instead. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
 
 ## Sign and run
 
 1. In **Xcode → Settings → Accounts**, sign in with your Apple Account if needed.
 2. Connect and unlock the iPhone. Accept the trust prompt. If prompted, enable **Settings → Privacy & Security → Developer Mode** on the phone, restart it and confirm.
 3. In the project navigator, click the blue **DogTracking** project. Under **Targets**, select **DogTracking → Signing & Capabilities**.
-4. Leave **Automatically manage signing** checked and select your **Personal Team**. The project has no preset team. If Apple reports that `com.dcotz.DogTracking` is unavailable, choose a unique bundle identifier locally. Keep personal team and signing changes out of commits.
+4. Leave **Automatically manage signing** checked and select your **Personal Team**. Check the selected team after opening the project. The merged device project already includes a signing team. If Apple reports that `com.dcotz.DogTracking` is unavailable, choose a unique bundle identifier locally. Keep personal team and signing changes out of commits.
 5. Select the shared **DogTracking** scheme and your iPhone as the run destination. Press **⌘R**. Allow Xcode to finish device preparation. If iOS asks you to trust the developer, follow the prompt under **Settings → General → VPN & Device Management**, then run again.
 
-**Success** means Xcode installs and opens the app and the phone displays **Dog Tracking** in the centre of the screen. No radio or permission prompts are expected from the app. A simulator can show the screen without a team, but only the physical phone verifies device signing.
+6. Allow Bluetooth when prompted. If access was denied, enable Dog Tracking in **Settings → Privacy & Security → Bluetooth**. Only Bluetooth access is requested. Use a physical iPhone for the BLE check.
 
-Return to the Home Screen and look for the white wolf profile on black. Tap it to reopen the app. The launch screen content remains unchanged.
+## Receive a position
 
-## Project layout
+1. Use an already configured receiver with BLE enabled. On a Wi-Fi-enabled ESP32 receiver such as Silver, first restore Bluetooth availability using your usual Meshtastic client. Disconnect the desktop app and other clients using the receiver. Confirm the handheld can decode the tracker’s position channel and that the tracker has a fix. Note the tracker's eight-digit hexadecimal ID.
+2. Open **Dog Tracking** and tap **Scan for receivers**. Tap the handheld name to connect. The short identifier beside the name is part of the iPhone’s Bluetooth identifier. It is not a mesh node ID. Scanning stops after 15 seconds. Repeat if necessary.
+3. Accept the iOS pairing prompt if shown. Use the PIN shown or configured on the receiver. Wait for **Connected** and check the handheld mesh ID. A connection or pairing attempt can time out after 45 seconds and radio synchronisation after 120 seconds. Cancel or scan again to retry.
+4. Enter the tracker ID, for example `!1234abcd`, and tap **Use tracker ID**. Alternatively, after receiving a position message, open **Choose a position sender**. Only senders heard since initial synchronisation appear. The handheld itself cannot be selected. Switching IDs clears the previous reading.
+5. Keep the app visible. Wait for the next position report from the selected tracker. **Waiting** means no matching report yet. **No fix** means a matching report lacks usable coordinates. Latitude and longitude are decimal degrees. Repeated coordinates on a new report still refresh the age.
+6. **Recent position** becomes **Stale** at 90 seconds without a usable update. This fixed threshold is a first bench setting. Longer configured broadcast intervals can cross it normally. Age starts at iPhone receipt and cannot establish GPS fix age, transmission time or direct radio range. Mesh relays and buffered packets can add delay.
+7. **Disconnect** ends the session. A prior fix stays labelled as historical and continues ageing. Scan and connect again to start with an empty reading. The tracker ID stays selected in memory unless it matches the handheld. There is no automatic reconnect or saved history.
 
-- [DogTrackingApp.swift](DogTracking/DogTrackingApp.swift) is the SwiftUI entry point and the complete screen.
-- [AppIcon](DogTracking/Assets.xcassets/AppIcon.appiconset/AppIcon.png) supplies one opaque 1024 × 1024 PNG. Xcode generates the smaller sizes and iOS applies the corner mask.
-- [Project settings](DogTracking.xcodeproj/project.pbxproj) define one iPhone target, automatic signing and a generated Info.plist.
-- [Shared scheme](DogTracking.xcodeproj/xcshareddata/xcschemes/DogTracking.xcscheme) runs the Debug build.
+## Physical acceptance checklist
 
-The iPhone app is version 0.1.0 (build 2). Its version is independent of the desktop Position App.
+- Confirm the expected receiver identity and select a different tracker ID. Check that unrelated traffic does not change the selected coordinates or age.
+- With the intended ID selected, compare a new report against a known location. Check coordinate signs and watch the age reset on a subsequent report, including when stationary.
+- If a no-fix report is available, confirm it does not replace or refresh an older valid reading. Silence alone should produce **Stale** after 90 seconds when a valid reading exists.
+- Turn off the handheld or leave BLE range. Confirm **Disconnected**, then reconnect manually. Check that cached directory positions are not presented as new fixes.
+- If no data arrives, check the tracker ID, actual broadcast interval, GPS reception, BLE permissions and whether another client occupies the handheld. The app cannot decode encrypted payloads itself.
+
+Maps, screen-lock behaviour and a field walk are separate checkpoints. This version requests no background modes and makes no promise of updates while suspended.
+
+## Implementation and protocol
+
+- [DogTrackingApp.swift](DogTracking/DogTrackingApp.swift) launches [TrackingView](DogTracking/TrackingView.swift). The shared DogTracking scheme still uses the existing wolf icon and automatic signing.
+- [MeshReceiver](DogTracking/MeshReceiver.swift) owns discovery, connection, notification subscription and serialised reads on the main queue. It publishes receiver and tracker state independently of SwiftUI. No third-party packages or build generators are required.
+- [MeshProtocol](DogTracking/MeshProtocol.swift) handles a narrow protobuf subset using Foundation. The only application write is `ToRadio.want_config_id` with firmware nonce 69420. This requests a session handshake and skips the full node database and satellite replay on supporting firmware. It does not change settings or send a mesh packet. Configuration, keys and node database positions are not displayed, stored or logged.
+- The app waits for receiver identity, matching completion and an empty FromRadio read before accepting live frames. FromNum notifications trigger another drain. It uses the sender in MeshPacket, decoded port 3, and signed fixed-width coordinates scaled by 10⁷. It excludes MQTT, encrypted frames, missing axes, invalid ranges, explicit no-fix type and the zero pair. Older firmware can handle the special nonce differently. Verify delivery with the actual receiver firmware.
+
+### Official references
+
+[Client API](https://meshtastic.org/docs/development/device/client-api/) · [BLE UUIDs](https://github.com/meshtastic/firmware/blob/4a8598314d4abc541f21f5481d331ce0dbeedd4f/src/BluetoothCommon.h) · [Handshake constants](https://github.com/meshtastic/firmware/blob/4a8598314d4abc541f21f5481d331ce0dbeedd4f/src/mesh/PhoneAPI.h) · [Firmware sync and replay](https://github.com/meshtastic/firmware/blob/4a8598314d4abc541f21f5481d331ce0dbeedd4f/src/mesh/PhoneAPI.cpp) · [Packet definitions](https://github.com/meshtastic/protobufs/blob/43c8ac7b11aca842fb0d350f9959bbad46a22393/meshtastic/mesh.proto) · [Port numbers](https://github.com/meshtastic/protobufs/blob/43c8ac7b11aca842fb0d350f9959bbad46a22393/meshtastic/portnums.proto)
