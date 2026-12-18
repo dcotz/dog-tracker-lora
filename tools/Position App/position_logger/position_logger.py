@@ -238,7 +238,7 @@ def run_logger(args, stop, report, on_ready, on_counts=None, on_position=None,
             raise FileExistsError(f"{args.output} exists. Choose another file or use --overwrite.")
 
     bluetooth = getattr(args, "bluetooth", False)
-    transport = "BLE" if bluetooth else "USB"
+    transport = radio.transport if radio is not None else ("BLE" if bluetooth else "USB")
     with ExitStack() as resources:
         if radio is None:
             radio = RadioManager().connect(args.port, bluetooth)

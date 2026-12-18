@@ -40,7 +40,7 @@ Use the same interpreter as above with these paths. In an activated environment 
 | Location | Role | Entry point or integration |
 | --- | --- | --- |
 | [position_app.py](position_app.py) | Creates the Qt window, tab order, recording menu and Review handoff | Main launcher |
-| [radio/](../radio/README.md) | Endpoint identity, USB and BLE adapters, SDK worker, subscriptions and shutdown | Internal backend used by desktop and CLI |
+| [radio/](../radio/README.md) | Endpoint identity, USB, BLE and Wi-Fi TCP adapters, SDK worker, subscriptions and shutdown | Internal backend used by desktop and CLI |
 | [ui/](ui/README.md) | Radio tab, discovery controls, receiver selection and close coordination | Embedded in both desktop recording apps |
 | [radio_monitor/](radio_monitor/README.md) | Packet console, history, sender and type filters | Monitor tab in the main app |
 | [position_logger/](position_logger/README.md) | Capture clock, duplicate handling, CSV schema, counters, live map controls | Log tab, standalone HMI and CLI |
@@ -61,7 +61,7 @@ The [root requirements file](../../requirements.txt) includes the [logger](posit
 - The launchers establish `tools/Position App/` for local imports and add `tools/` for live radio access. Keep window creation inside the main guard because multiprocessing imports the entry module in child processes. Keep package initialisers free of device and GUI work.
 - When changing a packet field, check the worker snapshot, shared formatter, CSV writer and viewer reader. Older logs may lack optional columns. Keep receive time, GPS time and host interarrival gaps distinct.
 - Keep recordings in the ignored `tools/Position App/position_logger/data/` folder. Never commit location histories, radio credentials or imagery keys. Use simulated IDs and data in examples.
-- If an import fails, check the VS Code interpreter, run `python -m pip check` inside the environment and confirm the sibling folders are present. For a busy serial port or BLE pairing problem, start with the [Radio guide](ui/README.md).
+- If an import fails, check the VS Code interpreter, run `python -m pip check` inside the environment and confirm the sibling folders are present. For a busy serial port, BLE pairing problem or LAN connection failure, start with the [Radio guide](ui/README.md).
 
 ## Dependency baseline
 
@@ -70,7 +70,7 @@ Two fresh Linux environments used CPython 3.12.16, Meshtastic 2.7.11, Bleak 3.1.
 ## Smoke checklist
 
 1. On Windows and macOS follow First launch in a clean environment. Open Review without a receiver. In a separate Qt-free environment run CLI help.
-2. Repeat with USB and BLE. Cancel a connecting session with **Disconnect selected**. Try an unavailable receiver and confirm failure or the 180-second setup deadline, followed by cleanup and a successful reconnect.
+2. Repeat separately with USB, BLE and Wi-Fi. Cancel a connecting session with **Disconnect selected**. Try an unavailable receiver and confirm failure or the 180-second setup deadline, followed by cleanup and a successful reconnect.
 3. Run Monitor and Log together on one receiver. Compare two senders, change Monitor filters and stop each tab independently. Verify only unique eligible positions reach the selected CSVs.
 4. Try manual Stop, a timed end and window close while packets arrive. Compare callback times at the boundary, reopen the final rows in Review and reconnect. Confirm link loss reports a failure.
 5. For one tracker add `--output` pointing to a disposable existing CSV outside the checkout. Confirm refusal and unchanged contents. Repeat with `--overwrite` only on that disposable file. Verify automatic captures always get fresh files.
@@ -83,9 +83,9 @@ Two fresh Linux environments used CPython 3.12.16, Meshtastic 2.7.11, Bleak 3.1.
 
 ## Desktop preferences
 
-The combined app and standalone logger use per-user Qt settings under `dog-tracker-lora/position-app`. These local preferences contain the last transport, one endpoint per transport, tracker IDs per receiver node ID, minutes and manual duration mode. The endpoint may be a USB port, Bluetooth address or UUID. This store contains no packet history, credentials or coordinates. Review keeps its existing folder settings separately.
+The combined app and standalone logger use per-user Qt settings under `dog-tracker-lora/position-app`. These local preferences contain the last transport, one endpoint per transport, tracker IDs per receiver node ID, minutes and manual duration mode. The endpoint may be a USB port, Bluetooth address, UUID or local Wi-Fi host and TCP port. This store contains no packet history, credentials or coordinates. Review keeps its existing folder settings separately.
 
-Discovery starts on launch. An unavailable saved endpoint leaves the picker unselected even if another device is present. Choose a replacement explicitly or refresh. After you connect, Log restores the selected receiver’s IDs using fresh short names. Verify any IDs absent from the directory. No connection, monitoring or capture starts automatically.
+USB and BLE discovery starts on launch. Wi-Fi restores fields without connecting or scanning. An unavailable saved endpoint leaves the picker unselected even if another device is present. Choose a replacement explicitly or refresh. After you connect, Log restores the selected receiver’s IDs using fresh short names. Verify any IDs absent from the directory. No connection, monitoring or capture starts automatically.
 
 The title shows the software version and an optional short Git HEAD. This identifies the checkout at launch and does not detect uncommitted edits. Shared control and console styling lives in [ui/desktop.py](ui/desktop.py).
 
@@ -95,3 +95,5 @@ The title shows the software version and an optional short Git HEAD. This identi
 2. Restart with the receiver missing. Check that another port is not substituted. Reconnect and check missing IDs before recording.
 3. Watch Radio before the first packet, after reception, after a quiet minute and after disconnect. Confirm an unfiltered packet resets the age even if Monitor is stopped.
 4. Open the data folder and compare it with the displayed path. Clear each console while recording. Verify fresh messages, increasing counts, saved rows and uninterrupted connection. Check all four tabs at normal and maximised sizes.
+
+For Wi-Fi in version 1.1.0, follow the [LAN guide](ui/README.md#wi-fi-on-a-local-network). Both desktop windows use the same Radio tab. The command-line recorder still accepts USB or BLE only.

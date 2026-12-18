@@ -6,7 +6,7 @@ For recording and analysis in one window, use the [combined position app](../../
 
 Measure how often the LilyGo receives unique position packets from one or more trackers, even when coordinates repeat. Save each tracker’s readings to a separate local CSV for the [position viewer](../position_viewer/README.md).
 
-Use the [desktop controls](#desktop-controls) or the command line on [macOS](#install-dependencies-on-macos) or [Windows](#windows-in-vs-code). Connect the LilyGo CLIENT by USB data cable or [Bluetooth LE](#bluetooth-le). The proposed bench has a stationary, battery-powered Heltec V4 TRACKER with L76K outdoors about 5 m away. The proposed settings are firmware 2.7.26 on both nodes, MediumFast, a shared private secondary channel, a 30 s position broadcast interval, 10 s GPS updates, and Smart Position off. The logger does not configure either radio or require flashing.
+Use the [desktop controls](#desktop-controls) or the command line on [macOS](#install-dependencies-on-macos) or [Windows](#windows-in-vs-code). Connect the LilyGo CLIENT by USB data cable or [Bluetooth LE](#bluetooth-le). The desktop logger also supports [Wi-Fi on the LAN](../ui/README.md#wi-fi-on-a-local-network). The proposed bench has a stationary, battery-powered Heltec V4 TRACKER with L76K outdoors about 5 m away. The proposed settings are firmware 2.7.26 on both nodes, MediumFast, a shared private secondary channel, a 30 s position broadcast interval, 10 s GPS updates, and Smart Position off. The logger does not configure either radio or require flashing.
 
 ## Module guide
 
@@ -26,7 +26,7 @@ Install the dependencies once using the [macOS](#install-dependencies-on-macos) 
 
 1. Open the repository in VS Code with the Microsoft Python extension. From **Python: Select Interpreter** choose the project's `.venv` interpreter.
 2. Open [position_logger_hmi.py](position_logger_hmi.py) and click **Run Python File** (▶). This opens the logger window.
-3. On **Radio**, choose **USB serial** or [**Bluetooth LE**](#bluetooth-le), select the LilyGo and click **Connect**. For USB, close other serial monitors. If several ports appear, compare the **Refresh** results with the cable unplugged and plugged in.
+3. On **Radio**, choose **USB serial**, [**Bluetooth LE**](#bluetooth-le) or **Wi-Fi (LAN)**, select the receiver or enter its LAN host and port and click **Connect**. For USB, close other serial monitors. If several ports appear, compare the **Refresh** results with the cable unplugged and plugged in.
 4. Wait for **Connected**, then open **Log** and check **Connected receiver**. Under **Tracker**, choose a device by short name and ID (for example, `DOG1 - !1234abcd`). You can also type the ID directly with or without the leading `!`. Choose a duration in minutes (default 20) or check **Run until stopped** for field recording. Click **Start logging**.
 5. Wait for **Logging**. The live pane shows every incoming position in Monitor format. Selected trackers appear in green and other senders in light grey. Only selected trackers contribute to the CSVs, counters and map. Raw arrivals include duplicates, MQTT packets and packets without IDs. The CSV still excludes these. Use the saved counters to check how many rows were written.
 6. Click **Stop** to finish early or let the timer expire. The receiver stays connected for another recording. To release it, stop any active monitor for that receiver and use **Radio → Disconnect selected**.
@@ -44,6 +44,7 @@ Both connection types support simultaneous logging. The computer connects to one
 | Connection | Before selecting trackers | After Stop |
 | --- | --- | --- |
 | USB serial | Choose the COM port on Windows or serial device on macOS and click **Connect**. | The port stays open until **Disconnect selected** or app exit. |
+| Wi-Fi (LAN) | Enter the LAN host and native TCP port (default 4403), then connect. | Stop both consumers before disconnecting. |
 | Bluetooth LE | Select the advertising LilyGo, click **Connect** and wait for **Connected**. | The link stays open. Use **Disconnect selected** when finished. |
 
 1. Choose Berry in **Tracker** and click **Add**. Repeat for Tiffany. You can also add full node IDs. The list ignores duplicate IDs. Select a row and click **Remove** to drop it.
@@ -234,7 +235,7 @@ Each CSV row is the first live position event for one mesh packet ID from the se
 
 The original `received_utc` marks delivery to the Python callback. The appended `receiver_rx_utc` column records the receiver's `rxTime` in UTC at one-second resolution, or `NA` when unavailable. It depends on the receiver clock and does not indicate the GPS fix time. Compare it with host delivery time to investigate buffered arrivals. The initial pause cannot guarantee that all buffered packets have drained. The viewer accepts CSVs with or without this column. Gaps use the computer's monotonic clock. CSV columns include coordinates in degrees, altitude in metres, satellites in view, position precision bits (coordinate resolution), RSSI in dBm and SNR in dB. `NA` means unavailable, including the first gap. Packet fields and link metrics depend on what the radios and API report.
 
-About 40 unique arrivals in 20 minutes, with a median gap near 30 s, is a nominal expectation. Gaps above 45 s are flagged for inspection. This heuristic can highlight delayed or possibly missed updates. A gap alone cannot distinguish transmitter scheduling, radio loss, relay timing, USB or Bluetooth buffering or host delays. The capture measures neither time of transmission nor GPS fix freshness. Startup and shutdown can cut through a broadcast interval. With fewer than two unique arrivals no interarrival statistic is available.
+About 40 unique arrivals in 20 minutes, with a median gap near 30 s, is a nominal expectation. Gaps above 45 s are flagged for inspection. This heuristic can highlight delayed or possibly missed updates. A gap alone cannot distinguish transmitter scheduling, radio loss, relay timing, USB, Bluetooth or TCP buffering or host delays. The capture measures neither time of transmission nor GPS fix freshness. Startup and shutdown can cut through a broadcast interval. With fewer than two unique arrivals no interarrival statistic is available.
 
 API references include [BLEInterface](https://python.meshtastic.org/ble_interface.html), [SerialInterface](https://python.meshtastic.org/serial_interface.html) and [mesh packet events](https://python.meshtastic.org/mesh_interface.html).
 
@@ -260,3 +261,5 @@ Monitor and Log use the same sender and application rules. Numeric `from` takes 
 On normal close the desktop logger remembers the minutes, **Run until stopped** and tracker IDs, including a single complete ID in the picker. Names are looked up again after manual connection. An absent ID remains usable like a manually entered ID. Verify it or remove it before Start. A different receiver on the same port has its own tracker list. The CLI does not use desktop settings.
 
 **Open Data Folder** creates the current data directory if needed and asks the system file manager to open it. This leaves existing files untouched. **Clear Diagnostic Console** clears only the Log text. New messages continue, including while recording. Counts, map points and CSV rows are preserved.
+
+Wi-Fi is available in the desktop Radio tab only. CLI connection arguments remain `--port` and `--ble`. Monitor and Log share one connection. The same packet filters, recording boundaries and per-tracker CSV format apply on all transports.

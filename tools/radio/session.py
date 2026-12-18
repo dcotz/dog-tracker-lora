@@ -32,10 +32,11 @@ class Subscription:
 class ReceiverSession(Thread):
     """One endpoint. Only the pump thread reads IPC, never the GUI or subscribers."""
 
-    def __init__(self, port, bluetooth):
+    def __init__(self, port, transport):
         super().__init__(name=f"Receiver {port}")
         self.port = port
-        self.bluetooth = bluetooth
+        self.transport = transport
+        self.bluetooth = transport == "BLE"  # Existing logger argument compatibility.
         self._lock = Lock()
         self._subscriptions = set()
         self._nodes = {}
@@ -55,10 +56,9 @@ class ReceiverSession(Thread):
     @property
     def label(self):
         """Human-readable receiver identity. Routing still uses the endpoint."""
-        transport = "BLE" if self.bluetooth else "USB"
         with self._lock:
             name = self._nodes.get(self.local_id) or self.local_id or "Unknown"
-        return f"{transport}-{self.port}-{' '.join(name.split())}"
+        return f"{self.transport}-{self.port}-{' '.join(name.split())}"
 
     def directory(self):
         """Return a stable ID-to-short-name snapshot, including unnamed nodes."""
@@ -129,7 +129,7 @@ class ReceiverSession(Thread):
         context = multiprocessing.get_context("spawn")
         reader, writer = context.Pipe(duplex=False)
         stop = context.Event()
-        process = context.Process(target=serve, args=(self.port, self.bluetooth, writer, stop))
+        process = context.Process(target=serve, args=(self.port, self.transport, writer, stop))
         try:
             process.start()
             writer.close()

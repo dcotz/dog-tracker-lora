@@ -46,6 +46,7 @@ Use **Radio → Connect** for desktop access. For the CLI run `python "tools/Pos
 | File | Responsibility |
 | --- | --- |
 | `manager.py` | Discover receivers and reuse one session per transport and normalised endpoint. Block concurrent mixed transports. |
+| `wifi.py` | Validate LAN endpoints and own the SDK TCP socket lifecycle. No network discovery. |
 | `usb.py`, `bluetooth.py` | Discover ports or BLE devices, normalise keys and construct the Meshtastic interface. |
 | `worker.py` | Own SDK callbacks in a spawned process, timestamp packets, snapshot selected fields and report nodes, status and link loss. |
 | `session.py` | Read worker events off the GUI thread, maintain the node directory and dispatch packets to private subscriber queues. |
@@ -60,7 +61,7 @@ Use **Radio → Connect** for desktop access. For the CLI run `python "tools/Pos
 
 ## Packet flow
 
-Each SDK process owns one interface. This isolates global PubSub callbacks and allows a stalled Bluetooth or USB close to be bounded. The worker captures monotonic and UTC time together at callback entry. An ordered pipe carries plain events to the session thread. Status, node and error events update session state directly, outside consumer queues.
+Each SDK process owns one interface. This isolates global PubSub callbacks and allows a stalled Bluetooth, TCP or USB close to be bounded. The worker captures monotonic and UTC time together at callback entry. An ordered pipe carries plain events to the session thread. Status, node and error events update session state directly, outside consumer queues.
 
 `session.subscribe()` returns a new FIFO of `(monotonic_time, utc_time, packet)` events. Treat each packet as read-only. The subscription rejects earlier arrivals still in transit. [Log](../Position%20App/position_logger/position_logger.py) also rejects events before the CSV start time and owns all filtering, counters, duplicate detection, file handles and summaries. Its queue has no display cap, so sustained disk stalls can increase memory use. [Monitor](../Position%20App/radio_monitor/radio_monitor.py) requests a 512-event queue, formats bounded batches and keeps 2,000 display rows. When full it counts dropped display events without waiting. No monitor filter affects another subscriber.
 
@@ -68,7 +69,7 @@ Each SDK process owns one interface. This isolates global PubSub callbacks and a
 
 Every consumer calls `session.unsubscribe(subscription)` when finished. Log registers cleanup before opening CSVs so the files close first. The GUI refuses to disconnect a busy receiver. On link loss, readiness clears, consumers finish, and the session waits for their release before starting the ten-second worker cleanup deadline. Explicit app exit stops the monitor and requests recording finalisation before disconnecting. The worker owns no CSV. The command-line logger owns its own session, with the same capture engine and cleanup order.
 
-The manager is local to one app instance. USB paths and BLE addresses do not provide a common physical ID. Use distinct endpoints on one transport for concurrent independent receivers.
+The manager is local to one app instance. USB paths, BLE addresses and TCP endpoints do not provide a common physical ID. Use distinct endpoints on one transport for concurrent independent receivers.
 
 ## Consumer contract
 
@@ -94,8 +95,16 @@ def consume(session, stop, handle):
 
 Use an uncapped subscription for capture. Close writers before unsubscribing, including on exceptions. A local empty queue cannot establish a cutoff. The receiver orders packet timestamps and periodic progress markers under one lock. When `session.progress >= cutoff`, all earlier packets have been dispatched to subscribers. Check the FIFO **after** reading progress. An ordered arrival at or beyond cutoff also proves the earlier prefix is complete. Markers stay outside subscriber FIFOs. On link loss drain available events and surface the failure. A crashed process cannot guarantee delivery of unsent packets.
 
-The setup deadline is 180 seconds from worker launch for either transport, independent of status updates. Call `session.disconnect()` to cancel a pending connection. Normal cleanup gets up to ten seconds before forced worker termination. Discovery is separate from connection setup. Keep SDK adapters, pipe messages and worker internals private.
+The setup deadline is 180 seconds from worker launch for every transport, independent of status updates. Call `session.disconnect()` to cancel a pending connection. Normal cleanup gets up to ten seconds before forced worker termination. Discovery is separate from connection setup. Keep SDK adapters, pipe messages and worker internals private.
 
 ### Last packet time
 
 Read `session.last_packet_at` as a monotonic timestamp or `None` before the first packet dispatched while ready. Check `session.ready` first. Compare with `time.monotonic()` in the same host session. This snapshot updates independently of subscriptions and filters. Setup status, directory updates and progress markers do not count. Silence alone cannot establish link loss. The desktop app owns its quiet threshold and labels.
+
+## Local Meshtastic TCP API
+
+Call `manager.connect_wifi(host, port=4403)` with a bare hostname or private IPv4 string and an integer port (1–65535). Invalid syntax or a mixed transport raises `ValueError`. Resolution, TCP connection and configuration run in the spawned worker. Check `ready`, `status` and `error` as for USB and BLE. The session exposes `transport` (USB, BLE or Wi-Fi) and `port` (host:port for Wi-Fi). Use the same subscription and cleanup contract. No Qt, discovery or network credentials are involved.
+
+Names are case-normalised. Use one address per physical receiver. Different DNS aliases and raw IP addresses are separate keys. The worker checks the resolved IPv4 address against RFC 1918 and IPv4 link-local ranges and connects to that numeric destination. Use trusted local networks only. No public addresses, IPv6, remote access or port forwarding.
+
+The [official Python API](https://python.meshtastic.org/) exposes [TCPInterface](https://github.com/meshtastic/python/blob/2.7.11/meshtastic/tcp_interface.py). The adapter uses its `hostname` and `portNumber` arguments. The SDK calls `myConnect` at startup and can call it again on EOF. The adapter allows one socket per worker, bounds TCP establishment to ten seconds and requests OS keepalive. Blocking reads allow quiet periods. Failure detection depends on the OS and network. On SDK upgrades recheck this hook and [bench checklist](../Position%20App/ui/README.md#bench-checklist). The overall worker setup deadline and CSV cleanup order are unchanged.

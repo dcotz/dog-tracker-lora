@@ -8,7 +8,7 @@ from contextlib import ExitStack
 from datetime import datetime, timezone
 from threading import Event, Lock, Thread
 
-from . import bluetooth as ble, usb
+from . import bluetooth as ble, usb, wifi
 
 
 def coordinate(position, axis):
@@ -33,14 +33,16 @@ def receiver_position(radio):
     return lat, lon
 
 
-def receiver_connected(radio):
-    """Check SDK state and, when exposed, the underlying Bluetooth link.
+def receiver_connected(radio, transport):
+    """Check SDK state and, when exposed, the underlying link.
 
     The SDK may only clear its flag after a blocking disconnect finishes.
-    Serial and SDK versions without a Bleak client use the SDK flag alone.
+    TCP can discard its socket before announcing loss. Serial uses the SDK flag.
     """
     if not radio.isConnected.is_set():
         return False
+    if transport == "Wi-Fi":
+        return wifi.connected(radio)
     client = getattr(getattr(radio, "client", None), "bleak_client", None)
     return getattr(client, "is_connected", True)
 
@@ -58,10 +60,10 @@ CONNECTION_STEPS = {
 }
 
 
-def open_receiver(port, *, bluetooth, report):
+def open_receiver(port, *, transport, report):
     """Report timed setup milestones and return an open receiver for the caller to close."""
     started = time.monotonic()
-    transport = "BLE" if bluetooth else "USB"
+    adapter = {"USB": usb, "BLE": ble, "Wi-Fi": wifi}[transport]
     done = Event()
     last_step = "Opening receiver"
 
@@ -94,11 +96,11 @@ def open_receiver(port, *, bluetooth, report):
     with ExitStack() as resources:
         for module in ("meshtastic.mesh_interface", "meshtastic.ble_interface"):
             observe(logging.getLogger(module), resources)
-        # Both SDK constructors block while the radio sends its configuration.
+        # SDK constructors block while the radio sends its configuration.
         heartbeat = Thread(target=waiting, daemon=True)
         heartbeat.start()
         try:
-            radio = (ble if bluetooth else usb).connect(port)
+            radio = adapter.connect(port)
         except (Exception, SystemExit) as exc:
             write(f"Setup failed after '{last_step}' ({type(exc).__name__})")
             raise
@@ -130,7 +132,7 @@ def packet_snapshot(packet):
     return result
 
 
-def serve(port, bluetooth, pipe, stop):
+def serve(port, transport, pipe, stop):
     """Timestamp once at the SDK callback and serialize events from one thread."""
     from pubsub import pub
 
@@ -197,21 +199,21 @@ def serve(port, bluetooth, pipe, stop):
                                         (on_loss, "meshtastic.connection.lost")):
                     pub.subscribe(callback, topic)
                     listeners.callback(pub.unsubscribe, callback, topic)
-                radio = open_receiver(port, bluetooth=bluetooth, report=report)
+                radio = open_receiver(port, transport=transport, report=report)
                 cleanup.callback(radio.close)
-                if bluetooth:
+                if transport == "BLE":
                     report("Draining startup traffic…")
                     stop.wait(2)
                 if stop.is_set():
                     return
-                if not receiver_connected(radio) or lost.is_set():
+                if not receiver_connected(radio, transport) or lost.is_set():
                     raise ConnectionError("Disconnected during setup")
                 for info in (radio.nodesByNum or {}).copy().values():
                     updated(info, radio)
                 pending.put(("ready", radio.myInfo.my_node_num))
                 previous = None
                 while not stop.is_set():
-                    if not sender.is_alive() or lost.is_set() or not receiver_connected(radio):
+                    if not sender.is_alive() or lost.is_set() or not receiver_connected(radio, transport):
                         raise ConnectionError("Receiver disconnected")
                     point = receiver_position(radio)
                     if point != previous:
@@ -219,8 +221,17 @@ def serve(port, bluetooth, pipe, stop):
                         previous = point
                     stop.wait(0.25)
         except (Exception, SystemExit) as exc:
+            reason = type(exc).__name__
+            if transport == "Wi-Fi":
+                reason = {
+                    "LocalAddressError": "Host resolves outside the private LAN",
+                    "gaierror": "Cannot resolve receiver name. Try its LAN IPv4 address",
+                    "ConnectionRefusedError": "TCP refused. Check Wi-Fi and the API port",
+                    "TimeoutError": "Wi-Fi connection timed out",
+                    "ConnectionError": "Wi-Fi link lost or handshake incomplete",
+                }.get(reason, f"Wi-Fi failure ({reason})")
             with ordering:
-                pending.put(("error", type(exc).__name__))
+                pending.put(("error", reason))
         finally:
             pending.put(("closing", None))
             pending.put(None)
