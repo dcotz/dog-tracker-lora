@@ -1,6 +1,6 @@
 # Dog Tracking for iPhone
 
-**0.3.0 (build 7)** · Foreground BLE checkpoint · iPhone running iOS 16 or later
+**0.4.0 (build 8)** · Foreground BLE checkpoint · iPhone running iOS 16 or later
 
 The phone connects to the **handheld receiver** over Bluetooth LE. The receiver hears the **tracker** over the Meshtastic mesh. You select one tracker by its mesh ID. The app displays its last usable coordinates and how long ago the phone received them. The phone does not need its own GPS fix, a laptop, a gateway or the desktop app.
 
@@ -26,7 +26,7 @@ In an existing clean checkout, run `git fetch origin` and `git switch codex/ipho
 4. Leave **Automatically manage signing** checked and select your **Personal Team**. Check the selected team after opening the project. The merged device project already includes a signing team. If Apple reports that `com.dcotz.DogTracking` is unavailable, choose a unique bundle identifier locally. Keep personal team and signing changes out of commits.
 5. Select the shared **DogTracking** scheme and your iPhone as the run destination. Press **⌘R**. Allow Xcode to finish device preparation. If iOS asks you to trust the developer, follow the prompt under **Settings → General → VPN & Device Management**, then run again.
 
-6. Allow Bluetooth when prompted. If access was denied, enable Dog Tracking in **Settings → Privacy & Security → Bluetooth**. Only Bluetooth access is requested. Use a physical iPhone for the BLE check.
+6. Allow Bluetooth when prompted. If access was denied, enable Dog Tracking in **Settings → Privacy & Security → Bluetooth**. Location access is optional and requested when you choose iPhone on the map. Use a physical iPhone for the BLE check.
 
 ## Saved dogs
 
@@ -49,6 +49,15 @@ Profiles contain sensitive location information. They are stored in a protected 
 6. **Recent position** becomes **Stale** at 90 seconds without a usable update. This fixed threshold is a first bench setting. Longer configured broadcast intervals can cross it normally. Age starts at iPhone receipt and cannot establish GPS fix age, transmission time or direct radio range. Mesh relays and buffered packets can add delay.
 7. **Disconnect** ends the session. A prior fix stays labelled as historical and continues ageing. Scan and connect again manually. The app clears the live reading when connecting and retains the selected profile’s last saved fix. The receiver cannot track itself.
 
+## Map
+
+1. In **Tracking**, select a dog and connect the handheld. Open **Map**. The dot uses the saved colour. An unsaved tracker uses orange and its node ID. The age above the dot measures time since iPhone receipt. Check that the age resets when another report arrives while Map stays open. After 90 seconds it shows **Stale**. Saved, disconnected and no-fix labels identify historical reports.
+2. **Receiver** is the default for **My position**. The person symbol uses the handheld’s own reported coordinates, which may be cached, fixed or supplied by another device. Compare the displayed GPS time with the current time. If the receiver omits the timestamp, freshness is unknown. If it provides no usable position or disconnects, the symbol disappears.
+3. Choose **iPhone** and allow location while using the app. Enable Precise Location for the best available estimate. Check the accuracy estimate in metres. Denying permission should leave the dog visible. Restore access in **Settings → Privacy & Security → Location Services → Dog Tracking**. Switching sources never silently substitutes the other source.
+4. Pan or zoom and tap **Fit map** to bring available points back into view. Check both sources outdoors against a known landmark. Apple Maps may require network access for map imagery. The app does not save your own position or send it to the radio.
+
+[TrackerMap](DogTracking/TrackerMap.swift) uses MapKit. [PhoneLocation](DogTracking/PhoneLocation.swift) requests foreground Core Location updates only while the iPhone source is visible and active. Tracking and Map share one BLE session and profile store.
+
 ## Physical acceptance checklist
 
 - Open **Add dog** before a position arrives. When a sender appears, select it and confirm only the draft ID changes. Cancel and check the active tracker is unchanged. Repeat and save, then verify the saved ID.
@@ -69,7 +78,7 @@ Maps, screen-lock behaviour and a field walk are separate checkpoints. This vers
 - [DogTrackingApp.swift](DogTracking/DogTrackingApp.swift) launches [TrackingView](DogTracking/TrackingView.swift). The shared DogTracking scheme still uses the existing wolf icon and automatic signing.
 - [ProfileControls](DogTracking/ProfileControls.swift) handles selection and editing. [TrackerProfiles](DogTracking/TrackerProfiles.swift) validates IDs and atomically saves a local JSON snapshot. No new dependencies or permissions are required.
 - [MeshReceiver](DogTracking/MeshReceiver.swift) owns discovery, connection, notification subscription and serialised reads on the main queue. It publishes receiver and tracker state independently of SwiftUI. No third-party packages or build generators are required.
-- [MeshProtocol](DogTracking/MeshProtocol.swift) handles a narrow protobuf subset using Foundation. The only application write is `ToRadio.want_config_id` with nonce 69422. A standard handshake supplies the node directory. The app reads short names from NodeInfo and live NODEINFO_APP announcements. Startup packet replay is drained before the receiver becomes ready. It does not change settings or send a mesh packet. Configuration, keys and node database positions are not displayed, stored or logged.
+- [MeshProtocol](DogTracking/MeshProtocol.swift) handles a narrow protobuf subset using Foundation. The only application write is `ToRadio.want_config_id` with nonce 69422. A standard handshake supplies the node directory. The app reads short names from NodeInfo and live NODEINFO_APP announcements. Startup packet replay is drained before the receiver becomes ready. It does not change settings or send a mesh packet. Configuration and keys are ignored. Only the local receiver ID can supply a map position from NodeInfo during sync or from its own decoded position packets. Remote directory coordinates never update a dog.
 - The app waits for receiver identity, matching completion and an empty FromRadio read before accepting live frames. FromNum notifications trigger another drain. It uses the sender in MeshPacket, decoded port 3, and signed fixed-width coordinates scaled by 10⁷. It excludes MQTT, encrypted frames, missing axes, invalid ranges, explicit no-fix type and the zero pair. Firmware versions may differ in their startup replay timing. Verify delivery with the actual receiver firmware.
 
 ### Official references

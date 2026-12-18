@@ -14,6 +14,8 @@
 		B00000000000000000000006 /* TrackingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000005 /* TrackingView.swift */; };
 		C00000000000000000000002 /* TrackerProfiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000001 /* TrackerProfiles.swift */; };
 		C00000000000000000000004 /* ProfileControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000003 /* ProfileControls.swift */; };
+		D00000000000000000000002 /* PhoneLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000001 /* PhoneLocation.swift */; };
+		D00000000000000000000004 /* TrackerMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000003 /* TrackerMap.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -25,6 +27,8 @@
 		B00000000000000000000005 /* TrackingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackingView.swift; sourceTree = "<group>"; };
 		C00000000000000000000001 /* TrackerProfiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackerProfiles.swift; sourceTree = "<group>"; };
 		C00000000000000000000003 /* ProfileControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileControls.swift; sourceTree = "<group>"; };
+		D00000000000000000000001 /* PhoneLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLocation.swift; sourceTree = "<group>"; };
+		D00000000000000000000003 /* TrackerMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackerMap.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -58,6 +62,8 @@
 			isa = PBXGroup;
 			children = (
 				A00000000000000000000012 /* DogTrackingApp.swift */,
+				D00000000000000000000003 /* TrackerMap.swift */,
+				D00000000000000000000001 /* PhoneLocation.swift */,
 				C00000000000000000000003 /* ProfileControls.swift */,
 				C00000000000000000000001 /* TrackerProfiles.swift */,
 				B00000000000000000000005 /* TrackingView.swift */,
@@ -138,6 +144,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				A00000000000000000000013 /* DogTrackingApp.swift in Sources */,
+				D00000000000000000000004 /* TrackerMap.swift in Sources */,
+				D00000000000000000000002 /* PhoneLocation.swift in Sources */,
 				C00000000000000000000004 /* ProfileControls.swift in Sources */,
 				C00000000000000000000002 /* TrackerProfiles.swift in Sources */,
 				B00000000000000000000006 /* TrackingView.swift in Sources */,
@@ -179,14 +187,15 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = Q964ZK8R64;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Show your iPhone position beside your dog when you choose iPhone on the map.";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Connect to your handheld Meshtastic receiver to display your tracker’s position.";
 				INFOPLIST_KEY_CFBundleDisplayName = "Dog Tracking";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 0.3.0;
+				MARKETING_VERSION = 0.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dcotz.DogTracking;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -201,14 +210,15 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = Q964ZK8R64;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Show your iPhone position beside your dog when you choose iPhone on the map.";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Connect to your handheld Meshtastic receiver to display your tracker’s position.";
 				INFOPLIST_KEY_CFBundleDisplayName = "Dog Tracking";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 0.3.0;
+				MARKETING_VERSION = 0.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dcotz.DogTracking;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

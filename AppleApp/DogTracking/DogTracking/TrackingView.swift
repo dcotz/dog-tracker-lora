@@ -6,6 +6,22 @@ struct TrackingView: View {
     @StateObject private var profiles = TrackerProfiles()
 
     var body: some View {
+        TabView {
+            trackerTab.tabItem { Label("Tracking", systemImage: "pawprint") }
+            TrackerMap(radio: radio, profiles: profiles)
+                .tabItem { Label("Map", systemImage: "map") }
+        }
+        // Keep saving reports while the map is visible.
+        .onAppear {
+            if radio.tracker == nil, let id = profiles.selected { radio.select(id) }
+        }
+        .onChange(of: radio.tracker) { profiles.rememberSelection($0) }
+        .onReceive(radio.$reading) { reading in
+            if let reading { profiles.record(reading) }
+        }
+    }
+
+    private var trackerTab: some View {
         NavigationStack {
             List {
                 Section("Handheld receiver") {
@@ -73,13 +89,6 @@ struct TrackingView: View {
                 }
             }
             .navigationTitle("Dog Tracking")
-            .onAppear {
-                if radio.tracker == nil, let id = profiles.selected { radio.select(id) }
-            }
-            .onChange(of: radio.tracker) { profiles.rememberSelection($0) }
-            .onReceive(radio.$reading) { reading in
-                if let reading { profiles.record(reading) }
-            }
         }
     }
 }

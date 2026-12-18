@@ -31,6 +31,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     @Published private(set) var tracker: UInt32?
     @Published private(set) var reading: Reading?
     @Published private(set) var noFix = false
+    @Published private(set) var handheld: (point: TrackerPosition, timestamp: Date?)?
     @Published private(set) var localID: UInt32?
 
     private var shortNames: [UInt32: String] = [:]
@@ -130,6 +131,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         notified = false
         receiverName = nil
         localID = nil
+        handheld = nil
         senders.removeAll()
         shortNames.removeAll()
         devices.removeAll()
@@ -260,7 +262,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
             }
             return
         }
-        if let event = MeshProtocol.decode(data) {
+        if let event = MeshProtocol.decode(data, localID: localID) {
             switch event {
             case .identity(let id):
                 localID = id
@@ -271,6 +273,8 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                     if senders.contains(id) || tracker == id { objectWillChange.send() }
                     shortNames[id] = name
                 }
+            case .handheld(let point, let timestamp):
+                handheld = point.map { (point: $0, timestamp: timestamp) }
             case .complete:
                 synced = true
             case .reboot:

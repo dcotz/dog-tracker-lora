@@ -11,6 +11,7 @@ enum MeshProtocol {
     enum Event {
         case identity(UInt32)
         case shortName(UInt32, String)
+        case handheld(TrackerPosition?, Date?)
         case complete
         case position(UInt32, TrackerPosition?)
         case reboot
@@ -29,13 +30,16 @@ enum MeshProtocol {
     }
 
     /// Accept a single FromRadio datagram. Unsupported or malformed input yields nil.
-    static func decode(_ data: Data) -> Event? {
+    static func decode(_ data: Data, localID: UInt32?) -> Event? {
         guard let frame = Fields(data) else { return nil }
         if let info = frame.message(3), let number = info.integer(1) {
             return .identity(number)
         }
-        // NodeInfo supplies labels only. Its stored coordinates are never live fixes.
+        // Only the handheld may supply a cached location. Never replay a dog's NodeInfo.
         if let node = frame.message(4), let number = node.integer(1) {
+            if number == localID, let position = node.message(3) {
+                return handheldEvent(position)
+            }
             return nameEvent(number, user: node.message(2))
         }
         if frame.integer(7) == 69422 { return .complete }
@@ -49,18 +53,30 @@ enum MeshProtocol {
         }
         guard decoded.integer(1) == 3 else { return nil } // POSITION_APP
 
-        guard let position = decoded.message(2),
+        let position = decoded.message(2)
+        if sender == localID { return handheldEvent(position) }
+        return .position(sender, coordinates(position))
+    }
+
+    private static func handheldEvent(_ position: Fields?) -> Event {
+        // Field 7 is the GPS timestamp. Device clock time alone cannot date a fix.
+        let seconds = position?.fixed[7] ?? 0
+        return .handheld(coordinates(position), seconds == 0 ? nil : Date(timeIntervalSince1970: Double(seconds)))
+    }
+
+    private static func coordinates(_ position: Fields?) -> TrackerPosition? {
+        guard let position,
               let lat = position.fixed[1], let lon = position.fixed[2],
               lat != 0 || lon != 0, position.integer(18) != 1 else {
-            return .position(sender, nil)
+            return nil
         }
         // sfixed32 is signed and little endian. Zero on either axis alone is valid.
         let latitude = Double(Int32(bitPattern: lat)) / 10_000_000
         let longitude = Double(Int32(bitPattern: lon)) / 10_000_000
         guard abs(latitude) <= 90, abs(longitude) <= 180 else {
-            return .position(sender, nil)
+            return nil
         }
-        return .position(sender, TrackerPosition(latitude: latitude, longitude: longitude))
+        return TrackerPosition(latitude: latitude, longitude: longitude)
     }
 }
 
