@@ -10,14 +10,23 @@ struct TrackerPosition: Codable {
 enum MeshProtocol {
     enum Event {
         case identity(UInt32)
+        case shortName(UInt32, String)
         case complete
         case position(UInt32, TrackerPosition?)
         case reboot
     }
 
-    // PhoneAPI.h SPECIAL_NONCE_ONLY_CONFIG avoids the post-sync NodeDB replay.
-    // ToRadio.want_config_id (field 3, varint 69420). BLE has no stream header.
-    static let request = Data([0x18, 0xac, 0x9e, 0x04])
+    // A normal want_config_id includes the receiver's node directory.
+    // Avoid the firmware's config-only and nodes-only nonces 69420 and 69421.
+    static let request = Data([0x18, 0xae, 0x9e, 0x04]) // field 3, varint 69422
+
+    private static func nameEvent(_ number: UInt32, user: Fields?) -> Event? {
+        guard number != 0, number != UInt32.max, let bytes = user?.bytes[3],
+              let raw = String(data: bytes, encoding: .utf8) else { return nil }
+        let name = raw.components(separatedBy: .controlCharacters).joined()
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? nil : .shortName(number, String(name.prefix(16)))
+    }
 
     /// Accept a single FromRadio datagram. Unsupported or malformed input yields nil.
     static func decode(_ data: Data) -> Event? {
@@ -25,13 +34,20 @@ enum MeshProtocol {
         if let info = frame.message(3), let number = info.integer(1) {
             return .identity(number)
         }
-        if frame.integer(7) == 69420 { return .complete }
+        // NodeInfo supplies labels only. Its stored coordinates are never live fixes.
+        if let node = frame.message(4), let number = node.integer(1) {
+            return nameEvent(number, user: node.message(2))
+        }
+        if frame.integer(7) == 69422 { return .complete }
         if frame.integer(8) == 1 { return .reboot }
         guard let packet = frame.message(2),
               let sender = packet.fixed[1], sender != 0, sender != UInt32.max,
               packet.integer(14) != 1, packet.integer(21) != 5,
-              packet.bytes[5] == nil, let decoded = packet.message(4),
-              decoded.integer(1) == 3 else { return nil } // POSITION_APP only
+              packet.bytes[5] == nil, let decoded = packet.message(4) else { return nil }
+        if decoded.integer(1) == 4 { // NODEINFO_APP carries a User message.
+            return nameEvent(sender, user: decoded.message(2))
+        }
+        guard decoded.integer(1) == 3 else { return nil } // POSITION_APP
 
         guard let position = decoded.message(2),
               let lat = position.fixed[1], let lon = position.fixed[2],

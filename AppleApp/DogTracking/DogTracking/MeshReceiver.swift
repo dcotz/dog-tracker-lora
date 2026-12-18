@@ -33,6 +33,11 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     @Published private(set) var noFix = false
     @Published private(set) var localID: UInt32?
 
+    private var shortNames: [UInt32: String] = [:]
+
+    /// Short names can collide or change. Only the numeric ID selects a tracker.
+    func shortName(for id: UInt32) -> String? { shortNames[id] }
+
     private var central: CBCentralManager!
     private var found: [UUID: CBPeripheral] = [:]
     private var active: CBPeripheral?
@@ -126,6 +131,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         receiverName = nil
         localID = nil
         senders.removeAll()
+        shortNames.removeAll()
         devices.removeAll()
         found.removeAll()
         status = reason.isEmpty ? "Disconnected" : "Disconnected • \(reason)"
@@ -201,9 +207,9 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         }
         guard !requested else { return }
         requested = true
-        status = "Synchronising receiver…"
+        status = "Synchronising receiver and node names…"
         peripheral.writeValue(MeshProtocol.request, for: output, type: .withResponse)
-        armTimeout(120) { [weak self] in self?.disconnect("Radio sync timed out.") }
+        armTimeout(180) { [weak self] in self?.disconnect("Radio sync timed out.") }
     }
 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic,
@@ -236,6 +242,8 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         readingFrame = false
         guard let data = characteristic.value, !data.isEmpty else {
             // A notification racing this empty read must trigger another drain.
+            // Firmware can replay stored positions after config_complete_id.
+            // Wait for the first empty read before allowing positions into the UI.
             if notified { readNext() }
             else if synced && localID != nil && !connected {
                 timeout?.cancel()
@@ -257,6 +265,12 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
             case .identity(let id):
                 localID = id
                 if tracker == id { tracker = nil }
+            case .shortName(let id, let name):
+                // Avoid refreshing the view for every entry in a large directory.
+                if shortNames[id] != name {
+                    if senders.contains(id) || tracker == id { objectWillChange.send() }
+                    shortNames[id] = name
+                }
             case .complete:
                 synced = true
             case .reboot:

@@ -53,6 +53,11 @@ struct ProfileControls: View {
         return id
     }
 
+    private func senderLabel(_ id: UInt32) -> String {
+        let name = radio.shortName(for: id) ?? "Unknown"
+        return "\(name) - \(TrackerProfile.label(id))"
+    }
+
     private func select(_ id: UInt32) {
         radio.select(id)
         entry = ""
@@ -94,7 +99,7 @@ struct ProfileControls: View {
 
         Section {
             if let selected = radio.tracker {
-                LabeledContent("Tracking", value: TrackerProfile.label(selected))
+                LabeledContent("Tracking", value: senderLabel(selected))
             }
             Text("Tracker node ID").font(.caption).foregroundColor(.secondary)
             TextField("!1234abcd", text: $entry)
@@ -107,7 +112,7 @@ struct ProfileControls: View {
             if !radio.senders.isEmpty {
                 Menu("Choose a position sender") {
                     ForEach(radio.senders, id: \.self) { id in
-                        Button(TrackerProfile.label(id)) { select(id) }
+                        Button(senderLabel(id)) { select(id) }
                     }
                 }
             }
