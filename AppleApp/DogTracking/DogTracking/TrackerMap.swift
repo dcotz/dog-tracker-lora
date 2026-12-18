@@ -52,7 +52,8 @@ struct TrackerMap: View {
     }
 
     var body: some View {
-        MapSurface(pins: pins, region: region, fitRequest: fitRequest, hybrid: hybrid) { pin in
+        MapSurface(pins: pins, region: region, fitRequest: fitRequest, hybrid: hybrid,
+                   usePhone: usePhone, phone: phone) { pin in
             if let dog = pin.dog {
                 return AnyView(dogMarker(dog))
             }
@@ -142,7 +143,7 @@ struct TrackerMap: View {
             .overlay(alignment: .bottom) {
                 TimelineView(.periodic(from: .now, by: 1)) { tick in
                     let seconds = max(0, Int(tick.date.timeIntervalSince(dog.received)))
-                    let age = seconds < 60 ? "\(seconds)s" : "\(seconds / 60)m \(seconds % 60)s"
+                    let age = PositionAge.label(seconds)
                     VStack(spacing: 2) {
                         Text(name).bold().lineLimit(1)
                         Text("\(age) ago" + (seconds >= 90 ? " • Stale" : ""))
@@ -180,18 +181,34 @@ struct TrackerMap: View {
         let region: MKCoordinateRegion
         let fitRequest: Int
         let hybrid: Bool
+        let usePhone: Bool
+        let phone: PhoneLocation
         let marker: (Pin) -> AnyView
 
         func makeCoordinator() -> Coordinator { Coordinator() }
 
         func makeUIView(context: Context) -> MKMapView {
             let map = MKMapView()
-            map.delegate = context.coordinator
+            let coordinator = context.coordinator
+            map.delegate = coordinator
+            let guide = coordinator.guide
+            guide.frame = map.bounds
+            guide.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            guide.contentMode = .redraw
+            guide.isOpaque = false
+            guide.backgroundColor = .clear
+            guide.isUserInteractionEnabled = false
+            map.addSubview(guide)
+            coordinator.compass = phone.heading.sink { [weak guide] degrees in
+                guide?.heading = degrees
+                guide?.setNeedsDisplay()
+            }
             return map
         }
 
         func updateUIView(_ map: MKMapView, context: Context) {
             let coordinator = context.coordinator
+            coordinator.guide.update(pins: pins, usePhone: usePhone)
             let style: MKMapType = hybrid ? .hybrid : .standard
             if map.mapType != style { map.mapType = style }
             // Only explicit fits move the camera. Style and location updates preserve user pans.
@@ -244,7 +261,108 @@ struct TrackerMap: View {
             }
         }
 
+        // Draw in screen points so dots and compass stay legible at every map zoom.
+        final class Guide: UIView {
+            var heading: CLLocationDirection?
+            private var showHeading = false
+            private var owner: CLLocationCoordinate2D?
+            private var dog: CLLocationCoordinate2D?
+            private var distance = ""
+
+            func update(pins: [Pin], usePhone: Bool) {
+                owner = pins.first { $0.dog == nil }?.coordinate
+                dog = pins.first { $0.dog != nil }?.coordinate
+                showHeading = usePhone
+                if let owner, let dog {
+                    let origin = CLLocation(latitude: owner.latitude, longitude: owner.longitude)
+                    let target = CLLocation(latitude: dog.latitude, longitude: dog.longitude)
+                    let metres = origin.distance(from: target)
+                    distance = metres < 1000 ? String(format: "%.0f m", metres)
+                        : String(format: "%.2f km", metres / 1000)
+                }
+                setNeedsDisplay()
+            }
+
+            override func draw(_ rect: CGRect) {
+                guard let map = superview as? MKMapView, let owner else { return }
+                let start = map.convert(owner, toPointTo: self)
+                guard start.x.isFinite, start.y.isFinite else { return }
+                if showHeading, let heading {
+                    // The compass measures the phone's physical top. Account for the
+                    // screen's rotation relative to portrait and the map camera's bearing.
+                    let angle = CGFloat(heading - map.camera.heading) * .pi / 180 + screenOffset
+                    let cone = UIBezierPath()
+                    cone.move(to: start)
+                    cone.addArc(withCenter: start, radius: 78, startAngle: angle - .pi / 6,
+                                endAngle: angle + .pi / 6, clockwise: true)
+                    cone.close()
+                    UIColor.systemBlue.withAlphaComponent(0.32).setFill()
+                    cone.fill()
+                }
+                guard let dog else { return }
+                let end = map.convert(dog, toPointTo: self)
+                guard end.x.isFinite, end.y.isFinite else { return }
+                let dx = end.x - start.x
+                let dy = end.y - start.y
+                let length = hypot(dx, dy)
+                if length > 30 {
+                    // Leave the two icons clear of the line.
+                    let path = UIBezierPath()
+                    path.move(to: CGPoint(x: start.x + 19 * dx / length, y: start.y + 19 * dy / length))
+                    path.addLine(to: CGPoint(x: end.x - 11 * dx / length, y: end.y - 11 * dy / length))
+                    path.lineCapStyle = .round
+                    path.setLineDash([0.1, 6], count: 2, phase: 0)
+                    path.lineWidth = 3.5
+                    UIColor.white.setStroke()
+                    path.stroke()
+                    path.lineWidth = 2
+                    UIColor.black.setStroke()
+                    path.stroke()
+                }
+                drawDistance(from: start, to: end)
+            }
+
+            private var screenOffset: CGFloat {
+                guard let screen = window?.screen else { return -.pi / 2 }
+                let portrait = screen.fixedCoordinateSpace
+                let origin = screen.coordinateSpace.convert(CGPoint.zero, to: portrait)
+                let up = screen.coordinateSpace.convert(CGPoint(x: 0, y: -1), to: portrait)
+                return atan2(up.y - origin.y, up.x - origin.x)
+            }
+
+            private func drawDistance(from a: CGPoint, to b: CGPoint) {
+                let attributes: [NSAttributedString.Key: Any] = [
+                    .font: UIFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold),
+                    .foregroundColor: UIColor.white
+                ]
+                let text = distance as NSString
+                let size = text.size(withAttributes: attributes)
+                var label = CGRect(x: (a.x + b.x - size.width) / 2,
+                                   y: (a.y + b.y - size.height) / 2,
+                                   width: size.width, height: size.height)
+                // Nearby fixes and a vertical line can put the label over the dog age.
+                let dogBadge = CGRect(x: b.x - 95, y: b.y - 90, width: 190, height: 105)
+                let person = CGRect(x: a.x - 20, y: a.y - 20, width: 40, height: 40)
+                let box = label.insetBy(dx: -6, dy: -4)
+                if box.intersects(dogBadge) || box.intersects(person) {
+                    let lower = max(a.y, b.y) + 25
+                    label.origin.y = lower + size.height + 8 < bounds.maxY
+                        ? lower : min(a.y - 25, b.y - 95) - size.height
+                }
+                UIColor.black.withAlphaComponent(0.82).setFill()
+                UIBezierPath(roundedRect: label.insetBy(dx: -6, dy: -4), cornerRadius: 7).fill()
+                text.draw(in: label, withAttributes: attributes)
+            }
+        }
+
         final class Coordinator: NSObject, MKMapViewDelegate {
+            let guide = Guide()
+            var compass: AnyCancellable?
+
+            func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) {
+                guide.setNeedsDisplay()
+            }
+
             var lastFit: Int?
             var points: [Bool: Point] = [:]
 

@@ -6,11 +6,14 @@ import Foundation
 final class PhoneLocation: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private var requested = false
+    // Only the map overlay consumes compass changes. Avoid rebuilding every annotation.
+    let heading = CurrentValueSubject<CLLocationDirection?, Never>(nil)
     @Published private(set) var fix: CLLocation?
     @Published private(set) var status = "Waiting for iPhone location"
 
     override init() {
         super.init()
+        manager.headingFilter = 2
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyBest
     }
@@ -26,6 +29,8 @@ final class PhoneLocation: NSObject, ObservableObject, CLLocationManagerDelegate
         if active {
             updateAuthorization()
         } else {
+            manager.stopUpdatingHeading()
+            heading.send(nil)
             manager.stopUpdatingLocation()
             fix = nil
         }
@@ -42,11 +47,25 @@ final class PhoneLocation: NSObject, ObservableObject, CLLocationManagerDelegate
         case .authorizedWhenInUse, .authorizedAlways:
             status = "Waiting for iPhone location"
             manager.startUpdatingLocation()
+            if CLLocationManager.headingAvailable() { manager.startUpdatingHeading() }
         default:
+            manager.stopUpdatingHeading()
+            heading.send(nil)
             manager.stopUpdatingLocation()
             fix = nil
             status = "Location unavailable • Check Location Services in Settings"
         }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateHeading sample: CLHeading) {
+        guard requested else { return }
+        guard sample.headingAccuracy >= 0 else {
+            heading.send(nil)
+            return
+        }
+        // MapKit uses true north. Magnetic north is the best estimate until a fix is available.
+        let degrees = sample.trueHeading >= 0 ? sample.trueHeading : sample.magneticHeading
+        heading.send((0..<360).contains(degrees) ? degrees : nil)
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
@@ -60,6 +79,10 @@ final class PhoneLocation: NSObject, ObservableObject, CLLocationManagerDelegate
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         guard requested else { return }
+        if (error as? CLError)?.code == .headingFailure {
+            heading.send(nil)
+            return
+        }
         fix = nil
         status = error.localizedDescription
     }

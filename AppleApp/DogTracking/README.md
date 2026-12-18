@@ -1,6 +1,6 @@
 # Dog Tracking for iPhone
 
-**0.5.0 (build 10)** · Foreground BLE checkpoint · iPhone running iOS 16 or later
+**0.6.0 (build 11)** · Foreground BLE checkpoint · iPhone running iOS 16 or later
 
 The phone connects to the **handheld receiver** over Bluetooth LE. The receiver hears the **tracker** over the Meshtastic mesh. You select one tracker by its mesh ID. The app displays its last usable coordinates and how long ago the phone received them. The phone does not need its own GPS fix, a laptop, a gateway or the desktop app.
 
@@ -53,13 +53,16 @@ Profiles contain sensitive location information. They are stored in a protected 
 
 The map fills the screen above the **Tracking** and **Map** tabs. The upper-left badge shows location status. Three small buttons on the right show the current map style, the current position source and the viewfinder for **Fit map**, from top to bottom.
 
-1. In **Tracking**, select a dog and connect the handheld. Open **Map**. The dot uses the saved colour. An unsaved tracker uses orange and its node ID. The age above the dot measures time since iPhone receipt. Check that the age resets when another report arrives while Map stays open. After 90 seconds it shows **Stale**. Saved, disconnected and no-fix labels identify historical reports.
+1. In **Tracking**, select a dog and connect the handheld. Open **Map**. The dot uses the saved colour. An unsaved tracker uses orange and its node ID. The age above the dot measures time since iPhone receipt. Check that the age resets when another report arrives while Map stays open. Tracking and Map show seconds up to 59 s, then completed minutes only (60–119 s displays as 1 min). After 90 seconds it shows **Stale**. Saved, disconnected and no-fix labels identify historical reports.
 2. **Receiver** is the default for **My position**. The person symbol uses the handheld’s own reported coordinates, which may be cached, fixed or supplied by another device. Compare the displayed GPS time with the current time. If the receiver omits the timestamp, freshness is unknown. If it provides no usable position or disconnects, the symbol disappears.
 3. Tap the middle antenna button to switch to **iPhone**. Tap the phone icon to return to the receiver. When prompted, allow location while using the app. Enable Precise Location for the best available estimate. Check the accuracy estimate in metres. Denying permission should leave the dog visible. Restore access in **Settings → Privacy & Security → Location Services → Dog Tracking**. Switching sources never silently substitutes the other source.
 4. Tap the top map or globe button to switch between **Standard** for streets and **Hybrid** for Apple Maps satellite imagery with road and place labels. No API key is required. Check that switching views keeps the same zoom, selected source and dog age. Imagery coverage and detail vary by location.
 5. Pan or zoom and tap the bottom viewfinder button (**Fit map**) to bring available points back into view. Check both sources outdoors against a known landmark. Apple Maps may require network access for map imagery. The app does not save your own position or send it to the radio.
 
-[TrackerMap](DogTracking/TrackerMap.swift) uses MapKit. [PhoneLocation](DogTracking/PhoneLocation.swift) requests foreground Core Location updates only while the iPhone source is visible and active. Tracking and Map share one BLE session and profile store.
+6. With both positions available, check the dotted line and straight-line distance. The label shows rounded metres below 1 km and kilometres with two decimals from 1 km. For close markers the label moves away from the icons. The distance uses the displayed coordinates, including saved or stale positions. It does not measure walking distance.
+7. Select **iPhone**, hold the phone flat and turn outdoors. The blue cone follows the direction the top of the screen faces, even when stationary. Rotate the map and check the cone against a landmark. It uses true north when available, otherwise magnetic north. The cone hides without a usable compass reading or iPhone position and in receiver mode. Magnetic interference can affect the heading.
+
+[TrackerMap](DogTracking/TrackerMap.swift) uses MapKit. [PhoneLocation](DogTracking/PhoneLocation.swift) requests foreground Core Location and heading updates only while the iPhone source is visible and active. Tracking and Map share one BLE session and profile store.
 
 ## Physical acceptance checklist
 

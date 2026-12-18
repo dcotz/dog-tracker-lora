@@ -1,5 +1,12 @@
 import SwiftUI
 
+/// Both tabs use elapsed whole units since receipt, independently of the stale threshold.
+enum PositionAge {
+    static func label(_ seconds: Int) -> String {
+        seconds < 60 ? "\(seconds) s" : "\(seconds / 60) min"
+    }
+}
+
 /// Foreground only. All receiver commands are explicit user actions.
 struct TrackingView: View {
     @StateObject private var radio = MeshReceiver()
@@ -74,7 +81,7 @@ struct TrackingView: View {
                                 if age >= 90 { Text("Stale • No recent position").foregroundColor(.orange) }
                                 Text(reading.received.formatted(date: .abbreviated, time: .standard))
                                     .font(.subheadline)
-                                Text("Received \(age) s ago").monospacedDigit()
+                                Text("Received \(PositionAge.label(age)) ago").monospacedDigit()
                                 LabeledContent("Latitude", value: String(format: "%.7f°", reading.point.latitude))
                                 LabeledContent("Longitude", value: String(format: "%.7f°", reading.point.longitude))
                             }
