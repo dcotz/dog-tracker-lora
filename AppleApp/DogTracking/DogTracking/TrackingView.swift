@@ -7,7 +7,7 @@ enum PositionAge {
     }
 }
 
-/// Foreground only. All receiver commands are explicit user actions.
+/// Foreground only. The receiver owns the single launch reconnect attempt.
 struct TrackingView: View {
     @StateObject private var radio = MeshReceiver()
     @StateObject private var profiles = TrackerProfiles()
@@ -34,6 +34,9 @@ struct TrackingView: View {
                 Section("Handheld receiver") {
                     Label(radio.status, systemImage: radio.connected ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right")
                         .foregroundColor(radio.connected ? .green : .secondary)
+                    if let warning = radio.storageWarning {
+                        Text(warning).font(.caption).foregroundColor(.orange)
+                    }
                     if let name = radio.receiverName {
                         Text(name)
                         if let id = radio.localID { Text(TrackerProfile.label(id)).monospaced() }
@@ -41,9 +44,16 @@ struct TrackingView: View {
                             radio.disconnect()
                         }
                     } else {
+                        if let saved = radio.savedReceiver, !radio.scanning {
+                            Button("Retry • \(saved.name) · \(saved.id.uuidString.prefix(8))") {
+                                radio.retryReceiver()
+                            }
+                            .disabled(!radio.bluetoothReady)
+                        }
                         Button(radio.scanning ? "Stop scan" : "Scan for receivers") {
                             if radio.scanning { radio.stopScan() } else { radio.scan() }
                         }
+                        .disabled(!radio.bluetoothReady)
                         ForEach(radio.devices) { device in
                             Button {
                                 radio.connect(device)

@@ -4,7 +4,7 @@ import Combine
 
 /// One foreground BLE session. CoreBluetooth delegates and commands run on main.
 final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, CBPeripheralDelegate {
-    struct Device: Identifiable {
+    struct Device: Identifiable, Codable {
         let id: UUID
         let name: String
     }
@@ -34,6 +34,11 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     @Published private(set) var handheld: (point: TrackerPosition, timestamp: Date?)?
     @Published private(set) var localID: UInt32?
 
+    @Published private(set) var savedReceiver: Device?
+    @Published private(set) var bluetoothReady = false
+    @Published private(set) var storageWarning: String?
+    private var launchAttemptPending = true
+
     private var shortNames: [UInt32: String] = [:]
 
     /// Short names can collide or change. Only the numeric ID selects a tracker.
@@ -53,12 +58,59 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
 
     override init() {
         super.init()
+        do {
+            let data = try Data(contentsOf: receiverFile())
+            savedReceiver = try JSONDecoder().decode(Device.self, from: data)
+        } catch CocoaError.fileReadNoSuchFile {
+            // First launch has no preferred handheld.
+        } catch {
+            storageWarning = "Could not load the last receiver. Scan to select one."
+        }
         central = CBCentralManager(delegate: self, queue: .main)
     }
 
+    // The CoreBluetooth identifier belongs to this phone. Keep it out of backups.
+    private func receiverFile() throws -> URL {
+        let directory = try FileManager.default.url(for: .applicationSupportDirectory,
+            in: .userDomainMask, appropriateFor: nil, create: true)
+        return directory.appendingPathComponent("last-receiver.json")
+    }
+
+    private func remember(_ peripheral: CBPeripheral) {
+        let device = Device(id: peripheral.identifier, name: receiverName ?? "Meshtastic")
+        savedReceiver = device
+        do {
+            var url = try receiverFile()
+            try JSONEncoder().encode(device).write(to: url, options: [.atomic, .completeFileProtection])
+            var attributes = URLResourceValues()
+            attributes.isExcludedFromBackup = true
+            try url.setResourceValues(attributes)
+            storageWarning = nil
+        } catch {
+            storageWarning = "Could not persist the receiver preference. \(error.localizedDescription)"
+        }
+    }
+
+    /// Attempt only the saved Bluetooth ID. Names can be shared by nearby radios.
+    func retryReceiver() {
+        guard central.state == .poweredOn, active == nil, !scanning, let savedReceiver else { return }
+        guard let peripheral = central.retrievePeripherals(withIdentifiers: [savedReceiver.id]).first else {
+            status = "Disconnected • Saved receiver unknown to iOS. Scan for receivers."
+            return
+        }
+        beginConnection(peripheral, name: peripheral.name ?? savedReceiver.name, reconnecting: true)
+    }
+
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
-        guard central.state != .poweredOn else {
+        bluetoothReady = central.state == .poweredOn
+        if bluetoothReady {
+            guard active == nil, !scanning else { return }
             status = "Disconnected"
+            // Consume this once, even if the user later cancels or toggles Bluetooth.
+            if launchAttemptPending {
+                launchAttemptPending = false
+                retryReceiver()
+            }
             return
         }
         let reason: String
@@ -99,17 +151,24 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
 
     func connect(_ device: Device) {
         guard active == nil, let peripheral = found[device.id] else { return }
+        beginConnection(peripheral, name: device.name, reconnecting: false)
+    }
+
+    private func beginConnection(_ peripheral: CBPeripheral, name: String, reconnecting: Bool) {
         stopScan()
         active = peripheral
-        receiverName = device.name
+        receiverName = name
         devices.removeAll()
         found.removeAll()
         reading = nil
         noFix = false
-        status = "Connecting…"
+        status = reconnecting ? "Reconnecting…" : "Connecting…"
         peripheral.delegate = self
         central.connect(peripheral)
-        armTimeout(45) { [weak self] in self?.disconnect("Connection timed out. Scan again.") }
+        // Limit the wait for an out-of-range saved radio. Pairing gets its own deadline.
+        armTimeout(reconnecting ? 15 : 45) { [weak self] in
+            self?.disconnect("Connection timed out. Retry or scan for receivers.")
+        }
     }
 
     /// Keep a historical fix visible on link loss. A new session clears it.
@@ -162,6 +221,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         guard peripheral === active else { return }
+        armTimeout(45) { [weak self] in self?.disconnect("Receiver setup timed out.") }
         status = "Discovering radio service…"
         peripheral.discoverServices([GATT.service])
     }
@@ -249,6 +309,8 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
             if notified { readNext() }
             else if synced && localID != nil && !connected {
                 timeout?.cancel()
+                // A BLE link alone does not establish a usable Meshtastic session.
+                remember(peripheral)
                 connected = true
                 status = "Connected"
             } else if !connected {
