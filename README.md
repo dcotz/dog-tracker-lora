@@ -1,5 +1,17 @@
 # LoRa dog tracker
 
+## iPhone launch check
+
+The [Dog Tracking iPhone app](AppleApp/DogTracking/README.md) is a standalone SwiftUI signing and launch check for Xcode 16.2 and iOS 16 or later. It needs no Python or radio setup.
+
+```sh
+git clone --branch codex/iphone-test-app https://github.com/dcotz/dog-tracker-lora.git
+cd dog-tracker-lora
+open AppleApp/DogTracking/DogTracking.xcodeproj
+```
+
+Use the feature branch during review and updated `main` after merge. Select the **DogTracking** target, keep automatic signing enabled and select your **Personal Team** under **Signing & Capabilities**. Choose the shared **DogTracking** scheme and your connected iPhone, then press **⌘R**. The phone should display **Dog Tracking**. On the Home Screen, look for a white wolf profile on black. See the [device setup instructions](AppleApp/DogTracking/README.md#sign-and-run) for trust and Developer Mode.
+
 ## Position app
 
 **[Position App user guide](tools/Position%20App/USER_GUIDE.md)** · [First recording over Wi-Fi](tools/Position%20App/USER_GUIDE.md#first-recording-over-wi-fi) · [Troubleshooting](tools/Position%20App/USER_GUIDE.md#troubleshooting)
