@@ -1,12 +1,12 @@
 # Dog Tracking for iPhone
-**User manual · Version 0.8.0 · Build 13**  
+**User manual · Version 0.9.0 · Build 14**  
 iOS 16 or later · Meshtastic handheld receiver · Foreground use
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected dog is from you.
 
 > **Before following a marker, check its age.** A dot can remain on the map after the handheld disconnects. **Handheld connected** confirms the link to your receiver. Only a new position report refreshes a dog’s location.
 
-[Quick start](#quick-start) · [Equipment and setup](#equipment-and-setup) · [Handheld connection](#handheld-connection) · [My dogs](#my-dogs) · [Map controls](#map-controls) · [Position and age](#position-and-age) · [Field checklist](#field-checklist) · [Troubleshooting](#troubleshooting) · [Privacy and storage](#privacy-and-storage)
+[Quick start](#quick-start) · [Equipment and setup](#equipment-and-setup) · [Handheld connection](#handheld-connection) · [My dogs](#my-dogs) · [Map controls](#map-controls) · [Status](#status) · [Position and age](#position-and-age) · [Field checklist](#field-checklist) · [Troubleshooting](#troubleshooting) · [Privacy and storage](#privacy-and-storage)
 
 ## Quick start
 
@@ -135,6 +135,23 @@ The initial choices are **Standard** and **Receiver**. Changing your source affe
 
 For a practical comparison, stand near a known landmark outside and switch sources. Compare both markers with the landmark and check the receiver time. To orient yourself, hold the phone flat, away from magnets or metal, and turn slowly. The cone uses true north when available and magnetic north otherwise. Compare it with the dotted line to see whether you face the selected dog’s last reported point.
 
+## Status
+
+Open **Status**, the third tab, to compare all your dogs at once. Each saved dog has a row, including dogs with no reports yet. The coloured paw, name and node ID identify the tracker. You do not need to select each dog first.
+
+**Reference** shows **iPhone** or **Receiver**. To change it, open Map, tap the middle button on the right and return to Status. All rows use the new source. The iPhone keeps its location fix between Map and Status. The compass runs only on Map. If the chosen source has no coordinates, both measurements are unavailable. For the handheld, check the last fix time or the unknown-time warning.
+
+| Reading | How to interpret it |
+|---|---|
+| Last battery | The tracker’s latest battery report and its own age. **0%** is a reported zero. **Powered** means external power was reported without a usable percentage. **Unavailable** means no battery report has been saved. |
+| Last position | Local date and time when this phone received the last valid position, plus its age. **Never received** means the profile has no saved fix. |
+| Distance | Straight-line horizontal distance from the selected source to the dog’s last position. Compare it with Map by selecting that dog in Tracking. |
+| Height difference | **+25 m above** means the dog’s reported point is higher than the reference. **−12 m below** means lower. **0 m** means the difference rounds to zero. |
+
+Battery reports can be much less frequent than positions. A new position never refreshes battery age. **Saved** marks a reading from before the current connection or while disconnected. **Stale** applies to positions from 90 seconds onward. A recent report does not prove that a dog is still in range.
+
+A distance can be available without a height difference. Both fixes must include compatible heights measured from the same surface. A 2D fix, an old profile without altitude, missing phone vertical accuracy or incompatible height references can leave height unavailable. GPS heights are estimates. The app never borrows a previous height.
+
 ## Position and age
 
 Open **Tracking → Last position** for the selected dog’s receipt date and time, age, latitude and longitude. Coordinates are decimal degrees. Negative latitude means south and negative longitude means west. The number of decimal places does not establish accuracy.
@@ -189,7 +206,7 @@ Open **Tracking → Last position** for the selected dog’s receipt date and ti
 
 ## Privacy and storage
 
-Dog names, colours, tracker IDs, last valid coordinates, receipt times and the selected dog are saved locally. The app separately remembers the last successfully synced handheld’s name and iOS Bluetooth identifier. The app uses protected files excluded from backup. Deleting the app removes this local data.
+Dog names, colours, tracker IDs, last valid coordinates and available heights, latest reported battery, separate receipt times and the selected dog are saved locally. The app separately remembers the last successfully synced handheld’s name and iOS Bluetooth identifier. The app uses protected files excluded from backup. Deleting the app removes this local data.
 
 The app does not save your own position, send it to the handheld, synchronise profiles to the cloud or maintain a position history. Apple Maps may use the network for imagery. Keep screenshots containing coordinates or device identifiers private.
 

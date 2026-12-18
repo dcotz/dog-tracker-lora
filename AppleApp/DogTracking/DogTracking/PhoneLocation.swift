@@ -2,10 +2,11 @@ import Combine
 import CoreLocation
 import Foundation
 
-/// Foreground location for the visible map. Never persist or transmit these fixes.
+/// Foreground location for Map and Status. Never persist or transmit these fixes.
 final class PhoneLocation: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private var requested = false
+    private var wantsCompass = false
     // Only the map overlay consumes compass changes. Avoid rebuilding every annotation.
     let heading = CurrentValueSubject<CLLocationDirection?, Never>(nil)
     @Published private(set) var fix: CLLocation?
@@ -24,7 +25,12 @@ final class PhoneLocation: NSObject, ObservableObject, CLLocationManagerDelegate
         status = "Waiting for a recent iPhone location"
     }
 
-    func setActive(_ active: Bool) {
+    func setActive(_ active: Bool, compass: Bool) {
+        wantsCompass = active && compass
+        if requested == active {
+            updateCompass()
+            return
+        }
         requested = active
         if active {
             updateAuthorization()
@@ -47,7 +53,7 @@ final class PhoneLocation: NSObject, ObservableObject, CLLocationManagerDelegate
         case .authorizedWhenInUse, .authorizedAlways:
             status = "Waiting for iPhone location"
             manager.startUpdatingLocation()
-            if CLLocationManager.headingAvailable() { manager.startUpdatingHeading() }
+            updateCompass()
         default:
             manager.stopUpdatingHeading()
             heading.send(nil)
@@ -57,8 +63,18 @@ final class PhoneLocation: NSObject, ObservableObject, CLLocationManagerDelegate
         }
     }
 
+    private func updateCompass() {
+        if wantsCompass && CLLocationManager.headingAvailable() &&
+            (manager.authorizationStatus == .authorizedWhenInUse || manager.authorizationStatus == .authorizedAlways) {
+            manager.startUpdatingHeading()
+        } else {
+            manager.stopUpdatingHeading()
+            heading.send(nil)
+        }
+    }
+
     func locationManager(_ manager: CLLocationManager, didUpdateHeading sample: CLHeading) {
-        guard requested else { return }
+        guard wantsCompass else { return }
         guard sample.headingAccuracy >= 0 else {
             heading.send(nil)
             return

@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 /// Both tabs use elapsed whole units since receipt, independently of the stale threshold.
 enum PositionAge {
@@ -12,14 +13,39 @@ struct TrackingView: View {
     @StateObject private var radio = MeshReceiver()
     @StateObject private var profiles = TrackerProfiles()
 
+    @StateObject private var phone = PhoneLocation()
+    @Environment(\.scenePhase) private var phase
+    private enum Tab: Hashable { case map, tracking, status }
+    @State private var tab = Tab.map
+    @State private var usePhone = false
+
+    private func updateLocation() {
+        phone.setActive(phase == .active && usePhone && tab != .tracking, compass: tab == .map)
+    }
+
     var body: some View {
-        TabView {
-            TrackerMap(radio: radio, profiles: profiles)
+        let reference = PositionReference(usePhone: usePhone, phone: phone, radio: radio)
+        TabView(selection: $tab) {
+            TrackerMap(radio: radio, profiles: profiles, phone: phone, reference: reference, usePhone: $usePhone)
+                .tag(Tab.map)
                 .tabItem { Label("Map", systemImage: "map") }
-            trackerTab.tabItem { Label("Tracking", systemImage: "pawprint") }
+            trackerTab.tag(Tab.tracking).tabItem { Label("Tracking", systemImage: "pawprint") }
+            TrackerStatus(radio: radio, profiles: profiles, reference: reference)
+                .tag(Tab.status)
+                .tabItem { Label("Status", systemImage: "list.bullet.rectangle") }
         }
-        // Keep saving reports while the map is visible.
+        .onChange(of: tab) { _ in updateLocation() }
+        .onChange(of: phase) { _ in updateLocation() }
+        .onChange(of: usePhone) { _ in updateLocation() }
+        .onDisappear { phone.setActive(false, compass: false) }
+        .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in
+            phone.expireOldFix()
+        }
+        .onReceive(radio.batteries) { sample in
+            profiles.recordBattery(sender: sample.sender, level: sample.level, received: sample.received)
+        }
         .onAppear {
+            updateLocation()
             if radio.tracker == nil, let id = profiles.selected { radio.select(id) }
         }
         .onChange(of: radio.tracker) { profiles.rememberSelection($0) }

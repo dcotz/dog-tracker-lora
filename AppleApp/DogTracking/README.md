@@ -1,10 +1,10 @@
 # Dog Tracking for iPhone
 
-**0.8.0 (build 13)** · Installation and technical guide · iPhone running iOS 16 or later
+**0.9.0 (build 14)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
 
-The iPhone connects to a handheld receiver via Bluetooth LE. The handheld receives dog tracker reports over the Meshtastic mesh. The app opens on **Map** with the last saved positions. Open **Tracking** to connect and manage dogs. The Mac is needed for installation only.
+The iPhone connects to a handheld receiver via Bluetooth LE. The handheld receives dog tracker reports over the Meshtastic mesh. The app opens on **Map** with the last saved positions. Open **Tracking** to connect and manage dogs. [Status](USER_GUIDE.md#status) compares all saved dogs with the position source selected on Map. The Mac is needed for installation only.
 
 ## Open in Xcode 16.2
 
@@ -13,12 +13,12 @@ Use a Mac with Xcode 16.2 and the iOS platform installed. The deployment target 
 For a fresh checkout while this PR is open, run in Terminal
 
 ```sh
-git clone --branch codex/iphone-ble-checkpoint https://github.com/dcotz/dog-tracker-lora.git
+git clone --branch codex/iphone-tracker-status https://github.com/dcotz/dog-tracker-lora.git
 cd dog-tracker-lora
 open AppleApp/DogTracking/DogTracking.xcodeproj
 ```
 
-In an existing clean checkout, run `git fetch origin` and `git switch codex/iphone-ble-checkpoint` and `git pull --ff-only origin codex/iphone-ble-checkpoint`, then use the same `open` command. After merge, use updated `main` instead. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
+In an existing clean checkout, run `git fetch origin` and `git switch codex/iphone-tracker-status` and `git pull --ff-only origin codex/iphone-tracker-status`, then use the same `open` command. After merge, use updated `main` instead. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
 
 ## Sign and run
 
@@ -69,9 +69,23 @@ The app starts on **Map**, with **Tracking** second. The compact upper-left badg
 6. With your position and the selected dog’s position available, check the dotted line and straight-line distance. The label shows rounded metres below 1 km and kilometres with two decimals from 1 km. For close markers the label moves away from the icons. The distance uses the displayed coordinates, including saved or stale positions. It does not measure walking distance.
 7. Select **iPhone**, hold the phone flat and turn outdoors. The blue cone follows the direction the top of the screen faces, even when stationary. Rotate the map and check the cone against a landmark. It uses true north when available, otherwise magnetic north. The cone hides without a usable compass reading or iPhone position and in receiver mode. Magnetic interference can affect the heading.
 
-[TrackerMap](DogTracking/TrackerMap.swift) uses MapKit. [PhoneLocation](DogTracking/PhoneLocation.swift) requests foreground Core Location and heading updates only while the iPhone source is visible and active. Tracking and Map share one BLE session and profile store.
+[TrackerMap](DogTracking/TrackerMap.swift) uses MapKit. [PhoneLocation](DogTracking/PhoneLocation.swift) supplies one foreground fix to Map and Status when iPhone is selected. Heading runs on Map only. All tabs share one BLE session and profile store.
+
+## Status
+
+[TrackingView](DogTracking/TrackingView.swift) owns the tab selection, location manager and source choice. [TrackerStatus](DogTracking/TrackerStatus.swift) shares the reference and horizontal distance calculation with Map. The selected reference is never substituted. A cached receiver position can be used with its original time or an unknown-time warning.
+
+Only decoded live TELEMETRY_APP (port 67) device metrics with a present battery field update saved dogs. No polling or node-directory battery imports occur. Optional battery and height fields keep existing profile files readable. Battery has its own receipt time. Editing a name or colour preserves it, changing node ID clears it.
+
+Position field 3 is signed int32 metres above mean sea level. Field 9 is zigzag sint32 ellipsoid height. Compare matching fields from the two fixes, preferring MSL. Explicit 2D reports do not supply height. Core Location must supply positive finite vertical accuracy and a finite altitude for that datum. No previous report fills a missing height.
+
+[Device metrics](https://github.com/meshtastic/protobufs/blob/43c8ac7b11aca842fb0d350f9959bbad46a22393/meshtastic/telemetry.proto) · [Firmware battery](https://github.com/meshtastic/firmware/blob/db5feaffb08dbf57033c4277bf9e130bea38e258/src/modules/Telemetry/DeviceTelemetry.cpp) · [Firmware height selection](https://github.com/meshtastic/firmware/blob/db5feaffb08dbf57033c4277bf9e130bea38e258/src/modules/PositionModule.cpp) · [Apple vertical accuracy](https://developer.apple.com/documentation/corelocation/cllocation/verticalaccuracy) · [MSL](https://developer.apple.com/documentation/corelocation/cllocation/altitude) · [Ellipsoid](https://developer.apple.com/documentation/corelocation/cllocation/ellipsoidalaltitude)
 
 ## Physical acceptance checklist
+
+- Upgrade without deleting the app. Check an older fix still has coordinates and no invented height. Add a never-heard profile and verify it remains listed.
+- With Berry and Tiffy, compare each selected Map distance with Status. Switch between iPhone and receiver, check both rows and the reference label, and verify that leaving Map for Status keeps the iPhone fix. Check missing and incompatible heights, true zero and signed differences where available.
+- Watch independent battery and position ages. Check absent battery, powered and 0% reports when available. Disconnect and relaunch to verify saved ages, stale positions and unavailable receiver distances.
 
 - Connect a handheld, wait for **Connected**, quit and relaunch with the radio nearby. Verify the same handheld mesh ID. Repeat with it switched off. Check **Retry** after powering it up, then **Cancel** and scan for a different radio. Verify only a completed sync changes the next launch choice.
 - Open **Add dog** before a position arrives. When a sender appears, select it and confirm only the draft ID changes. Cancel and check the active tracker is unchanged. Repeat and save, then verify the saved ID.

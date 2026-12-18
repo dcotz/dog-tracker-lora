@@ -30,6 +30,8 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     @Published private(set) var senders: [UInt32] = []
     @Published private(set) var tracker: UInt32?
     // The profile store filters this live stream by saved ID. Detail state stays selected-only.
+    let batteries = PassthroughSubject<(sender: UInt32, level: UInt32, received: Date), Never>()
+    @Published private(set) var sessionStart: Date?
     let positions = PassthroughSubject<Reading, Never>()
     @Published private(set) var reading: Reading?
     @Published private(set) var noFix = false
@@ -185,6 +187,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         input = nil
         output = nil
         connected = false
+        sessionStart = nil
         acknowledged = false
         synced = false
         requested = false
@@ -313,6 +316,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                 timeout?.cancel()
                 // A BLE link alone does not establish a usable Meshtastic session.
                 remember(peripheral)
+                sessionStart = Date()
                 connected = true
                 status = "Connected"
             } else if !connected {
@@ -343,6 +347,9 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                 synced = true
             case .reboot:
                 if connected { return disconnect("Receiver restarted. Scan again.") }
+            case .battery(let sender, let level):
+                // Apply the same startup replay boundary as live positions.
+                if connected { batteries.send((sender, level, Date())) }
             case .position(let sender, let point):
                 // Exclude startup backlog and the receiver itself.
                 if connected && sender != localID {
