@@ -1,0 +1,4 @@
+# Keep per-user Xcode state and build products out of source control.
+xcuserdata/
+DerivedData/
+*.xcuserstate
