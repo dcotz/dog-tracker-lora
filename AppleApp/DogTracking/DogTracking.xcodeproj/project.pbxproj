@@ -17,6 +17,8 @@
 		D00000000000000000000002 /* PhoneLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000001 /* PhoneLocation.swift */; };
 		D00000000000000000000004 /* TrackerMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000003 /* TrackerMap.swift */; };
 		D00000000000000000000006 /* TrackerStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000005 /* TrackerStatus.swift */; };
+		D00000000000000000000008 /* OfflineMaps.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000007 /* OfflineMaps.swift */; };
+		D0000000000000000000000A /* WalkOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000009 /* WalkOverlay.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -31,6 +33,8 @@
 		D00000000000000000000001 /* PhoneLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLocation.swift; sourceTree = "<group>"; };
 		D00000000000000000000003 /* TrackerMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackerMap.swift; sourceTree = "<group>"; };
 		D00000000000000000000005 /* TrackerStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackerStatus.swift; sourceTree = "<group>"; };
+		D00000000000000000000007 /* OfflineMaps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineMaps.swift; sourceTree = "<group>"; };
+		D00000000000000000000009 /* WalkOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkOverlay.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -66,6 +70,8 @@
 				A00000000000000000000012 /* DogTrackingApp.swift */,
 				D00000000000000000000003 /* TrackerMap.swift */,
 				D00000000000000000000005 /* TrackerStatus.swift */,
+				D00000000000000000000007 /* OfflineMaps.swift */,
+				D00000000000000000000009 /* WalkOverlay.swift */,
 				D00000000000000000000001 /* PhoneLocation.swift */,
 				C00000000000000000000003 /* ProfileControls.swift */,
 				C00000000000000000000001 /* TrackerProfiles.swift */,
@@ -149,6 +155,8 @@
 				A00000000000000000000013 /* DogTrackingApp.swift in Sources */,
 				D00000000000000000000004 /* TrackerMap.swift in Sources */,
 				D00000000000000000000006 /* TrackerStatus.swift in Sources */,
+				D00000000000000000000008 /* OfflineMaps.swift in Sources */,
+				D0000000000000000000000A /* WalkOverlay.swift in Sources */,
 				D00000000000000000000002 /* PhoneLocation.swift in Sources */,
 				C00000000000000000000004 /* ProfileControls.swift in Sources */,
 				C00000000000000000000002 /* TrackerProfiles.swift in Sources */,
@@ -191,7 +199,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 15;
+				CURRENT_PROJECT_VERSION = 16;
 				DEVELOPMENT_TEAM = Q964ZK8R64;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Show your iPhone position beside your dog when you choose iPhone on the map.";
@@ -199,7 +207,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Dog Tracking";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 0.9.0;
+				MARKETING_VERSION = 0.10.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dcotz.DogTracking;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -214,7 +222,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 15;
+				CURRENT_PROJECT_VERSION = 16;
 				DEVELOPMENT_TEAM = Q964ZK8R64;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Show your iPhone position beside your dog when you choose iPhone on the map.";
@@ -222,7 +230,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Dog Tracking";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 0.9.0;
+				MARKETING_VERSION = 0.10.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dcotz.DogTracking;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

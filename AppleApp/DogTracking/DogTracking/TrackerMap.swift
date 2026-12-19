@@ -10,6 +10,9 @@ struct TrackerMap: View {
     let phone: PhoneLocation
     let reference: PositionReference
     @Binding var usePhone: Bool
+    @StateObject private var maps = OfflineMaps()
+    @State private var choosingArea = false
+    @State private var selection = MKMapRect.null
     @State private var hybrid = false
     @State private var fitRequest = 0
     @State private var region = MKCoordinateRegion(
@@ -38,7 +41,7 @@ struct TrackerMap: View {
 
     var body: some View {
         MapSurface(pins: pins, region: region, fitRequest: fitRequest, hybrid: hybrid,
-                   usePhone: usePhone, phone: phone, selected: radio.tracker) { pin in
+                   maps: maps, offline: maps.active, usePhone: usePhone, phone: phone, selected: radio.tracker) { pin in
             if let dog = pin.dog {
                 return AnyView(dogMarker(dog))
             }
@@ -56,6 +59,7 @@ struct TrackerMap: View {
                         (radio.receiverName == nil ? "Handheld offline" : "Handheld connecting…"),
                       systemImage: radio.connected ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right")
                     .font(.caption2.bold())
+                if maps.enabled { Text("Offline map • Grey outside saved area").bold() }
                 if usePhone || radio.connected { Text(reference.detail) }
                 if !pins.contains(where: { $0.dog != nil }) {
                     Text(profiles.dogs.isEmpty ? "Add a dog in Tracking" : "Waiting for dog positions")
@@ -71,11 +75,17 @@ struct TrackerMap: View {
         }
         .overlay(alignment: .trailing) {
             VStack(spacing: 4) {
-                mapButton(hybrid ? "globe.americas.fill" : "map", label: "Map style") {
-                    hybrid.toggle()
+                if maps.enabled {
+                    mapButton("network", label: "Return to online maps") {
+                        Task { await maps.select(false) }
+                    }
+                } else {
+                    mapButton(hybrid ? "globe.americas.fill" : "map", label: "Map style") {
+                        hybrid.toggle()
+                    }
+                    .accessibilityValue(hybrid ? "Hybrid" : "Standard")
+                    .accessibilityHint("Switch between street and satellite imagery")
                 }
-                .accessibilityValue(hybrid ? "Hybrid" : "Standard")
-                .accessibilityHint("Switch between street and satellite imagery")
 
                 mapButton(usePhone ? "iphone" : "antenna.radiowaves.left.and.right",
                           label: "My position") {
@@ -90,11 +100,35 @@ struct TrackerMap: View {
             }
             .padding(.trailing, 8)
         }
-        .onAppear { fit() }
+        .overlay(alignment: .bottomLeading) {
+            HStack(spacing: 4) {
+                mapButton(maps.enabled ? "checkmark.circle.fill" : "arrow.down.circle",
+                          label: "Offline map") {
+                    guard let map = maps.map else { return }
+                    selection = map.visibleMapRect
+                    choosingArea = true
+                }
+                if maps.busy {
+                    ProgressView()
+                } else if maps.enabled {
+                    Link("© OpenStreetMap contributors", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
+                        .font(.caption2).padding(5).background(.regularMaterial, in: Capsule())
+                } else if maps.message != nil {
+                    Text("Check offline map").font(.caption).background(.regularMaterial)
+                }
+            }
+            .padding(.leading, 8)
+            .padding(.bottom, 32)
+        }
+        .sheet(isPresented: $choosingArea) {
+            OfflineMapSheet(maps: maps, selection: selection)
+        }
+        .task { await maps.restore() }
+        .onAppear { if !maps.enabled { fit() } }
         .onChange(of: usePhone) { _ in fit() }
         .onChange(of: radio.tracker) { _ in fit() }
         // Fit newly available markers without undoing manual pans on every GPS update.
-        .onChange(of: pins.count) { _ in fit() }
+        .onChange(of: pins.count) { _ in if !maps.enabled { fit() } }
     }
 
     /// Keep a full touch target around each compact symbol.
@@ -172,6 +206,8 @@ struct TrackerMap: View {
         let region: MKCoordinateRegion
         let fitRequest: Int
         let hybrid: Bool
+        let maps: OfflineMaps
+        let offline: WalkOverlay?
         let usePhone: Bool
         let phone: PhoneLocation
         let selected: UInt32?
@@ -181,6 +217,7 @@ struct TrackerMap: View {
 
         func makeUIView(context: Context) -> MKMapView {
             let map = MKMapView()
+            maps.map = map
             let coordinator = context.coordinator
             map.delegate = coordinator
             let guide = coordinator.guide
@@ -201,7 +238,12 @@ struct TrackerMap: View {
         func updateUIView(_ map: MKMapView, context: Context) {
             let coordinator = context.coordinator
             coordinator.guide.update(pins: pins, usePhone: usePhone, selected: selected)
-            let style: MKMapType = hybrid ? .hybrid : .standard
+            if coordinator.layer !== offline {
+                if let previous = coordinator.layer { map.removeOverlay(previous) }
+                coordinator.layer = offline
+                if let offline { map.addOverlay(offline, level: .aboveLabels) }
+            }
+            let style: MKMapType = hybrid && offline == nil ? .hybrid : .standard
             if map.mapType != style { map.mapType = style }
             // Only explicit fits move the camera. Style and location updates preserve user pans.
             if coordinator.lastFit != fitRequest {
@@ -347,6 +389,13 @@ struct TrackerMap: View {
 
             func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) {
                 guide.setNeedsDisplay()
+            }
+
+            var layer: WalkOverlay?
+
+            func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+                if overlay is WalkOverlay { return WalkRenderer(overlay: overlay) }
+                return MKOverlayRenderer(overlay: overlay)
             }
 
             var lastFit: Int?
