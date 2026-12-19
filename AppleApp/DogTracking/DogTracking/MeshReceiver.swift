@@ -35,6 +35,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     let positions = PassthroughSubject<Reading, Never>()
     @Published private(set) var reading: Reading?
     @Published private(set) var noFix = false
+    @Published private(set) var handheldBattery: (level: UInt32, received: Date?)?
     @Published private(set) var handheld: (point: TrackerPosition, timestamp: Date?)?
     @Published private(set) var localID: UInt32?
 
@@ -196,6 +197,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         receiverName = nil
         localID = nil
         handheld = nil
+        handheldBattery = nil
         senders.removeAll()
         shortNames.removeAll()
         devices.removeAll()
@@ -341,15 +343,25 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                     if senders.contains(id) || tracker == id { objectWillChange.send() }
                     shortNames[id] = name
                 }
-            case .handheld(let point, let timestamp):
+            case .cachedBattery(let level):
+                if handheldBattery?.received == nil { handheldBattery = (level, nil) }
+            case .handheld(let point, let timestamp, let cachedBattery):
+                if let cachedBattery, handheldBattery?.received == nil {
+                    handheldBattery = (cachedBattery, nil)
+                }
                 handheld = point.map { (point: $0, timestamp: timestamp) }
             case .complete:
                 synced = true
             case .reboot:
                 if connected { return disconnect("Receiver restarted. Scan again.") }
             case .battery(let sender, let level):
-                // Apply the same startup replay boundary as live positions.
-                if connected { batteries.send((sender, level, Date())) }
+                // Never route the handheld through the saved-dog stream. Startup
+                // telemetry may be replayed, so it cannot establish a receipt age.
+                if sender == localID {
+                    handheldBattery = (level, connected ? Date() : nil)
+                } else if connected {
+                    batteries.send((sender, level, Date()))
+                }
             case .position(let sender, let point):
                 // Exclude startup backlog and the receiver itself.
                 if connected && sender != localID {

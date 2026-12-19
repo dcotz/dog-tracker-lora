@@ -1,6 +1,6 @@
 # Dog Tracking for iPhone
 
-**0.9.0 (build 14)** · Installation and technical guide · iPhone running iOS 16 or later
+**0.9.0 (build 15)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
 
@@ -75,13 +75,15 @@ The app starts on **Map**, with **Tracking** second. The compact upper-left badg
 
 [TrackingView](DogTracking/TrackingView.swift) owns the tab selection, location manager and source choice. [TrackerStatus](DogTracking/TrackerStatus.swift) shares the reference and horizontal distance calculation with Map. The selected reference is never substituted. A cached receiver position can be used with its original time or an unknown-time warning.
 
-Only decoded live TELEMETRY_APP (port 67) device metrics with a present battery field update saved dogs. No polling or node-directory battery imports occur. Optional battery and height fields keep existing profile files readable. Battery has its own receipt time. Editing a name or colour preserves it, changing node ID clears it.
+Only decoded live TELEMETRY_APP (port 67) device metrics with a present battery field update saved dogs. The pinned receiver header also accepts the local NodeInfo device metrics or startup telemetry as cached, with unknown age. Local live telemetry replaces that value. Receiver readings clear on disconnect and never update dog profiles. No polling occurs. Optional battery and height fields keep existing profile files readable. Battery has its own receipt time. Editing a name or colour preserves it, changing node ID clears it.
 
 Position field 3 is signed int32 metres above mean sea level. Field 9 is zigzag sint32 ellipsoid height. Compare matching fields from the two fixes, preferring MSL. Explicit 2D reports do not supply height. Core Location must supply positive finite vertical accuracy and a finite altitude for that datum. No previous report fills a missing height.
 
 [Device metrics](https://github.com/meshtastic/protobufs/blob/43c8ac7b11aca842fb0d350f9959bbad46a22393/meshtastic/telemetry.proto) · [Firmware battery](https://github.com/meshtastic/firmware/blob/db5feaffb08dbf57033c4277bf9e130bea38e258/src/modules/Telemetry/DeviceTelemetry.cpp) · [Firmware height selection](https://github.com/meshtastic/firmware/blob/db5feaffb08dbf57033c4277bf9e130bea38e258/src/modules/PositionModule.cpp) · [Apple vertical accuracy](https://developer.apple.com/documentation/corelocation/cllocation/verticalaccuracy) · [MSL](https://developer.apple.com/documentation/corelocation/cllocation/altitude) · [Ellipsoid](https://developer.apple.com/documentation/corelocation/cllocation/ellipsoidalaltitude)
 
 ## Physical acceptance checklist
+
+- Scroll Status with several dogs and with none. Confirm the handheld summary stays visible. Check battery age, GPS time, iPhone mode, disconnect and switching radios without carrying over old readings.
 
 - Upgrade without deleting the app. Check an older fix still has coordinates and no invented height. Add a never-heard profile and verify it remains listed.
 - With Berry and Tiffy, compare each selected Map distance with Status. Switch between iPhone and receiver, check both rows and the reference label, and verify that leaving Map for Status keeps the iPhone fix. Check missing and incompatible heights, true zero and signed differences where available.

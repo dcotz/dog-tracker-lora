@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 0.9.0 · Build 14**  
+**User manual · Version 0.9.0 · Build 15**  
 iOS 16 or later · Meshtastic handheld receiver · Foreground use
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected dog is from you.
@@ -138,6 +138,10 @@ For a practical comparison, stand near a known landmark outside and switch sourc
 ## Status
 
 Open **Status**, the third tab, to compare all your dogs at once. Each saved dog has a row, including dogs with no reports yet. The coloured paw, name and node ID identify the tracker. You do not need to select each dog first.
+
+The **handheld receiver** stays at the top while you scroll, even with no dogs saved. Check its name, mesh ID and connection state here. When connected, **Last battery** shows the handheld’s own reading. **Cached • age unknown** means the receiver supplied a value during setup without a reliable measurement time. A new battery report shows its receipt age instead. **Last GPS fix** shows the receiver’s reported fix time, **Time unknown** for coordinates without a timestamp or **Unavailable** without coordinates. Disconnecting clears the receiver readings.
+
+With iPhone selected and both positions available, **From iPhone** shows the distance to the handheld and its height relative to the phone. This measurement is omitted when the handheld itself is the reference.
 
 **Reference** shows **iPhone** or **Receiver**. To change it, open Map, tap the middle button on the right and return to Status. All rows use the new source. The iPhone keeps its location fix between Map and Status. The compass runs only on Map. If the chosen source has no coordinates, both measurements are unavailable. For the handheld, check the last fix time or the unknown-time warning.
 

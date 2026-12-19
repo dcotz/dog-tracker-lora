@@ -63,16 +63,7 @@ struct TrackerStatus: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    LabeledContent("Reference", value: reference.name)
-                    Text(reference.detail).font(.subheadline).foregroundColor(.secondary)
-                    if reference.usePhone && !radio.connected {
-                        Text("Handheld offline").foregroundColor(.secondary)
-                    }
-                    if let warning = profiles.warning { Text(warning).foregroundColor(.orange) }
-                } footer: {
-                    Text("Change your position source with the middle button on Map.")
-                }
+                if let warning = profiles.warning { Text(warning).foregroundColor(.orange) }
                 Section {
                     if profiles.dogs.isEmpty { Text("Add a dog in Tracking → My dogs.") }
                     ForEach(profiles.dogs) { dog in
@@ -81,11 +72,60 @@ struct TrackerStatus: View {
                         }
                     }
                 } footer: {
-                    Text("Distances and heights use the last reported points. Battery and position arrive separately.")
+                    Text("Distances and heights use the last reported points. Battery and position arrive separately. Change the reference on Map.")
+                }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    receiverHeader(now: context.date)
                 }
             }
             .navigationTitle("Status")
+            .navigationBarTitleDisplayMode(.inline)
         }
+    }
+
+    private func batteryLabel(_ level: UInt32) -> String {
+        level > 100 ? "Powered" : "\(level)%"
+    }
+
+    private func receiverBattery(now: Date) -> String {
+        guard let sample = radio.handheldBattery else { return "Unavailable" }
+        let time = sample.received.map { age($0, now: now, position: false) } ?? "Cached • age unknown"
+        return "\(batteryLabel(sample.level)) • \(time)"
+    }
+
+    /// Keep connection and source visible independently of the scrolling dog list.
+    private func receiverHeader(now: Date) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Label(radio.receiverName ?? "Handheld receiver", systemImage: "antenna.radiowaves.left.and.right")
+                    .font(.headline).lineLimit(1)
+                Spacer()
+                if let id = radio.localID { Text(TrackerProfile.label(id)).font(.caption.monospaced()) }
+            }
+            Text(radio.status).foregroundColor(radio.connected ? .green : .secondary)
+            if radio.connected {
+                LabeledContent("Last battery", value: receiverBattery(now: now))
+                if let timestamp = radio.handheld?.timestamp {
+                    LabeledContent("Last GPS fix", value: timestamp.formatted(date: .abbreviated, time: .standard))
+                } else {
+                    LabeledContent("Last GPS fix", value: radio.handheld == nil ? "Unavailable" : "Time unknown")
+                }
+                if reference.usePhone, let phone = reference.point, let receiver = radio.handheld?.point {
+                    let distance = PositionReference.distance(phone.coordinate, receiver.coordinate)
+                    Text("From iPhone • \(distance) • Height \(height(receiver, from: phone))")
+                }
+            }
+            Divider()
+            LabeledContent("Reference", value: reference.name).fontWeight(.semibold)
+            if reference.usePhone { Text(reference.detail).foregroundColor(.secondary) }
+        }
+        .font(.caption)
+        .monospacedDigit()
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(.regularMaterial)
     }
 
     private func age(_ date: Date, now: Date, position: Bool) -> String {
@@ -117,7 +157,7 @@ struct TrackerStatus: View {
                 Text(TrackerProfile.label(dog.id)).font(.caption.monospaced())
             }
             if let battery = dog.battery {
-                LabeledContent("Last battery", value: battery.level > 100 ? "Powered" : "\(battery.level)%")
+                LabeledContent("Last battery", value: batteryLabel(battery.level))
                 Text(age(battery.received, now: now, position: false)).foregroundColor(.secondary)
             } else {
                 LabeledContent("Last battery", value: "Unavailable")
