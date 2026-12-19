@@ -10,6 +10,11 @@ struct TrackerProfile: Identifiable, Codable {
     var name: String
     var tint: Tint
     var last: MeshReceiver.Reading?
+    struct Battery: Codable {
+        let level: UInt32
+        let received: Date
+    }
+    var battery: Battery?
 
     static func label(_ id: UInt32) -> String {
         String(format: "!%08x", id)
@@ -68,6 +73,7 @@ final class TrackerProfiles: ObservableObject {
         guard dog.id == old || profile(for: dog.id) == nil else { return false }
         var next = snapshot
         var updated = dog
+        updated.battery = profile(for: dog.id)?.battery
         updated.last = live?.sender == dog.id ? live : profile(for: dog.id)?.last
         if let index = next.dogs.firstIndex(where: { $0.id == old }) {
             next.dogs[index] = updated
@@ -90,6 +96,14 @@ final class TrackerProfiles: ObservableObject {
         guard saved != selected else { return }
         var next = snapshot
         next.selected = saved
+        _ = commit(next)
+    }
+
+    /// Telemetry never changes a position timestamp or the selected profile.
+    func recordBattery(sender: UInt32, level: UInt32, received: Date) {
+        guard let index = dogs.firstIndex(where: { $0.id == sender }) else { return }
+        var next = snapshot
+        next.dogs[index].battery = .init(level: level, received: received)
         _ = commit(next)
     }
 

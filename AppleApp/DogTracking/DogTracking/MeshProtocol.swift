@@ -1,9 +1,11 @@
 import Foundation
 
-/// A valid horizontal position in decimal degrees. No phone location is used.
+/// A valid horizontal position in decimal degrees. Optional heights preserve older saved fixes.
 struct TrackerPosition: Codable {
     let latitude: Double
     let longitude: Double
+    var msl: Double?
+    var ellipsoid: Double?
 }
 
 /// Read-only subset of meshtastic/mesh.proto. Ignore all config and key material.
@@ -11,7 +13,9 @@ enum MeshProtocol {
     enum Event {
         case identity(UInt32)
         case shortName(UInt32, String)
-        case handheld(TrackerPosition?, Date?)
+        case handheld(TrackerPosition?, Date?, cachedBattery: UInt32?)
+        case cachedBattery(UInt32)
+        case battery(UInt32, UInt32)
         case complete
         case position(UInt32, TrackerPosition?)
         case reboot
@@ -37,8 +41,13 @@ enum MeshProtocol {
         }
         // Only the handheld may supply a cached location. Never replay a dog's NodeInfo.
         if let node = frame.message(4), let number = node.integer(1) {
-            if number == localID, let position = node.message(3) {
-                return handheldEvent(position)
+            if number == localID {
+                // NodeInfo.device_metrics has no battery sample time.
+                let level = node.message(6)?.integer(1)
+                if let position = node.message(3) {
+                    return handheldEvent(position, cachedBattery: level)
+                }
+                return level.map { .cachedBattery($0) }
             }
             return nameEvent(number, user: node.message(2))
         }
@@ -51,6 +60,11 @@ enum MeshProtocol {
         if decoded.integer(1) == 4 { // NODEINFO_APP carries a User message.
             return nameEvent(sender, user: decoded.message(2))
         }
+        if decoded.integer(1) == 67,
+           let level = decoded.message(2)?.message(2)?.integer(1) {
+            // TELEMETRY_APP → device_metrics → optional battery_level. Zero is present.
+            return .battery(sender, level)
+        }
         guard decoded.integer(1) == 3 else { return nil } // POSITION_APP
 
         let position = decoded.message(2)
@@ -58,10 +72,11 @@ enum MeshProtocol {
         return .position(sender, coordinates(position))
     }
 
-    private static func handheldEvent(_ position: Fields?) -> Event {
+    private static func handheldEvent(_ position: Fields?, cachedBattery: UInt32? = nil) -> Event {
         // Field 7 is the GPS timestamp. Device clock time alone cannot date a fix.
         let seconds = position?.fixed[7] ?? 0
-        return .handheld(coordinates(position), seconds == 0 ? nil : Date(timeIntervalSince1970: Double(seconds)))
+        let date = seconds == 0 ? nil : Date(timeIntervalSince1970: Double(seconds))
+        return .handheld(coordinates(position), date, cachedBattery: cachedBattery)
     }
 
     private static func coordinates(_ position: Fields?) -> TrackerPosition? {
@@ -76,7 +91,17 @@ enum MeshProtocol {
         guard abs(latitude) <= 90, abs(longitude) <= 180 else {
             return nil
         }
-        return TrackerPosition(latitude: latitude, longitude: longitude)
+        var point = TrackerPosition(latitude: latitude, longitude: longitude)
+        // A reported 2D fix cannot supply a reliable height. Missing fix type is common.
+        if position.integer(18) != 2 {
+            point.msl = position.signedInt32(3).map { Double($0) }
+            if let raw = position.integer(9) {
+                // altitude_hae is sint32 (zigzag), unlike the signed MSL varint.
+                let magnitude = Double(raw >> 1)
+                point.ellipsoid = (raw & 1) == 0 ? magnitude : -magnitude - 1
+            }
+        }
+        return point
     }
 }
 
@@ -90,6 +115,12 @@ private struct Fields {
     func integer(_ field: Int) -> UInt32? {
         guard let value = numbers[field] else { return nil }
         return UInt32(exactly: value)
+    }
+
+    func signedInt32(_ field: Int) -> Int32? {
+        guard let raw = numbers[field] else { return nil }
+        // Negative protobuf int32 values are sign-extended to ten-byte varints.
+        return Int32(exactly: Int64(bitPattern: raw))
     }
 
     func message(_ field: Int) -> Fields? {

@@ -7,10 +7,9 @@ import UIKit
 struct TrackerMap: View {
     @ObservedObject var radio: MeshReceiver
     @ObservedObject var profiles: TrackerProfiles
-    @StateObject private var phone = PhoneLocation()
-    @Environment(\.scenePhase) private var phase
-    @State private var visible = false
-    @State private var usePhone = false
+    let phone: PhoneLocation
+    let reference: PositionReference
+    @Binding var usePhone: Bool
     @State private var hybrid = false
     @State private var fitRequest = 0
     @State private var region = MKCoordinateRegion(
@@ -24,32 +23,17 @@ struct TrackerMap: View {
         var id: UInt32? { dog?.sender } // nil is reserved for the owner.
     }
 
-    private var owner: CLLocationCoordinate2D? {
-        if usePhone { return phone.fix?.coordinate }
-        guard radio.connected, let point = radio.handheld?.point else { return nil }
-        return .init(latitude: point.latitude, longitude: point.longitude)
-    }
-
     private var pins: [Pin] {
         var result = [Pin]()
-        if let owner {
+        if let owner = reference.point?.coordinate {
             result.append(Pin(coordinate: owner, dog: nil))
         }
         for dog in profiles.dogs {
             let live = radio.reading.flatMap { $0.sender == dog.id ? $0 : nil }
             guard let reading = live ?? dog.last else { continue }
-            let coordinate = CLLocationCoordinate2D(latitude: reading.point.latitude, longitude: reading.point.longitude)
-            result.append(Pin(coordinate: coordinate, dog: reading))
+            result.append(Pin(coordinate: reading.point.coordinate, dog: reading))
         }
         return result
-    }
-
-    private var sourceStatus: String {
-        if usePhone { return phone.status }
-        guard radio.connected else { return "" }
-        guard let handheld = radio.handheld else { return "Receiver has no reported position" }
-        guard let date = handheld.timestamp else { return "Last receiver position • Fix time unknown" }
-        return "Receiver fix • " + date.formatted(date: .abbreviated, time: .standard)
     }
 
     var body: some View {
@@ -72,7 +56,7 @@ struct TrackerMap: View {
                         (radio.receiverName == nil ? "Handheld offline" : "Handheld connecting…"),
                       systemImage: radio.connected ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right")
                     .font(.caption2.bold())
-                if !sourceStatus.isEmpty { Text(sourceStatus) }
+                if usePhone || radio.connected { Text(reference.detail) }
                 if !pins.contains(where: { $0.dog != nil }) {
                     Text(profiles.dogs.isEmpty ? "Add a dog in Tracking" : "Waiting for dog positions")
                 }
@@ -106,13 +90,8 @@ struct TrackerMap: View {
             }
             .padding(.trailing, 8)
         }
-        .onAppear { visible = true; updatePhone(); fit() }
-        .onDisappear { visible = false; updatePhone() }
-        .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in
-            phone.expireOldFix()
-        }
-        .onChange(of: phase) { _ in updatePhone() }
-        .onChange(of: usePhone) { _ in updatePhone(); fit() }
+        .onAppear { fit() }
+        .onChange(of: usePhone) { _ in fit() }
         .onChange(of: radio.tracker) { _ in fit() }
         // Fit newly available markers without undoing manual pans on every GPS update.
         .onChange(of: pins.count) { _ in fit() }
@@ -134,9 +113,6 @@ struct TrackerMap: View {
         .accessibilityLabel(Text(label))
     }
 
-    private func updatePhone() {
-        phone.setActive(visible && usePhone && phase == .active)
-    }
 
     private func dogMarker(_ dog: MeshReceiver.Reading) -> some View {
         let profile = profiles.profile(for: dog.sender)
@@ -288,11 +264,7 @@ struct TrackerMap: View {
                 dog = pins.first { $0.dog != nil && $0.id == selected }?.coordinate
                 showHeading = usePhone
                 if let owner, let dog {
-                    let origin = CLLocation(latitude: owner.latitude, longitude: owner.longitude)
-                    let target = CLLocation(latitude: dog.latitude, longitude: dog.longitude)
-                    let metres = origin.distance(from: target)
-                    distance = metres < 1000 ? String(format: "%.0f m", metres)
-                        : String(format: "%.2f km", metres / 1000)
+                    distance = PositionReference.distance(owner, dog)
                 }
                 setNeedsDisplay()
             }
