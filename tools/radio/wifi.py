@@ -1,8 +1,10 @@
-"""Local Meshtastic TCP adapter. DNS and socket work run only in the SDK worker."""
+"""Local Meshtastic TCP adapter. Connection DNS and TCP work run only in the SDK worker."""
 
 import ipaddress
 import re
 import socket
+import time
+from queue import Empty, Queue
 from contextlib import suppress
 
 DEFAULT_PORT = 4403
@@ -37,6 +39,50 @@ def endpoint(host, port=DEFAULT_PORT):
 def require_local(address):
     if not any(address in network for network in LAN_NETWORKS):
         raise LocalAddressError("Use a private or link-local IPv4 receiver on your LAN.")
+
+
+def discover():
+    """Browse local Meshtastic advertisements for five seconds, returning (host, port, label)."""
+    from zeroconf import IPVersion, ServiceBrowser, ServiceStateChange, Zeroconf
+
+    service = "_meshtastic._tcp.local."
+    events = Queue()
+    devices = {}
+
+    def changed(zeroconf, service_type, name, state_change):
+        # Resolve outside the browser callback so other announcements can arrive.
+        events.put((name, state_change))
+
+    with Zeroconf(ip_version=IPVersion.V4Only) as network:
+        browser = ServiceBrowser(network, service, handlers=[changed])
+        try:
+            deadline = time.monotonic() + 5
+            while (remaining := deadline - time.monotonic()) > 0:
+                try:
+                    name, state = events.get(timeout=remaining)
+                except Empty:
+                    break
+                if state == ServiceStateChange.Removed:
+                    devices.pop(name, None)
+                    continue
+                timeout = min(800, int((deadline - time.monotonic()) * 1000))
+                if timeout <= 0:
+                    break
+                info = network.get_service_info(service, name, timeout=timeout)
+                if info is None or not info.port:
+                    continue
+                parts = [info.properties.get(key) for key in (b"shortname", b"id")]
+                label = " - ".join(part.decode("utf-8", "replace") for part in parts if part)
+                label = label or name.removesuffix("." + service)
+                label = "".join(c for c in label if c.isprintable())[:80] or "Meshtastic"
+                # Treat all advertised data as untrusted, just like manual input.
+                devices[name] = [(ip, info.port, label) for ip in info.parsed_addresses()
+                                 if any(ipaddress.IPv4Address(ip) in lan for lan in LAN_NETWORKS)]
+        finally:
+            browser.cancel()
+    unique = {(ip, port): label for entries in devices.values() for ip, port, label in entries}
+    return sorted(((ip, port, label) for (ip, port), label in unique.items()),
+                  key=lambda row: (row[2].casefold(), row[0], row[1]))
 
 
 def connect(target):
