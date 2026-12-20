@@ -1,12 +1,12 @@
 # Dog Tracking for iPhone
-**User manual · Version 0.9.0 · Build 15**  
+**User manual · Version 0.10.0 · Build 16**  
 iOS 16 or later · Meshtastic handheld receiver · Foreground use
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected dog is from you.
 
 > **Before following a marker, check its age.** A dot can remain on the map after the handheld disconnects. **Handheld connected** confirms the link to your receiver. Only a new position report refreshes a dog’s location.
 
-[Quick start](#quick-start) · [Equipment and setup](#equipment-and-setup) · [Handheld connection](#handheld-connection) · [My dogs](#my-dogs) · [Map controls](#map-controls) · [Status](#status) · [Position and age](#position-and-age) · [Field checklist](#field-checklist) · [Troubleshooting](#troubleshooting) · [Privacy and storage](#privacy-and-storage)
+[Quick start](#quick-start) · [Equipment and setup](#equipment-and-setup) · [Handheld connection](#handheld-connection) · [My dogs](#my-dogs) · [Map controls](#map-controls) · [Offline map](#offline-map) · [Status](#status) · [Position and age](#position-and-age) · [Field checklist](#field-checklist) · [Troubleshooting](#troubleshooting) · [Privacy and storage](#privacy-and-storage)
 
 ## Quick start
 
@@ -46,7 +46,7 @@ Use your usual Meshtastic client to configure radios before opening Dog Tracking
 
 - **Bluetooth** is required for new radio reports. If denied, open **Settings → Privacy & Security → Bluetooth** and enable Dog Tracking.
 - **Location** is optional. Choose the iPhone source on Map, then allow access **While Using the App**. For better precision enable **Precise Location** under **Settings → Privacy & Security → Location Services → Dog Tracking**. You can still see dog reports without granting phone location.
-- Apple Maps imagery may need mobile data or Wi-Fi. The Bluetooth link does not require internet access. Check coverage before relying on map detail outdoors.
+- Apple Maps imagery may need mobile data or Wi-Fi. The Bluetooth link does not require internet access. Download a local map before you leave coverage.
 
 ## Handheld connection
 
@@ -115,7 +115,7 @@ Map opens first and restores the last saved positions before the handheld connec
 | Middle · My position | Antenna or phone | Switch between **Receiver** and **iPhone**. The symbol represents the current source. |
 | Bottom · Fit map | Viewfinder | Frame all available dog markers and your position. The button is dimmed when there are no points to frame. |
 
-The initial choices are **Standard** and **Receiver**. Changing your source affects the person symbol and distance. It does not change the radio connection or a dog’s coordinates.
+The initial choices are **Standard** and **Receiver** unless you have enabled the saved offline map. Changing your source affects the person symbol and distance. It does not change the radio connection or a dog’s coordinates.
 
 ### What the symbols mean
 
@@ -134,6 +134,30 @@ The initial choices are **Standard** and **Receiver**. Changing your source affe
 **iPhone** uses the phone’s foreground location. A reading such as **iPhone • ±8 m** gives the estimated horizontal uncertainty of the phone’s location. It says nothing about the dog’s GPS accuracy. The app removes an old phone fix after about 30 seconds without a recent sample. It does not switch sources automatically.
 
 For a practical comparison, stand near a known landmark outside and switch sources. Compare both markers with the landmark and check the receiver time. To orient yourself, hold the phone flat, away from magnets or metal, and turn slowly. The cone uses true north when available and magnetic north otherwise. Compare it with the dotted line to see whether you face the selected dog’s last reported point.
+
+## Offline map
+
+**Prepare the area inside Dog Tracking while you still have internet access.** An area saved in the separate Apple Maps app is not imported. The offline view uses [OpenStreetMap](https://www.openstreetmap.org/copyright) roads, trails, rail lines, water features and named places. Apple satellite imagery and the Standard street style require the online view.
+
+### Before leaving home
+
+1. On **Map**, pan to your walk and zoom until the entire route and a safety margin are visible. Keep each side within 8 km. A smaller area works better in dense towns.
+2. Tap the **download arrow at the lower left**. Check the width and height in kilometres. If either is too large, tap **Done**, zoom in and reopen the sheet.
+3. Tap **Download visible area**. Keep the app open until it says **Area saved**. Tap **Done**. The map switches to offline mode and the arrow becomes a checkmark.
+4. Look for roads in grey and orange, trails and tracks in dashed brown, and water in blue. The teal boundary marks the download. Grey outside it has no local detail. Zoom in and inspect the paths you need. Mapped paths may be incomplete or private.
+5. Turn off cellular data and Wi-Fi, leave Bluetooth on and reopen the app from a cold start. Confirm **Offline map** appears, your route is visible and a fresh dog report arrives. Keep Location Services on if using the phone GPS. A first GPS fix can take longer without a network.
+
+### During a walk
+
+The downloaded area stays available when you close and reopen the app. The handheld still supplies dog positions over Bluetooth. The source selector, compass, distance line, report ages and Status work independently of the map download. **Handheld offline** means the radio is disconnected. **Offline map** means you are using local map data. They are separate indicators.
+
+Tap **Fit map** to find the dogs. If a marker moves beyond the saved boundary it can still update over Bluetooth, but the background there stays grey. Tap the lower-left checkmark and **Show saved area** to return to the downloaded region. The top-right network button returns to online maps.
+
+### Manage the download
+
+- **Use offline map** reopens the existing area without another download. **Return to online maps** keeps the saved area on the phone.
+- One area is stored at a time. To update or replace it, go online, frame the new area, open the lower-left control and confirm **Replace saved area**. A failed transfer leaves the prior area intact. If the service is busy, try later. If the response is too large or lacks paths, choose another extent.
+- **Delete saved area** requires confirmation. It leaves dog profiles and receiver settings alone. The local map does not refresh automatically.
 
 ## Status
 
@@ -212,6 +236,6 @@ Open **Tracking → Last position** for the selected dog’s receipt date and ti
 
 Dog names, colours, tracker IDs, last valid coordinates and available heights, latest reported battery, separate receipt times and the selected dog are saved locally. The app separately remembers the last successfully synced handheld’s name and iOS Bluetooth identifier. The app uses protected files excluded from backup. Deleting the app removes this local data.
 
-The app does not save your own position, send it to the handheld, synchronise profiles to the cloud or maintain a position history. Apple Maps may use the network for imagery. Keep screenshots containing coordinates or device identifiers private.
+Downloading an area sends the map bounds to Overpass and saves that area locally, excluded from backup. The request contains no dog names, node IDs or marker coordinates. The bounds can reveal where you plan to walk. The app does not save your own GPS trail, send your location to the handheld, synchronise profiles to the cloud or maintain a position history. Apple Maps may use the network for imagery. Keep screenshots containing coordinates or device identifiers private.
 
 **Need installation help?** See the [iPhone setup and technical guide](README.md). When reporting a problem, include the app version and build, iPhone and iOS version, receiver firmware, exact status text and the last action you took. Omit PINs, channel keys and private coordinates.

@@ -1,6 +1,6 @@
 # Dog Tracking for iPhone
 
-**0.9.0 (build 15)** · Installation and technical guide · iPhone running iOS 16 or later
+**0.10.0 (build 16)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
 
@@ -13,12 +13,12 @@ Use a Mac with Xcode 16.2 and the iOS platform installed. The deployment target 
 For a fresh checkout while this PR is open, run in Terminal
 
 ```sh
-git clone --branch codex/iphone-tracker-status https://github.com/dcotz/dog-tracker-lora.git
+git clone --branch codex/iphone-offline-maps https://github.com/dcotz/dog-tracker-lora.git
 cd dog-tracker-lora
 open AppleApp/DogTracking/DogTracking.xcodeproj
 ```
 
-In an existing clean checkout, run `git fetch origin` and `git switch codex/iphone-tracker-status` and `git pull --ff-only origin codex/iphone-tracker-status`, then use the same `open` command. After merge, use updated `main` instead. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
+In an existing clean checkout, run `git fetch origin` and `git switch codex/iphone-offline-maps` and `git pull --ff-only origin codex/iphone-offline-maps`, then use the same `open` command. After merge, use updated `main` instead. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
 
 ## Sign and run
 
@@ -71,6 +71,12 @@ The app starts on **Map**, with **Tracking** second. The compact upper-left badg
 
 [TrackerMap](DogTracking/TrackerMap.swift) uses MapKit. [PhoneLocation](DogTracking/PhoneLocation.swift) supplies one foreground fix to Map and Status when iPhone is selected. Heading runs on Map only. All tabs share one BLE session and profile store.
 
+## Offline map
+
+Use the [field guide](USER_GUIDE.md#offline-map) for download and removal. The lower-left button takes a snapshot of the visible map rectangle. Keep both sides within 8 km. A single foreground POST sends its bounding box to the public [Overpass API](https://overpass-api.de/) on explicit request. This personal field build has no key, bulk tile fetch, automatic refresh or retry loop. The service can throttle or reject requests. Review the [public instance guidelines](https://dev.overpass-api.de/overpass-doc/en/preface/commons.html) before distributing the app at scale.
+
+[OfflineMaps](DogTracking/OfflineMaps.swift) stores one validated response, bounds, date and enabled flag in a protected Application Support file excluded from backups. Atomic replacement keeps the last usable download if a new request fails. [WalkOverlay](DogTracking/WalkOverlay.swift) decodes geometries off the main queue. A world-sized opaque [MapKit overlay](https://developer.apple.com/documentation/mapkit/mkoverlay/canreplacemapcontent()) draws the downloaded vectors and grey beyond the area. The existing MapKit camera, annotations, distance guide and compass remain in use. No Apple imagery is copied. Data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
+
 ## Status
 
 [TrackingView](DogTracking/TrackingView.swift) owns the tab selection, location manager and source choice. [TrackerStatus](DogTracking/TrackerStatus.swift) shares the reference and horizontal distance calculation with Map. The selected reference is never substituted. A cached receiver position can be used with its original time or an unknown-time warning.
@@ -82,6 +88,10 @@ Position field 3 is signed int32 metres above mean sea level. Field 9 is zigzag 
 [Device metrics](https://github.com/meshtastic/protobufs/blob/43c8ac7b11aca842fb0d350f9959bbad46a22393/meshtastic/telemetry.proto) · [Firmware battery](https://github.com/meshtastic/firmware/blob/db5feaffb08dbf57033c4277bf9e130bea38e258/src/modules/Telemetry/DeviceTelemetry.cpp) · [Firmware height selection](https://github.com/meshtastic/firmware/blob/db5feaffb08dbf57033c4277bf9e130bea38e258/src/modules/PositionModule.cpp) · [Apple vertical accuracy](https://developer.apple.com/documentation/corelocation/cllocation/verticalaccuracy) · [MSL](https://developer.apple.com/documentation/corelocation/cllocation/altitude) · [Ellipsoid](https://developer.apple.com/documentation/corelocation/cllocation/ellipsoidalaltitude)
 
 ## Physical acceptance checklist
+
+- Download a small known trail area. Confirm the offline badge, features and boundary. Try a failed replacement and verify the original remains available.
+- Disable Wi-Fi and cellular, keep Bluetooth and Location Services on and quit the app. Launch from the home screen. Check the saved area after a cold start, zoom, switch source, receive a new dog fix and compare Map with Status.
+- Pan beyond coverage, tap Show saved area, return online and re-enable offline mode. Delete the area and confirm dog profiles and BLE are unaffected.
 
 - Scroll Status with several dogs and with none. Confirm the handheld summary stays visible. Check battery age, GPS time, iPhone mode, disconnect and switching radios without carrying over old readings.
 
