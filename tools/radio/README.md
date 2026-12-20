@@ -37,7 +37,7 @@ python -m pip install -r requirements.txt
 python "tools/Position App/position_app.py"
 ```
 
-The backend uses `meshtastic` for the official API, `PyPubSub` for receive and connection callbacks, and `pyserial` for serial discovery. The SDK installs the BLE library Bleak on supported platforms. Session isolation, queues, clocks and locks come from Python’s standard library. The [logger requirements](../Position%20App/position_logger/requirements.txt) also cover the desktop logger. This package has no Qt dependency.
+The backend uses `meshtastic` for the official API, `PyPubSub` for receive and connection callbacks, `pyserial` for serial discovery and `zeroconf` for local Wi-Fi service discovery. The SDK installs the BLE library Bleak on supported platforms. Session isolation, queues, clocks and locks come from Python’s standard library. The [logger requirements](../Position%20App/position_logger/requirements.txt) also cover the desktop logger. This package has no Qt dependency.
 
 Use **Radio → Connect** for desktop access. For the CLI run `python "tools/Position App/position_logger/position_logger.py" --help` and choose one receiver with `--port` or `--ble`. Release that receiver in other applications first. A CLI process cannot reuse a session in an already running desktop process.
 

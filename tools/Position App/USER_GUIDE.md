@@ -2,7 +2,7 @@
 
 **Version 1.3.0 · Windows and macOS**
 
-Use the desktop app to watch Meshtastic traffic, save a separate CSV for each tracker and review position and timing data. The **receiver** is the radio connected to your computer. A **tracker** is the node whose positions you want to record. The tracker can stay wireless.
+Use the desktop app to watch Meshtastic traffic, compare battery and GPS readings, save a separate CSV for each tracker and review position and timing data. The **receiver** is the radio connected to your computer. A **tracker** is the node whose positions you want to record. The tracker can stay wireless.
 
 [Install](#install-and-launch) · [Radio](#radio) · [Wi-Fi](#wi-fi-lan) · [Monitor](#monitor) · [Log](#log) · [Maps](#maps-and-distance) · [Review](#review) · [Telemetry](#telemetry) · [Troubleshooting](#troubleshooting)
 
@@ -40,6 +40,10 @@ Create the environment once. Repeat the install command after dependency changes
 
 The title shows the app version and, when available, the short Git revision. Include both when reporting a problem. The [entry-point list](README.md#entry-points) also covers the standalone viewer, logger and command line. The CLI supports USB and Bluetooth only.
 
+### Updating an existing installation
+
+Close the app and update your checkout. From the repository root, repeat the **pip install** and launch lines above for your operating system. Keep your existing virtual environment. Wi-Fi discovery uses `zeroconf`, included in the requirements. Check the window title for **1.3.0** and the tabs in this order — **Radio**, **Monitor**, **Log**, **Review**, **Telemetry**. If you see only Radio and Log, you opened the standalone logger.
+
 ## Radio
 
 Power the receiver and tracker. Make sure the receiver can decode the tracker’s position reports. Check the radios’ region, modem preset and shared channel settings in Meshtastic. The tracker needs position reporting enabled and usable coordinates for map points. The desktop app does not configure the radios. Close other clients using the receiver before connecting.
@@ -63,10 +67,10 @@ Enable Bluetooth on the computer and make sure the receiver is advertising over 
 
 ### Sessions and health
 
-- A session row shows the transport, endpoint, receiver name or ID, state and known-node count. Known nodes can be offline. Wait for **Connected** before starting either consumer. A connecting session can be cancelled with **Disconnect selected**.
+- A session row shows the transport, endpoint, receiver name or ID, state and known-node count. Known nodes can be offline. Wait for **Connected** before using Monitor, Log or Telemetry. A connecting session can be cancelled with **Disconnect selected**.
 - **No packets yet** means the ready session has not delivered a packet. **Last RX** shows seconds since any packet, even when Monitor and Log are stopped. **Quiet** appears after 60 seconds of silence. It does not prove a disconnection or tell you when a particular tracker last reported.
 - Monitor and Log can share one receiver and stop independently. To use different radios, connect distinct endpoints of the same transport and choose one in each tab. Mixed transports are blocked because two addresses could refer to the same physical receiver.
-- Stop the consumers using a session before disconnecting it. Select its row and click **Disconnect selected**. The row disappears after cleanup. Closing the window requests a clean stop and waits for CSV finalisation. Allow shutdown to complete before unplugging the receiver.
+- Stop Monitor and Log if they are using the receiver you want to disconnect. Telemetry can stay open. Select its row and click **Disconnect selected**. The row disappears after cleanup. Closing the window requests a clean stop and waits for CSV finalisation. Allow shutdown to complete before unplugging the receiver.
 - On restart the app restores transport, endpoint and recording duration. It discovers USB or BLE devices or restores the Wi-Fi fields. Missing saved devices require a new selection. You must still connect and start recording yourself.
 
 ## Monitor
@@ -133,7 +137,7 @@ Click **Open CSV…** and select one tracker file. No radio is required. Review 
 
 ## Telemetry
 
-Use the last tab to compare the connected receiver with several nodes without starting Monitor or Log. No radio settings change and no telemetry file is created.
+Use the last tab to compare the connected receiver with several nodes. The display refreshes once per second from the latest reports, so values can stay unchanged while their ages increase. Monitor and Log can be running or stopped. No radio settings change and no telemetry file is created.
 
 1. Connect over USB, Bluetooth LE or Wi-Fi on **Radio**. Open **Telemetry** and check **Connected receiver**. Choose the desired session if several are available. Its own measurements stay at the top even with no watched nodes.
 2. Open **Nodes to watch**, type a short name and select the full ID, then click **Add**. Repeat for each tracker. You can also enter eight hexadecimal digits with or without `!` before a node appears. Duplicate names are distinguished by node ID.
@@ -147,12 +151,15 @@ Use the last tab to compare the connected receiver with several nodes without st
 | ↳ Last received | Local time and age of the last valid position report. Repeated coordinates refresh the age. Cached points have no known receipt time. |
 | ↳ Last fix | GPS timestamp supplied with that point, shown in local time. **Unavailable** means the device did not supply a usable fix time. |
 
+**Which time should I use?** Last received tells you when the computer received the valid position. Last fix tells you when the tracker says it obtained the point. A recent packet can carry an older fix. The Radio tab’s Last RX can refer to any sender or packet type. A battery update alone leaves both position times unchanged.
+
 A quiet node can retain old readings. Check the ages before relying on them. If a field remains empty, check the selected radio and node ID, then use Monitor to see whether the receiver supplies decoded position or device telemetry. This tab never requests a transmission.
 
 ## Troubleshooting
 
 | Symptom | Next step |
 | --- | --- |
+| Telemetry tab missing | Launch `tools/Position App/position_app.py` from version 1.3.0 or later. The Telemetry filter in Monitor only selects packet types. |
 | Wi-Fi option missing | Check the title for version 1.1.0 or later and launch the combined app from the intended checkout. |
 | No Wi-Fi radios found | Reinstall the app requirements for `zeroconf`, allow local network access and try Refresh again. Some firmware, hotspots and routers do not support or pass mDNS. Try the displayed IP directly. |
 | Wi-Fi connection refused or times out | Recheck the radio’s IP screen, port, local network permissions, client isolation and other connected clients. Try the numeric address instead of a name. |

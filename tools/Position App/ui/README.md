@@ -11,7 +11,7 @@ python -m pip install -r requirements.txt
 python "tools/Position App/position_app.py"
 ```
 
-For the smaller Radio and Log window, install `python -m pip install -r "tools/Position App/position_logger/requirements.txt"` and launch `python "tools/Position App/position_logger/position_logger_hmi.py"`. The controls use PySide6. Device access uses Meshtastic, PyPubSub and pyserial through the backend. The logger also needs the shared map dependencies.
+For the smaller Radio and Log window, install `python -m pip install -r "tools/Position App/position_logger/requirements.txt"` and launch `python "tools/Position App/position_logger/position_logger_hmi.py"`. The controls use PySide6. Device access uses Meshtastic, PyPubSub and pyserial through the backend. Wi-Fi discovery uses `zeroconf`, included through the radio requirements. The logger also needs the shared map dependencies.
 
 ## Choose a receiver
 
@@ -35,7 +35,7 @@ RadioTab offers ready sessions through the existing receiver selector. Telemetry
 
 | Component | Behaviour |
 | --- | --- |
-| `Discovery` | Calls the manager off the GUI thread so a BLE scan does not freeze the window. |
+| `Discovery` | Calls the manager off the GUI thread for USB, Bluetooth LE and on-demand Wi-Fi discovery. |
 | `RadioTab.open_radio()` | Passes the endpoint to the manager, which reuses an existing session for the same key. |
 | `sync()` and `offer()` | Update status, diagnostics and idle receiver selectors. Preserve a surviving selection when another session disappears. |
 | `users()` and `disconnect_selected()` | Guard active tabs and give the user a reason for a rejected disconnect. The backend also guards subscriptions. |

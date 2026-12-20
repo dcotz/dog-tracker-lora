@@ -39,3 +39,5 @@ The time is local host delivery time. A receiver can buffer packets. Decoded tex
 - If the console is empty, check receiver status and both filters. Only packets delivered by the receiver appear. Cached node names alone produce no packet rows. After link loss reconnect on Radio and start again.
 
 **Clear Diagnostic Console** removes currently matching rows from the display history. Rows hidden by filters remain available. Changing filters cannot bring cleared rows back. Packet and dropped-event counts, the sender list, current filters, pending events and subscriptions all continue unchanged.
+
+The **Telemetry** filter shows telemetry packets in the console. For battery and GPS readings together, open the [Telemetry tab](../USER_GUIDE.md#telemetry). Its watch list and selected receiver are independent of Monitor filters.
