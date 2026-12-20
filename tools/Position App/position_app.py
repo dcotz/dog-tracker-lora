@@ -1,4 +1,4 @@
-"""Record tracker positions and review saved or in-progress captures in one window."""
+"""Monitor radios, inspect telemetry, record positions and review captures in one window."""
 
 import sys
 from pathlib import Path
@@ -15,6 +15,7 @@ from position_viewer.position_viewer import Viewer
 from radio_monitor.radio_monitor import RadioMonitor
 from ui.desktop import build_label, configure
 from ui.radio_tab import RadioTab
+from ui.telemetry import Telemetry
 
 
 class PositionApp(QWidget):
@@ -32,11 +33,13 @@ class PositionApp(QWidget):
         self.logger = LoggerWindow()
         self.viewer = Viewer()
         self.monitor = RadioMonitor()
-        self.radio = RadioTab(self.logger, self.monitor)
+        self.telemetry = Telemetry()
+        self.radio = RadioTab(self.logger, self.monitor, self.telemetry)
         self.tabs.addTab(self.radio, "Radio")
         self.tabs.addTab(self.monitor, "Monitor")
         self.tabs.addTab(self.logger, "Log")
         self.tabs.addTab(self.viewer, "Review")
+        self.tabs.addTab(self.telemetry, "Telemetry")
 
         self.review_button = QPushButton("Review recording")
         self.review_button.setEnabled(False)

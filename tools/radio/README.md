@@ -49,6 +49,7 @@ Use **Radio → Connect** for desktop access. For the CLI run `python "tools/Pos
 | `wifi.py` | Validate LAN endpoints and own the SDK TCP socket lifecycle. No network discovery. |
 | `usb.py`, `bluetooth.py` | Discover ports or BLE devices, normalise keys and construct the Meshtastic interface. |
 | `worker.py` | Own SDK callbacks in a spawned process, timestamp packets, snapshot selected fields and report nodes, status and link loss. |
+| `readings.py` | Qt-free last battery and GPS samples, valid coordinates and independent receipt times. |
 | `session.py` | Read worker events off the GUI thread, maintain the node directory and dispatch packets to private subscriber queues. |
 | [Radio tab](../Position%20App/ui/radio_tab.py) | Show connections and errors, offer ready sessions to idle tabs and coordinate window close. |
 
@@ -58,6 +59,12 @@ Use **Radio → Connect** for desktop access. For the CLI run `python "tools/Pos
 2. `manager.connect(port, bluetooth)` starts or reuses a session. It returns before the handshake completes. Wait for `ready` and observe `status`, `diagnostics` and `error`. The label is for display. Endpoint identity uses a normalised transport-specific key.
 3. `directory()` returns a copy. A changed `revision` indicates the cached names need refreshing. `local_id` identifies the receiver. Its cached position can be missing and is independent of tracker positions.
 4. Subscribe only while ready. Call `disconnect()` after all subscriptions are released. `remove_closed()` lets the frontend collect final diagnostics before dropping finished rows. The caller serialises changes to the manager registry.
+
+## Latest readings
+
+Call `session.readings(["!1234abcd"])` for a dictionary of immutable snapshots by lowercase node ID. Use `session.local_id` for the connected receiver. An unknown ID returns empty fields. `level` is the raw Meshtastic battery value, including zero and powered values above 100. `point` is the last valid latitude/longitude pair. `no_fix` flags a later unusable position. `fix_at` is the optional GPS timestamp. `battery_at` and `position_at` are separate UTC callback times. Initial directory values have no known receipt time. Keep these snapshots within the session that produced them.
+
+The pump updates one snapshot per node after packet delivery. This API has no history, subscription or teardown and requires no Qt installation. It is intended for latest-value displays such as [Telemetry](../Position%20App/ui/README.md#telemetry). Continue using subscriptions for captures.
 
 ## Packet flow
 

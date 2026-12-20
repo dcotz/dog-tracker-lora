@@ -1,6 +1,6 @@
 # Position App
 
-**[Open the user guide](USER_GUIDE.md)** for setup, all four tabs, maps and troubleshooting. To connect over Wi-Fi, [find the IP on the receiver display](USER_GUIDE.md#wi-fi-lan) and use **Radio → Wi-Fi (LAN)** with TCP port **4403**.
+**[Open the user guide](USER_GUIDE.md)** for setup, all five tabs, maps and troubleshooting. To connect over Wi-Fi, [find the IP on the receiver display](USER_GUIDE.md#wi-fi-lan) and use **Radio → Wi-Fi (LAN)** with TCP port **4403**.
 
 [Back to the repository](../../README.md) · [Combined launcher](position_app.py)
 
@@ -32,7 +32,7 @@ Use the same interpreter as above with these paths. In an activated environment 
 
 | Goal | Command from the repository root | Needs a radio |
 | --- | --- | --- |
-| Radio, Monitor, Log and Review | `python "tools/Position App/position_app.py"` | Only for live work |
+| Radio, Monitor, Log, Review and Telemetry | `python "tools/Position App/position_app.py"` | Only for live work |
 | Radio and Log only | `python "tools/Position App/position_logger/position_logger_hmi.py"` | To record |
 | CLI options | `python "tools/Position App/position_logger/position_logger.py" --help` | Only to record |
 | Open saved recordings | `python "tools/Position App/position_viewer/position_viewer.py"` | No |
@@ -44,6 +44,7 @@ Use the same interpreter as above with these paths. In an activated environment 
 | [position_app.py](position_app.py) | Creates the Qt window, tab order, recording menu and Review handoff | Main launcher |
 | [radio/](../radio/README.md) | Endpoint identity, USB, BLE and Wi-Fi TCP adapters, SDK worker, subscriptions and shutdown | Internal backend used by desktop and CLI |
 | [ui/](ui/README.md) | Radio tab, discovery controls, receiver selection and close coordination | Embedded in both desktop recording apps |
+| [ui/telemetry.py](ui/telemetry.py) | Pinned receiver and multiple watched nodes with independent battery and position ages | Telemetry, the last tab of the combined app |
 | [radio_monitor/](radio_monitor/README.md) | Packet console, history, sender and type filters | Monitor tab in the main app |
 | [position_logger/](position_logger/README.md) | Capture clock, duplicate handling, CSV schema, counters, live map controls | Log tab, standalone HMI and CLI |
 | [position_viewer/](position_viewer/README.md) | CSV validation, statistics, table and plots | Review tab and standalone viewer |
@@ -70,6 +71,8 @@ The [root requirements file](../../requirements.txt) includes the [logger](posit
 Two fresh Linux environments used CPython 3.12.16, Meshtastic 2.7.11, Bleak 3.1.0, PyPubSub 4.0.7, pyserial 3.5 and protobuf 7.37.0. The [Qt-free environment](../radio/README.md#qt-free-install) displayed CLI help. The full install added PySide6 6.12.1, folium 0.20.0, keyring 25.7.0 and Matplotlib 3.11.2. The combined window stayed open offscreen for seven seconds with software rendering and cloud device-access warnings. These are installation and startup observations only. Dependency ranges remain in requirements files. Windows, macOS, map rendering and radio operation require separate checks.
 
 ## Smoke checklist
+
+- Connect a receiver and open [Telemetry](USER_GUIDE.md#telemetry) without starting a capture. Add two nodes, check independent ages, remove one and switch or disconnect the receiver. Confirm no previous session values remain. Repeat during Monitor and Log.
 
 1. On Windows and macOS follow First launch in a clean environment. Open Review without a receiver. In a separate Qt-free environment run CLI help.
 2. Repeat separately with USB, BLE and Wi-Fi. Cancel a connecting session with **Disconnect selected**. Try an unavailable receiver and confirm failure or the 180-second setup deadline, followed by cleanup and a successful reconnect.

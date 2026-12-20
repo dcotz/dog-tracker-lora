@@ -32,10 +32,11 @@ class Discovery(QThread):
 class RadioTab(QWidget):
     """Configure receivers once and offer each ready session to both consumers."""
 
-    def __init__(self, logger, monitor=None):
+    def __init__(self, logger, monitor=None, telemetry=None):
         super().__init__()
         self.logger = logger
         self.monitor = monitor
+        self.telemetry = telemetry
         self.manager = RadioManager()
         self.scan = None
         self.closing = False
@@ -295,6 +296,8 @@ class RadioTab(QWidget):
             self.logger.sync_directory()
         if self.monitor and self.monitor.subscription is None:
             self.offer(self.monitor.receiver, ready)
+        if self.telemetry is not None:
+            self.offer(self.telemetry.receiver, ready)
 
     def request_close(self):
         """Stop consumers first and keep the event loop alive during cleanup."""

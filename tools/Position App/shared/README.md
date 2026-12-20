@@ -16,7 +16,7 @@ For a smaller installation, follow the [logger](../position_logger/README.md) or
 | File | Used by | Dependencies and responsibility |
 | --- | --- | --- |
 | [position_map.py](position_map.py) | Log and Review | PySide6 with Qt WebEngine, Folium and keyring. Hosts an interactive Leaflet map with numbered fixes, paths, receiver pin, distances and imagery. |
-| [node_picker.py](node_picker.py) | Log and Monitor | PySide6. Provides an editable, case-insensitive search by part of a name or ID. |
+| [node_picker.py](node_picker.py) | Log, Monitor and Telemetry | PySide6. Provides an editable, case-insensitive search by part of a name or ID. |
 | [packet_format.py](packet_format.py) | Log and Monitor | Python standard library, the radio coordinate helper and Meshtastic port definitions for numeric application IDs. Converts an event to safe plain text. |
 
 ## Map integration
@@ -32,7 +32,7 @@ Street tiles use OpenStreetMap. Hybrid imagery needs a [MapTiler key](https://cl
 
 ## Sender and packet contracts
 
-The caller supplies display labels and associates them with node IDs. Do not use the short name as a unique key. Log accepts a manually entered ID. Monitor applies its own selection and filter rules.
+The caller supplies display labels and associates them with node IDs. Do not use the short name as a unique key. Log and Telemetry accept manually entered IDs. Telemetry keeps its watch list separate from capture targets. Monitor applies its own selection and filter rules.
 
 `packet_row(packet, directory, received)` accepts the SDK packet snapshot, a sender ID-to-name dictionary and the UTC callback time. It returns sender ID, short name, application type and display line. The application type drives filtering. Never infer it by parsing translated labels. Extend the allow-list in `summary()` for new packet types. Check the [worker snapshot](../../radio/worker.py) if a field is unavailable. Avoid displaying arbitrary dictionaries, configuration or encrypted payloads.
 

@@ -1,10 +1,10 @@
 # Position App user guide
 
-**Version 1.1.0 · Windows and macOS**
+**Version 1.2.0 · Windows and macOS**
 
 Use the desktop app to watch Meshtastic traffic, save a separate CSV for each tracker and review position and timing data. The **receiver** is the radio connected to your computer. A **tracker** is the node whose positions you want to record. The tracker can stay wireless.
 
-[Install](#install-and-launch) · [Radio](#radio) · [Wi-Fi](#wi-fi-lan) · [Monitor](#monitor) · [Log](#log) · [Maps](#maps-and-distance) · [Review](#review) · [Troubleshooting](#troubleshooting)
+[Install](#install-and-launch) · [Radio](#radio) · [Wi-Fi](#wi-fi-lan) · [Monitor](#monitor) · [Log](#log) · [Maps](#maps-and-distance) · [Review](#review) · [Telemetry](#telemetry) · [Troubleshooting](#troubleshooting)
 
 ## First recording over Wi-Fi
 
@@ -129,6 +129,23 @@ Click **Open CSV…** and select one tracker file. No radio is required. Review 
 - **Timing** uses `gap_s`, measured on the host’s monotonic clock. The graph shows consecutive intervals and the histogram counts gaps by range. Compare the median, mean, extremes and standard deviation with the tracker’s configured broadcast interval. A long gap alone cannot prove a missed transmission. Check for computer sleep or queued arrivals.
 - **Position** uses the mean latitude and longitude and the RMS radius around that centre. For a stationary tracker, a smaller spread means better repeatability. To measure absolute accuracy compare with an independently known location. Movement also increases spread.
 - **Raw data** includes host callback time in UTC, sender, packet ID, coordinates, altitude, satellite and precision fields, RSSI and SNR when supplied. `receiver_rx_utc` is the radio’s reported receive time when available. It depends on the radio clock. `NA` means missing. Review requires `received_utc` and `gap_s` and accepts older files without the receiver timestamp.
+
+## Telemetry
+
+Use the last tab to compare the connected receiver with several nodes without starting Monitor or Log. No radio settings change and no telemetry file is created.
+
+1. Connect over USB, Bluetooth LE or Wi-Fi on **Radio**. Open **Telemetry** and check **Connected receiver**. Choose the desired session if several are available. Its own measurements stay at the top even with no watched nodes.
+2. Open **Nodes to watch**, type a short name and select the full ID, then click **Add**. Repeat for each tracker. You can also enter eight hexadecimal digits with or without `!` before a node appears. Duplicate names are distinguished by node ID.
+3. Click a row and **Remove selected** to stop watching it. Selections stay in memory while the app runs and are independent of Log and Monitor. Changing receivers keeps your watch list but replaces all readings with those from the chosen session. Disconnecting clears the display.
+
+| Field | Meaning |
+| --- | --- |
+| Battery | Latest reported charge from 0% through 100%. A dash means no percentage was supplied. |
+| External power | **Powered** means Meshtastic sent its above-100 power flag. **Not indicated** means the radio reported a percentage without that flag. This cannot prove a cable is unplugged. **Unknown** means no battery reading. |
+| Last GPS position | Decimal latitude and longitude. **Waiting** means no valid point yet. **No fix** keeps any earlier point labelled last known. Where provided, **Fix** shows the radio’s GPS timestamp. A reported location may be fixed or approximate. |
+| Battery received / Position received | Separate local computer receipt times and elapsed ages. A new GPS report does not refresh the battery. Repeated coordinates on a valid new report do refresh the position age. **Cached** indicates a receiver directory value without a known receipt time. |
+
+A quiet node can retain old readings. Check the ages before relying on them. If a field remains empty, check the selected radio and node ID, then use Monitor to see whether the receiver supplies decoded position or device telemetry. This tab never requests a transmission.
 
 ## Troubleshooting
 

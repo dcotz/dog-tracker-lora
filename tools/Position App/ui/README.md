@@ -1,4 +1,4 @@
-# Radio tab and standalone window
+# Radio and Telemetry controls
 
 [radio_tab.py](radio_tab.py) provides receiver controls for [the combined app](../position_app.py) and the [standalone logger](../position_logger/position_logger_hmi.py). It is an embedded Qt frontend with no direct launch command. The [radio package](../../radio/README.md) owns all SDK connections.
 
@@ -18,10 +18,16 @@ For the smaller Radio and Log window, install `python -m pip install -r "tools/P
 1. **USB serial** lists available ports. Use a data cable, close serial monitors and use **Refresh** to compare the list before and after plugging in the board.
 2. **Bluetooth LE** discovers advertising Meshtastic devices. Enable Bluetooth and allow the launching application to use it. Disconnect competing clients and accept the operating system pairing prompt if needed. macOS can display a UUID instead of a MAC address.
 3. For [Wi-Fi (LAN)](#wi-fi-on-a-local-network), enter the host and TCP port. For USB or BLE, select the endpoint and click **Connect**. Watch the node count and setup messages. The SDK downloads the node directory, which can take a minute for a large mesh. A waiting message alone does not confirm packet reception.
-4. The label combines transport, endpoint and the receiver’s own short name, for example `USB-COM6-SLVR`. The receiver ID is the fallback when available. Choose the active session in **Monitor** or **Log**.
+4. The label combines transport, endpoint and the receiver’s own short name, for example `USB-COM6-SLVR`. The receiver ID is the fallback when available. Choose the active session in **Monitor**, **Log** or **Telemetry**.
 5. Two distinct endpoints of the same transport can run together. Mixed transports are blocked because they can identify the same radio. Stop a consumer before changing its receiver.
 
 Select an idle session row and click **Disconnect selected**. The row disappears after cleanup. Errors remain in diagnostics. If a link drops, check the cable or advertising state, reconnect and restart the affected consumers.
+
+## Telemetry
+
+[telemetry.py](telemetry.py) is embedded only in the combined app as the last tab. Use the same installation above and follow the [user guide](../USER_GUIDE.md#telemetry). No additional packages are needed.
+
+RadioTab offers ready sessions through the existing receiver selector. Telemetry uses the shared NodePicker and polls immutable session readings once per second. It never opens a radio or holds a subscription that could block Disconnect. Keep the receiver separate from the scrollable watch list. Never carry samples across receivers or infer a charging state from voltage.
 
 ## Code responsibilities
 

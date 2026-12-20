@@ -1,4 +1,4 @@
-"""Editable sender search used by Log and Monitor."""
+"""Editable sender search used by Log, Monitor and Telemetry."""
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QCompleter
