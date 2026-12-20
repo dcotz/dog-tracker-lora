@@ -140,10 +140,11 @@ Use the last tab to compare the connected receiver with several nodes without st
 
 | Field | Meaning |
 | --- | --- |
-| Battery | Latest reported charge from 0% through 100%. A dash means no percentage was supplied. |
-| External power | **Powered** means Meshtastic sent its above-100 power flag. **Not indicated** means the radio reported a percentage without that flag. This cannot prove a cable is unplugged. **Unknown** means no battery reading. |
-| Last GPS position | Decimal latitude and longitude. **Waiting** means no valid point yet. **No fix** keeps any earlier point labelled last known. Where provided, **Fix** shows the radio’s GPS timestamp. A reported location may be fixed or approximate. |
-| Battery received / Position received | Separate local computer receipt times and elapsed ages. A new GPS report does not refresh the battery. Repeated coordinates on a valid new report do refresh the position age. **Cached** indicates a receiver directory value without a known receipt time. |
+| Battery / power | A filled battery shows the reported percentage (0–100%). A lightning bolt means external power was reported instead of a percentage (Meshtastic value above 100). A percentage alone cannot confirm a cable is unplugged. A question mark means no reading. Hover for text. |
+| Battery received | Local receipt time and age of the battery report, independent of GPS. **Cached** means receipt time is unknown for a directory value. |
+| GPS position | Latitude, longitude and altitude in metres above mean sea level (MSL). A dash means altitude is unavailable, including for a 2D fix. **Waiting** means no report yet. **No fix** keeps any earlier point marked last known. |
+| ↳ Last received | Local time and age of the last valid position report. Repeated coordinates refresh the age. Cached points have no known receipt time. |
+| ↳ Last fix | GPS timestamp supplied with that point, shown in local time. **Unavailable** means the device did not supply a usable fix time. |
 
 A quiet node can retain old readings. Check the ages before relying on them. If a field remains empty, check the selected radio and node ID, then use Monitor to see whether the receiver supplies decoded position or device telemetry. This tab never requests a transmission.
 

@@ -15,6 +15,7 @@ class Readings:
     position_at: datetime | None = None
     fix_at: datetime | None = None
     no_fix: bool = False
+    altitude_m: int | None = None
 
 
 def coordinate(position, axis):
@@ -56,7 +57,12 @@ def update(previous, metrics, position, received=None):
                 fix = datetime.fromtimestamp(stamp, timezone.utc)
             except (ValueError, OverflowError, OSError):
                 pass
-        previous = replace(previous, point=point, position_at=received, fix_at=fix, no_fix=False)
+        # Only report MSL altitude from this fix. A 2D report has no usable height.
+        altitude = position.get("altitude")
+        if type(altitude) is not int or position.get("fixType") == 2:
+            altitude = None
+        previous = replace(previous, point=point, position_at=received, fix_at=fix,
+                           altitude_m=altitude, no_fix=False)
     return previous
 
 

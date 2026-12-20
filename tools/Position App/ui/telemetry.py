@@ -3,16 +3,61 @@
 import re
 from datetime import datetime, timezone
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
+from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
     QAbstractItemView, QComboBox, QHBoxLayout, QHeaderView, QLabel, QPushButton,
+    QStyle, QStyledItemDelegate, QStyleOptionViewItem,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 from shared.node_picker import NodePicker
 from shared.packet_format import clean
 
-COLUMNS = ("Node", "Battery", "External power", "Battery received", "Last GPS position", "Position received")
+COLUMNS = ("Node", "Battery / power", "Battery received", "GPS position")
+
+
+class BatteryDelegate(QStyledItemDelegate):
+    """Keep the text accessible while drawing the same gauge in both tables."""
+
+    def paint(self, painter, option, index):
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        label = opt.text
+        opt.text = ""
+        opt.widget.style().drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, opt.widget)
+        selected = opt.state & QStyle.StateFlag.State_Selected
+        ink = opt.palette.highlightedText().color() if selected else opt.palette.text().color()
+        paper = QColor("black" if ink.lightness() > 127 else "white")
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.translate(opt.rect.center().x() - 36, opt.rect.center().y() - 14)
+        body = QRectF(0, 0, 66, 28)
+        painter.setPen(QPen(ink, 2.4))
+        painter.setBrush(paper)
+        painter.drawRoundedRect(body, 6, 6)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(ink)
+        painter.drawRoundedRect(QRectF(68, 8, 4, 12), 2, 2)
+        if label == "Powered":
+            painter.drawPolygon(QPolygonF([QPointF(x, y) for x, y in
+                                           [(37, 2), (24, 16), (32, 16), (29, 26), (42, 12), (34, 12)]]))
+        else:
+            font = opt.font
+            font.setBold(True)
+            font.setPixelSize(15)
+            painter.setFont(font)
+            painter.setPen(ink)
+            text = "?" if label == "Unknown" else label
+            painter.drawText(body, Qt.AlignmentFlag.AlignCenter, text)
+            if label.endswith("%"):
+                # Reverse the text colour over the filled part, even mid-digit.
+                fill = QRectF(3, 3, 60 * int(label[:-1]) / 100, 22)
+                painter.fillRect(fill, ink)
+                painter.setClipRect(fill, Qt.ClipOperation.IntersectClip)
+                painter.setPen(paper)
+                painter.drawText(body, Qt.AlignmentFlag.AlignCenter, text)
+        painter.restore()
 
 
 def timestamp(received, now):
@@ -26,34 +71,35 @@ def timestamp(received, now):
 
 def values(label, sample, now):
     level = sample.level
-    charge = f"{level}%" if level is not None and level <= 100 else "—"
-    power = "Unknown" if level is None else ("Powered" if level > 100 else "Not indicated")
+    charge = "Unknown" if level is None else ("Powered" if level > 100 else f"{level}%")
     battery_time = timestamp(sample.battery_at, now) if level is not None else "—"
     location = "No fix" if sample.no_fix else "Waiting"
-    position_time = "—"
     if sample.point is not None:
         lat, lon = sample.point
-        location = f"{lat:.7f}, {lon:.7f}"
+        height = "—" if sample.altitude_m is None else f"{sample.altitude_m} m MSL"
+        received = timestamp(sample.position_at, now).replace("\n", " • ")
+        fix = sample.fix_at.astimezone().strftime("%Y-%m-%d %H:%M:%S") if sample.fix_at else "Unavailable"
+        location = (f"{lat:.7f}, {lon:.7f} • Alt {height}\n"
+                    f"Last received  {received}\nLast fix  {fix}")
         if sample.no_fix:
-            location += "\nNo fix • last known"
-        elif sample.fix_at:
-            location += f"\nFix {sample.fix_at.astimezone():%Y-%m-%d %H:%M:%S}"
-        position_time = timestamp(sample.position_at, now)
-    return label, charge, power, battery_time, location, position_time
+            location = "No fix • last known\n" + location
+    return label, charge, battery_time, location
 
 
 def table():
     grid = QTableWidget(0, len(COLUMNS))
     grid.setHorizontalHeaderLabels(COLUMNS)
     grid.verticalHeader().hide()
-    grid.verticalHeader().setDefaultSectionSize(58)
+    grid.setItemDelegateForColumn(1, BatteryDelegate(grid))
+    grid.setWordWrap(False)
+    grid.verticalHeader().setDefaultSectionSize(4 * grid.fontMetrics().lineSpacing() + 18)
     grid.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
     grid.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
     grid.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
     grid.setAlternatingRowColors(True)
-    for index, width in enumerate((195, 86, 145, 180, 240, 180)):
+    for index, width in enumerate((175, 140, 190, 425)):
         grid.setColumnWidth(index, width)
-    grid.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+    grid.horizontalHeader().setStretchLastSection(True)
     grid.horizontalHeader().setMinimumSectionSize(85)
     return grid
 
@@ -68,7 +114,8 @@ class Telemetry(QWidget):
         self.add = QPushButton("Add")
         self.remove = QPushButton("Remove selected")
         self.local = table()
-        self.local.setFixedHeight(110)
+        self.local.setFixedHeight(self.local.verticalHeader().defaultSectionSize()
+                                  + self.local.horizontalHeader().sizeHint().height() + 26)
         self.remote = table()
         self.status = QLabel()
         self.status.setTextFormat(Qt.TextFormat.PlainText)
@@ -182,4 +229,5 @@ class Telemetry(QWidget):
                         grid.setItem(row, column, item)
                     if item.text() != text:
                         item.setText(text)
+                        item.setToolTip(text)
         self.update_remove()
