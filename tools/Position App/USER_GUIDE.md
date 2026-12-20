@@ -4,7 +4,7 @@
 
 Use the desktop app to watch Meshtastic traffic, compare battery and GPS readings, save a separate CSV for each tracker and review position and timing data. The **receiver** is the radio connected to your computer. A **tracker** is the node whose positions you want to record. The tracker can stay wireless.
 
-[Install](#install-and-launch) · [Radio](#radio) · [Wi-Fi](#wi-fi-lan) · [Monitor](#monitor) · [Log](#log) · [Maps](#maps-and-distance) · [Review](#review) · [Telemetry](#telemetry) · [Troubleshooting](#troubleshooting)
+[Install](#install-and-launch) · [Radio](#radio) · [Wi-Fi](#wi-fi-lan) · [Monitor](#monitor) · [Log](#log) · [Maps](#maps-and-distance) · [Telemetry](#telemetry) · [Review](#review) · [Troubleshooting](#troubleshooting)
 
 ## First recording over Wi-Fi
 
@@ -42,7 +42,7 @@ The title shows the app version and, when available, the short Git revision. Inc
 
 ### Updating an existing installation
 
-Close the app and update your checkout. From the repository root, repeat the **pip install** and launch lines above for your operating system. Keep your existing virtual environment. Wi-Fi discovery uses `zeroconf`, included in the requirements. Check the window title for **1.3.0** and the tabs in this order — **Radio**, **Monitor**, **Log**, **Review**, **Telemetry**. If you see only Radio and Log, you opened the standalone logger.
+Close the app and update your checkout. From the repository root, repeat the **pip install** and launch lines above for your operating system. Keep your existing virtual environment. Wi-Fi discovery uses `zeroconf`, included in the requirements. Check the window title for **1.3.0** and the tabs in this order — **Radio**, **Monitor**, **Log**, **Telemetry**, **Review**. If you see only Radio and Log, you opened the standalone logger.
 
 ## Radio
 
@@ -126,18 +126,9 @@ Street maps need no API key. For Hybrid, create a browser key in [MapTiler Cloud
 
 Map backgrounds need internet access even when the receiver is on a local network. Tile requests reveal the viewed area to the provider. A missing background does not prevent CSV recording or table review.
 
-## Review
-
-Click **Open CSV…** and select one tracker file. No radio is required. Review reads a snapshot and leaves the file unchanged. Open another file to inspect a different tracker. The graph, map and table share reception numbers.
-
-- Select a row or use the arrow keys to highlight its location and gap in orange. Missing values have no corresponding highlight. The first row has no preceding gap.
-- **Timing** uses `gap_s`, measured on the host’s monotonic clock. The graph shows consecutive intervals and the histogram counts gaps by range. Compare the median, mean, extremes and standard deviation with the tracker’s configured broadcast interval. A long gap alone cannot prove a missed transmission. Check for computer sleep or queued arrivals.
-- **Position** uses the mean latitude and longitude and the RMS radius around that centre. For a stationary tracker, a smaller spread means better repeatability. To measure absolute accuracy compare with an independently known location. Movement also increases spread.
-- **Raw data** includes host callback time in UTC, sender, packet ID, coordinates, altitude, satellite and precision fields, RSSI and SNR when supplied. `receiver_rx_utc` is the radio’s reported receive time when available. It depends on the radio clock. `NA` means missing. Review requires `received_utc` and `gap_s` and accepts older files without the receiver timestamp.
-
 ## Telemetry
 
-Use the last tab to compare the connected receiver with several nodes. The display refreshes once per second from the latest reports, so values can stay unchanged while their ages increase. Monitor and Log can be running or stopped. No radio settings change and no telemetry file is created.
+Use **Telemetry**, immediately before **Review**, to compare the connected receiver with several nodes. The display refreshes once per second from the latest reports, so values can stay unchanged while their ages increase. Monitor and Log can be running or stopped. No radio settings change and no telemetry file is created.
 
 1. Connect over USB, Bluetooth LE or Wi-Fi on **Radio**. Open **Telemetry** and check **Connected receiver**. Choose the desired session if several are available. Its own measurements stay at the top even with no watched nodes.
 2. Open **Nodes to watch**, type a short name and select the full ID, then click **Add**. Repeat for each tracker. You can also enter eight hexadecimal digits with or without `!` before a node appears. Duplicate names are distinguished by node ID.
@@ -154,6 +145,15 @@ Use the last tab to compare the connected receiver with several nodes. The displ
 **Which time should I use?** Last received tells you when the computer received the valid position. Last fix tells you when the tracker says it obtained the point. A recent packet can carry an older fix. The Radio tab’s Last RX can refer to any sender or packet type. A battery update alone leaves both position times unchanged.
 
 A quiet node can retain old readings. Check the ages before relying on them. If a field remains empty, check the selected radio and node ID, then use Monitor to see whether the receiver supplies decoded position or device telemetry. This tab never requests a transmission.
+
+## Review
+
+Click **Open CSV…** and select one tracker file. No radio is required. Review reads a snapshot and leaves the file unchanged. Open another file to inspect a different tracker. The graph, map and table share reception numbers.
+
+- Select a row or use the arrow keys to highlight its location and gap in orange. Missing values have no corresponding highlight. The first row has no preceding gap.
+- **Timing** uses `gap_s`, measured on the host’s monotonic clock. The graph shows consecutive intervals and the histogram counts gaps by range. Compare the median, mean, extremes and standard deviation with the tracker’s configured broadcast interval. A long gap alone cannot prove a missed transmission. Check for computer sleep or queued arrivals.
+- **Position** uses the mean latitude and longitude and the RMS radius around that centre. For a stationary tracker, a smaller spread means better repeatability. To measure absolute accuracy compare with an independently known location. Movement also increases spread.
+- **Raw data** includes host callback time in UTC, sender, packet ID, coordinates, altitude, satellite and precision fields, RSSI and SNR when supplied. `receiver_rx_utc` is the radio’s reported receive time when available. It depends on the radio clock. `NA` means missing. Review requires `received_utc` and `gap_s` and accepts older files without the receiver timestamp.
 
 ## Troubleshooting
 

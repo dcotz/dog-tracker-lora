@@ -38,8 +38,9 @@ class PositionApp(QWidget):
         self.tabs.addTab(self.radio, "Radio")
         self.tabs.addTab(self.monitor, "Monitor")
         self.tabs.addTab(self.logger, "Log")
-        self.tabs.addTab(self.viewer, "Review")
         self.tabs.addTab(self.telemetry, "Telemetry")
+        # Keep Review last as new live tools are added.
+        self.tabs.addTab(self.viewer, "Review")
 
         self.review_button = QPushButton("Review recording")
         self.review_button.setEnabled(False)

@@ -27,7 +27,7 @@ Select an idle session row and click **Disconnect selected**. The row disappears
 
 Both tables use the same battery delegate and GPS cell formatter. Hover over a cell for its text, including any details clipped on narrow screens.
 
-[telemetry.py](telemetry.py) is embedded only in the combined app as the last tab. Use the same installation above and follow the [user guide](../USER_GUIDE.md#telemetry). No additional packages are needed.
+[telemetry.py](telemetry.py) is embedded only in the combined app immediately before the final Review tab. Use the same installation above and follow the [user guide](../USER_GUIDE.md#telemetry). No additional packages are needed.
 
 RadioTab offers ready sessions through the existing receiver selector. Telemetry uses the shared NodePicker and polls immutable session readings once per second. It never opens a radio or holds a subscription that could block Disconnect. Keep the receiver separate from the scrollable watch list. Never carry samples across receivers or infer a charging state from voltage.
 
