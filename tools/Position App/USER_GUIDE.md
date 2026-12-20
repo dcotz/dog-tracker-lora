@@ -1,6 +1,6 @@
 # Position App user guide
 
-**Version 1.2.0 · Windows and macOS**
+**Version 1.3.0 · Windows and macOS**
 
 Use the desktop app to watch Meshtastic traffic, save a separate CSV for each tracker and review position and timing data. The **receiver** is the radio connected to your computer. A **tracker** is the node whose positions you want to record. The tracker can stay wireless.
 
@@ -11,7 +11,7 @@ Use the desktop app to watch Meshtastic traffic, save a separate CSV for each tr
 Already installed? Start here. If you have only a CSV, skip directly to [Review](#review).
 
 1. Join the receiver to your trusted Wi-Fi network. On a receiver with a display, **cycle through the radio screens until the Wi-Fi information screen shows its IP address**. Silver showed this screen after Wi-Fi was enabled. If your model lacks that screen, check your router’s connected devices or DHCP leases.
-2. On **Radio**, choose **Wi-Fi (LAN)**. Enter the displayed IP in the host box. Leave the TCP port at **4403** and click **Connect**. Wait for **Connected** and check the receiver name.
+2. On **Radio**, choose **Wi-Fi (LAN)**. Click **Refresh**, wait about five seconds and choose a radio in **Discovered radios**. This fills the address and port. Alternatively enter the displayed IP and TCP **4403** manually. Click **Connect**. Wait for **Connected** and check the receiver name.
 3. On **Monitor**, select that receiver and click **Start monitor**. Choose **Position** to identify the tracker by its short name and full node ID.
 4. On **Log**, select the same receiver and tracker. Choose a duration and click **Start logging**. Watch **Unique positions saved** increase. The first saved position has no previous gap.
 5. Click **Stop** and then **Review recording**. Confirm that the table contains the expected sender. Stop Monitor separately and use **Radio → Disconnect selected** when finished.
@@ -47,6 +47,7 @@ Power the receiver and tracker. Make sure the receiver can decode the tracker’
 ### Wi-Fi (LAN)
 
 - **Prepare the receiver.** Use Wi-Fi-capable hardware and firmware supporting the native Meshtastic TCP API. In the Meshtastic client, open [Network configuration](https://meshtastic.org/docs/configuration/radio/network/), enter the SSID and password, enable Wi-Fi and save. Allow the radio to restart and join the network. Many ESP32 boards require 2.4 GHz. Enabling Wi-Fi disables Bluetooth on the receiver. Keep a USB data cable available for configuration.
+- **Discover receivers.** On the same local network, click **Refresh** to browse Meshtastic announcements (mDNS). The dropdown shows short name and node ID when advertised, plus IPv4 address and TCP port. Select one to fill the connection fields. Refresh leaves saved or typed addresses intact and never connects automatically. These are LAN receivers, not trackers heard over LoRa.
 - **Find its address.** Check the receiver’s Wi-Fi screen first. The exact screen varies by board and firmware. If the address is blank or `0.0.0.0`, wait for the router to assign one. If necessary, look up the receiver in the router’s DHCP client list. The address can change after a restart. An optional DHCP reservation keeps it stable.
 - **Enter the host.** The computer can use Ethernet or Wi-Fi on the same reachable LAN. Enter a private IPv4 address such as `192.168.1.42` (example only) or a local name resolving to a private or link-local IPv4 address. Leave out `http://`, paths and the port. The mesh ID, Bluetooth address and router gateway are different identifiers.
 - **Choose the port.** Use **TCP 4403** unless your receiver service uses another port. The app remembers the host and port locally when you connect. It never needs the Wi-Fi password. Use one consistent name or address for each receiver.
@@ -153,6 +154,7 @@ A quiet node can retain old readings. Check the ages before relying on them. If 
 | Symptom | Next step |
 | --- | --- |
 | Wi-Fi option missing | Check the title for version 1.1.0 or later and launch the combined app from the intended checkout. |
+| No Wi-Fi radios found | Reinstall the app requirements for `zeroconf`, allow local network access and try Refresh again. Some firmware, hotspots and routers do not support or pass mDNS. Try the displayed IP directly. |
 | Wi-Fi connection refused or times out | Recheck the radio’s IP screen, port, local network permissions, client isolation and other connected clients. Try the numeric address instead of a name. |
 | Connected but no saved positions | Start Monitor with All nodes and Position. Check the sender ID, shared channel, tracker broadcast settings and the Log selection. Encrypted traffic alone cannot provide decoded coordinates. |
 | CSV rows but no dots | Check the latitude and longitude columns. A position message can arrive without a valid fix. |

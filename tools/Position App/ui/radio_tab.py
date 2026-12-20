@@ -16,15 +16,20 @@ from ui.desktop import SPACING, build_label, console_header
 class Discovery(QThread):
     """Keep blocking platform discovery off the GUI thread."""
 
-    def __init__(self, bluetooth):
+    def __init__(self, transport):
         super().__init__()
-        self.bluetooth = bluetooth
+        self.transport = transport
         self.devices = []
         self.error = None
 
     def run(self):
         try:
-            self.devices = RadioManager.discover(self.bluetooth)
+            if self.transport == "Wi-Fi":
+                self.devices = RadioManager.discover_wifi()
+            else:
+                self.devices = RadioManager.discover(self.transport == "BLE")
+        except ModuleNotFoundError as exc:
+            self.error = f"Missing {exc.name}. Reinstall the app requirements and restart."
         except (Exception, SystemExit) as exc:
             self.error = f"Discovery failed ({type(exc).__name__}). Check permissions and refresh."
 
@@ -77,6 +82,7 @@ class RadioTab(QWidget):
         self.receiver.setPlaceholderText("Select a receiver")
         self.refresh = QPushButton("Refresh")
         self.open_button = QPushButton("Connect")
+        self.host.textEdited.connect(lambda: self.receiver.setCurrentIndex(-1))
         self.host.textChanged.connect(self.update_wifi_button)
         self.host.returnPressed.connect(self.open_button.click)
         controls.addWidget(self.transport)
@@ -103,8 +109,8 @@ class RadioTab(QWidget):
         self.log.setMaximumBlockCount(500)
         layout.addLayout(console_header(QLabel("Connection diagnostics"), self.log))
         layout.addWidget(self.log, 2)
-        self.transport.currentIndexChanged.connect(self.discover)
-        self.refresh.clicked.connect(self.discover)
+        self.transport.currentIndexChanged.connect(lambda: self.discover())
+        self.refresh.clicked.connect(lambda: self.discover(refresh=True))
         self.open_button.clicked.connect(self.open_radio)
         self.release.clicked.connect(self.disconnect_selected)
         self.timer = QTimer(self)
@@ -113,15 +119,22 @@ class RadioTab(QWidget):
         self.discover()
 
     def remember_receiver(self):
+        if self.transport_key == "Wi-Fi":
+            target = self.receiver.currentData()
+            if target:
+                self.host.setText(target[0])
+                self.tcp_port.setValue(target[1])
+                self.status.setText("Check the selected address, then click Connect.")
+            return
         endpoint = self.receiver.currentData()
         if endpoint:
             self.preferences.setValue(f"receiver/{self.transport_key}", endpoint)
 
     def update_wifi_button(self):
         if self.transport.currentData() == "Wi-Fi":
-            self.open_button.setEnabled(bool(self.host.text().strip()))
+            self.open_button.setEnabled(self.scan is None and bool(self.host.text().strip()))
 
-    def discover(self):
+    def discover(self, *, refresh=False):
         if self.scan or self.closing:
             return
         self.transport_key = self.transport.currentData()
@@ -130,18 +143,18 @@ class RadioTab(QWidget):
         network = self.transport_key == "Wi-Fi"
         self.host.setVisible(network)
         self.tcp_port.setVisible(network)
-        self.receiver.setVisible(not network)
-        self.refresh.setVisible(not network)
-        if network:
+        self.receiver.setPlaceholderText("Discovered radios" if network else "Select a receiver")
+        self.receiver.setEnabled(not network)
+        if network and not refresh:
             # Never scan the network or open a saved endpoint on startup.
             self.update_wifi_button()
-            self.status.setText("Enter the receiver’s LAN host and TCP port, then click Connect.")
+            self.status.setText("Click Refresh to find local radios or enter a host and TCP port.")
             return
         self.status.setText("Discovering receivers…")
         self.transport.setEnabled(False)
         self.refresh.setEnabled(False)
         self.open_button.setEnabled(False)
-        self.scan = Discovery(self.transport_key == "BLE")
+        self.scan = Discovery(self.transport_key)
         self.scan.finished.connect(self.discovered)
         self.scan.start()
 
@@ -152,6 +165,18 @@ class RadioTab(QWidget):
             return
         self.transport.setEnabled(True)
         self.refresh.setEnabled(True)
+        if self.transport_key == "Wi-Fi":
+            # Never overwrite a manual address or connect as a side effect of discovery.
+            for host, port, label in scan.devices:
+                self.receiver.addItem(f"{label} — {host}:{port}", (host, port))
+            self.receiver.setCurrentIndex(-1)
+            self.receiver.setEnabled(bool(scan.devices))
+            self.update_wifi_button()
+            self.status.setText(scan.error or (
+                f"Found {len(scan.devices)}. Choose a discovered radio or enter a host manually."
+                if scan.devices else "No Wi-Fi radios advertised. Try Refresh or enter the receiver IP manually."
+            ))
+            return
         for port, description in scan.devices:
             self.receiver.addItem(f"{description} — {port}", port)
         saved = self.preferences.value(f"receiver/{self.transport_key}", "")
