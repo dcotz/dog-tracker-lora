@@ -46,7 +46,7 @@ Use **Radio → Connect** for desktop access. For the CLI run `python "tools/Pos
 | File | Responsibility |
 | --- | --- |
 | `manager.py` | Discover receivers and reuse one session per transport and normalised endpoint. Block concurrent mixed transports. |
-| `wifi.py` | Validate LAN endpoints and own the SDK TCP socket lifecycle. No network discovery. |
+| `wifi.py` | Validate LAN endpoints and own the SDK TCP socket lifecycle. Browse local Meshtastic mDNS services via `zeroconf`. |
 | `usb.py`, `bluetooth.py` | Discover ports or BLE devices, normalise keys and construct the Meshtastic interface. |
 | `worker.py` | Own SDK callbacks in a spawned process, timestamp packets, snapshot selected fields and report nodes, status and link loss. |
 | `session.py` | Read worker events off the GUI thread, maintain the node directory and dispatch packets to private subscriber queues. |
@@ -102,6 +102,8 @@ The setup deadline is 180 seconds from worker launch for every transport, indepe
 Read `session.last_packet_at` as a monotonic timestamp or `None` before the first packet dispatched while ready. Check `session.ready` first. Compare with `time.monotonic()` in the same host session. This snapshot updates independently of subscriptions and filters. Setup status, directory updates and progress markers do not count. Silence alone cannot establish link loss. The desktop app owns its quiet threshold and labels.
 
 ## Local Meshtastic TCP API
+
+Call `RadioManager.discover_wifi()` off the UI thread for a five-second IPv4 browse of `_meshtastic._tcp.local.` via `zeroconf`. It returns (host, port, label) triples for advertised LAN endpoints. An empty list means no usable advertisements were resolved. Discovery opens no radio sessions. Treat labels as unverified. Manual entry remains available if multicast or the dependency is unavailable. See the [firmware service registration](https://github.com/meshtastic/firmware/blob/develop/src/mesh/wifi/WiFiAPClient.cpp).
 
 Call `manager.connect_wifi(host, port=4403)` with a bare hostname or private IPv4 string and an integer port (1–65535). Invalid syntax or a mixed transport raises `ValueError`. Resolution, TCP connection and configuration run in the spawned worker. Check `ready`, `status` and `error` as for USB and BLE. The session exposes `transport` (USB, BLE or Wi-Fi) and `port` (host:port for Wi-Fi). Use the same subscription and cleanup contract. No Qt, discovery or network credentials are involved.
 
