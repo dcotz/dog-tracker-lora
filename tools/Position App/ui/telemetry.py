@@ -111,7 +111,7 @@ class Telemetry(QWidget):
         super().__init__()
         self.receiver = QComboBox()
         self.node = NodePicker()
-        self.node.lineEdit().setPlaceholderText("Search telemetry senders by short name or ID")
+        self.node.setToolTip("Bold nodes sent telemetry during this connection. Add all selects only those nodes.")
         self.add = QPushButton("Add")
         self.add_all = QPushButton("Add all")
         self.add_all.setToolTip("Add nodes that sent telemetry since this receiver connected.")
@@ -159,7 +159,7 @@ class Telemetry(QWidget):
         self.node.clear()
         self.local.setRowCount(0)
         self.remote.setRowCount(0)
-        self.status.setText("Only senders heard on telemetry during this connection appear here.")
+        self.status.setText("Bold nodes sent telemetry during this connection. Add any node by name or ID.")
         self.refresh()
 
     def update_remove(self):
@@ -174,14 +174,14 @@ class Telemetry(QWidget):
         index = self.node.findText(text)
         node = self.node.itemData(index) if index >= 0 else text.lower()
         if not node or not re.fullmatch(r"!?[0-9a-f]{8}", node):
-            self.status.setText("Choose a listed telemetry sender or type its full node ID.")
+            self.status.setText("Select a node or enter eight hexadecimal digits, e.g. !1234abcd.")
             return
         node = "!" + node.removeprefix("!")
         session = self.receiver.currentData()
         if not session or not session.ready:
             return
-        if node not in self.senders:
-            self.status.setText("Choose a listed node that sent telemetry on this connection.")
+        if node == session.local_id:
+            self.status.setText("This receiver is already shown above.")
             return
         if node not in self.targets:
             self.targets.append(node)
@@ -196,10 +196,9 @@ class Telemetry(QWidget):
         session = self.receiver.currentData()
         if not session or not session.ready:
             return
-        # Use the full picker model, independent of the current search text.
-        senders = [self.node.itemData(i) for i in range(self.node.count())]
-        watched = set(self.targets)
-        new = [node for node in senders if node not in watched]
+        # Include first reports arriving between the last UI refresh and this click.
+        senders = session.telemetry_senders()
+        new = sorted(senders.difference(self.targets), key=lambda node: self.label(node).casefold())
         self.targets.extend(new)
         self.refresh()
         if not senders:
@@ -239,8 +238,14 @@ class Telemetry(QWidget):
             # Keep partially typed searches intact when another sender appears.
             text = self.node.currentText()
             self.node.clear()
-            for node in sorted(senders, key=lambda key: self.label(key).casefold()):
+            # FontRole reaches the searchable completion popup without changing the ID or label.
+            active_font = self.node.font()
+            active_font.setBold(True)
+            candidates = (self.names.keys() | senders) - {session.local_id}
+            for node in sorted(candidates, key=lambda key: self.label(key).casefold()):
                 self.node.addItem(self.label(node), node)
+                if node in senders:
+                    self.node.setItemData(self.node.count() - 1, active_font, Qt.ItemDataRole.FontRole)
             self.node.setCurrentIndex(-1)
             self.node.setEditText(text)
         self.visible = [node for node in self.targets if node != session.local_id]

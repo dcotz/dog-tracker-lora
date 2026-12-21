@@ -32,7 +32,7 @@ Street tiles use OpenStreetMap. Hybrid imagery needs a [MapTiler key](https://cl
 
 ## Sender and packet contracts
 
-The caller supplies display labels and associates them with node IDs. Do not use the short name as a unique key. Log accepts unlisted IDs. Telemetry accepts only IDs in its session’s telemetry sender list. Telemetry keeps its watch list separate from capture targets. Monitor applies its own selection and filter rules.
+The caller supplies display labels and associates them with node IDs. Do not use the short name as a unique key. Log and Telemetry accept unlisted IDs. Telemetry uses the item font to highlight senders without changing searchable labels. Telemetry keeps its watch list separate from capture targets. Monitor applies its own selection and filter rules.
 
 `packet_row(packet, directory, received)` accepts the SDK packet snapshot, a sender ID-to-name dictionary and the UTC callback time. It returns sender ID, short name, application type and display line. The application type drives filtering. Never infer it by parsing translated labels. Extend the allow-list in `summary()` for new packet types. Check the [worker snapshot](../../radio/worker.py) if a field is unavailable. Avoid displaying arbitrary dictionaries, configuration or encrypted payloads.
 
