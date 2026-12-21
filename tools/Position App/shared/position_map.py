@@ -302,15 +302,40 @@ class PositionMap(QWebEngineView):
         if name == self.map_name:
             self.distance.setEnabled(bool(visible))
 
-    def set_trackers(self, nodes):
-        """Set the ID-to-short-name mapping before appending live fixes."""
+    def begin_tracker(self, node, name):
+        """Start a new file at row one without resetting other live map layers."""
         colors = ("#086b83", "#cb5200", "#703bb0", "#148241", "#ae2266", "#3157cb")
-        for index, (node, name) in enumerate(nodes.items()):
-            # Leaflet treats tooltip strings as HTML. Names come from the radio.
-            label = name or node
-            if name and list(nodes.values()).count(name) > 1:
-                label = f"{name} {node}"
-            self.trackers[node] = (html.escape(label), colors[index % len(colors)])
+        color = self.trackers.get(node, (None, colors[len(self.trackers) % len(colors)]))[1]
+        # Include the ID because another tracker with the same name can join later.
+        label = f"{name} {node}" if name else node
+        restarting = node in self.trackers
+        self.trackers[node] = (html.escape(label), color)
+        if not restarting:
+            return
+
+        self.locations = {key: point for key, point in self.locations.items() if key[0] != node}
+        if not self.loaded:
+            return
+        self.page().runJavaScript(f"""
+            (() => {{
+                const map = window[{json.dumps(self.map_name)}];
+                if (!map || !map.tracks) return;
+                const id = {json.dumps(node)};
+                for (const [key, fix] of map.fixes) {{
+                    if (key.startsWith(id + ':')) {{
+                        fix.dot.remove();
+                        map.fixes.delete(key);
+                    }}
+                }}
+                map.trackLine.eachLayer(layer => {{
+                    if (layer.trackerId === id) map.trackLine.removeLayer(layer);
+                }});
+                map.tracks.delete(id);
+                map.lastPoint = map.tracks.values().next().value?.lastPoint;
+                if (map.distanceOverlay) map.distanceOverlay.remove();
+            }})();
+        """)
+        self.update_distance()
 
     def append_position(self, number, latitude, longitude, *, node=""):
         """Accept saved rows in ascending order, keeping gaps for unusable coordinates."""
@@ -486,7 +511,7 @@ class PositionMap(QWebEngineView):
                 for (const [node, number, point] of {json.dumps(rows)}) {{
                     if (!map.tracks.has(node)) {{
                         const [name, color] = styles[node] || ['', '#086b83'];
-                        map.tracks.set(node, {{color, prefix: multi ? name + ' · ' : ''}});
+                        map.tracks.set(node, {{color, prefix: node ? name + ' · ' : ''}});
                     }}
                     const track = map.tracks.get(node);
                     if (number <= track.lastNumber) continue;
@@ -511,9 +536,10 @@ class PositionMap(QWebEngineView):
                     if (number === track.lastNumber + 1) {{
                         if (!track.segment) {{
                             track.segment = L.polyline([track.lastPoint], {{
-                                color: multi ? track.color : '#d93665', weight: 3, opacity: 0.9,
+                                color: node ? track.color : '#d93665', weight: 3, opacity: 0.9,
                                 interactive: false, smoothFactor: 0
                             }}).addTo(map.trackLine);
+                            track.segment.trackerId = node;
                             track.segment.bringToBack();
                         }}
                         track.segment.addLatLng(point);
@@ -524,7 +550,7 @@ class PositionMap(QWebEngineView):
                     track.lastPoint = point;
                     map.lastPoint = point;
                 }}
-                if ({json.dumps(follow)}) {{
+                if ({json.dumps(follow)} && map.lastPoint) {{
                     if (multi && map.tracks.size > 1) {{
                         const latest = Array.from(map.tracks.values(), t => t.lastPoint);
                         if (map.receiverPin) latest.push(map.receiverPin.getLatLng());

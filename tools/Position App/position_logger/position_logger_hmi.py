@@ -1,18 +1,18 @@
 """Desktop controls for the same capture used by position_logger.py."""
 
 import math
+import queue
 import re
 import sys
 import time
 from argparse import Namespace
 from pathlib import Path
-from threading import Event
 
 from PySide6.QtCore import QSettings, QThread, Qt, QUrl, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QDesktopServices, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel,
-    QListWidget, QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QSplitter, QVBoxLayout, QWidget,
+    QAbstractItemView, QApplication, QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel,
+    QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QSplitter, QVBoxLayout, QWidget,
 )
 
 # Direct execution starts inside position_logger/. Put the app before the script directory
@@ -23,7 +23,7 @@ if not __package__:
 
 from position_logger.position_logger import CaptureStop, DATA_DIR, run_logger
 from shared.node_picker import NodePicker
-from shared.packet_format import packet_row
+from shared.packet_format import application, packet_row
 from shared.position_map import PositionMap
 from ui.desktop import SELECTED, SPACING, TEXT, configure, console_header
 
@@ -31,46 +31,100 @@ from ui.desktop import SELECTED, SPACING, TEXT, configure, console_header
 class CaptureThread(QThread):
     """Own a single CSV run on an already connected session."""
 
-    message = Signal(str, bool)
     ready = Signal(float)
     counts = Signal(int, int)
     position = Signal(str, int, object, object)
-    receiver = Signal(float, float)
 
-    def __init__(self, args, session):
+    def __init__(self, node, name, minutes, session):
         super().__init__()
-        self.args = args
+        self.node = node
+        self.args = Namespace(port=session.port, bluetooth=session.bluetooth,
+                              nodes={node: name}, minutes=minutes, output=None)
         self.session = session
         self.stop = CaptureStop()
-        self.refresh_receiver = Event()
         self.error = None
-
-    def display_position(self, packet, received):
-        """Format all positions before CSV filtering and signal the GUI thread."""
-        node, _, _, line = packet_row(packet, self.session.directory(), received)
-        self.message.emit(line, node in self.args.nodes)
 
     def run(self):
         try:
             run_logger(
                 self.args, self.stop, lambda _: None, self.ready.emit,
                 on_counts=self.counts.emit, on_position=self.position.emit,
-                on_receiver=self.receiver.emit, refresh_receiver=self.refresh_receiver,
-                radio=self.session, periodic_status=False, on_raw_position=self.display_position,
+                radio=self.session, periodic_status=False,
             )
         except (Exception, SystemExit) as exc:
             self.error = str(exc) or type(exc).__name__
 
 
+class TrackerRow(QWidget):
+    """Show the current or most recent run for one selected node."""
+
+    def __init__(self, node, name):
+        super().__init__()
+        self.node = node
+        self.started = None
+        self.duration = None
+        self.packets = self.saved = 0
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(4, 2, 4, 2)
+        top = QHBoxLayout()
+        layout.addLayout(top)
+        self.title = QLabel()
+        self.title.setTextFormat(Qt.TextFormat.PlainText)
+        self.set_name(name)
+        top.addWidget(self.title, 1)
+        self.start = QPushButton("Start")
+        self.stop = QPushButton("Stop")
+        self.remove = QPushButton("Remove")
+        self.stop.setEnabled(False)
+        for button in (self.start, self.stop, self.remove):
+            top.addWidget(button)
+        bottom = QHBoxLayout()
+        layout.addLayout(bottom)
+        self.state = QLabel("Ready")
+        self.state.setTextFormat(Qt.TextFormat.PlainText)
+        bottom.addWidget(self.state)
+        self.bar = QProgressBar()
+        self.bar.setRange(0, 100)
+        self.bar.setValue(0)
+        self.bar.setAccessibleName(f"Time remaining for {node}")
+        bottom.addWidget(self.bar, 1)
+        self.counts = QLabel()
+        bottom.addWidget(self.counts)
+        self.update_counts(0, 0)
+
+    def set_name(self, name):
+        self.title.setText(f"{name or 'Unnamed'} • {self.node}")
+
+    def update_counts(self, packets, saved):
+        self.packets, self.saved = packets, saved
+        self.counts.setText(f"{packets} packets • {saved} saved")
+
+    def clock(self, now):
+        elapsed = max(0, now - self.started)
+        if self.duration is None:
+            prefix, seconds = "Elapsed", int(elapsed)
+        else:
+            remaining = max(0, self.duration - elapsed)
+            self.bar.setValue(math.ceil(100 * remaining / self.duration))
+            prefix, seconds = "Left", math.ceil(remaining)
+        minutes, seconds = divmod(seconds, 60)
+        hours, minutes = divmod(minutes, 60)
+        self.state.setText(f"{prefix} {hours:02}:{minutes:02}:{seconds:02}")
+
+
 class LoggerWindow(QWidget):
-    """Configure one logging run and follow its status without blocking the UI."""
+    """Coordinate independent tracker files on a single shared radio."""
 
     recording_ready = Signal(object)
 
     def __init__(self):
         super().__init__()
         self.preferences = QSettings("dog-tracker-lora", "position-app")
-        self.worker = None
+        self.workers = {}
+        self.rows = {}
+        self.paths = {}
+        self.display = None
+        self.display_drops = 0
         self.session = None
         self.revision = -1
         self.activity_revision = -1
@@ -101,17 +155,12 @@ class LoggerWindow(QWidget):
         nodes.addWidget(self.add_node)
         form.addRow("Tracker", nodes)
         self.targets = {}
-        self.selection = QWidget()
-        selected = QHBoxLayout(self.selection)
-        selected.setContentsMargins(0, 0, 0, 0)
         self.target_list = QListWidget()
-        self.target_list.setMaximumHeight(65)
-        selected.addWidget(self.target_list, 1)
-        self.remove_node = QPushButton("Remove")
-        self.remove_node.clicked.connect(self.remove_tracker)
-        selected.addWidget(self.remove_node)
-        form.addRow(self.selection)
-        self.selection.hide()
+        self.target_list.setMinimumHeight(98)
+        self.target_list.setMaximumHeight(210)
+        self.target_list.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        form.addRow(self.target_list)
+        self.target_list.hide()
         self.minutes = QSpinBox()
         self.minutes.setRange(1, 525600)
         try:
@@ -125,13 +174,13 @@ class LoggerWindow(QWidget):
         self.until_stopped = QCheckBox("Run until stopped")
         self.until_stopped.toggled.connect(self.duration_changed)
         duration.addWidget(self.until_stopped)
-        form.addRow("Duration", duration)
+        form.addRow("Duration for new logs", duration)
 
         self.record_controls = QHBoxLayout()
         layout.addLayout(self.record_controls)
-        self.start_button = QPushButton("Start logging")
+        self.start_button = QPushButton("Start all")
         self.start_button.clicked.connect(self.start_logging)
-        self.stop_button = QPushButton("Stop")
+        self.stop_button = QPushButton("Stop all")
         self.stop_button.clicked.connect(self.stop_logging)
         self.stop_button.setEnabled(False)
         self.record_controls.addWidget(self.start_button)
@@ -140,21 +189,12 @@ class LoggerWindow(QWidget):
         self.status.setWordWrap(True)
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.status)
-        progress = QHBoxLayout()
-        layout.addLayout(progress)
-        self.remaining = QProgressBar()
-        self.remaining.setRange(0, 100)
-        self.remaining.setTextVisible(False)
-        self.remaining.setAccessibleName("Recording time remaining")
-        self.remaining.setValue(0)
-        progress.addWidget(self.remaining, 1)
-        self.time_left = QLabel("Time left —")
-        progress.addWidget(self.time_left)
         self.timer = QTimer(self)
-        self.timer.setInterval(250)
-        self.timer.timeout.connect(self.update_clock)
+        self.timer.setInterval(100)
+        self.timer.timeout.connect(self.poll)
         self.totals = QLabel()
-        self.update_counts(0, 0)
+        self.totals.setWordWrap(True)
+        self.update_totals()
         layout.addWidget(self.totals)
         self.output = QLabel(f"CSV folder: {DATA_DIR}")
         self.output.setTextFormat(Qt.TextFormat.PlainText)
@@ -169,7 +209,7 @@ class LoggerWindow(QWidget):
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(3000)
-        legend = QLabel("All positions • Selected trackers in green • Local time")
+        legend = QLabel("All positions • Recording trackers in green • Local time")
         legend.setWordWrap(True)
         layout.addLayout(console_header(legend, self.log))
         layout.addWidget(self.log, 1)
@@ -207,19 +247,12 @@ class LoggerWindow(QWidget):
 
     @Slot(str, int, object, object)
     def plot_position(self, node, number, latitude, longitude):
-        # The queued signal keeps WebEngine work off the capture thread.
-        if node in self.targets:
-            item = self.target_list.item(list(self.targets).index(node))
-            item.setText(f"{self.targets[node] or 'Unnamed'} - {node}    •    {number} saved")
         self.map_view.append_position(number, latitude, longitude, node=node)
 
     def request_receiver(self):
-        if self.worker is not None:
-            self.worker.refresh_receiver.set()
-
-    @Slot(float, float)
-    def plot_receiver(self, latitude, longitude):
-        self.map_view.set_receiver(latitude, longitude)
+        point = self.session.position if self.session else None
+        if point is not None:
+            self.map_view.set_receiver(*point)
 
     def open_folder(self):
         """Open the same directory the recorder uses, including before first use."""
@@ -253,8 +286,7 @@ class LoggerWindow(QWidget):
             if re.fullmatch(r"![0-9a-f]{8}", node) and node != self.session.local_id:
                 self.targets[node] = directory.get(node)
         for node, name in self.targets.items():
-            self.target_list.addItem(f"{name or 'Unnamed'} - {node}")
-        self.selection.setVisible(bool(self.targets))
+            self.add_row(node, name)
         if (isinstance(pending, str) and re.fullmatch(r"![0-9a-f]{8}", pending)
                 and pending != self.session.local_id):
             self.node.setCurrentIndex(self.node.findData(pending))
@@ -275,7 +307,9 @@ class LoggerWindow(QWidget):
         self.revision = -1
         self.targets.clear()
         self.target_list.clear()
-        self.selection.hide()
+        self.rows.clear()
+        self.target_list.hide()
+        self.update_totals()
         self.node.clear()
         self.node.clearEditText()
         if self.session is None and not self.status.text().startswith("Error"):
@@ -287,7 +321,7 @@ class LoggerWindow(QWidget):
 
     def sync_directory(self):
         session = self.session
-        if self.worker or session is None:
+        if session is None:
             return
         if self.revision == session.revision:
             if self.activity_revision != session.activity_revision:
@@ -296,7 +330,12 @@ class LoggerWindow(QWidget):
             return
         self.activity_revision = session.activity_revision
         self.revision = session.revision
-        nodes = [(name, node) for node, name in session.directory().items()
+        directory = session.directory()
+        for node, row in self.rows.items():
+            if directory.get(node):
+                self.targets[node] = directory[node]
+                row.set_name(directory[node])
+        nodes = [(name, node) for node, name in directory.items()
                  if node != session.local_id]
         self.populate_nodes(sorted(nodes, key=lambda pair: (pair[0].casefold(), pair[1])))
 
@@ -322,13 +361,6 @@ class LoggerWindow(QWidget):
         if follow:
             scroll.setValue(scroll.maximum())
 
-    def bind_capture(self, worker):
-        worker.message.connect(self.append_position_line)
-        worker.ready.connect(self.capture_ready)
-        worker.counts.connect(self.update_counts)
-        worker.position.connect(self.plot_position)
-        worker.receiver.connect(self.plot_receiver)
-
     def populate_nodes(self, nodes):
         previous = self.selected_id()
         self.node.clear()
@@ -351,160 +383,216 @@ class LoggerWindow(QWidget):
             self.node.setFocus()
             return None
         node = "!" + node.removeprefix("!")
+        if self.session and node == self.session.local_id:
+            self.status.setText("Choose a remote tracker.")
+            return None
         index = self.node.findData(node)
         name = self.node.itemData(index, Qt.ItemDataRole.UserRole + 1) if index >= 0 else None
         return node, name
 
+    def add_row(self, node, name):
+        row = TrackerRow(node, name)
+        self.rows[node] = row
+        item = QListWidgetItem(self.target_list)
+        item.setSizeHint(row.sizeHint())
+        self.target_list.setItemWidget(item, row)
+        row.start.clicked.connect(lambda: self.start_nodes([node]))
+        row.stop.clicked.connect(lambda: self.stop_node(node))
+        row.remove.clicked.connect(lambda: self.remove_tracker(node))
+        self.target_list.show()
+        self.target_list.scrollToItem(item)
+
     def add_tracker(self):
         choice = self.tracker_choice()
         if not choice:
-            return
+            return False
         node, name = choice
         if node not in self.targets:
             self.targets[node] = name
-            self.target_list.addItem(f"{name or 'Unnamed'} - {node}")
-        self.target_list.setCurrentRow(list(self.targets).index(node))
-        self.selection.show()
+            self.add_row(node, name)
+        else:
+            self.target_list.scrollToItem(self.target_list.item(list(self.targets).index(node)))
         self.node.setCurrentIndex(-1)
         self.node.clearEditText()
         self.node.setFocus()
+        return True
 
-    def remove_tracker(self):
-        row = self.target_list.currentRow()
-        if row >= 0:
-            del self.targets[list(self.targets)[row]]
-            self.target_list.takeItem(row)
-            self.selection.setVisible(bool(self.targets))
+    def remove_tracker(self, node):
+        if node in self.workers:
+            return
+        index = list(self.targets).index(node)
+        self.target_list.takeItem(index)
+        del self.targets[node]
+        del self.rows[node]
+        self.target_list.setVisible(bool(self.targets))
+        self.update_totals()
 
     def start_logging(self):
-        if not self.session or not self.session.ready:
+        # Keep the quick path for a typed ID without requiring a separate Add.
+        if self.node.currentText().strip() or not self.targets:
+            if not self.add_tracker():
+                return
+        self.start_nodes(list(self.targets))
+
+    def start_nodes(self, nodes):
+        if self.closing or not self.session or not self.session.ready:
             self.status.setText("Connect a receiver on Radio first.")
             return
         if self.session.downloading_nodes:
             self.status.setText("Wait for the node download before starting Log.")
             return
-        # Preserve direct single-node Start. Include a final pending selection
-        # in the visible list so it cannot be silently omitted from the run.
-        if self.targets and self.node.currentText().strip():
-            if not self.tracker_choice():
+        idle = [node for node in nodes if node not in self.workers]
+        if not idle:
+            self.status.setText("No idle trackers to start.")
+            return
+        if not self.workers:
+            # One bounded display subscription prevents duplicate console lines.
+            # Each worker owns a separate lossless subscription and file.
+            try:
+                self.display = self.session.subscribe(capacity=512)
+            except ConnectionError as exc:
+                self.status.setText(str(exc))
                 return
-            self.add_tracker()
-        nodes = self.targets.copy()
-        if not nodes:
-            choice = self.tracker_choice()
-            if not choice:
-                return
-            nodes[choice[0]] = choice[1]
-        args = Namespace(
-            port=self.session.port, bluetooth=self.session.bluetooth, nodes=nodes,
-            minutes=None if self.until_stopped.isChecked() else self.minutes.value(), output=None,
-        )
-        self.output.setText(f"CSV folder: {DATA_DIR}")
-        self.map_message.setText("Waiting for tracker coordinates…")
-        self.map_message.show()
-        self.map_view.reset_capture()
-        self.map_view.set_trackers(nodes)
-        for index, (node, name) in enumerate(self.targets.items()):
-            self.target_list.item(index).setText(f"{name or 'Unnamed'} - {node}    •    0 saved")
-        self.log.clear()
-        self.update_counts(0, 0)
-        self.duration_changed(self.until_stopped.isChecked())
-        self.status.setText("Starting recording…")
-        self.set_running(True)
-        self.worker = CaptureThread(args, self.session)
-        self.bind_capture(self.worker)
-        self.worker.finished.connect(self.finished)
-        self.worker.start()
+            self.paths.clear()
+            self.map_message.setText("Waiting for tracker coordinates…")
+            self.map_message.show()
+            self.map_view.reset_capture()
+            self.log.clear()
+            self.display_drops = 0
+            self.receiver.setEnabled(False)
+            self.timer.start()
+
+        minutes = None if self.until_stopped.isChecked() else self.minutes.value()
+        for node in idle:
+            row = self.rows[node]
+            row.started = None
+            row.duration = None if minutes is None else minutes * 60
+            row.bar.setVisible(minutes is not None)
+            row.bar.setValue(100)
+            row.state.setToolTip("")
+            row.state.setText("Starting…")
+            row.update_counts(0, 0)
+            row.start.setEnabled(False)
+            row.remove.setEnabled(False)
+            row.stop.setEnabled(True)
+            worker = CaptureThread(node, self.targets[node], minutes, self.session)
+            self.workers[node] = worker
+            worker.ready.connect(self.capture_ready)
+            worker.counts.connect(self.update_counts)
+            worker.position.connect(self.plot_position)
+            worker.finished.connect(self.finished)
+            worker.start()
+        self.stop_button.setEnabled(True)
+        self.status.setText(f"Starting {len(idle)} log(s)…")
+        self.update_totals()
 
     def duration_changed(self, manual):
         self.minutes.setEnabled(not manual)
-        self.remaining.setVisible(not manual)
-        self.remaining.setValue(0)
-        self.time_left.setText("Elapsed 00:00:00" if manual else "Time left —")
-
-    def set_inputs_enabled(self, enabled):
-        self.receiver.setEnabled(enabled)
-        self.start_button.setEnabled(enabled and self.session is not None and self.session.ready)
-        self.node.setEnabled(enabled)
-        self.add_node.setEnabled(enabled)
-        self.remove_node.setEnabled(enabled)
-        self.until_stopped.setEnabled(enabled)
-        self.minutes.setEnabled(enabled and not self.until_stopped.isChecked())
-
-    def set_running(self, running):
-        self.set_inputs_enabled(not running)
-        self.stop_button.setEnabled(running)
 
     @Slot(int, int)
     def update_counts(self, packets, saved):
-        self.totals.setText(f"Selected packets: {packets}    •    Unique positions saved: {saved}")
+        self.rows[self.sender().node].update_counts(packets, saved)
+        self.update_totals()
+
+    def update_totals(self):
+        packets = sum(row.packets for row in self.rows.values())
+        saved = sum(row.saved for row in self.rows.values())
+        drops = f" • Display drops: {self.display_drops}" if self.display_drops else ""
+        self.totals.setText(
+            f"Active logs: {len(self.workers)} • Selected packets: {packets} • Unique positions saved: {saved}{drops}"
+        )
 
     @Slot(float)
     def capture_ready(self, start):
-        paths = self.worker.args.outputs
-        self.output.setText(f"CSV: {next(iter(paths.values()))}" if len(paths) == 1
-                            else f"{len(paths)} CSVs in {DATA_DIR}")
-        self.recording_ready.emit(paths)
-        if not self.worker.stop.is_set():
+        worker = self.sender()
+        node = worker.node
+        row = self.rows[node]
+        row.started = start
+        # A restarted file begins at reception 1. Leave every other track intact.
+        self.map_view.begin_tracker(node, self.targets[node])
+        self.paths.update(worker.args.outputs)
+        self.output.setText(f"CSV: {self.paths[node]}" if len(self.paths) == 1
+                            else f"Latest CSVs for {len(self.paths)} trackers in {DATA_DIR}")
+        self.recording_ready.emit(self.paths.copy())
+        if not worker.stop.is_set():
             self.receiver_button.setEnabled(True)
-            self.started_at = start
-            minutes = self.worker.args.minutes
-            self.duration = None if minutes is None else minutes * 60
-            self.update_clock()
-            self.timer.start()
-            target = next(iter(paths)) if len(paths) == 1 else f"{len(paths)} trackers"
-            self.status.setText(f"Logging • {self.session.label} • {target}")
+            row.clock(start)
+            self.status.setText(f"Logging • {self.session.label}")
 
-    @Slot()
-    def update_clock(self):
-        # Use the capture clock so handshake time and delayed redraws do not count.
-        elapsed = time.monotonic() - self.started_at
-        if self.duration is None:
-            prefix = "Elapsed"
-            seconds = int(elapsed)
-        else:
-            remaining = max(0, self.duration - elapsed)
-            percent = math.ceil(100 * remaining / self.duration)
-            self.remaining.setValue(percent)
-            prefix = f"{percent}% left  •"
-            seconds = math.ceil(remaining)
-        minutes, seconds_left = divmod(seconds, 60)
-        hours, minutes = divmod(minutes, 60)
-        self.time_left.setText(f"{prefix} {hours:02}:{minutes:02}:{seconds_left:02}")
+    def poll(self):
+        now = time.monotonic()
+        for node, worker in self.workers.items():
+            row = self.rows[node]
+            if row.started is not None and not worker.stop.is_set():
+                row.clock(now)
+        if self.display is None:
+            return
+        directory = None
+        for _ in range(128):
+            try:
+                _, received, packet = self.display.events.get_nowait()
+            except queue.Empty:
+                break
+            if application(packet) == "POSITION_APP":
+                if directory is None:
+                    directory = self.session.directory()
+                node, _, _, line = packet_row(packet, directory, received)
+                self.append_position_line(line, node in self.workers)
+        if self.display.dropped != self.display_drops:
+            self.display_drops = self.display.dropped
+            self.update_totals()
+
+    def stop_node(self, node):
+        worker = self.workers.get(node)
+        if worker and not worker.stop.is_set():
+            worker.stop.set()
+            row = self.rows[node]
+            row.stop.setEnabled(False)
+            row.state.setText("Closing…")
 
     def stop_logging(self):
-        if self.timer.isActive():
-            self.update_clock()
-        self.timer.stop()
-        self.receiver_button.setEnabled(False)
-        self.worker.stop.set()
+        for node in self.workers:
+            self.stop_node(node)
         self.stop_button.setEnabled(False)
-        self.status.setText("Stopping… closing recording.")
+        self.status.setText("Closing recordings…")
 
     @Slot()
     def finished(self):
-        self.receiver_button.setEnabled(False)
-        self.timer.stop()
-        if self.worker.error:
-            self.status.setText(f"Logger stopped: {self.worker.error}")
+        worker = self.sender()
+        node = worker.node
+        row = self.rows[node]
+        del self.workers[node]
+        row.stop.setEnabled(False)
+        row.start.setEnabled(True)
+        row.remove.setEnabled(True)
+        if worker.error:
+            row.state.setText("Error")
+            row.state.setToolTip(worker.error)
+            self.status.setText(f"Error • {node} • {worker.error}")
         else:
-            if self.worker.stop.is_set():
-                self.status.setText("Stopped")
-            else:
-                self.update_clock()
-                self.status.setText("Completed")
+            if row.started is not None:
+                row.clock(min(time.monotonic(), worker.stop.cutoff))
+            row.state.setText("Stopped" if worker.stop.is_set() else "Completed")
+            self.status.setText(f"{node} • {row.state.text()}")
+        worker.deleteLater()
+        self.update_totals()
+        if self.workers:
+            return
+        self.timer.stop()
+        self.session.unsubscribe(self.display)
+        self.display = None
+        self.receiver_button.setEnabled(False)
+        self.receiver.setEnabled(True)
+        self.stop_button.setEnabled(False)
         if not self.map_view.locations and self.map_view.receiver is None:
             self.map_message.setText("No valid coordinates received.")
-        self.worker.deleteLater()
-        self.worker = None
-        self.set_running(False)
         if self.closing:
             self.window().close()
 
     def request_close(self):
-        """Let CaptureThread flush and close all files before releasing the radio."""
+        """Keep the radio alive until every CSV worker has released its subscription."""
         self.closing = True
-        if self.worker is not None:
+        if self.workers:
             self.stop_logging()
             return False
         return True

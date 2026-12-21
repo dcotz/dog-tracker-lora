@@ -1,6 +1,6 @@
 # Position App user guide
 
-**Version 1.7.0 · Windows and macOS**
+**Version 1.8.0 · Windows and macOS**
 
 Use the desktop app to watch Meshtastic traffic, compare battery and GPS readings, save a separate CSV for each tracker and review position and timing data. The **receiver** is the radio connected to your computer. A **tracker** is the node whose positions you want to record. The tracker can stay wireless.
 
@@ -24,8 +24,8 @@ Already installed? Start here. If you have only a CSV, skip directly to [Review]
 1. Join the receiver to your trusted Wi-Fi network. On a receiver with a display, **cycle through the radio screens until the Wi-Fi information screen shows its IP address**. If your model lacks that screen, check your router’s connected devices or DHCP leases.
 2. On **Radio**, choose **Wi-Fi (LAN)**. Click **Refresh**, wait about five seconds and choose a radio in **Discovered radios**. This fills the address and port. Alternatively enter the displayed IP and TCP **4403** manually. Click **Connect**. Wait for **Connected** and check the receiver name.
 3. On **Monitor**, select that receiver and click **Start monitor**. Choose **Position** to identify the tracker by its short name and full node ID.
-4. On **Log**, select the same receiver and tracker. Choose a duration and click **Start logging**. Watch **Unique positions saved** increase. The first saved position has no previous gap.
-5. Click **Stop** and then **Review recording**. Confirm that the table contains the expected sender. Stop Monitor separately and use **Radio → Disconnect selected** when finished.
+4. On **Log**, select the same receiver and tracker. Choose a duration and click **Start all**. Watch **Unique positions saved** increase. The first saved position has no previous gap.
+5. Click **Stop all** and then **Review recording**. Confirm that the table contains the expected sender. Stop Monitor separately and use **Radio → Disconnect selected** when finished.
 
 ## Install and launch
 
@@ -53,7 +53,7 @@ The title shows the app version and, when available, the short Git revision. Inc
 
 ### Updating an existing installation
 
-Close the app and update your checkout. From the repository root, repeat the **pip install** and launch lines above for your operating system. Keep your existing virtual environment. Wi-Fi discovery uses `zeroconf`, included in the requirements. Check the window title for **1.7.0** and the tabs in this order — **Radio**, **Monitor**, **Messages**, **Log**, **Telemetry**, **Review**. If you see only Radio and Log, you opened the standalone logger.
+Close the app and update your checkout. From the repository root, repeat the **pip install** and launch lines above for your operating system. Keep your existing virtual environment. Wi-Fi discovery uses `zeroconf`, included in the requirements. Check the window title for **1.8.0** and the tabs in this order — **Radio**, **Monitor**, **Messages**, **Log**, **Telemetry**, **Review**. If you see only Radio and Log, you opened the standalone logger.
 
 ## Radio
 
@@ -170,14 +170,19 @@ The selected receiver listens to all enabled channels while connected. Switch ch
 In **Tracker**, bold means the receiver heard a position packet from that node during this connection. The packet may lack a valid GPS fix. You can still select a quiet tracker or type its ID before its first report. Bold does not select a tracker or start recording.
 
 1. Choose **Connected receiver**. Check any restored tracker IDs. Selections belong to the receiver’s node ID. A saved tracker missing from the current directory can still be entered by ID. Verify it before recording.
-2. For one tracker, type part of a name in **Tracker** and select the match, or enter its full ID. For several, select each and click **Add**. Use **Remove** to correct the list. A final populated picker is included at Start, so check both the list and picker.
-3. Choose 1 to 525,600 minutes (default 20), or tick **Run until stopped** for field use. Click **Start logging**. Timed runs count down from 100% and stop automatically. Manual runs show elapsed time. Keep the computer awake.
-4. The live pane shows all incoming positions. Selected senders appear in green. **Selected packets** counts all packet types from selected nodes. **Unique positions saved** counts accepted position rows across the files. Each tracker has separate timing and duplicate history.
-5. Click **Stop** to finish early. The logger drains eligible arrivals before closing the files. The receiver stays connected. **Review recording** opens the latest capture or a menu of tracker files. During recording it opens a snapshot. Click again to refresh it.
+2. Choose Tiffany by name or enter her full ID. Click **Add** and then **Start** on her row. For a quick start with an empty list, select a tracker and click **Start all**.
+3. When Berry appears, select her in **Tracker**, click **Add** and then **Start** beside Berry. This starts a new CSV at that moment. Tiffany keeps her original file, elapsed time, sequence and map track. A position seen before Berry starts is not backfilled.
+4. Use **Duration for new logs** to set 1 to 525,600 minutes (default 20) or **Run until stopped**. Change this before starting another row to mix timed and manual recordings. Each row has its own countdown or elapsed time. Keep the computer awake.
+5. Click **Stop** on one row to close only its file. After it finishes, **Start** creates a fresh CSV, resets that row’s counters and replaces its previous map track. **Remove** forgets an idle row without deleting its files.
+6. **Start all** starts idle rows and includes a pending selection in the picker. It skips running and closing rows. **Stop all** finishes every active recording. The receiver remains connected. Wait for all files to close before switching receivers.
+
+The console shows all incoming positions once while any log runs. Recording trackers appear in green. **Selected packets** counts all packet types for the listed rows during their respective runs. **Unique positions saved** counts accepted CSV rows. Totals include each listed tracker’s latest run, even after it stops. Display drops affect the console only. File writing uses separate queues.
+
+**Review recording** opens the latest file for each tracker in the current group, or the last group if all have stopped. During capture it opens a snapshot. Click again to refresh. When starting from idle the map and console reset. Older files remain available through **Open CSV…**.
 
 ### Find and protect recordings
 
-**Open Data Folder** opens the current directory in Explorer or Finder. It creates the directory if needed. Each tracker gets its own CSV, with a shared local start timestamp, optional short name and node ID. For example, `2026-01-01_10-00-00-123456_DOG1_!1234abcd_rawData.csv` is a simulated filename.
+**Open Data Folder** opens the current directory in Explorer or Finder. It creates the directory if needed. Each tracker gets its own CSV, with its own local start timestamp, optional short name and node ID. For example, `2026-01-01_10-00-00-123456_DOG1_!1234abcd_rawData.csv` is a simulated filename.
 
 | Location relative to the repository | Contents |
 | --- | --- |

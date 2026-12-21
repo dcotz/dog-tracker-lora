@@ -255,7 +255,7 @@ class RadioTab(QWidget):
 
     def users(self, session):
         active = []
-        if self.logger.worker and self.logger.session is session:
+        if self.logger.workers and self.logger.session is session:
             active.append("Log")
         if self.monitor and self.monitor.session is session:
             active.append("Monitor")
@@ -406,9 +406,9 @@ class RadioTab(QWidget):
             row >= 0 and sessions[row].ready
             and not sessions[row].downloading_nodes
         )
-        if not self.logger.worker:
+        if not self.logger.workers:
             self.offer(self.logger.receiver, ready)
-            self.logger.sync_directory()
+        self.logger.sync_directory()
         if self.monitor and self.monitor.subscription is None:
             self.offer(self.monitor.receiver, ready)
         if self.telemetry is not None:
@@ -427,7 +427,7 @@ class RadioTab(QWidget):
             self.messages.release()
         if self.monitor and self.monitor.subscription is not None:
             self.monitor.halt()
-        if self.logger.closing and self.logger.worker is not None:
+        if self.logger.closing and self.logger.workers:
             return False
         if not self.logger.request_close():
             return False
