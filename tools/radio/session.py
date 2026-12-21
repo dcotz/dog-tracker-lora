@@ -4,6 +4,7 @@ import multiprocessing
 import queue
 import time
 from collections import deque
+from concurrent.futures import Future
 from threading import Event, Lock, Thread
 
 from .readings import Readings, packet_reading, packet_sender, update
@@ -62,6 +63,9 @@ class ReceiverSession(Thread):
         self._lock = Lock()
         self._subscriptions = set()
         self._nodes = {}
+        self._channels = {}
+        self._outgoing = queue.SimpleQueue()
+        self._sending = None
         self._readings = {}
         self._telemetry_senders = set()
         self._packet_senders = set()
@@ -86,6 +90,36 @@ class ReceiverSession(Thread):
         with self._lock:
             name = self._nodes.get(self.local_id) or self.local_id or "Unknown"
         return f"{self.transport}-{self.port}-{' '.join(name.split())}"
+
+    def channels(self):
+        """Return enabled channel slots and names from the receiver handshake."""
+        with self._lock:
+            return self._channels.copy()
+
+    def send_text(self, slot, text):
+        """Broadcast UTF-8 text. Future completion means SDK submission only."""
+        if not text.strip() or len(text.encode("utf-8")) > 200:
+            raise ValueError("Enter a message of 1–200 UTF-8 bytes.")
+        with self._lock:
+            if not self.ready or self._closing.is_set() or slot not in self._channels:
+                raise ConnectionError("Select an active channel on a connected receiver.")
+            if self._sending is not None:
+                raise RuntimeError("A message is still pending.")
+            result = Future()
+            # Submission is irrevocable once queued. Never retry on a new session.
+            result.set_running_or_notify_cancel()
+            self._sending = result
+            self._outgoing.put((slot, self._channels[slot], text, time.monotonic() + 15))
+            return result
+
+    def _finish_send(self, error):
+        with self._lock:
+            result, self._sending = self._sending, None
+        if result is not None:
+            if error:
+                result.set_exception(ConnectionError(f"Send unconfirmed ({error})"))
+            else:
+                result.set_result(None)
 
     def directory(self):
         """Return a stable ID-to-short-name snapshot, including unnamed nodes."""
@@ -143,6 +177,11 @@ class ReceiverSession(Thread):
         if kind == "status":
             self.status = value
             self.diagnostics.append(value)
+        elif kind == "channels":
+            with self._lock:
+                self._channels = value
+        elif kind == "sent":
+            self._finish_send(value)
         elif kind == "node":
             number, name = value
             with self._lock:
@@ -231,7 +270,7 @@ class ReceiverSession(Thread):
 
     def _run_worker(self):
         context = multiprocessing.get_context("spawn")
-        reader, writer = context.Pipe(duplex=False)
+        reader, writer = context.Pipe(duplex=True)
         stop = context.Event()
         process = context.Process(target=serve, args=(self.port, self.transport, writer, stop))
         try:
@@ -243,6 +282,14 @@ class ReceiverSession(Thread):
                 if not self.ready and time.monotonic() >= setup_deadline:
                     self.error = f"Setup timed out after {SETUP_SECONDS}s on {self.port}. Reconnect."
                     break
+                # Only this thread writes to the worker. Qt never waits on IPC.
+                try:
+                    command = self._outgoing.get_nowait()
+                except queue.Empty:
+                    pass
+                else:
+                    reader.send(command)
+                    del command
                 if reader.poll(0.1):
                     self._handle(*reader.recv())
                 elif not process.is_alive():
@@ -252,6 +299,7 @@ class ReceiverSession(Thread):
         finally:
             self.ready = False
             self._closing.set()
+            self._finish_send("receiver disconnected")
             # Link loss can happen while a CSV is open. Consumers see ready=False
             # independently of queue capacity. Never apply a kill deadline to file I/O.
             self.status = "Releasing consumers…"

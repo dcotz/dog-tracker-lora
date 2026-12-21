@@ -53,6 +53,14 @@ Use **Radio → Connect** for desktop access. For the CLI run `python "tools/Pos
 | `session.py` | Read worker events off the GUI thread, maintain the node directory and dispatch packets to private subscriber queues. |
 | [Radio tab](../Position%20App/ui/radio_tab.py) | Show connections and errors, offer ready sessions to idle tabs and coordinate window close. |
 
+## Channel broadcasts
+
+After the session becomes ready, `session.channels()` returns a copy of enabled slot numbers mapped to names from the handshake. Unnamed slots use their role. Reconnect after changing channel settings. Keys stay inside the SDK process.
+
+`session.send_text(slot, text)` queues a broadcast of 1–200 UTF-8 bytes and returns a concurrent Future. Invalid text raises ValueError, an unavailable receiver or slot raises ConnectionError and another pending send raises RuntimeError. Poll completion outside the session thread. Success means the SDK call returned, without a delivery guarantee. Failures complete the future with ConnectionError. Never retry automatically. A queued request expires after 15 seconds before SDK submission. An SDK call already in progress cannot be cancelled.
+
+The session thread sends commands on the reverse direction of the process pipe. A worker thread checks the selected slot and calls `sendText` independently of the receive pump. Receive snapshots include destination and PKI metadata for channel filtering. Use a normal subscription and release it before disconnect. [Messages](../Position%20App/ui/README.md#messages) owns its own history and display.
+
 ## Supported API and connection lifecycle
 
 1. Call `RadioManager.discover(bluetooth)` off the UI thread. The adapter returns endpoint and display-description pairs. Preserve the endpoint exactly, including macOS UUIDs.

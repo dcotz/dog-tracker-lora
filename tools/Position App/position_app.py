@@ -14,6 +14,7 @@ from position_logger.position_logger_hmi import LoggerWindow
 from position_viewer.position_viewer import Viewer
 from radio_monitor.radio_monitor import RadioMonitor
 from ui.desktop import build_label, configure
+from ui.messages import Messages
 from ui.radio_tab import RadioTab
 from ui.telemetry import Telemetry
 
@@ -34,9 +35,11 @@ class PositionApp(QWidget):
         self.viewer = Viewer()
         self.monitor = RadioMonitor()
         self.telemetry = Telemetry()
-        self.radio = RadioTab(self.logger, self.monitor, self.telemetry)
+        self.messages = Messages()
+        self.radio = RadioTab(self.logger, self.monitor, self.telemetry, self.messages)
         self.tabs.addTab(self.radio, "Radio")
         self.tabs.addTab(self.monitor, "Monitor")
+        self.tabs.addTab(self.messages, "Messages")
         self.tabs.addTab(self.logger, "Log")
         self.tabs.addTab(self.telemetry, "Telemetry")
         # Keep Review last as new live tools are added.

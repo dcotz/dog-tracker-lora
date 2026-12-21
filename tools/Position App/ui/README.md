@@ -1,4 +1,4 @@
-# Radio and Telemetry controls
+# Radio, Messages and Telemetry controls
 
 [radio_tab.py](radio_tab.py) provides receiver controls for [the combined app](../position_app.py) and the [standalone logger](../position_logger/position_logger_hmi.py). It is an embedded Qt frontend with no direct launch command. The [radio package](../../radio/README.md) owns all SDK connections.
 
@@ -18,10 +18,14 @@ For the smaller Radio and Log window, install `python -m pip install -r "tools/P
 1. **USB serial** lists available ports. Use a data cable, close serial monitors and use **Refresh** to compare the list before and after plugging in the board.
 2. **Bluetooth LE** discovers advertising Meshtastic devices. Enable Bluetooth and allow the launching application to use it. Disconnect competing clients and accept the operating system pairing prompt if needed. macOS can display a UUID instead of a MAC address.
 3. For [Wi-Fi (LAN)](#wi-fi-on-a-local-network), click **Refresh** and select a receiver or enter its host and TCP port manually. For USB or BLE, select the endpoint and click **Connect**. Watch the node count and setup messages. The SDK downloads the node directory, which can take a minute for a large mesh. A waiting message alone does not confirm packet reception.
-4. The receiver table separates short name, transport, interface, connection, application, node count and packet age. The label in the other tabs combines transport, endpoint and the receiver’s own short name, for example `USB-COM6-SLVR`. The receiver ID is the fallback when available. Choose the active session in **Monitor**, **Log** or **Telemetry**.
+4. The receiver table separates short name, transport, interface, connection, application, node count and packet age. The label in the other tabs combines transport, endpoint and the receiver’s own short name, for example `USB-COM6-SLVR`. The receiver ID is the fallback when available. Choose the active session in **Monitor**, **Messages**, **Log** or **Telemetry**.
 5. Connect another receiver using any transport without releasing the first. Each live tab selects one session. Stop Log or Monitor before changing its receiver. Duplicate local node IDs are refused during setup. See [using multiple receivers](../USER_GUIDE.md#using-multiple-receivers).
 
-Select a session row with no running Log or Monitor subscription (Telemetry alone is safe) and click **Disconnect selected**. The row disappears after cleanup. Errors remain in diagnostics. If a link drops, check the cable or advertising state, reconnect and restart the affected consumers.
+Select a session row with no running Log or Monitor subscription (Messages and Telemetry can stay open) and click **Disconnect selected**. The row disappears after cleanup. Errors remain in diagnostics. If a link drops, check the cable or advertising state, reconnect and restart the affected consumers.
+
+## Messages
+
+[Messages](messages.py) is a combined-app widget using the setup above. [Choose a receiver and channel](../USER_GUIDE.md#messages) before sending. RadioTab offers ready sessions and releases the Messages subscription before disconnect and window close. The widget polls a bounded FIFO and a send future without waiting on Qt. It keeps drafts and up to 500 plain-text rows per slot on the selected receiver. Only decoded text addressed to broadcast is eligible. Absent channel means slot zero.
 
 ## Telemetry
 
@@ -41,7 +45,7 @@ RadioTab offers ready sessions through the existing receiver selector. Telemetry
 | `RadioTab.open_radio()` | Passes the endpoint to the manager, which reuses an existing session for the same key. |
 | `sync()` and `offer()` | Update status, diagnostics and idle receiver selectors. Preserve a surviving selection when another session disappears. |
 | `users()` and `disconnect_selected()` | Guard active tabs and give the user a reason for a rejected disconnect. The backend also guards subscriptions. |
-| `request_close()` | Stops Monitor, requests CSV finalisation, then releases workers. Qt can retry the close while cleanup completes. |
+| `request_close()` | Releases Messages, stops Monitor, requests CSV finalisation, then releases workers. Qt can retry the close while cleanup completes. |
 | `RadioWindow` | Hosts Radio and Log when running the standalone logger HMI. |
 
 Keep transport-specific work in the adapters. Keep tab construction and the Review menu in the combined launcher. A change to this module affects both desktop recording windows.

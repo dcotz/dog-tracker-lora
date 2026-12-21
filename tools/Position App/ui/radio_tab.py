@@ -38,11 +38,12 @@ class Discovery(QThread):
 class RadioTab(QWidget):
     """Configure receivers once and offer each ready session to both consumers."""
 
-    def __init__(self, logger, monitor=None, telemetry=None):
+    def __init__(self, logger, monitor=None, telemetry=None, messages=None):
         super().__init__()
         self.logger = logger
         self.monitor = monitor
         self.telemetry = telemetry
+        self.messages = messages
         self.manager = RadioManager()
         self.scan = None
         self.closing = False
@@ -270,6 +271,8 @@ class RadioTab(QWidget):
         if users:
             self.status.setText("Stop " + " and ".join(users) + " before disconnecting this receiver.")
             return
+        if self.messages and self.messages.session is session:
+            self.messages.release()
         try:
             session.disconnect()
         except RuntimeError as exc:
@@ -335,6 +338,8 @@ class RadioTab(QWidget):
             if session.ready:
                 ready.append(session)
             apps = self.users(session)
+            if self.messages and self.messages.session is session:
+                apps.append("Messages")
             # Telemetry reads snapshots and never holds a disconnect-blocking subscription.
             if self.telemetry is not None and self.telemetry.receiver.currentData() is session:
                 apps.append("Telemetry")
@@ -361,6 +366,8 @@ class RadioTab(QWidget):
             self.offer(self.monitor.receiver, ready)
         if self.telemetry is not None:
             self.offer(self.telemetry.receiver, ready)
+        if self.messages:
+            self.offer(self.messages.receiver, ready)
 
     def request_close(self):
         """Stop consumers first and keep the event loop alive during cleanup."""
@@ -369,6 +376,8 @@ class RadioTab(QWidget):
             self.preferences.sync()
         self.closing = True
         self.window().setEnabled(False)
+        if self.messages:
+            self.messages.release()
         if self.monitor and self.monitor.subscription is not None:
             self.monitor.halt()
         if self.logger.closing and self.logger.worker is not None:

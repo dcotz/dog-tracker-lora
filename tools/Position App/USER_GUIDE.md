@@ -1,16 +1,17 @@
 # Position App user guide
 
-**Version 1.6.0 · Windows and macOS**
+**Version 1.7.0 · Windows and macOS**
 
 Use the desktop app to watch Meshtastic traffic, compare battery and GPS readings, save a separate CSV for each tracker and review position and timing data. The **receiver** is the radio connected to your computer. A **tracker** is the node whose positions you want to record. The tracker can stay wireless.
 
-[Install](#install-and-launch) · [Radio](#radio) · [Wi-Fi](#wi-fi-lan) · [Multiple receivers](#using-multiple-receivers) · [Monitor](#monitor) · [Log](#log) · [Maps](#maps-and-distance) · [Telemetry](#telemetry) · [Review](#review) · [Troubleshooting](#troubleshooting)
+[Install](#install-and-launch) · [Radio](#radio) · [Wi-Fi](#wi-fi-lan) · [Multiple receivers](#using-multiple-receivers) · [Monitor](#monitor) · [Messages](#messages) · [Log](#log) · [Maps](#maps-and-distance) · [Telemetry](#telemetry) · [Review](#review) · [Troubleshooting](#troubleshooting)
 
 ## Choose the right view
 
 | What you want to check | Where to look |
 | --- | --- |
 | Is the computer connected to the radio? | **Radio → Connection**. **Last RX** includes traffic from the receiver itself. |
+| How do I text the group? | Choose a receiver and channel in **Messages**. |
 | Is my tracker sending positions? | Start **Monitor**, select the tracker’s full ID under **Sender** and choose **Position**. This shows packets delivered to this receiver while Monitor runs. |
 | How old is the last usable location? | **Telemetry → GPS position**. Compare **Last received** with **Last fix**. |
 | Are positions reaching my file? | **Log → Unique positions saved**. Check the chosen receiver and tracker IDs. |
@@ -52,7 +53,7 @@ The title shows the app version and, when available, the short Git revision. Inc
 
 ### Updating an existing installation
 
-Close the app and update your checkout. From the repository root, repeat the **pip install** and launch lines above for your operating system. Keep your existing virtual environment. Wi-Fi discovery uses `zeroconf`, included in the requirements. Check the window title for **1.6.0** and the tabs in this order — **Radio**, **Monitor**, **Log**, **Telemetry**, **Review**. If you see only Radio and Log, you opened the standalone logger.
+Close the app and update your checkout. From the repository root, repeat the **pip install** and launch lines above for your operating system. Keep your existing virtual environment. Wi-Fi discovery uses `zeroconf`, included in the requirements. Check the window title for **1.7.0** and the tabs in this order — **Radio**, **Monitor**, **Messages**, **Log**, **Telemetry**, **Review**. If you see only Radio and Log, you opened the standalone logger.
 
 ## Radio
 
@@ -85,14 +86,14 @@ The **Receiver sessions** table has one row per receiver. Hover over a clipped v
 | Communication | USB serial, Bluetooth LE or Wi-Fi. |
 | Interface | Serial port, Bluetooth address or UUID, or LAN host and TCP port. |
 | Connection | Setup progress or connection state. Wait for **Connected** before using the receiver. |
-| Application | Active Log and Monitor subscriptions and the receiver selected in Telemetry, even if its tab is hidden. Idle means no current users. |
+| Application | Active Log and Monitor subscriptions and the sessions used by Messages and Telemetry, even if its tab is hidden. Idle means no current users. |
 | Nodes | Number of known nodes, including offline ones. |
 | Last RX | Time since any packet arrived. A dash means the session is not ready. |
 
 - Select a row to target **Disconnect selected**. You can also cancel a connecting session.
 - **No packets yet** means the ready session has not delivered a packet. **Last RX** shows seconds since any packet, even when Monitor and Log are stopped. **Quiet** appears after 60 seconds of silence. It does not prove a disconnection or tell you when a particular tracker last reported.
 - Monitor and Log can share one receiver and stop independently. They can also use different receivers at the same time, including different connection types.
-- Stop Monitor and Log if they are using the receiver you want to disconnect. Telemetry can stay open. Select its row and click **Disconnect selected**. The row disappears after cleanup. Closing the window requests a clean stop and waits for CSV finalisation. Allow shutdown to complete before unplugging the receiver.
+- Stop Monitor and Log if they are using the receiver you want to disconnect. Messages and Telemetry can stay open. Wait for pending sends before disconnecting. Select its row and click **Disconnect selected**. The row disappears after cleanup. Closing the window requests a clean stop and waits for CSV finalisation. Allow shutdown to complete before unplugging the receiver.
 - On restart the app restores transport, endpoint and recording duration. It runs discovery for the saved transport. With Wi-Fi selected, it keeps the saved host and port while refreshing the dropdown once. Missing saved devices require a new selection. You must still connect and start recording yourself.
 
 ### Using multiple receivers
@@ -129,6 +130,15 @@ Choose **Connected receiver** and click **Start monitor**. Leave **All nodes** s
 Sender and type filters apply together to retained and incoming lines. **All nodes** resets only the sender. Lines use local time. Monitor keeps a bounded in-memory history of up to 2,000 rows. The dropped count concerns display events and cannot establish radio packet loss. Monitor filters never control CSV recording.
 
 **Clear Diagnostic Console** clears visible history in the current tab. In Monitor, filtered-out rows remain available. Clearing leaves incoming events, counts and recording alone. **Stop monitor** releases only this subscription. Starting Monitor again resets its filters and history.
+
+## Messages
+
+1. Connect on **Radio** using USB, Bluetooth LE or Wi-Fi. In **Messages**, check **Connected receiver**. You can use the same session as Monitor and Log or a different one. No Monitor start is needed.
+2. Choose **Channel**. The list comes from the handheld at connection time. Slot numbers distinguish duplicate names. Unnamed channels show Primary or Secondary. If the list is empty or settings changed, check the handheld and reconnect.
+3. Type a single line of up to 200 UTF-8 bytes and press **Enter** or **Send**. Check the destination first. This is a group broadcast and may be public. The app never sends your position with a text.
+4. The console shows local time, sender short name when known, node ID and text. **[submitted]** means the Meshtastic software accepted the request. It does not confirm radio transmission or delivery. Ask for a reply. If a send stalls, check the receiver before reconnecting or resending.
+
+The selected receiver listens to all enabled channels while connected. Switch channels to read their separate histories and resume drafts. Direct messages and encrypted packets without readable text are excluded. **Clear Diagnostic Console** clears only the displayed channel. Each channel keeps up to 500 lines in memory. Changing receiver, disconnecting or closing the app clears this history and drafts. A dropped display packet may be any packet type. This console never writes a CSV.
 
 ## Log
 

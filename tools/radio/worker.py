@@ -100,7 +100,8 @@ def open_receiver(port, *, transport, report):
 def packet_snapshot(packet):
     """Keep plain receive data, excluding SDK objects and admin/config payloads."""
     result = {k: packet[k] for k in (
-        "from", "fromId", "id", "channel", "rxTime", "rxRssi", "rxSnr", "viaMqtt", "portnum"
+        "from", "fromId", "to", "pkiEncrypted", "id", "channel", "rxTime",
+        "rxRssi", "rxSnr", "viaMqtt", "portnum"
     ) if k in packet}
     if "encrypted" in packet:
         result["encrypted"] = True
@@ -116,6 +117,18 @@ def packet_snapshot(packet):
         data["payload"] = decoded.get("payload")
     result["decoded"] = data
     return result
+
+
+def active_channels(radio):
+    """Expose only enabled slot numbers and display names, never channel keys."""
+    from meshtastic.protobuf.channel_pb2 import Channel
+
+    roles = {Channel.Role.PRIMARY: "Primary", Channel.Role.SECONDARY: "Secondary"}
+    return {
+        item.index: item.settings.name.strip() or roles[item.role]
+        for item in (getattr(getattr(radio, "localNode", None), "channels", None) or ())
+        if item.role in roles
+    }
 
 
 def serve(port, transport, pipe, stop):
@@ -154,6 +167,19 @@ def serve(port, transport, pipe, stop):
 
     def report(message):
         pending.put(("status", message))
+
+    def send_text(slot, name, text, deadline):
+        # An SDK write can block. Keep the receive pump and link checks independent.
+        try:
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Stale send request")
+            if stop.is_set() or lost.is_set() or active_channels(radio).get(slot) != name:
+                raise ConnectionError("Channel unavailable")
+            radio.sendText(text, channelIndex=slot, wantAck=False)
+        except (Exception, SystemExit) as exc:
+            pending.put(("sent", type(exc).__name__))
+        else:
+            pending.put(("sent", None))
 
     # SDK setup blocks. Keep progress flowing during the initial database transfer.
     def pump():
@@ -202,6 +228,7 @@ def serve(port, transport, pipe, stop):
                         sample = update(Readings(), info.get("deviceMetrics"), info.get("position"))
                         if sample.level is not None or sample.point is not None:
                             pending.put(("readings", (info["num"], sample)))
+                pending.put(("channels", active_channels(radio)))
                 pending.put(("ready", radio.myInfo.my_node_num))
                 previous = None
                 while not stop.is_set():
@@ -211,7 +238,10 @@ def serve(port, transport, pipe, stop):
                     if point != previous:
                         pending.put(("position", point))
                         previous = point
-                    stop.wait(0.25)
+                    # ReceiverSession allows one small outbound request at a time.
+                    if pipe.poll(0.25):
+                        command = pipe.recv()
+                        Thread(target=send_text, args=command, daemon=True).start()
         except (Exception, SystemExit) as exc:
             reason = type(exc).__name__
             if transport == "Wi-Fi":
