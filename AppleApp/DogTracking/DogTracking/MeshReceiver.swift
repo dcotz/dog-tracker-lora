@@ -38,9 +38,22 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     private var writeToken: UUID?
     private var hops: UInt32 = 3
 
+    @Published private(set) var eraseFailed = false
+
+    func clearHistory() {
+        guard pendingMessage == nil else { return }
+        do {
+            try ChannelChat.eraseHistory()
+            for index in chats.indices { chats[index].clear() }
+            eraseFailed = false
+        } catch {
+            eraseFailed = true
+        }
+    }
+
     func markRead(_ id: UUID) {
         if let index = chats.firstIndex(where: { $0.id == id }), chats[index].unread > 0 {
-            chats[index].unread = 0
+            chats[index].markRead()
         }
     }
 
@@ -515,18 +528,22 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         }
         if let event = MeshProtocol.decode(data, localID: localID, directoryOnly: downloadingNodes) {
             switch event {
-            case .channel(let slot, let name):
+            case .channel(let slot, let name, let fingerprint):
                 chats.removeAll { $0.slot == slot }
-                if let name {
-                    chats.append(ChannelChat(slot: slot, name: name))
+                if let name, let localID {
+                    chats.append(ChannelChat(slot: slot, name: name, receiver: localID,
+                                             fingerprint: fingerprint))
                     chats.sort { $0.slot < $1.slot }
                 }
             case .hopLimit(let value):
                 hops = value
-            case .text(let slot, let sender, let packet, let body):
-                if connected, sender != localID,
+            case .text(let slot, let sender, let packet, let body, let received):
+                // The initial drain can include queued broadcasts. Only chat accepts
+                // this backlog. Positions still wait for the first empty read.
+                if let localID, sender != localID,
                    let index = chats.firstIndex(where: { $0.slot == slot }) {
-                    chats[index].receive(body, sender: sender, packet: packet)
+                    chats[index].receive(body, sender: sender, packet: packet,
+                                         received: received, duringSetup: !connected)
                 }
             case .identity(let id):
                 if downloadingNodes { return disconnect("Receiver restarted setup. Reconnect and try full setup.") }
