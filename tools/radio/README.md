@@ -124,6 +124,8 @@ Read `session.last_packet_at` as a monotonic timestamp or `None` before the firs
 
 ## Local Meshtastic TCP API
 
+Pass an optional `report` callback to receive single-line progress, service resolution outcomes, endpoint addresses and totals on the discovery thread. Keep the callback non-blocking. No raw TXT records are logged. The result format is unchanged.
+
 Call `RadioManager.discover_wifi()` off the UI thread for a five-second IPv4 browse of `_meshtastic._tcp.local.` via `zeroconf`. It returns (host, port, label) triples for advertised LAN endpoints. An empty list means no usable advertisements were resolved. Discovery opens no radio sessions. Treat labels as unverified. Manual entry remains available if multicast or the dependency is unavailable. See the [firmware service registration](https://github.com/meshtastic/firmware/blob/develop/src/mesh/wifi/WiFiAPClient.cpp).
 
 Call `manager.connect_wifi(host, port=4403)` with a bare hostname or private IPv4 string and an integer port (1–65535). Invalid syntax raises `ValueError`. Resolution, TCP connection and configuration run in the spawned worker. Check `ready`, `status` and `error` as for USB and BLE. The session exposes `transport` (USB, BLE or Wi-Fi) and `port` (host:port for Wi-Fi). Use the same subscription and cleanup contract. No Qt, discovery or network credentials are involved.

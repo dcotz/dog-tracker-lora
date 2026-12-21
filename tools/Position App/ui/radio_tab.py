@@ -3,7 +3,7 @@
 import time
 from html import escape
 
-from PySide6.QtCore import QSettings, QThread, Qt, QTimer
+from PySide6.QtCore import QSettings, QThread, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QLineEdit,
     QPlainTextEdit, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
@@ -17,6 +17,12 @@ from ui.desktop import SPACING, build_label, console_header
 class Discovery(QThread):
     """Keep blocking platform discovery off the GUI thread."""
 
+    progress = Signal(str)
+
+    def report(self, message):
+        elapsed = time.monotonic() - self.started_at
+        self.progress.emit(f"[Wi-Fi refresh +{elapsed:.1f}s] {message}")
+
     def __init__(self, transport):
         super().__init__()
         self.transport = transport
@@ -24,15 +30,19 @@ class Discovery(QThread):
         self.error = None
 
     def run(self):
+        self.started_at = time.monotonic()
         try:
             if self.transport == "Wi-Fi":
-                self.devices = RadioManager.discover_wifi()
+                self.report("Starting discovery • no TCP connection attempted")
+                self.devices = RadioManager.discover_wifi(report=self.report)
             else:
                 self.devices = RadioManager.discover(self.transport == "BLE")
         except ModuleNotFoundError as exc:
             self.error = f"Missing {exc.name}. Reinstall the app requirements and restart."
         except (Exception, SystemExit) as exc:
             self.error = f"Discovery failed ({type(exc).__name__}). Check permissions and refresh."
+        if self.transport == "Wi-Fi" and self.error:
+            self.report(self.error)
 
 
 class RadioTab(QWidget):
@@ -170,6 +180,7 @@ class RadioTab(QWidget):
         self.refresh.setEnabled(False)
         self.open_button.setEnabled(False)
         self.scan = Discovery(self.transport_key)
+        self.scan.progress.connect(self.log.appendPlainText, Qt.ConnectionType.QueuedConnection)
         self.scan.finished.connect(self.discovered)
         self.scan.start()
 

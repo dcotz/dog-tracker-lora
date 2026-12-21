@@ -17,9 +17,9 @@ class RadioManager:
         return (ble if bluetooth else usb).discover()
 
     @staticmethod
-    def discover_wifi():
-        """Return local (IPv4, TCP port, display name) triples. Call off the UI thread."""
-        return wifi.discover()
+    def discover_wifi(report=None):
+        """Return local (IPv4, TCP port, display name) triples. Optional report(str) runs on the calling thread."""
+        return wifi.discover(report=report)
 
     def connect(self, port, bluetooth=False):
         """Start or reuse an asynchronous session. Check ready before subscribing."""

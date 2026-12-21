@@ -41,35 +41,53 @@ def require_local(address):
         raise LocalAddressError("Use a private or link-local IPv4 receiver on your LAN.")
 
 
-def discover():
+def discover(report=None):
     """Browse local Meshtastic advertisements for five seconds, returning (host, port, label)."""
     from zeroconf import IPVersion, ServiceBrowser, ServiceStateChange, Zeroconf
 
     service = "_meshtastic._tcp.local."
     events = Queue()
     devices = {}
+    announcements = 0
+
+    def log(message):
+        if report is not None:
+            report(message)
 
     def changed(zeroconf, service_type, name, state_change):
         # Resolve outside the browser callback so other announcements can arrive.
         events.put((name, state_change))
 
+    log(f"Opening IPv4 mDNS browser for {service}")
     with Zeroconf(ip_version=IPVersion.V4Only) as network:
         browser = ServiceBrowser(network, service, handlers=[changed])
         try:
+            log("Listening for local announcements for 5 seconds…")
             deadline = time.monotonic() + 5
             while (remaining := deadline - time.monotonic()) > 0:
                 try:
                     name, state = events.get(timeout=remaining)
                 except Empty:
                     break
+                # Service instance names are untrusted LAN input. Keep output single-line.
+                instance = "".join(c for c in name.removesuffix("." + service)
+                                   if c.isprintable())[:80] or "Unnamed"
                 if state == ServiceStateChange.Removed:
+                    log(f"Withdrawn: {instance}")
                     devices.pop(name, None)
                     continue
+                announcements += 1
+                log(f"Resolving {instance}…")
                 timeout = min(800, int((deadline - time.monotonic()) * 1000))
                 if timeout <= 0:
+                    log("Discovery window ended before resolution.")
                     break
                 info = network.get_service_info(service, name, timeout=timeout)
-                if info is None or not info.port:
+                if info is None:
+                    log(f"{instance}: no service details within {timeout} ms")
+                    continue
+                if not info.port:
+                    log(f"{instance}: missing TCP port")
                     continue
                 parts = [info.properties.get(key) for key in (b"shortname", b"id")]
                 label = " - ".join(part.decode("utf-8", "replace") for part in parts if part)
@@ -78,9 +96,16 @@ def discover():
                 # Treat all advertised data as untrusted, just like manual input.
                 devices[name] = [(ip, info.port, label) for ip in info.parsed_addresses()
                                  if any(ipaddress.IPv4Address(ip) in lan for lan in LAN_NETWORKS)]
+                if not devices[name]:
+                    log(f"{instance}: no eligible private or link-local IPv4 address")
+                for ip, port, display in devices[name]:
+                    log(f"Advertised: {display} — {ip}:{port}")
         finally:
             browser.cancel()
     unique = {(ip, port): label for entries in devices.values() for ip, port, label in entries}
+    log(f"Complete • announcements/updates: {announcements} • unique endpoints: {len(unique)}")
+    if not unique:
+        log("Check LAN and multicast access or enter the radio IP manually.")
     return sorted(((ip, port, label) for (ip, port), label in unique.items()),
                   key=lambda row: (row[2].casefold(), row[0], row[1]))
 
