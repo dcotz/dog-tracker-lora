@@ -15,12 +15,13 @@ struct TrackingView: View {
 
     @StateObject private var phone = PhoneLocation()
     @Environment(\.scenePhase) private var phase
-    private enum Tab: Hashable { case map, tracking, status }
+    private enum Tab: Hashable { case map, tracking, status, messages }
     @State private var tab = Tab.map
     @State private var usePhone = false
+    @State private var confirmingReset = false
 
     private func updateLocation() {
-        phone.setActive(phase == .active && usePhone && tab != .tracking, compass: tab == .map)
+        phone.setActive(phase == .active && usePhone && (tab == .map || tab == .status), compass: tab == .map)
     }
 
     var body: some View {
@@ -33,6 +34,10 @@ struct TrackingView: View {
             TrackerStatus(radio: radio, profiles: profiles, reference: reference)
                 .tag(Tab.status)
                 .tabItem { Label("Status", systemImage: "list.bullet.rectangle") }
+            MessagesView(radio: radio)
+                .tag(Tab.messages)
+                .tabItem { Label("Messages", systemImage: "bubble.left.and.bubble.right") }
+                .badge(radio.chats.reduce(0) { $0 + $1.unread })
         }
         .onChange(of: tab) { _ in updateLocation() }
         .onChange(of: phase) { _ in updateLocation() }
@@ -65,6 +70,9 @@ struct TrackingView: View {
                     }
                     if let name = radio.receiverName {
                         Text(name)
+                        if let identifier = radio.receiverIdentifier {
+                            Text("Bluetooth ID • \(identifier)").font(.caption).monospaced()
+                        }
                         if let id = radio.localID { Text(TrackerProfile.label(id)).monospaced() }
                         Button(radio.connected ? "Disconnect" : "Cancel", role: .destructive) {
                             radio.disconnect()
@@ -92,13 +100,23 @@ struct TrackingView: View {
                             }
                         }
                     }
+                    Button("Reset receivers…", role: .destructive) {
+                        confirmingReset = true
+                    }
+                    .confirmationDialog("Reset receivers?", isPresented: $confirmingReset,
+                                        titleVisibility: .visible) {
+                        Button("Reset receivers", role: .destructive) { radio.resetReceivers() }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("Disconnect the handheld and clear the saved receiver and scan results. Profiles, saved positions, offline maps and iPhone Bluetooth pairings stay unchanged.")
+                    }
                 }
 
                 ProfileControls(radio: radio, profiles: profiles)
 
                 Section("Last position") {
                     if let profile = profiles.profile(for: radio.tracker) {
-                        Label(profile.name, systemImage: "pawprint.fill")
+                        Label(profile.name, systemImage: profile.kind.symbol)
                             .foregroundColor(profile.tint.color)
                     }
                     if let reading = radio.reading ?? profiles.profile(for: radio.tracker)?.last {
@@ -125,7 +143,7 @@ struct TrackingView: View {
                     } else if !radio.connected {
                         Text("No active receiver connection")
                     } else if radio.tracker == nil {
-                        Text("Select a dog in My dogs")
+                        Text("Select a saved profile above")
                     } else {
                         Text(radio.noFix ? "No fix • Missing or invalid coordinates" : "Waiting for a position")
                     }

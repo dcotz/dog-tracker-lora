@@ -54,7 +54,7 @@ struct PositionReference {
     }
 }
 
-/// A dog stays visible even before its first report or when the handheld is off.
+/// A profile stays visible even before its first report or when the handheld is off.
 struct TrackerStatus: View {
     @ObservedObject var radio: MeshReceiver
     @ObservedObject var profiles: TrackerProfiles
@@ -65,10 +65,10 @@ struct TrackerStatus: View {
             List {
                 if let warning = profiles.warning { Text(warning).foregroundColor(.orange) }
                 Section {
-                    if profiles.dogs.isEmpty { Text("Add a dog in Tracking → My dogs.") }
-                    ForEach(profiles.dogs) { dog in
+                    if profiles.items.isEmpty { Text("Add a profile in Tracking.") }
+                    ForEach(profiles.items) { profile in
                         TimelineView(.periodic(from: .now, by: 1)) { context in
-                            row(dog, now: context.date)
+                            row(profile, now: context.date)
                         }
                     }
                 } footer: {
@@ -95,7 +95,7 @@ struct TrackerStatus: View {
         return "\(batteryLabel(sample.level)) • \(time)"
     }
 
-    /// Keep connection and source visible independently of the scrolling dog list.
+    /// Keep connection and source visible independently of the scrolling profile list.
     private func receiverHeader(now: Date) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack {
@@ -146,17 +146,17 @@ struct TrackerStatus: View {
         return String(format: "%+.0f m", rounded) + (rounded > 0 ? " above" : " below")
     }
 
-    private func row(_ dog: TrackerProfile, now: Date) -> some View {
-        let live = radio.reading.flatMap { $0.sender == dog.id ? $0 : nil }
-        let reading = live ?? dog.last
+    private func row(_ profile: TrackerProfile, now: Date) -> some View {
+        let live = radio.reading.flatMap { $0.sender == profile.id ? $0 : nil }
+        let reading = live ?? profile.last
         return VStack(alignment: .leading, spacing: 7) {
             HStack {
-                Image(systemName: "pawprint.fill").foregroundColor(dog.tint.color)
-                Text(dog.name).font(.headline)
+                Image(systemName: profile.kind.symbol).foregroundColor(profile.tint.color)
+                Text(profile.name).font(.headline)
                 Spacer()
-                Text(TrackerProfile.label(dog.id)).font(.caption.monospaced())
+                Text(TrackerProfile.label(profile.id)).font(.caption.monospaced())
             }
-            if let battery = dog.battery {
+            if let battery = profile.battery {
                 LabeledContent("Last battery", value: batteryLabel(battery.level))
                 Text(age(battery.received, now: now, position: false)).foregroundColor(.secondary)
             } else {
@@ -168,7 +168,7 @@ struct TrackerStatus: View {
             } else {
                 LabeledContent("Last position", value: "Never received")
             }
-            if radio.tracker == dog.id && radio.noFix {
+            if radio.tracker == profile.id && radio.noFix {
                 Text("No fix in latest report").foregroundColor(.orange)
             }
             if let origin = reference.point, let reading {

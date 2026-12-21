@@ -1,10 +1,10 @@
 # Dog Tracking for iPhone
 
-**0.10.0 (build 16)** · Installation and technical guide · iPhone running iOS 16 or later
+**0.11.0 (build 23)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
 
-The iPhone connects to a handheld receiver via Bluetooth LE. The handheld receives dog tracker reports over the Meshtastic mesh. The app opens on **Map** with the last saved positions. Open **Tracking** to connect and manage dogs. [Status](USER_GUIDE.md#status) compares all saved dogs with the position source selected on Map. The Mac is needed for installation only.
+The iPhone connects to a handheld receiver via Bluetooth LE. The handheld receives position and battery reports over the Meshtastic mesh. The app opens on **Map** with the last saved positions. Open **Tracking** to connect and manage dogs, people and base stations. [Status](USER_GUIDE.md#status) compares all saved profiles with the position source selected on Map. The Mac is needed for installation only.
 
 ## Open in Xcode 16.2
 
@@ -13,12 +13,12 @@ Use a Mac with Xcode 16.2 and the iOS platform installed. The deployment target 
 For a fresh checkout while this PR is open, run in Terminal
 
 ```sh
-git clone --branch codex/iphone-offline-maps https://github.com/dcotz/dog-tracker-lora.git
+git clone --branch codex/iphone-reset-receivers https://github.com/dcotz/dog-tracker-lora.git
 cd dog-tracker-lora
 open AppleApp/DogTracking/DogTracking.xcodeproj
 ```
 
-In an existing clean checkout, run `git fetch origin` and `git switch codex/iphone-offline-maps` and `git pull --ff-only origin codex/iphone-offline-maps`, then use the same `open` command. After merge, use updated `main` instead. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
+In an existing clean checkout, run `git fetch origin` and `git switch codex/iphone-reset-receivers` and `git pull --ff-only origin codex/iphone-reset-receivers`, then use the same `open` command. After merge, use updated `main` instead. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
 
 ## Sign and run
 
@@ -27,15 +27,18 @@ In an existing clean checkout, run `git fetch origin` and `git switch codex/ipho
 3. In the project navigator, click the blue **DogTracking** project. Under **Targets**, select **DogTracking → Signing & Capabilities**.
 4. Leave **Automatically manage signing** checked and select your **Personal Team**. Check the selected team after opening the project. The merged device project already includes a signing team. If Apple reports that `com.dcotz.DogTracking` is unavailable, choose a unique bundle identifier locally. Keep personal team and signing changes out of commits.
 5. Select the shared **DogTracking** scheme and your iPhone as the run destination. Press **⌘R**. Allow Xcode to finish device preparation. If iOS asks you to trust the developer, follow the prompt under **Settings → General → VPN & Device Management**, then run again.
-6. Allow Bluetooth when prompted. If access was denied, enable Dog Tracking in **Settings → Privacy & Security → Bluetooth**. Location access is optional and requested when you choose iPhone on the map. Use a physical iPhone for the BLE check.
+6. Allow Bluetooth when prompted. If access was denied, enable Dog Tracking in **Settings → Privacy & Security → Bluetooth**. Location access is optional and requested when you choose iPhone on the map or open a position sharing preview. Use a physical iPhone for the BLE check.
 
 ## Saved dogs
 
+The same controls also manage [people and base stations](USER_GUIDE.md#people-and-base-stations) below My dogs. Each remote node ID can belong to one profile across all three sections. The local profile category only affects presentation. All categories share one BLE session and the same position and battery streams. The snapshot keeps its original `dogs` key and treats missing categories as dogs.
+
+
 1. Under **My dogs**, tap **Add dog**. Enter a name such as Tiffany and choose a display colour. Under **Meshtastic node ID**, tap **Choose a position sender** and select the short name and ID. This fills only the ID field. The menu is disabled until a position arrives and updates while the form is open. You can always type the eight hexadecimal digits with or without `!`. The dot beside each colour name previews the matching paw colour. The name is local and can differ from the radio short name. No receiver connection is needed to create a profile.
-2. Tap **Save** to select the dog. Add another profile for Berry using a different node ID. Tap a saved row to switch. A checkmark, coloured paw and node ID identify the selection. Selection controls the detailed reading and distance line. All saved dogs can update on Map.
+2. Tap **Save** to select the dog. Add another profile for Berry using a different node ID. Tap a saved row to switch. A checkmark, coloured paw and node ID identify the selection. Selection controls the detailed reading and distance line. All saved profiles can update on Map.
 3. **Edit** opens the selected row’s details. Saving selects that dog. Changing a name or colour preserves the last fix. Changing the node ID discards the old ID’s saved coordinates. **Cancel** leaves the profile unchanged. **Delete profile** asks for confirmation and removes the profile and its saved fix from the app.
 
-Each saved dog keeps only its latest valid position and the time the phone received it. A no-fix message never overwrites that point. The timestamp uses the phone’s local date and time. After a restart the last selected saved profile returns independently of the handheld reconnection attempt. A previous reading is labelled historical or **Saved position** until another valid report arrives. Its age continues from the original reception time.
+Each saved profile keeps only its latest valid position and the time the phone received it. A no-fix message never overwrites that point. The timestamp uses the phone’s local date and time. After a restart the last selected saved profile returns independently of the handheld reconnection attempt. A previous reading is labelled historical or **Saved position** until another valid report arrives. Its age continues from the original reception time.
 
 Profiles contain sensitive location information. They are stored in a protected file in this app’s Application Support directory, excluded from backup. No cloud sync, route history or radio configuration changes are involved. Deleting the app removes this local data. If a storage warning appears, unlock the phone, check free space and retry. A live reading may be newer than the last successful save.
 
@@ -55,18 +58,18 @@ After the first successful sync, the app remembers the handheld name and its iOS
 
 On a fresh launch, once Bluetooth is ready, the app tries that identifier once. It waits up to 15 seconds for the Bluetooth link before offering **Retry** and **Scan for receivers**. If iOS no longer recognises the identifier, scan to select the radio again. Matching names alone never trigger a connection.
 
-Use **Cancel** during setup or **Disconnect** when connected to choose another radio. Neither action forgets the preference. Returning from the background, switching tabs or losing the link does not start another automatic attempt.
+Use **Cancel** during setup or **Disconnect** when connected to choose another radio. Neither action forgets the preference. **Tracking → Handheld receiver → Reset receivers…** asks for confirmation, removes only `last-receiver.json`, cancels the launch retry and ends discovery or the active link. A removal error leaves the session intact. The next successful sync saves a new choice. See [Reset receivers](USER_GUIDE.md#reset-receivers) for iOS naming limits. Returning from the background, switching tabs or losing the link does not start another automatic attempt.
 
 ## Map
 
 The app starts on **Map**, with **Tracking** second. The compact upper-left badge shows whether the handheld is offline, connecting or connected, even with iPhone location selected. Three small buttons on the right show the current map style, the current position source and the viewfinder for **Fit map**, from top to bottom.
 
-1. Map restores every saved dog with a valid last position, even before Bluetooth connects. Each dot uses the saved colour. New valid reports update the matching profile, including dogs outside the current selection. The age above the dot measures time since iPhone receipt. Check that the age resets when another report arrives while Map stays open. Tracking and Map show seconds up to 59 s, then completed minutes only (60–119 s displays as 1 min). After 90 seconds it shows **Stale**. Saved, disconnected and no-fix labels identify historical reports.
-2. **Receiver** is the default for **My position**. The person symbol uses the handheld’s own reported coordinates, which may be cached, fixed or supplied by another device. Compare the displayed GPS time with the current time. If the receiver omits the timestamp, freshness is unknown. If it provides no usable position or disconnects, the symbol disappears.
+1. Map restores every saved profile with a valid last position, even before Bluetooth connects. Each dot uses the saved colour. New valid reports update the matching profile, including profiles outside the current selection. The age above the dot measures time since iPhone receipt. Check that the age resets when another report arrives while Map stays open. Tracking and Map show seconds up to 59 s, then completed minutes only (60–119 s displays as 1 min). After 90 seconds it shows **Stale**. Saved, disconnected and no-fix labels identify historical reports.
+2. **Receiver** is the default for **My position**. Switch to **iPhone** and back to **Receiver**. Check that your marker has no visible text in either mode. In Receiver mode the person symbol uses the handheld’s own reported coordinates, which may be cached, fixed or supplied by another device. Compare the displayed GPS time with the current time. If the receiver omits the timestamp, freshness is unknown. If it provides no usable position or disconnects, the symbol disappears.
 3. Tap the middle antenna button to switch to **iPhone**. Tap the phone icon to return to the receiver. When prompted, allow location while using the app. Enable Precise Location for the best available estimate. Check the accuracy estimate in metres. Denying permission should leave the dog visible. Restore access in **Settings → Privacy & Security → Location Services → Dog Tracking**. Switching sources never silently substitutes the other source.
 4. Tap the top map or globe button to switch between **Standard** for streets and **Hybrid** for Apple Maps satellite imagery with road and place labels. No API key is required. Check that switching views keeps the same zoom, selected source and dog age. Imagery coverage and detail vary by location.
-5. Pan or zoom and tap the bottom viewfinder button (**Fit map**) to bring all dogs with positions and your available position back into view. Check both sources outdoors against a known landmark. Apple Maps may require network access for map imagery. The app does not save your own position or send it to the radio.
-6. With your position and the selected dog’s position available, check the dotted line and straight-line distance. The label shows rounded metres below 1 km and kilometres with two decimals from 1 km. For close markers the label moves away from the icons. The distance uses the displayed coordinates, including saved or stale positions. It does not measure walking distance.
+5. Pan or zoom and tap the bottom viewfinder button (**Fit map**) to bring all profiles with positions and your available position back into view. Check both sources outdoors against a known landmark. Apple Maps may require network access for map imagery. Viewing Map alone never sends your iPhone location to the radio.
+6. Tap a dog, walker or antenna icon to select that profile without changing zoom. With your position and the selected profile’s position available, check the dotted line and straight-line distance. The label shows rounded metres below 1 km and kilometres with two decimals from 1 km. For close markers the label moves away from the icons. The distance uses the displayed coordinates, including saved or stale positions. It does not measure walking distance.
 7. Select **iPhone**, hold the phone flat and turn outdoors. The blue cone follows the direction the top of the screen faces, even when stationary. Rotate the map and check the cone against a landmark. It uses true north when available, otherwise magnetic north. The cone hides without a usable compass reading or iPhone position and in receiver mode. Magnetic interference can affect the heading.
 
 [TrackerMap](DogTracking/TrackerMap.swift) uses MapKit. [PhoneLocation](DogTracking/PhoneLocation.swift) supplies one foreground fix to Map and Status when iPhone is selected. Heading runs on Map only. All tabs share one BLE session and profile store.
@@ -81,13 +84,27 @@ Use the [field guide](USER_GUIDE.md#offline-map) for download and removal. The l
 
 [TrackingView](DogTracking/TrackingView.swift) owns the tab selection, location manager and source choice. [TrackerStatus](DogTracking/TrackerStatus.swift) shares the reference and horizontal distance calculation with Map. The selected reference is never substituted. A cached receiver position can be used with its original time or an unknown-time warning.
 
-Only decoded live TELEMETRY_APP (port 67) device metrics with a present battery field update saved dogs. The pinned receiver header also accepts the local NodeInfo device metrics or startup telemetry as cached, with unknown age. Local live telemetry replaces that value. Receiver readings clear on disconnect and never update dog profiles. No polling occurs. Optional battery and height fields keep existing profile files readable. Battery has its own receipt time. Editing a name or colour preserves it, changing node ID clears it.
+Only decoded live TELEMETRY_APP (port 67) device metrics with a present battery field update saved profiles. The pinned receiver header also accepts the local NodeInfo device metrics or startup telemetry as cached, with unknown age. Local live telemetry replaces that value. Receiver readings clear on disconnect and never update remote profiles. No polling occurs. Optional battery and height fields keep existing profile files readable. Battery has its own receipt time. Editing a name or colour preserves it, changing node ID clears it.
 
 Position field 3 is signed int32 metres above mean sea level. Field 9 is zigzag sint32 ellipsoid height. Compare matching fields from the two fixes, preferring MSL. Explicit 2D reports do not supply height. Core Location must supply positive finite vertical accuracy and a finite altitude for that datum. No previous report fills a missing height.
 
 [Device metrics](https://github.com/meshtastic/protobufs/blob/43c8ac7b11aca842fb0d350f9959bbad46a22393/meshtastic/telemetry.proto) · [Firmware battery](https://github.com/meshtastic/firmware/blob/db5feaffb08dbf57033c4277bf9e130bea38e258/src/modules/Telemetry/DeviceTelemetry.cpp) · [Firmware height selection](https://github.com/meshtastic/firmware/blob/db5feaffb08dbf57033c4277bf9e130bea38e258/src/modules/PositionModule.cpp) · [Apple vertical accuracy](https://developer.apple.com/documentation/corelocation/cllocation/verticalaccuracy) · [MSL](https://developer.apple.com/documentation/corelocation/cllocation/altitude) · [Ellipsoid](https://developer.apple.com/documentation/corelocation/cllocation/ellipsoidalaltitude)
 
+## Messages
+
+Follow [channel messaging](USER_GUIDE.md#messages) after connecting. [MessagesView](DogTracking/MessagesView.swift) lists enabled channels by slot. [ChannelChat](DogTracking/ChannelChat.swift) holds up to 100 messages per slot in memory. Session and channel UUIDs keep drafts separate across reconnects and slot changes. The existing BLE session serialises text writes after setup. An unanswered write blocks further sends until a response or reconnect, leaving tracking active.
+
+[Position sharing](USER_GUIDE.md#share-your-position-or-request-assistance) uses a separate foreground PhoneLocation instance during preview. Both packets use the same frozen fix and requested channel. The text goes first. A Bluetooth completion, including an explicit write failure, lets the native write proceed. A timeout, disconnect or channel change stops the pending second write. Firmware can block or redirect native coordinates. See [PhoneAPI](https://github.com/meshtastic/firmware/blob/master/src/mesh/PhoneAPI.cpp) and [Position](https://github.com/meshtastic/protobufs/blob/master/meshtastic/mesh.proto).
+
 ## Physical acceptance checklist
+
+- Tap each profile icon in turn on Standard, Hybrid and offline maps. Check the dotted line and distance change without resetting zoom. Verify Tracking selects the same profile. Without your own fix, confirm selection still works and the line appears when the fix returns.
+
+- On a private test channel with a briefed partner using the standard Meshtastic client, cancel a preview and confirm silence. Let another preview expire after 30 seconds and refresh. Check both share actions, the coordinate text and fix time, and the handheld’s native map position. Repeat on a second slot. Verify ordinary text has no location, and disconnect mid-share to check partial status and no replay. Never send a test distress message to an unsuspecting group.
+
+- Use two radios on two shared channels. Compare names and slots, including an unnamed primary. Send a different short text each way on each channel. Verify the channel, sender, unread count and continued position updates. Check an accented message above 127 bytes and the 200-byte send cap. Confirm direct messages stay out of channel chats.
+- Disconnect while composing. Check that sending is disabled, then reconnect and verify no old draft, message or automatic retry crosses into the new session. Confirm receipt on the other radio independently.
+
 
 - Download a small known trail area. Confirm the offline badge, features and boundary. Try a failed replacement and verify the original remains available.
 - Disable Wi-Fi and cellular, keep Bluetooth and Location Services on and quit the app. Launch from the home screen. Check the saved area after a cold start, zoom, switch source, receive a new dog fix and compare Map with Status.
@@ -99,8 +116,10 @@ Position field 3 is signed int32 metres above mean sea level. Field 9 is zigzag 
 - With Berry and Tiffy, compare each selected Map distance with Status. Switch between iPhone and receiver, check both rows and the reference label, and verify that leaving Map for Status keeps the iPhone fix. Check missing and incompatible heights, true zero and signed differences where available.
 - Watch independent battery and position ages. Check absent battery, powered and 0% reports when available. Disconnect and relaunch to verify saved ages, stale positions and unavailable receiver distances.
 
+- Rename a handheld and scan alongside another with a similar name. Compare Bluetooth ID prefixes before and after connecting. Check the synced short name and mesh ID. Cancel a reset, then confirm one. Relaunch before reconnecting and check there is no Retry or automatic connection. Verify saved dog positions and offline maps remain.
 - Connect a handheld, wait for **Connected**, quit and relaunch with the radio nearby. Verify the same handheld mesh ID. Repeat with it switched off. Check **Retry** after powering it up, then **Cancel** and scan for a different radio. Verify only a completed sync changes the next launch choice.
 - Open **Add dog** before a position arrives. When a sender appears, select it and confirm only the draft ID changes. Cancel and check the active tracker is unchanged. Repeat and save, then verify the saved ID.
+- Upgrade over an installation with saved dogs. Confirm their colours, selection and positions survive. Add a person and a base station, check duplicate IDs are blocked, and wait for both reports. Compare the walker and antenna markers with Status. Switch the selected profile, check the distance and relaunch offline.
 - Save two dogs with different colours and IDs. Receive a position for each in turn. Switch between them and check the names, coordinates and original timestamps. Relaunch and confirm the last dog returns with historical data until a new report arrives.
 - Check duplicate ID rejection, a colour edit, Cancel and confirmed deletion using a disposable profile.
 - Check that directory entries alone do not populate the position sender menu. Confirm a known sender shows its short name and full ID after a live report, and an unnamed sender still works by ID.
@@ -119,7 +138,7 @@ Screen-lock behaviour and a field walk still need device verification. This vers
 - [DogTrackingApp.swift](DogTracking/DogTrackingApp.swift) launches [TrackingView](DogTracking/TrackingView.swift). The shared DogTracking scheme still uses the existing wolf icon and automatic signing.
 - [ProfileControls](DogTracking/ProfileControls.swift) handles selection and editing. [TrackerProfiles](DogTracking/TrackerProfiles.swift) validates IDs and atomically saves a local JSON snapshot. Bluetooth access is required for live reports. iPhone location is optional.
 - [MeshReceiver](DogTracking/MeshReceiver.swift) owns discovery, connection, notification subscription and serialised reads on the main queue. It publishes receiver and tracker state independently of SwiftUI. No third-party packages or build generators are required.
-- [MeshProtocol](DogTracking/MeshProtocol.swift) handles a narrow protobuf subset using Foundation. The only application write is `ToRadio.want_config_id` with nonce 69422. A standard handshake supplies the node directory. The app reads short names from NodeInfo and live NODEINFO_APP announcements. Startup packet replay is drained before the receiver becomes ready. It does not change settings or send a mesh packet. Configuration and keys are ignored. Only the local receiver ID can supply a map position from NodeInfo during sync or from its own decoded position packets. Remote directory coordinates never update a dog.
+- [MeshProtocol](DogTracking/MeshProtocol.swift) handles a narrow protobuf subset using Foundation. Setup writes `ToRadio.want_config_id` with nonce 69422. A standard handshake supplies the node directory. The app reads short names from NodeInfo and live NODEINFO_APP announcements. Startup packet replay is drained before the receiver becomes ready. FromRadio.channel supplies the slot, role and display name. Explicit sends write ToRadio.packet on TEXT_MESSAGE_APP. Confirmed location shares also write POSITION_APP. The encoder uses the reported LoRa hop limit or three when absent. Firmware assigns the packet ID and handles channel encryption. No settings are changed and no keys are retained. The chat accepts decoded group texts after startup, excluding direct, PKI and MQTT traffic. Bluetooth completion does not confirm radio transmission or group receipt. Only the local receiver ID can supply a map position from NodeInfo during sync or from its own decoded position packets. Remote directory coordinates never update a dog.
 - The app waits for receiver identity, matching completion and an empty FromRadio read before accepting live frames. FromNum notifications trigger another drain. It uses the sender in MeshPacket, decoded port 3, and signed fixed-width coordinates scaled by 10⁷. It excludes MQTT, encrypted frames, missing axes, invalid ranges, explicit no-fix type and the zero pair. Firmware versions may differ in their startup replay timing. Verify delivery with the actual receiver firmware.
 
 ### Official references

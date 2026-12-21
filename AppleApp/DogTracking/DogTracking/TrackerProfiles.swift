@@ -2,6 +2,10 @@ import Foundation
 import Combine
 
 struct TrackerProfile: Identifiable, Codable {
+    enum Kind: String, Codable, CaseIterable {
+        case dog, person, station
+    }
+
     enum Tint: String, Codable, CaseIterable {
         case blue, teal, green, orange, pink, purple, red
     }
@@ -9,6 +13,9 @@ struct TrackerProfile: Identifiable, Codable {
     let id: UInt32
     var name: String
     var tint: Tint
+    // Profiles created before categories were introduced are all dogs.
+    var category: Kind?
+    var kind: Kind { category ?? .dog }
     var last: MeshReceiver.Reading?
     struct Battery: Codable {
         let level: UInt32
@@ -32,7 +39,13 @@ struct TrackerProfile: Identifiable, Codable {
 /// One private snapshot for this installation. Never persist the BLE directory or packets.
 final class TrackerProfiles: ObservableObject {
     private struct Snapshot: Codable {
-        var dogs: [TrackerProfile] = []
+        // Keep the original snapshot key so upgrades retain positions and selection.
+        enum CodingKeys: String, CodingKey {
+            case items = "dogs"
+            case selected
+        }
+
+        var items: [TrackerProfile] = []
         var selected: UInt32?
     }
 
@@ -40,7 +53,7 @@ final class TrackerProfiles: ObservableObject {
     @Published private(set) var warning: String?
     private var file: URL?
 
-    var dogs: [TrackerProfile] { snapshot.dogs }
+    var items: [TrackerProfile] { snapshot.items }
     var selected: UInt32? { snapshot.selected }
 
     init() {
@@ -65,28 +78,28 @@ final class TrackerProfiles: ObservableObject {
     }
 
     func profile(for node: UInt32?) -> TrackerProfile? {
-        dogs.first { $0.id == node }
+        items.first { $0.id == node }
     }
 
     /// Keep a newer fix received while the edit sheet was open. Never move a fix to a new ID.
-    func save(_ dog: TrackerProfile, replacing old: UInt32?, live: MeshReceiver.Reading?) -> Bool {
-        guard dog.id == old || profile(for: dog.id) == nil else { return false }
+    func save(_ entry: TrackerProfile, replacing old: UInt32?, live: MeshReceiver.Reading?) -> Bool {
+        guard entry.id == old || profile(for: entry.id) == nil else { return false }
         var next = snapshot
-        var updated = dog
-        updated.battery = profile(for: dog.id)?.battery
-        updated.last = live?.sender == dog.id ? live : profile(for: dog.id)?.last
-        if let index = next.dogs.firstIndex(where: { $0.id == old }) {
-            next.dogs[index] = updated
+        var updated = entry
+        updated.battery = profile(for: entry.id)?.battery
+        updated.last = live?.sender == entry.id ? live : profile(for: entry.id)?.last
+        if let index = next.items.firstIndex(where: { $0.id == old }) {
+            next.items[index] = updated
         } else {
-            next.dogs.append(updated)
+            next.items.append(updated)
         }
-        next.selected = dog.id
+        next.selected = entry.id
         return commit(next)
     }
 
     func remove(_ id: UInt32) -> Bool {
         var next = snapshot
-        next.dogs.removeAll { $0.id == id }
+        next.items.removeAll { $0.id == id }
         if next.selected == id { next.selected = nil }
         return commit(next)
     }
@@ -101,17 +114,17 @@ final class TrackerProfiles: ObservableObject {
 
     /// Telemetry never changes a position timestamp or the selected profile.
     func recordBattery(sender: UInt32, level: UInt32, received: Date) {
-        guard let index = dogs.firstIndex(where: { $0.id == sender }) else { return }
+        guard let index = items.firstIndex(where: { $0.id == sender }) else { return }
         var next = snapshot
-        next.dogs[index].battery = .init(level: level, received: received)
+        next.items[index].battery = .init(level: level, received: received)
         _ = commit(next)
     }
 
     func record(_ reading: MeshReceiver.Reading) {
-        guard let index = dogs.firstIndex(where: { $0.id == reading.sender }) else { return }
-        guard dogs[index].last?.received != reading.received else { return }
+        guard let index = items.firstIndex(where: { $0.id == reading.sender }) else { return }
+        guard items[index].last?.received != reading.received else { return }
         var next = snapshot
-        next.dogs[index].last = reading
+        next.items[index].last = reading
         _ = commit(next)
     }
 

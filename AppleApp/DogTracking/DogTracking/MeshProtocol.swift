@@ -8,13 +8,16 @@ struct TrackerPosition: Codable {
     var ellipsoid: Double?
 }
 
-/// Read-only subset of meshtastic/mesh.proto. Ignore all config and key material.
+/// Meshtastic BLE frames. Keep channel labels and routing metadata, never keys.
 enum MeshProtocol {
     enum Event {
+        case channel(UInt32, String?)
+        case hopLimit(UInt32)
+        case text(UInt32, UInt32, UInt32, String)
         case identity(UInt32)
         case shortName(UInt32, String)
-        case handheld(TrackerPosition?, Date?, cachedBattery: UInt32?)
-        case cachedBattery(UInt32)
+        case handheld(TrackerPosition?, Date?, cachedBattery: UInt32?, name: String?)
+        case handheldInfo(name: String?, battery: UInt32?)
         case battery(UInt32, UInt32)
         case complete
         case position(UInt32, TrackerPosition?)
@@ -26,16 +29,34 @@ enum MeshProtocol {
     static let request = Data([0x18, 0xae, 0x9e, 0x04]) // field 3, varint 69422
 
     private static func nameEvent(_ number: UInt32, user: Fields?) -> Event? {
-        guard number != 0, number != UInt32.max, let bytes = user?.bytes[3],
+        guard number != 0, number != UInt32.max, let name = shortName(user) else { return nil }
+        return .shortName(number, name)
+    }
+
+    private static func shortName(_ user: Fields?) -> String? {
+        guard let bytes = user?.bytes[3],
               let raw = String(data: bytes, encoding: .utf8) else { return nil }
         let name = raw.components(separatedBy: .controlCharacters).joined()
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return name.isEmpty ? nil : .shortName(number, String(name.prefix(16)))
+        return name.isEmpty ? nil : String(name.prefix(16))
     }
 
     /// Accept a single FromRadio datagram. Unsupported or malformed input yields nil.
     static func decode(_ data: Data, localID: UInt32?) -> Event? {
         guard let frame = Fields(data) else { return nil }
+        if let channel = frame.message(10) {
+            // Proto3 omits a zero index. Disabled slots have role zero.
+            let index = channel.integer(1) ?? 0
+            guard index < 8 else { return nil }
+            guard let role = channel.integer(3), role == 1 || role == 2 else {
+                return .channel(index, nil)
+            }
+            let name = shortName(channel.message(2)) ?? (role == 1 ? "Primary" : "Secondary")
+            return .channel(index, name)
+        }
+        if let hops = frame.message(5)?.message(6)?.integer(8), (1...7).contains(hops) {
+            return .hopLimit(hops)
+        }
         if let info = frame.message(3), let number = info.integer(1) {
             return .identity(number)
         }
@@ -43,11 +64,13 @@ enum MeshProtocol {
         if let node = frame.message(4), let number = node.integer(1) {
             if number == localID {
                 // NodeInfo.device_metrics has no battery sample time.
+                let name = shortName(node.message(2))
                 let level = node.message(6)?.integer(1)
                 if let position = node.message(3) {
-                    return handheldEvent(position, cachedBattery: level)
+                    return handheldEvent(position, cachedBattery: level, name: name)
                 }
-                return level.map { .cachedBattery($0) }
+                guard name != nil || level != nil else { return nil }
+                return .handheldInfo(name: name, battery: level)
             }
             return nameEvent(number, user: node.message(2))
         }
@@ -57,6 +80,13 @@ enum MeshProtocol {
               let sender = packet.fixed[1], sender != 0, sender != UInt32.max,
               packet.integer(14) != 1, packet.integer(21) != 5,
               packet.bytes[5] == nil, let decoded = packet.message(4) else { return nil }
+        // Never put direct or PKI messages into a group conversation.
+        if decoded.integer(1) == 1 {
+            guard packet.fixed[2] == UInt32.max, packet.integer(17) != 1,
+                  let bytes = decoded.bytes[2], !bytes.isEmpty, bytes.count <= 233,
+                  let body = String(data: bytes, encoding: .utf8) else { return nil }
+            return .text(packet.integer(3) ?? 0, sender, packet.fixed[6] ?? 0, body)
+        }
         if decoded.integer(1) == 4 { // NODEINFO_APP carries a User message.
             return nameEvent(sender, user: decoded.message(2))
         }
@@ -72,11 +102,54 @@ enum MeshProtocol {
         return .position(sender, coordinates(position))
     }
 
-    private static func handheldEvent(_ position: Fields?, cachedBattery: UInt32? = nil) -> Event {
+    // Leave room for packet overhead on transmit. Accept the full 233 bytes on receive.
+    static let textLimit = 200
+
+    /// Encode ToRadio.packet with a broadcast destination. The handheld supplies
+    /// the sender, packet ID and channel encryption. Lengths count UTF-8 bytes.
+    static func broadcast(_ text: String, channel: UInt32, hops: UInt32) -> Data? {
+        guard channel < 8, (1...7).contains(hops), !text.isEmpty,
+              text.utf8.count <= textLimit else { return nil }
+
+        return broadcast(Data(text.utf8), port: 1, channel: channel, hops: hops)
+    }
+
+    /// POSITION_APP uses signed ten-millionths of a degree and a UTC fix timestamp.
+    static func position(_ fix: SharedFix, channel: UInt32, hops: UInt32) -> Data {
+        func fixed(_ tag: UInt8, _ value: UInt32) -> Data {
+            var little = value.littleEndian
+            return Data([tag]) + withUnsafeBytes(of: &little) { Data($0) }
+        }
+        var body = fixed(0x0d, UInt32(bitPattern: fix.latitude))
+        body.append(fixed(0x15, UInt32(bitPattern: fix.longitude)))
+        let seconds = UInt32(fix.timestamp.timeIntervalSince1970)
+        body.append(fixed(0x25, seconds))
+        body.append(contentsOf: [0x28, 3]) // LOC_EXTERNAL
+        body.append(fixed(0x3d, seconds))
+        body.append(contentsOf: [0xb8, 0x01, 32]) // precision_bits, field 23
+        return broadcast(body, port: 3, channel: channel, hops: hops)
+    }
+
+    private static func broadcast(_ payload: Data, port: UInt8, channel: UInt32, hops: UInt32) -> Data {
+        // All three nested lengths are below 16 KiB, so need at most two bytes.
+        func field(_ tag: UInt8, _ body: Data) -> Data {
+            let count = body.count
+            let length: [UInt8] = count < 128 ? [UInt8(count)]
+                : [UInt8(count & 127) | 128, UInt8(count >> 7)]
+            return Data([tag] + length) + body
+        }
+        let decoded = Data([0x08, port]) + field(0x12, payload)
+        var packet = Data([0x15, 255, 255, 255, 255, 0x18, UInt8(channel)])
+        packet.append(field(0x22, decoded))
+        packet.append(contentsOf: [0x48, UInt8(hops)])
+        return field(0x0a, packet)
+    }
+
+    private static func handheldEvent(_ position: Fields?, cachedBattery: UInt32? = nil, name: String? = nil) -> Event {
         // Field 7 is the GPS timestamp. Device clock time alone cannot date a fix.
         let seconds = position?.fixed[7] ?? 0
         let date = seconds == 0 ? nil : Date(timeIntervalSince1970: Double(seconds))
-        return .handheld(coordinates(position), date, cachedBattery: cachedBattery)
+        return .handheld(coordinates(position), date, cachedBattery: cachedBattery, name: name)
     }
 
     private static func coordinates(_ position: Fields?) -> TrackerPosition? {

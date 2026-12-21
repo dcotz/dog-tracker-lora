@@ -22,6 +22,90 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         static let notify = CBUUID(string: "ED9DA18C-A800-4F66-A670-AA7547E34453")
     }
 
+    @Published private(set) var chatSession = UUID()
+    @Published private(set) var chats: [ChannelChat] = []
+    @Published private(set) var pendingMessage: UUID?
+    // The second packet is bound to the confirmed conversation, never a slot alone.
+    private var nextPosition: (chat: UUID, data: Data)?
+    private var textResult: String?
+    private var writeToken: UUID?
+    private var hops: UInt32 = 3
+
+    func markRead(_ id: UUID) {
+        if let index = chats.firstIndex(where: { $0.id == id }), chats[index].unread > 0 {
+            chats[index].unread = 0
+        }
+    }
+
+    /// Return a local validation error without consuming the draft. Only one
+    /// GATT write can be outstanding because its callback carries no message ID.
+    func sendText(_ text: String, to id: UUID) -> String? {
+        submit(text, fix: nil, to: id)
+    }
+
+    func share(_ fix: SharedFix, assistance: Bool, to id: UUID) -> String? {
+        guard fix.recent else { return "Fix expired. Refresh your position." }
+        return submit(fix.message(assistance: assistance), fix: fix, to: id)
+    }
+
+    private func submit(_ text: String, fix: SharedFix?, to id: UUID) -> String? {
+        guard connected, let active, let output, let localID,
+              let index = chats.firstIndex(where: { $0.id == id }) else {
+            return "Reconnect and choose the channel again."
+        }
+        guard pendingMessage == nil else { return "Wait for the previous write." }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let data = MeshProtocol.broadcast(text, channel: chats[index].slot, hops: hops),
+              data.count <= active.maximumWriteValueLength(for: .withResponse) else {
+            return "Enter a shorter, non-empty message."
+        }
+        if let fix {
+            let position = MeshProtocol.position(fix, channel: chats[index].slot, hops: hops)
+            guard position.count <= active.maximumWriteValueLength(for: .withResponse) else {
+                return "Bluetooth cannot write the position packet."
+            }
+            nextPosition = (id, position)
+        }
+        let message = ChannelChat.Message(sender: localID, packet: 0, text: text,
+                                          delivery: "Sending to handheld…")
+        chats[index].append(message)
+        pendingMessage = message.id
+        write(data, using: active, output: output)
+        return nil
+    }
+
+    private func write(_ data: Data, using active: CBPeripheral, output: CBCharacteristic) {
+        let token = UUID()
+        writeToken = token
+        active.writeValue(data, for: output, type: .withResponse)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            guard let self, self.writeToken == token else { return }
+            // Keep the write slot reserved until the callback or disconnect.
+            // A late response must never confirm a subsequent message.
+            self.interruptWrite("Timed out • reconnect before sending again")
+        }
+    }
+
+    private func interruptWrite(_ reason: String) {
+        if let textResult {
+            updateDelivery("\(textResult) • Position unconfirmed • \(reason)")
+        } else if nextPosition != nil {
+            updateDelivery("Text unconfirmed • Position not sent • \(reason)")
+        } else {
+            updateDelivery(reason)
+        }
+        nextPosition = nil
+        textResult = nil
+        writeToken = nil
+    }
+
+    private func updateDelivery(_ status: String) {
+        guard let pendingMessage else { return }
+        for index in chats.indices {
+            chats[index].finish(pendingMessage, status: status)
+        }
+    }
+
     @Published private(set) var status = "Disconnected"
     @Published private(set) var devices: [Device] = []
     @Published private(set) var scanning = false
@@ -42,6 +126,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     @Published private(set) var savedReceiver: Device?
     @Published private(set) var bluetoothReady = false
     @Published private(set) var storageWarning: String?
+    var receiverIdentifier: String? { active.map { String($0.identifier.uuidString.prefix(8)) } }
     private var launchAttemptPending = true
 
     private var shortNames: [UInt32: String] = [:]
@@ -96,6 +181,25 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         }
     }
 
+    /// Clear only this app's receiver preference and current discovery session.
+    /// Keep the connection intact if the preference cannot be removed.
+    func resetReceivers() {
+        do {
+            try FileManager.default.removeItem(at: receiverFile())
+        } catch CocoaError.fileNoSuchFile {
+            // A first scan can be reset before any receiver has been saved.
+        } catch {
+            storageWarning = "Could not reset the receiver. \(error.localizedDescription)"
+            return
+        }
+        launchAttemptPending = false
+        storageWarning = nil
+        savedReceiver = nil
+        chatSession = UUID()
+        chats.removeAll()
+        disconnect("Receiver reset. Scan for receivers.")
+    }
+
     /// Attempt only the saved Bluetooth ID. Names can be shared by nearby radios.
     func retryReceiver() {
         guard central.state == .poweredOn, active == nil, !scanning, let savedReceiver else { return }
@@ -103,7 +207,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
             status = "Disconnected • Saved receiver unknown to iOS. Scan for receivers."
             return
         }
-        beginConnection(peripheral, name: peripheral.name ?? savedReceiver.name, reconnecting: true)
+        beginConnection(peripheral, name: savedReceiver.name, reconnecting: true)
     }
 
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
@@ -161,6 +265,9 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
 
     private func beginConnection(_ peripheral: CBPeripheral, name: String, reconnecting: Bool) {
         stopScan()
+        chatSession = UUID()
+        chats.removeAll()
+        hops = 3
         active = peripheral
         receiverName = name
         devices.removeAll()
@@ -187,6 +294,8 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         }
         input = nil
         output = nil
+        if writeToken != nil { interruptWrite("Disconnected • delivery unknown") }
+        pendingMessage = nil
         connected = false
         sessionStart = nil
         acknowledged = false
@@ -284,6 +393,30 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic,
                     error: Error?) {
         guard peripheral === active, characteristic.uuid == GATT.send else { return }
+        if pendingMessage != nil {
+            defer { if writeToken == nil { pendingMessage = nil } }
+            // Ignore late completion after timeout. Never send delayed coordinates.
+            guard writeToken != nil else { return }
+            writeToken = nil
+            let result = error == nil ? "sent to handheld" : "Bluetooth write failed"
+            if let next = nextPosition {
+                nextPosition = nil
+                guard connected, let output, chats.contains(where: { $0.id == next.chat }) else {
+                    updateDelivery("Text \(result) • Position not sent")
+                    return
+                }
+                // Attempt the native report even if the text write failed.
+                textResult = "Text \(result)"
+                updateDelivery("Text \(result) • Sending position…")
+                write(next.data, using: peripheral, output: output)
+            } else if let textResult {
+                updateDelivery("\(textResult) • Position \(result)")
+                self.textResult = nil
+            } else {
+                updateDelivery(error == nil ? "Sent to handheld" : "Bluetooth write failed")
+            }
+            return
+        }
         if let error { return disconnect(error.localizedDescription) }
         acknowledged = true
         readNext()
@@ -316,6 +449,8 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
             if notified { readNext() }
             else if synced && localID != nil && !connected {
                 timeout?.cancel()
+                // iOS may retain an old Bluetooth name after the handheld is renamed.
+                if let id = localID, let name = shortNames[id] { receiverName = name }
                 // A BLE link alone does not establish a usable Meshtastic session.
                 remember(peripheral)
                 sessionStart = Date()
@@ -334,6 +469,19 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         }
         if let event = MeshProtocol.decode(data, localID: localID) {
             switch event {
+            case .channel(let slot, let name):
+                chats.removeAll { $0.slot == slot }
+                if let name {
+                    chats.append(ChannelChat(slot: slot, name: name))
+                    chats.sort { $0.slot < $1.slot }
+                }
+            case .hopLimit(let value):
+                hops = value
+            case .text(let slot, let sender, let packet, let body):
+                if connected, sender != localID,
+                   let index = chats.firstIndex(where: { $0.slot == slot }) {
+                    chats[index].receive(body, sender: sender, packet: packet)
+                }
             case .identity(let id):
                 localID = id
                 if tracker == id { tracker = nil }
@@ -343,9 +491,11 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                     if senders.contains(id) || tracker == id { objectWillChange.send() }
                     shortNames[id] = name
                 }
-            case .cachedBattery(let level):
-                if handheldBattery?.received == nil { handheldBattery = (level, nil) }
-            case .handheld(let point, let timestamp, let cachedBattery):
+            case .handheldInfo(let name, let level):
+                if let name { receiverName = name }
+                if let level, handheldBattery?.received == nil { handheldBattery = (level, nil) }
+            case .handheld(let point, let timestamp, let cachedBattery, let name):
+                if let name { receiverName = name }
                 if let cachedBattery, handheldBattery?.received == nil {
                     handheldBattery = (cachedBattery, nil)
                 }
