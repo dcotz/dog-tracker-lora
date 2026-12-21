@@ -188,6 +188,12 @@ def serve(port, transport, pipe, stop, *, skip_nodes=False):
     def report(message):
         pending.put(("status", message))
 
+    def request_nodes():
+        try:
+            radio.request_nodes(pending)
+        except (Exception, SystemExit) as exc:
+            pending.put(("error", f"Node request failed ({type(exc).__name__})"))
+
     def send_text(slot, name, text, deadline):
         # An SDK write can block. Keep the receive pump and link checks independent.
         try:
@@ -263,7 +269,10 @@ def serve(port, transport, pipe, stop, *, skip_nodes=False):
                     # ReceiverSession allows one small outbound request at a time.
                     if pipe.poll(0.25):
                         command = pipe.recv()
-                        Thread(target=send_text, args=command, daemon=True).start()
+                        if command == "download_nodes" and transport == "Wi-Fi":
+                            Thread(target=request_nodes, daemon=True).start()
+                        else:
+                            Thread(target=send_text, args=command, daemon=True).start()
         except (Exception, SystemExit) as exc:
             reason = type(exc).__name__
             if transport == "Wi-Fi":

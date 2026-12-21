@@ -67,6 +67,8 @@ class ReceiverSession(Thread):
         self._channels = {}
         self._outgoing = queue.SimpleQueue()
         self._sending = None
+        self.downloading_nodes = False
+        self._download_count = 0
         self._readings = {}
         self._telemetry_senders = set()
         self._packet_senders = set()
@@ -97,6 +99,22 @@ class ReceiverSession(Thread):
         with self._lock:
             return self._channels.copy()
 
+    def download_nodes(self):
+        """Start a Wi-Fi directory refresh. Live traffic can pause during the transfer."""
+        with self._lock:
+            if self.transport != "Wi-Fi" or not self.ready or self._closing.is_set():
+                raise ConnectionError("Select a connected Wi-Fi receiver.")
+            if self.downloading_nodes or self._sending is not None:
+                raise RuntimeError("Wait for the current transfer to finish.")
+            if any(not sub.events.maxsize for sub in self._subscriptions):
+                raise RuntimeError("Stop recording before downloading nodes.")
+            self._download_count = 0
+            self._download_start = self._last_node = time.monotonic()
+            self.downloading_nodes = True
+            self.status = "Downloading node database…"
+            self.diagnostics.append(f"[Wi-Fi {self.port}] Requesting node database only")
+            self._outgoing.put("download_nodes")
+
     def send_text(self, slot, text):
         """Broadcast UTF-8 text. Future completion means SDK submission only."""
         if not text.strip() or len(text.encode("utf-8")) > 200:
@@ -104,6 +122,8 @@ class ReceiverSession(Thread):
         with self._lock:
             if not self.ready or self._closing.is_set() or slot not in self._channels:
                 raise ConnectionError("Select an active channel on a connected receiver.")
+            if self.downloading_nodes:
+                raise RuntimeError("Wait for the node download to finish.")
             if self._sending is not None:
                 raise RuntimeError("A message is still pending.")
             result = Future()
@@ -152,6 +172,8 @@ class ReceiverSession(Thread):
         with self._lock:
             if not self.ready or self._closing.is_set():
                 raise ConnectionError("Receiver is not connected")
+            if self.downloading_nodes and not capacity:
+                raise ConnectionError("Wait for the node download before recording.")
             consumer = Subscription(capacity)
             self._subscriptions.add(consumer)
             self._released.clear()
@@ -183,7 +205,20 @@ class ReceiverSession(Thread):
                 self._channels = value
         elif kind == "sent":
             self._finish_send(value)
-        elif kind == "node":
+        elif kind == "nodes_complete":
+            with self._lock:
+                self.downloading_nodes = False
+                self.status = "Connected"
+            self.diagnostics.append(
+                f"[Wi-Fi {self.port}] Node download complete • {self._download_count} records "
+                f"in {time.monotonic() - self._download_start:.1f}s"
+            )
+        elif kind in ("node", "directory_node"):
+            if kind == "directory_node":
+                self._last_node = time.monotonic()
+                self._download_count += 1
+                if self._download_count == 1 or self._download_count % 25 == 0:
+                    self.diagnostics.append(f"[Wi-Fi {self.port}] Node records: {self._download_count}")
             number, name = value
             with self._lock:
                 node = f"!{number:08x}"
@@ -286,6 +321,13 @@ class ReceiverSession(Thread):
                 if not self.ready and time.monotonic() >= setup_deadline:
                     self.error = f"Setup timed out after {SETUP_SECONDS}s on {self.port}. Reconnect."
                     break
+                # A stalled config transfer may leave firmware outside packet mode.
+                # Never report a healthy live session until completion is confirmed.
+                if self.downloading_nodes and (time.monotonic() - self._last_node >= 30
+                                              or time.monotonic() - self._download_start >= SETUP_SECONDS):
+                    self.error = (f"Node download timed out after {self._download_count} records "
+                                  f"on {self.port}. Reconnect with Fast connection.")
+                    break
                 # Only this thread writes to the worker. Qt never waits on IPC.
                 try:
                     command = self._outgoing.get_nowait()
@@ -303,6 +345,7 @@ class ReceiverSession(Thread):
         finally:
             self.ready = False
             self._closing.set()
+            self.downloading_nodes = False
             self._finish_send("receiver disconnected")
             # Link loss can happen while a CSV is open. Consumers see ready=False
             # independently of queue capacity. Never apply a kill deadline to file I/O.

@@ -103,9 +103,10 @@ class RadioTab(QWidget):
         controls.addWidget(self.receiver, 1)
         controls.addWidget(self.refresh)
         controls.addWidget(self.open_button)
-        self.skip_nodes = QCheckBox("Skip node database download")
+        self.skip_nodes = QCheckBox("Fast connection")
+        self.skip_nodes.setChecked(True)
         self.skip_nodes.setToolTip(
-            "For new Wi-Fi connections only. Remote nodes and names may be missing until heard live."
+            "Skip the remote node database on new Wi-Fi connections. Download it later from the selected receiver."
         )
         layout.addWidget(self.skip_nodes)
         self.status = QLabel()
@@ -118,6 +119,11 @@ class RadioTab(QWidget):
         heading.addWidget(self.heading, 1)
         self.release = QPushButton("Disconnect selected")
         self.release.setEnabled(False)
+        self.download = QPushButton("Download node database")
+        self.download.setEnabled(False)
+        self.download.setToolTip("Select a connected Wi-Fi row. Stop Log and Monitor first. Live traffic can pause.")
+        self.download.clicked.connect(self.download_nodes)
+        heading.addWidget(self.download)
         heading.addWidget(self.release)
         columns = ("Receiver short name", "Communication", "Interface", "Connection",
                    "Application", "Nodes", "Last RX")
@@ -281,6 +287,22 @@ class RadioTab(QWidget):
                 item.setText(value)
                 item.setToolTip(f"<pre>{escape(value)}</pre>")
 
+    def download_nodes(self):
+        row = self.selected_session_row()
+        if row < 0:
+            return
+        session = self.rows[row]
+        users = self.users(session)
+        if users:
+            self.status.setText("Stop " + " and ".join(users) + " before downloading nodes.")
+            return
+        try:
+            session.download_nodes()
+        except (ConnectionError, RuntimeError) as exc:
+            self.status.setText(str(exc))
+            return
+        self.sync()
+
     def disconnect_selected(self):
         index = self.selected_session_row()
         if index < 0:
@@ -378,6 +400,10 @@ class RadioTab(QWidget):
                 self.log.appendPlainText(message)
         row = self.selected_session_row()
         self.release.setEnabled(row >= 0 and sessions[row].is_alive())
+        self.download.setEnabled(
+            row >= 0 and sessions[row].transport == "Wi-Fi" and sessions[row].ready
+            and not sessions[row].downloading_nodes
+        )
         if not self.logger.worker:
             self.offer(self.logger.receiver, ready)
             self.logger.sync_directory()

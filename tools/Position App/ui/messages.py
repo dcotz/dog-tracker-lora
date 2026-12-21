@@ -71,7 +71,7 @@ class Messages(QWidget):
         text = self.entry.text()
         size = len(text.encode("utf-8"))
         self.byte_count.setText(f"{size}/200 bytes")
-        self.send.setEnabled(enabled and bool(text.strip()) and size <= 200)
+        self.send.setEnabled(enabled and not self.session.downloading_nodes and bool(text.strip()) and size <= 200)
 
     def release(self):
         """Drop session-bound drafts and slots before another receiver can be selected."""
@@ -161,9 +161,12 @@ class Messages(QWidget):
             self.entry.setFocus()
 
         note = "Group broadcast • Local time • Submission does not confirm delivery"
+        if self.session.downloading_nodes:
+            note = "Downloading nodes • Live traffic may pause"
         if self.pending is not None:
             note = ("Sending…" if time.monotonic() - self.started < 15 else
                     "Still waiting for SDK • Delivery unknown • Disconnect to end session")
+        self.controls()
         self.status.setText(f"{note} • {self.subscription.dropped} display packets dropped")
         directory = None
         for _ in range(128):

@@ -380,6 +380,9 @@ class LoggerWindow(QWidget):
         if not self.session or not self.session.ready:
             self.status.setText("Connect a receiver on Radio first.")
             return
+        if self.session.downloading_nodes:
+            self.status.setText("Wait for the node download before starting Log.")
+            return
         # Preserve direct single-node Start. Include a final pending selection
         # in the visible list so it cannot be silently omitted from the run.
         if self.targets and self.node.currentText().strip():

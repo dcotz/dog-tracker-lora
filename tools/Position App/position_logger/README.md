@@ -22,7 +22,7 @@ Run the commands below from the repository root. For the combined app use the ro
 
 ## Desktop controls
 
-If you use **Radio → Wi-Fi (LAN) → Skip node database download**, the tracker picker may initially be empty. Enter the full tracker ID or wait for live packets. See [Wi-Fi setup](../USER_GUIDE.md#wi-fi-lan).
+With **Radio → Wi-Fi (LAN) → Fast connection** enabled by default, the tracker picker may initially be empty. Enter the full tracker ID, wait for live packets or use **Download node database** on the selected receiver row before recording. See [Wi-Fi setup](../USER_GUIDE.md#wi-fi-lan).
 
 Bold entries in **Tracker** have sent a position packet during the current connection. Quiet nodes remain selectable. A bold entry does not guarantee a GPS fix or a saved CSV row.
 

@@ -62,7 +62,7 @@ Read the session row for connection state. **No packets yet** means no live pack
 
 ## Wi-Fi on a local network
 
-The Wi-Fi-only **Skip node database download** checkbox applies to the next connection. The combined app and standalone logger share this control. It defaults off and is not saved. Disconnect before changing mode for an active endpoint. Refresh only discovers receivers.
+**Fast connection** starts checked on each launch of the combined app and standalone logger. It skips the remote directory on new Wi-Fi connections. **Download node database** targets the selected Wi-Fi session row, independently of the connection controls. Stop Monitor and Log first. During transfer, Messages pauses sends and the session table shows download status. Refresh still only discovers receivers.
 
 After Connect, the worker sends Wi-Fi handshake summaries through the existing session diagnostics. See [the user guide](../USER_GUIDE.md#wi-fi-lan) for frame counts and timeout interpretation.
 
