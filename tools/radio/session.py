@@ -54,11 +54,12 @@ class ReceiverIdentities:
 class ReceiverSession(Thread):
     """One endpoint. Only the pump thread reads IPC, never the GUI or subscribers."""
 
-    def __init__(self, port, transport, *, identities=None):
+    def __init__(self, port, transport, *, identities=None, skip_nodes=False):
         super().__init__(name=f"Receiver {port}")
         self._identities = identities if identities is not None else ReceiverIdentities()
         self.port = port
         self.transport = transport
+        self.skip_nodes = skip_nodes
         self.bluetooth = transport == "BLE"  # Existing logger argument compatibility.
         self._lock = Lock()
         self._subscriptions = set()
@@ -272,7 +273,10 @@ class ReceiverSession(Thread):
         context = multiprocessing.get_context("spawn")
         reader, writer = context.Pipe(duplex=True)
         stop = context.Event()
-        process = context.Process(target=serve, args=(self.port, self.transport, writer, stop))
+        process = context.Process(
+            target=serve, args=(self.port, self.transport, writer, stop),
+            kwargs={"skip_nodes": self.skip_nodes},
+        )
         try:
             process.start()
             writer.close()

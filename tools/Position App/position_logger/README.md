@@ -22,6 +22,8 @@ Run the commands below from the repository root. For the combined app use the ro
 
 ## Desktop controls
 
+If you use **Radio → Wi-Fi (LAN) → Skip node database download**, the tracker picker may initially be empty. Enter the full tracker ID or wait for live packets. See [Wi-Fi setup](../USER_GUIDE.md#wi-fi-lan).
+
 Bold entries in **Tracker** have sent a position packet during the current connection. Quiet nodes remain selectable. A bold entry does not guarantee a GPS fix or a saved CSV row.
 
 Install the dependencies once using the [macOS](#install-dependencies-on-macos) or [Windows](#install-python-and-dependencies) section below. If you already installed the command-line logger, repeat the pip install command below to install the HMI and map dependencies.

@@ -155,7 +155,7 @@ class SetupTrace:
                 f"channels={self.channels} • node records={self.nodes} • completion={self.completion}")
 
 
-def connect(target, *, trace=None):
+def connect(target, *, trace=None, skip_nodes=False):
     """Open one SDK session to the validated IPv4 destination. Never retry invisibly."""
     from meshtastic.tcp_interface import TCPInterface
 
@@ -215,7 +215,9 @@ def connect(target, *, trace=None):
                         if hasattr(socket, name):
                             link.setsockopt(socket.IPPROTO_TCP, getattr(socket, name), seconds)
 
-    return LocalTCPInterface(hostname=str(address), portNumber=int(port))
+    # The SDK chooses the config-only nonce for noNodes. Still require the
+    # matching completion frame and normal channel setup before accepting traffic.
+    return LocalTCPInterface(hostname=str(address), portNumber=int(port), noNodes=skip_nodes)
 
 
 def connected(radio):

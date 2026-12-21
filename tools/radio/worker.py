@@ -46,7 +46,7 @@ CONNECTION_STEPS = {
 }
 
 
-def open_receiver(port, *, transport, report):
+def open_receiver(port, *, transport, report, skip_nodes=False):
     """Report timed setup milestones and return an open receiver for the caller to close."""
     started = time.monotonic()
     adapter = {"USB": usb, "BLE": ble, "Wi-Fi": wifi}[transport]
@@ -89,7 +89,11 @@ def open_receiver(port, *, transport, report):
         heartbeat = Thread(target=waiting, daemon=True)
         heartbeat.start()
         try:
-            radio = wifi.connect(port, trace=trace) if trace else adapter.connect(port)
+            if trace:
+                write("Node database: skip requested" if skip_nodes else "Node database: full download requested")
+                radio = wifi.connect(port, trace=trace, skip_nodes=skip_nodes)
+            else:
+                radio = adapter.connect(port)
         except (Exception, SystemExit) as exc:
             reason = type(exc).__name__
             if trace:
@@ -147,7 +151,7 @@ def active_channels(radio):
     }
 
 
-def serve(port, transport, pipe, stop):
+def serve(port, transport, pipe, stop, *, skip_nodes=False):
     """Timestamp once at the SDK callback and serialize events from one thread."""
     from pubsub import pub
 
@@ -227,7 +231,9 @@ def serve(port, transport, pipe, stop):
                                         (on_loss, "meshtastic.connection.lost")):
                     pub.subscribe(callback, topic)
                     listeners.callback(pub.unsubscribe, callback, topic)
-                radio = open_receiver(port, transport=transport, report=report)
+                radio = open_receiver(
+                    port, transport=transport, report=report, skip_nodes=skip_nodes
+                )
                 cleanup.callback(radio.close)
                 if transport == "BLE":
                     report("Draining startup traffic…")

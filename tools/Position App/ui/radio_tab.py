@@ -5,7 +5,7 @@ from html import escape
 
 from PySide6.QtCore import QSettings, QThread, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
-    QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QLineEdit,
+    QAbstractItemView, QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit,
     QPlainTextEdit, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 
@@ -103,6 +103,11 @@ class RadioTab(QWidget):
         controls.addWidget(self.receiver, 1)
         controls.addWidget(self.refresh)
         controls.addWidget(self.open_button)
+        self.skip_nodes = QCheckBox("Skip node database download")
+        self.skip_nodes.setToolTip(
+            "For new Wi-Fi connections only. Remote nodes and names may be missing until heard live."
+        )
+        layout.addWidget(self.skip_nodes)
         self.status = QLabel()
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
@@ -168,6 +173,7 @@ class RadioTab(QWidget):
         network = self.transport_key == "Wi-Fi"
         self.host.setVisible(network)
         self.tcp_port.setVisible(network)
+        self.skip_nodes.setVisible(network)
         self.receiver.setPlaceholderText("Discovered radios" if network else "Select a receiver")
         self.receiver.setEnabled(not network)
         if network and not refresh:
@@ -222,7 +228,9 @@ class RadioTab(QWidget):
             if self.transport_key == "Wi-Fi":
                 host = self.host.text().strip()
                 port = self.tcp_port.value()
-                session = self.manager.connect_wifi(host, port)
+                session = self.manager.connect_wifi(
+                    host, port, skip_nodes=self.skip_nodes.isChecked()
+                )
                 self.preferences.setValue("wifi/host", host)
                 self.preferences.setValue("wifi/port", port)
             else:

@@ -28,18 +28,23 @@ class RadioManager:
         transport = "BLE" if bluetooth else "USB"
         return self._connect(transport, port, (ble if bluetooth else usb).key(port))
 
-    def connect_wifi(self, host, port=wifi.DEFAULT_PORT):
-        """Start or reuse a LAN session. Resolution and handshake are asynchronous."""
+    def connect_wifi(self, host, port=wifi.DEFAULT_PORT, *, skip_nodes=False):
+        """Request a LAN session, optionally omitting the initial remote directory."""
         target = wifi.endpoint(host, port)
-        return self._connect("Wi-Fi", target, target)
+        return self._connect("Wi-Fi", target, target, skip_nodes=skip_nodes)
 
-    def _connect(self, transport, port, identity):
+    def _connect(self, transport, port, identity, *, skip_nodes=False):
         key = transport, identity
         session = self.sessions.get(key)
         if session is None or not session.is_alive():
-            session = ReceiverSession(port, transport, identities=self._identities)
+            session = ReceiverSession(
+                port, transport, identities=self._identities, skip_nodes=skip_nodes
+            )
             self.sessions[key] = session
             session.start()
+        elif session.skip_nodes != skip_nodes:
+            # Handshake options never create a second owner for the same endpoint.
+            raise ValueError("Disconnect this receiver before changing the node download option.")
         return session
 
     def remove_closed(self):
