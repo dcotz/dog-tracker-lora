@@ -57,6 +57,10 @@ Use [Connection diagnostics](USER_GUIDE.md#connection-diagnostics) to distinguis
 
 The [root requirements file](../../requirements.txt) includes the [logger](position_logger/requirements.txt) and [viewer](position_viewer/requirements.txt) dependency lists. Install once for the combined app. When upgrading, rerun the pip command above in the same environment to pick up `zeroconf` for Wi-Fi discovery. These folders are built-in Python packages. There is no plugin installer or registration step.
 
+## Independent tracker logs
+
+Both desktop logging windows support [independent rows](USER_GUIDE.md#log) on one receiver. Start Tiffany, add Berry while recording and start Berry for a shorter interval. Confirm each file starts with its own first reception. After Berry stops, restart her and verify Tiffany’s timer, map and CSV continue. Use **Stop all**, then verify **Review recording** and the earlier files in the data folder. Also check closing the window while both rows are active.
+
 ## Follow one packet
 
 1. **Radio** opens a session. The table shows one row per receiver. Selecting a row targets Disconnect without changing the other tabs’ receiver choices. A spawned worker timestamps each Meshtastic receive callback. The session owns the node directory and private subscriber queues.
@@ -64,7 +68,7 @@ The [root requirements file](../../requirements.txt) includes the [logger](posit
 3. **Log** flushes each file header before it announces the paths to the main window. The review menu opens a snapshot of one selected file. Reopen to include later packets. In Review, clicks on map or gap chart dots select CSV rows and the optional receiver distance follows the selection.
 4. **Telemetry** reads the selected session’s latest battery and position snapshots once per second. It needs no Monitor or Log subscription and creates no CSV.
 5. **Messages** uses a separate bounded subscription to receive channel text. Explicit sends go through the selected session. See [channel messaging](USER_GUIDE.md#messages).
-6. **Stop** ends one consumer. **Disconnect selected** releases an idle session. Window close waits for file finalisation before the receiver cleanup timeout starts.
+6. **Stop** ends one row. **Stop all** ends the active Log rows. **Disconnect selected** releases an idle session. Window close waits for file finalisation before the receiver cleanup timeout starts.
 
 ## Maintenance notes
 

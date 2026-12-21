@@ -15,7 +15,7 @@ Use this folder as the **Log** tab of the [combined app](../README.md), as a sta
 | File | Responsibility |
 | --- | --- |
 | [position_logger.py](position_logger.py) | CLI argument parsing, session subscription, capture interval, per-tracker files, statistics and callbacks. |
-| [position_logger_hmi.py](position_logger_hmi.py) | Qt controls, background capture thread, live map and status. The standalone entry point creates the [Radio window](../ui/radio_tab.py). |
+| [position_logger_hmi.py](position_logger_hmi.py) | Qt controls, per-tracker capture threads, live map and status. The standalone entry point creates the [Radio window](../ui/radio_tab.py). |
 | [requirements.txt](requirements.txt) | Meshtastic, PyPubSub and pyserial for receivers, plus zeroconf for desktop Wi-Fi discovery. PySide6, Folium and keyring for the interface, map and credentials. |
 
 Run the commands below from the repository root. For the combined app use the root requirements. For the logger alone use the [macOS](#install-dependencies-on-macos) or [Windows](#install-python-and-dependencies) commands in this guide.
@@ -31,13 +31,13 @@ Install the dependencies once using the [macOS](#install-dependencies-on-macos) 
 1. Open the repository in VS Code with the Microsoft Python extension. From **Python: Select Interpreter** choose the project's `.venv` interpreter.
 2. Open [position_logger_hmi.py](position_logger_hmi.py) and click **Run Python File** (▶). This opens the logger window.
 3. On **Radio**, choose **USB serial**, [**Bluetooth LE**](#bluetooth-le) or **Wi-Fi (LAN)**, select the receiver or enter its LAN host and port and click **Connect**. For USB, close other serial monitors. If several ports appear, compare the **Refresh** results with the cable unplugged and plugged in.
-4. Wait for **Connected**, then open **Log** and check **Connected receiver**. Under **Tracker**, choose a device by short name and ID (for example, `DOG1 - !1234abcd`). You can also type the ID directly with or without the leading `!`. Choose a duration in minutes (default 20) or check **Run until stopped** for field recording. Click **Start logging**.
-5. Wait for **Logging**. The live pane shows every incoming position in Monitor format. Selected trackers appear in green and other senders in light grey. Only selected trackers contribute to the CSVs, counters and map. Raw arrivals include duplicates, MQTT packets and packets without IDs. The CSV still excludes these. Use the saved counters to check how many rows were written.
-6. Click **Stop** to finish early or let the timer expire. The receiver stays connected for another recording. To release it, stop any active monitor for that receiver and use **Radio → Disconnect selected**.
+4. Wait for **Connected**, then open **Log** and check **Connected receiver**. Under **Tracker**, choose a device by short name and ID (for example, `DOG1 - !1234abcd`). You can also type the ID directly with or without the leading `!`. Choose a duration in minutes (default 20) or check **Run until stopped** for field recording. Click **Start all**.
+5. Wait for **Logging**. The live pane shows every incoming position in Monitor format. Recording trackers appear in green and other senders in light grey. Only recording trackers contribute to the CSVs, counters and map. Raw arrivals include duplicates, MQTT packets and packets without IDs. The CSV still excludes these. Use the saved counters to check how many rows were written.
+6. Click **Stop** for one row or **Stop all** to finish early or let the timer expire. The receiver stays connected for another recording. To release it, stop any active monitor for that receiver and use **Radio → Disconnect selected**.
 
 **Run until stopped** disables the minutes field and shows elapsed hours, minutes and seconds from the start of capture. Click **Stop** to finish and close the CSV. Uncheck the box to restore the previous duration. Keep the computer awake and the receiver connection active throughout the run.
 
-For timed recordings, the time bar starts at 100% once logging begins and counts down to 0% alongside hours, minutes and seconds remaining. Stopping early freezes the time left. **Selected packets** counts every live packet from all selected senders, including repeated IDs and other packet types. **Unique positions saved** counts CSV data rows. Both totals reset on Start and remain visible after capture.
+Each running row shows its own countdown or elapsed time, packet count and saved positions. **Selected packets** totals all packet types received from the listed trackers during their respective runs. **Unique positions saved** totals the latest CSV row counts. A stopped row retains its totals until removed or restarted.
 
 For a single tracker the window shows the CSV path. For multiple trackers it shows the number of CSVs and their folder, `tools/Position App/position_logger/data/`. Open a file in the [viewer](../position_viewer/README.md) once logging finishes. On error, check the Log status and Radio diagnostics, check the selected connection, close competing clients and refresh the list before trying again.
 
@@ -51,10 +51,10 @@ Log uses one receiver for all selected trackers. Other tabs can use separate rad
 | Wi-Fi (LAN) | Click **Refresh** and select a discovered receiver or use the [IP shown on the receiver’s Wi-Fi screen](../USER_GUIDE.md#wi-fi-lan) and TCP port 4403, then connect. | Stop Log and any active Monitor on that receiver before disconnecting. Telemetry can stay open. |
 | Bluetooth LE | Select the advertising LilyGo, click **Connect** and wait for **Connected**. | The link stays open. Use **Disconnect selected** when finished. |
 
-1. Choose Berry in **Tracker** and click **Add**. Repeat for Tiffany. You can also add full node IDs. The list ignores duplicate IDs. Select a row and click **Remove** to drop it.
-2. Click **Start logging** once. A pending tracker in the search box is also included. To record just one tracker with an empty list, select it and start directly.
-3. Watch the saved count beside each added tracker. The top counters total all selected trackers. **Stop** or the timer ends all files together. Each file has the same start timestamp, its own short name when known and its own node ID. A tracker with no arrivals gets a header-only CSV. A file write failure stops the shared run.
-4. In the combined app, use **Log → Review recording** to choose a file from the latest run. Review shows one tracker at a time. Use **Open CSV…** for older runs.
+1. Select Tiffany and click **Add**. Set **Duration for new logs** or choose **Run until stopped**, then click **Start** on her row.
+2. While Tiffany records, add Berry. Change the duration if needed and start Berry. The tracker list continues to refresh. A repeated ID selects the existing row. One row’s timeout, Stop or file error leaves other captures running.
+3. **Start all** includes a pending tracker in the picker and starts every idle row with the current duration. Each file gets its own timestamp. A tracker without arrivals has a header-only CSV. **Stop all** lets every worker drain eligible packets and close its file. Only idle rows can be removed.
+4. In the combined app, **Review recording** offers the latest CSV per tracker since the last start from idle. Restarting one tracker replaces its menu entry and live track without deleting the previous CSV. Use **Open CSV…** for older runs.
 
 Packet IDs, reception numbers, summaries and gaps are independent for each sender. Live points and tracks use separate colours. **Track** never joins different trackers. **Distance** labels each tracker with a valid position using its short name or ID. A line stays at the last valid position even if a tracker stops reporting.
 
@@ -84,7 +84,7 @@ The combined app's **Log** tab and the standalone logger use the same controls. 
 2. Select **Bluetooth LE**. Allow about ten seconds for discovery. On macOS, grant Bluetooth access to the launching application in **System Settings → Privacy & Security → Bluetooth** if prompted. On Windows, accept any pairing prompt for your receiver. Use the receiver's pairing PIN if requested.
 3. Verify the receiver name and address under **Radio**. Use **Refresh** if missing. The address on macOS is a UUID.
 4. Click **Connect** once. Allow time for the handshake. Untick Fast connection before connecting if you also want the initial node database. The diagnostics show milestones and the receiver table shows the connection state and known-node count. Bluetooth LE setup includes a two-second pause to drain queued traffic. USB and Wi-Fi skip this pause. Choose a tracker on **Log** after the session says **Connected**.
-5. Choose one tracker or add several, then click **Start logging**. **Stop** or the timer closes all CSVs for that run. Start another recording with the same or a different tracker without another scan or download. Each run resets counters, the duplicate filter and the map. Packets delivered while idle are ignored.
+5. Add trackers and use their individual **Start** and **Stop** controls or **Start all** and **Stop all**. When all rows are idle the next start begins a new map and console.
 6. Use **Radio → Disconnect selected** to release the receiver after stopping both consumers. If the link drops, check the last saved row and reconnect manually.
 
 For the CLI, replace `--port COM5` or the macOS port argument with `--ble 'AA:BB:CC:DD:EE:FF'`, substituting the exact address or UUID shown on **Radio**. Choose only one connection. If BLE drops, check the last saved row and restart manually. The logger does not reconnect automatically.
@@ -99,7 +99,7 @@ The **Radio** tab shows setup progress. The node count includes known devices, e
 
 Radio keeps 500 diagnostic lines. Log keeps up to 3,000 position lines for the current run. The desktop counters update live without periodic status lines. The command-line logger still prints a status line every 10 seconds. Look for elapsed seconds beside each connection step. A “Still waiting” line every ten seconds means setup is pending. It does not confirm radio traffic. A Bluetooth link can be up while Meshtastic is still downloading configuration. Exact milestones depend on the installed Meshtastic version. Share the last few lines when troubleshooting, after removing device identifiers and local paths. No extra log file is created.
 
-A disconnect request during active recording or monitoring is refused. Closing the window ends both subscriptions, finalises all CSVs and then releases the receiver. The app gives each receiver worker up to 10 seconds to shut down after consumers finish. A discovery already in progress finishes independently. The CLI owns its own session and releases it on exit.
+A disconnect request during active recording or monitoring is refused. Closing the window stops all consumers, finalises all CSVs and then releases the receiver. The app gives each receiver worker up to 10 seconds to shut down after consumers finish. A discovery already in progress finishes independently. The CLI owns its own session and releases it on exit.
 
 ### Which nodes are listed?
 
@@ -109,7 +109,7 @@ The node directory updates from the connected receiver. If the tracker is missin
 
 ## Live map
 
-After **Start logging**, the right pane opens when the first valid tracker position arrives or you request an available receiver position. Drag the divider to resize it. Zoom with the wheel or +/− controls. The map pans when a new point falls outside the visible area and keeps your zoom.
+After starting a log, the right pane opens when the first valid tracker position arrives or you request an available receiver position. Drag the divider to resize it. Zoom with the wheel or +/− controls. The map pans when a new point falls outside the visible area and keeps your zoom.
 
 - **Red pin** marks the receiver's last known position. The map uses the latest cached local position only when you click **Get receiver position** during recording. The map centres on the result. Click again to update the pin. Click the pin to see its coordinates. This reads the latest available report without forcing a GPS fix or transmitting a position request. If no valid position is available, the map stays as it was. Starting a new capture clears the pin.
 - **Manual receiver** — right-click the live map to place or move the red pin. Click the pin to check the source and coordinates. **Get receiver position** replaces it when a valid radio position is available. You can also right-click a saved capture in Review for indoor testing. Manual placement affects only that map and never writes to the radio or CSV.
@@ -119,7 +119,7 @@ After **Start logging**, the right pane opens when the first valid tracker posit
 - **Track** connects consecutive valid fixes in recording order. A saved row without usable coordinates keeps its CSV number and breaks the line. The selected node's other packet types and duplicate IDs do not add points.
 - **Hybrid** uses the [viewer's imagery settings](../position_viewer/README.md#hybrid-checkbox), including its saved MapTiler key. Street is the default.
 
-The map remains available after Stop and resets at the next Start. The shared map module lives at `tools/Position App/shared/position_map.py`. Keep the [shared package](../shared/README.md) in the checkout. The map downloads online libraries and requests tiles for the viewed area. CSV capture and diagnostics run independently of map loading. If the map is offline, open the CSV in the viewer once connectivity returns.
+The map stays available after Stop. Starting from idle resets it. Restarting one tracker while another runs replaces only that tracker’s track. The shared map module lives at `tools/Position App/shared/position_map.py`. Keep the [shared package](../shared/README.md) in the checkout. The map downloads online libraries and requests tiles for the viewed area. CSV capture and diagnostics run independently of map loading. If the map is offline, open the CSV in the viewer once connectivity returns.
 
 ## Install dependencies on macOS
 
@@ -246,8 +246,8 @@ API references include [BLEInterface](https://python.meshtastic.org/ble_interfac
 
 ## Developer notes
 
-- `run_logger()` uses the caller’s ready session when supplied. The CLI creates and releases its own session. The HMI runs capture in `CaptureThread` and signals the GUI thread to update widgets.
-- Each start gets a new subscription. The capture clock begins once the CSV headers are flushed. `on_ready` exposes the files to the Review menu. The raw display callback sees all positions before the selected-node and duplicate checks.
+- `run_logger()` uses the caller’s ready session when supplied. The CLI creates and releases its own session. The HMI runs one single-node `CaptureThread` per active row. Each calls `run_logger()` with the shared receiver and owns its own stop cutoff and subscription. A single bounded display subscription prevents duplicate console output. The CLI continues to use one capture with a common duration for its specified nodes.
+- Each start gets a new subscription. The capture clock begins once the CSV headers are flushed. `on_ready` exposes the files to the Review menu. The desktop console uses a separate subscription to show incoming positions once across all active logs. Display drops do not affect recording.
 - `TrackerLog` owns the writer, seen packet IDs, gaps and previous arrival for one sender. Equal packet IDs on different senders must remain independent. Headers come from `FIELDS`. Keep the [viewer reader](../position_viewer/position_viewer.py) compatible with older files.
 - All selected files share the same run interval. Each accepted position is flushed before the GUI receives its saved-row callback. During shutdown the context stack closes files before the session subscription is released. Preserve that order when adding outputs.
 - For a connection problem inspect [Radio](../../radio/README.md). For an incorrect line of text inspect [packet formatting](../shared/packet_format.py). For a wrong row count inspect the filtering and duplicate checks in `capture()`.
