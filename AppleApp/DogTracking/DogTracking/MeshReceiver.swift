@@ -22,6 +22,41 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         static let notify = CBUUID(string: "ED9DA18C-A800-4F66-A670-AA7547E34453")
     }
 
+    @Published private(set) var fetchStatus: String?
+    @Published private(set) var fetchID: UUID?
+    private var fetchedTexts = 0
+
+    var canFetchMessages: Bool {
+        connected && !downloadingNodes && pendingMessage == nil && fetchID == nil
+    }
+
+    /// Check the handheld's shared FromRadio queue once. Join an active drain
+    /// and request one extra read if its empty response was already in flight.
+    func fetchMessages() {
+        guard canFetchMessages, active != nil, input != nil else { return }
+        let token = UUID()
+        fetchID = token
+        fetchedTexts = 0
+        fetchStatus = "Checking handheld…"
+        if readingFrame { notified = true }
+        else { readNext() }
+
+        // Expire only this UI request. CoreBluetooth still owns any pending read.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+            guard let self, self.fetchID == token else { return }
+            self.fetchID = nil
+            self.fetchStatus = "Queue check incomplete. Try again or reconnect."
+        }
+    }
+
+    private func finishFetch() {
+        guard fetchID != nil else { return }
+        fetchID = nil
+        let result = fetchedTexts == 0 ? "No new messages" :
+            (fetchedTexts == 1 ? "1 new message" : "\(fetchedTexts) new messages")
+        fetchStatus = "\(result) • Checked \(Date().formatted(date: .omitted, time: .standard))"
+    }
+
     @Published private(set) var chatSession = UUID()
     @Published private(set) var chats: [ChannelChat] = []
     @Published var fastConnection = true
@@ -317,6 +352,8 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         output = nil
         if writeToken != nil { interruptWrite("Disconnected • delivery unknown") }
         pendingMessage = nil
+        fetchID = nil
+        fetchStatus = nil
         connected = false
         downloadingNodes = false
         directoryStatus = nil
@@ -421,6 +458,8 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     func downloadNodes() {
         guard connected, !downloadingNodes, pendingMessage == nil,
               let active, let output else { return }
+        fetchID = nil
+        fetchStatus = nil
         directoryCount = 0
         directoryStart = ProcessInfo.processInfo.systemUptime
         directoryStatus = "Downloading node database…"
@@ -506,6 +545,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
             // Firmware can replay stored positions after config_complete_id.
             // Wait for the first empty read before allowing positions into the UI.
             if notified { readNext() }
+            else if connected && !downloadingNodes { finishFetch() }
             else if synced && localID != nil && !connected {
                 timeout?.cancel()
                 // iOS may retain an old Bluetooth name after the handheld is renamed.
@@ -542,8 +582,9 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                 // this backlog. Positions still wait for the first empty read.
                 if let localID, sender != localID,
                    let index = chats.firstIndex(where: { $0.slot == slot }) {
-                    chats[index].receive(body, sender: sender, packet: packet,
-                                         received: received, duringSetup: !connected)
+                    let added = chats[index].receive(body, sender: sender, packet: packet,
+                                                     received: received, duringSetup: !connected)
+                    if added && fetchID != nil { fetchedTexts += 1 }
                 }
             case .identity(let id):
                 if downloadingNodes { return disconnect("Receiver restarted setup. Reconnect and try full setup.") }

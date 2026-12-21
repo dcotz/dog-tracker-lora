@@ -224,6 +224,10 @@ A distance can be available without a height difference. Both fixes must include
 
 ### Message history and privacy
 
+**To check now**, open **Messages** and tap **Fetch Messages** at the top left. The result below the receiver name shows the check time and how many new channel texts arrived across all channels. **No new messages** means the check added none. The app normally reads messages automatically, so check the conversations too. This button cannot recover messages already removed from the radio.
+
+If the button is dimmed, connect in **Tracking** or wait for the current send, node download or check to finish. If the check times out, try again or reconnect. No background polling is required.
+
 Leave the handheld powered and in radio range. When you return, open the app and check **Tracking**. Reconnect if necessary, then open **Messages**. The app automatically accepts channel texts the handheld still has queued. You do not need **Download node database**. That button refreshes names.
 
 - **Catch-up** means the phone imported the message during connection setup. It can be old.

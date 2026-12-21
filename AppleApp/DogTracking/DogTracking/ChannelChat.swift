@@ -87,11 +87,11 @@ struct ChannelChat: Identifiable {
     }
 
     mutating func receive(_ text: String, sender: UInt32, packet: UInt32,
-                          received: UInt32?, duringSetup: Bool) {
+                          received: UInt32?, duringSetup: Bool) -> Bool {
         // Missing IDs cannot safely distinguish a replay from a repeated message.
         guard packet == 0 || !messages.contains(where: {
             $0.sender == sender && $0.packet == packet && $0.delivery == nil
-        }) else { return }
+        }) else { return false }
         let now = Date()
         var message = Message(date: now, sender: sender, packet: packet, text: text,
                               unread: true, duringSetup: duringSetup)
@@ -102,6 +102,7 @@ struct ChannelChat: Identifiable {
             message.radioTime = true
         }
         append(message)
+        return true
     }
 
     mutating func append(_ message: Message) {

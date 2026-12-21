@@ -102,7 +102,11 @@ Follow [channel messaging](USER_GUIDE.md#messages) after connecting. [MessagesVi
 
 During normal setup the receiver sends its identity and channel list before draining queued packets. Accept decoded channel broadcasts during that drain, while keeping the live position gate unchanged. Use [MeshPacket.rx_time](https://github.com/meshtastic/protobufs/blob/master/meshtastic/mesh.proto) when it falls between 2020 and five minutes ahead of the phone clock. Otherwise label the phone import time. Deduplicate incoming sender and nonzero packet ID pairs within retained history. Packets without an ID can repeat. The [firmware queue](https://github.com/meshtastic/firmware/blob/master/src/mesh/MeshService.cpp) is finite. No history request, background BLE mode or automatic resend is added.
 
+**Fetch Messages** joins the existing FromRadio drain or starts a read on the connected handheld. The first empty response with no outstanding notification ends the check. Count only newly accepted channel texts. A 20-second timeout ends the progress indication without cancelling the shared reader. Starting a directory download clears the check.
+
 ## Physical acceptance checklist
+
+- Tap **Fetch Messages** while connected. Check the result and time. Repeat on an empty queue and verify no duplicate or unread increase. Confirm live tracking continues and the button disables on disconnect.
 
 - Launch with a remembered receiver and confirm fast setup, channels and a fresh tracker report. In Tracking tap **Download node database**. Check progress, completion, names, preserved chat and unchanged saved fix timestamps for quiet profiles. Confirm sends resume and new positions still arrive.
 - Disconnect during a download, reconnect and retry. Disconnect again, turn Fast connection off and check full setup. Relaunch to check the default returns. Check that the download button is unavailable during a pending send.

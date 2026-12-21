@@ -12,6 +12,9 @@ struct MessagesView: View {
                     Label(radio.connected ? (radio.receiverName ?? "Connected") : radio.status,
                           systemImage: radio.connected ? "antenna.radiowaves.left.and.right" : "antenna.radiowaves.left.and.right.slash")
                     if !radio.connected { Text("Connect a handheld in Tracking to chat.") }
+                    if let status = radio.fetchStatus {
+                        Text(status).font(.subheadline).foregroundColor(.secondary)
+                    }
                     if radio.chats.contains(where: { $0.storageIssue }) {
                         Text("History unavailable or unsaved. Unlock the phone, check free space and reconnect.")
                             .foregroundColor(.orange)
@@ -42,10 +45,16 @@ struct MessagesView: View {
             }
             .navigationTitle("Messages")
             .toolbar {
-                Button { confirmingErase = true } label: {
-                    Label("Clear all history", systemImage: "trash")
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Fetch Messages") { radio.fetchMessages() }
+                        .disabled(!radio.canFetchMessages)
                 }
-                .disabled(radio.pendingMessage != nil)
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button { confirmingErase = true } label: {
+                        Label("Clear all history", systemImage: "trash")
+                    }
+                    .disabled(radio.pendingMessage != nil || radio.fetchID != nil)
+                }
             }
             .confirmationDialog("Clear saved chats for all handhelds on this iPhone?",
                                 isPresented: $confirmingErase, titleVisibility: .visible) {
