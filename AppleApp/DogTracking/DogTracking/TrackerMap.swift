@@ -150,19 +150,6 @@ struct TrackerMap: View {
         return Image(systemName: "person.fill")
             .foregroundColor(.white).padding(7).background(.black, in: Circle())
             .overlay(Circle().stroke(.white, lineWidth: 2))
-            // An overlay keeps the person centred on the GPS coordinate.
-            .overlay(alignment: .bottom) {
-                Text(label)
-                    .font(.caption.bold())
-                    .foregroundColor(.white)
-                    .lineLimit(1)
-                    .frame(maxWidth: 160)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 4)
-                    .background(.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 9))
-                    .offset(y: -40)
-            }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("My position, \(label)"))
     }
@@ -398,7 +385,7 @@ struct TrackerMap: View {
                                    width: size.width, height: size.height)
                 // Nearby fixes and a vertical line can put the label over the target age.
                 let targetBadge = CGRect(x: b.x - 95, y: b.y - 90, width: 190, height: 105)
-                let person = CGRect(x: a.x - 86, y: a.y - 60, width: 172, height: 80)
+                let person = CGRect(x: a.x - 22, y: a.y - 22, width: 44, height: 44)
                 let box = label.insetBy(dx: -6, dy: -4)
                 if box.intersects(targetBadge) || box.intersects(person) {
                     let lower = max(a.y, b.y) + 25

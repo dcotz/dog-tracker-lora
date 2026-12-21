@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 0.11.0 · Build 19**  
+**User manual · Version 0.11.0 · Build 20**  
 iOS 16 or later · Meshtastic handheld receiver · Foreground use
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
@@ -120,7 +120,7 @@ In **Tracking**, scroll below **My dogs**. Ask companions before saving their sh
 
 1. Choose **People → Add person** for a hiking companion or **Base stations → Add base station** for a fixed radio.
 2. Enter a local name and choose a colour. Use **Choose a position sender** or enter the full mesh node ID. Each ID can appear only once across all sections. Your connected handheld already has its own marker.
-3. Tap **Save**. Check **Status** for the new row. Wait for the next valid position, then tap **Fit map**. A walker marks a person and an antenna marks a station. Dogs keep their coloured dots. Your own marker carries the receiver name or **iPhone**.
+3. Tap **Save**. Check **Status** for the new row. Wait for the next valid position, then tap **Fit map**. A walker marks a person and an antenna marks a station. Dogs keep their coloured dots. Your own marker has no text label.
 4. Tap any saved row in Tracking to move the distance line and **Last position** details to that profile. All other markers keep updating. Use **Edit** to rename or remove a profile.
 
 A station without GPS can appear if its radio broadcasts a configured fixed position. A node that only relays messages can remain in Status without a map marker. Meshtastic handles relaying according to the radios’ settings. Adding a profile neither enables forwarding nor confirms which nodes carried a packet.
@@ -144,7 +144,7 @@ The initial choices are **Standard** and **Receiver** unless you have enabled th
 | Symbol | How to read it |
 |---|---|
 | Coloured dot | A dog’s latest valid reported location. The label shows its name, age and any position warning. |
-| Person in a dark circle | The label shows the handheld’s Meshtastic short name after sync when available, otherwise its Bluetooth name or **Receiver**. With phone GPS selected it reads **iPhone**. The marker disappears if the selected source is unavailable. |
+| Person in a dark circle | Your position from the selected source. VoiceOver identifies the source. The marker disappears if the selected source is unavailable. |
 | Thin dotted line | Straight-line separation between your position and the selected profile. It can use an old reading. It gives no information about paths, obstacles or safe crossings. |
 | Distance label | Rounded metres below 1 km, such as **345 m**. From 1 km, kilometres with two decimal places, such as **1.25 km**. The label moves aside when markers are close. |
 | Translucent blue cone | The direction the top of the iPhone screen faces. The cone can turn while you stand still. It appears only in iPhone mode with a position and usable compass heading. |
