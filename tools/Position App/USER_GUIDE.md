@@ -132,7 +132,9 @@ Use **Telemetry**, immediately before **Review**, to compare the connected recei
 
 1. Connect over USB, Bluetooth LE or Wi-Fi on **Radio**. Open **Telemetry** and check **Connected receiver**. Choose the desired session if several are available. Its own measurements stay at the top even with no watched nodes.
 2. Open **Nodes to watch**, type a short name and select the full ID, then click **Add**. Repeat for each tracker. You can also enter eight hexadecimal digits with or without `!` before a node appears. Duplicate names are distinguished by node ID.
-3. Click a row and **Remove selected** to stop watching it. Selections stay in memory while the app runs and are independent of Log and Monitor. Changing receivers keeps your watch list but replaces all readings with those from the chosen session. Disconnecting clears the display.
+3. Click **Add all** beside **Add** to include every other node that sent telemetry since this receiver became connected, even before you opened the tab. This keeps your current list and skips duplicates, the pinned receiver, cached-only entries and nodes heard only through position packets. Sensor telemetry counts even without a battery reading. Monitor filters have no effect.
+4. Click **Add all** again to include later arrivals. Reconnecting starts a fresh sender history. The watch list stays in memory, so a previously watched node can still appear while waiting for new data.
+5. Click a row and **Remove selected** to stop watching it. Selections stay in memory while the app runs and are independent of Log and Monitor. Changing receivers keeps your watch list but replaces all readings with those from the chosen session. Disconnecting clears the display.
 
 | Field | Meaning |
 | --- | --- |

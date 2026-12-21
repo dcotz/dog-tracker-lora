@@ -42,6 +42,7 @@ class ReceiverSession(Thread):
         self._subscriptions = set()
         self._nodes = {}
         self._readings = {}
+        self._telemetry_senders = set()
         self.revision = 0
         self.local_id = None
         self.position = None
@@ -66,6 +67,11 @@ class ReceiverSession(Thread):
         """Return a stable ID-to-short-name snapshot, including unnamed nodes."""
         with self._lock:
             return self._nodes.copy()
+
+    def telemetry_senders(self):
+        """Snapshot remote IDs heard on the telemetry port since this session became ready."""
+        with self._lock:
+            return self._telemetry_senders.difference((self.local_id,))
 
     def readings(self, nodes):
         """Snapshot immutable last readings by canonical ID without subscribing."""
@@ -144,8 +150,11 @@ class ReceiverSession(Thread):
             if self.ready:
                 fields = packet_reading(value[2])
                 if fields:
-                    node, metrics, position = fields
+                    node, metrics, position, is_telemetry = fields
                     with self._lock:
+                        # Directory snapshots can contain old metrics. Only live packets qualify.
+                        if is_telemetry:
+                            self._telemetry_senders.add(node)
                         old = self._readings.get(node, Readings())
                         self._readings[node] = update(old, metrics, position, value[1])
                         if node not in self._nodes:

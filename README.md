@@ -20,7 +20,7 @@ Open [tools/Position App/position_app.py](tools/Position%20App/position_app.py) 
 - **Log** and **Monitor** can run together on that one connection, in either start order. Start or stop each independently. To [record multiple trackers](tools/Position%20App/position_logger/README.md#record-several-trackers-together), select each tracker and click **Add**. Each has its own CSV and distance line.
 - Recording status, progress, time, counters and controls stay on **Log**. Switching tabs leaves capture running. Return to **Log** to stop it.
 - **Log → Review recording** lets you open one tracker CSV from the most recent run. It becomes available when the CSV is ready. Click again to refresh the snapshot while logging or after stopping.
-- **[Telemetry](tools/Position%20App/USER_GUIDE.md#telemetry)** sits immediately before **Review**, the last tab. Choose a connected receiver, then search and add nodes to compare battery or external power icons and GPS coordinates with altitude, receipt time and fix time. The receiver stays above the list. No recording is required.
+- **[Telemetry](tools/Position%20App/USER_GUIDE.md#telemetry)** sits immediately before **Review**, the last tab. Choose a connected receiver, then search for individual nodes or click **Add all** for telemetry senders heard during this connection. Compare battery or external power icons and GPS coordinates with altitude, receipt time and fix time. The receiver stays above the list. No recording is required.
 - **Review → Open CSV…** opens any saved recording, even without a radio connected. Switching tabs preserves the open file and the recording session. Closing the window requests a clean stop from any tab.
 
 ### Monitor

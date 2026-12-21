@@ -112,6 +112,8 @@ class Telemetry(QWidget):
         self.receiver = QComboBox()
         self.node = NodePicker()
         self.add = QPushButton("Add")
+        self.add_all = QPushButton("Add all")
+        self.add_all.setToolTip("Add nodes that sent telemetry since this receiver connected.")
         self.remove = QPushButton("Remove selected")
         self.local = table()
         self.local.setFixedHeight(self.local.verticalHeader().defaultSectionSize()
@@ -132,6 +134,7 @@ class Telemetry(QWidget):
         controls.addWidget(QLabel("Nodes to watch"))
         controls.addWidget(self.node, 1)
         controls.addWidget(self.add)
+        controls.addWidget(self.add_all)
         controls.addWidget(self.remove)
         layout.addLayout(controls)
         layout.addWidget(self.status)
@@ -140,6 +143,7 @@ class Telemetry(QWidget):
 
         self.receiver.currentIndexChanged.connect(self.change_receiver)
         self.add.clicked.connect(self.add_node)
+        self.add_all.clicked.connect(self.add_telemetry_senders)
         self.remove.clicked.connect(self.remove_node)
         self.remote.itemSelectionChanged.connect(self.update_remove)
         self.timer = QTimer(self)
@@ -185,6 +189,23 @@ class Telemetry(QWidget):
         self.refresh()
         self.node.setFocus()
 
+    def add_telemetry_senders(self):
+        """Append a one-time snapshot without disturbing manual choices or the search."""
+        session = self.receiver.currentData()
+        if not session or not session.ready:
+            return
+        senders = session.telemetry_senders()
+        new = senders.difference(self.targets)
+        self.targets.extend(sorted(new, key=lambda node: self.label(node).casefold()))
+        self.refresh()
+        if not senders:
+            self.status.setText("No remote telemetry received yet. Try Add all again later.")
+        elif not new:
+            self.status.setText("Already watching all telemetry senders on this receiver.")
+        else:
+            self.status.setText(f"Added {len(new)} of {len(senders)} telemetry senders. "
+                                "Click Add all again for later arrivals.")
+
     def remove_node(self):
         row = self.remote.currentRow()
         if row >= 0 and self.remote.selectedItems():
@@ -197,6 +218,7 @@ class Telemetry(QWidget):
         ready = bool(session and session.ready)
         self.node.setEnabled(ready)
         self.add.setEnabled(ready)
+        self.add_all.setEnabled(ready)
         if not ready:
             self.local.setRowCount(0)
             self.remote.setRowCount(0)

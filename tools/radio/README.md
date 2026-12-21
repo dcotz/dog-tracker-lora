@@ -64,6 +64,8 @@ Use **Radio → Connect** for desktop access. For the CLI run `python "tools/Pos
 
 Call `session.readings(["!1234abcd"])` for a dictionary of immutable snapshots by lowercase node ID. Use `session.local_id` for the connected receiver. An unknown ID returns empty fields. `level` is the raw Meshtastic battery value, including zero and powered values above 100. `point` is the last valid latitude/longitude pair. `no_fix` flags a later unusable position. `fix_at` is the optional GPS timestamp. `altitude_m` is the same point’s reported integer height in metres above mean sea level (MSL). It resets to `None` for a new point without altitude or with an explicit 2D fix. `battery_at` and `position_at` are separate UTC callback times. Initial directory values have no known receipt time. Keep these snapshots within the session that produced them.
 
+`session.telemetry_senders()` returns a copy of the remote node IDs seen on the telemetry port since the session became ready. It includes reports without device metrics and excludes encrypted packets, initial directory data and the receiver itself. A new session starts empty. No packet history is stored.
+
 The pump updates one snapshot per node after packet delivery. This API has no history, subscription or teardown and requires no Qt installation. It is intended for latest-value displays such as [Telemetry](../Position%20App/ui/README.md#telemetry). Continue using subscriptions for captures.
 
 ## Packet flow

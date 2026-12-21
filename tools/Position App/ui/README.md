@@ -29,6 +29,8 @@ Both tables use the same battery delegate and GPS cell formatter. Hover over a c
 
 [telemetry.py](telemetry.py) is embedded only in the combined app immediately before the final Review tab. Use the same installation above and follow the [user guide](../USER_GUIDE.md#telemetry). No additional packages are needed.
 
+**Add all** snapshots the selected session’s `telemetry_senders()` on each click and appends missing IDs in display-name order. It never enables automatic watching or changes the Log selection.
+
 RadioTab offers ready sessions through the existing receiver selector. Telemetry uses the shared NodePicker and polls immutable session readings once per second. It never opens a radio or holds a subscription that could block Disconnect. Keep the receiver separate from the scrollable watch list. Never carry samples across receivers or infer a charging state from voltage.
 
 ## Code responsibilities

@@ -67,7 +67,7 @@ def update(previous, metrics, position, received=None):
 
 
 def packet_reading(packet):
-    """Extract sender, device metrics and position from decoded radio packets."""
+    """Return sender, device metrics, position and a telemetry flag for recognised packets."""
     decoded = packet.get("decoded")
     if packet.get("encrypted") or not isinstance(decoded, dict):
         return None
@@ -81,8 +81,10 @@ def packet_reading(packet):
         node = node.lower()
     port = decoded.get("portnum", packet.get("portnum"))
     if port in ("POSITION_APP", 3):
-        return node, None, decoded.get("position")
+        return node, None, decoded.get("position"), False
     telemetry = decoded.get("telemetry")
-    if port in ("TELEMETRY_APP", 67) and isinstance(telemetry, dict):
-        return node, telemetry.get("deviceMetrics"), None
+    if port in ("TELEMETRY_APP", 67):
+        # The port identifies telemetry even for sensor reports without device metrics.
+        metrics = telemetry.get("deviceMetrics") if isinstance(telemetry, dict) else None
+        return node, metrics, None, True
     return None
