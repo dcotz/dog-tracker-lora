@@ -42,6 +42,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     @Published private(set) var savedReceiver: Device?
     @Published private(set) var bluetoothReady = false
     @Published private(set) var storageWarning: String?
+    var receiverIdentifier: String? { active.map { String($0.identifier.uuidString.prefix(8)) } }
     private var launchAttemptPending = true
 
     private var shortNames: [UInt32: String] = [:]
@@ -96,6 +97,23 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         }
     }
 
+    /// Clear only this app's receiver preference and current discovery session.
+    /// Keep the connection intact if the preference cannot be removed.
+    func resetReceivers() {
+        do {
+            try FileManager.default.removeItem(at: receiverFile())
+        } catch CocoaError.fileNoSuchFile {
+            // A first scan can be reset before any receiver has been saved.
+        } catch {
+            storageWarning = "Could not reset the receiver. \(error.localizedDescription)"
+            return
+        }
+        launchAttemptPending = false
+        storageWarning = nil
+        savedReceiver = nil
+        disconnect("Receiver reset. Scan for receivers.")
+    }
+
     /// Attempt only the saved Bluetooth ID. Names can be shared by nearby radios.
     func retryReceiver() {
         guard central.state == .poweredOn, active == nil, !scanning, let savedReceiver else { return }
@@ -103,7 +121,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
             status = "Disconnected • Saved receiver unknown to iOS. Scan for receivers."
             return
         }
-        beginConnection(peripheral, name: peripheral.name ?? savedReceiver.name, reconnecting: true)
+        beginConnection(peripheral, name: savedReceiver.name, reconnecting: true)
     }
 
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
@@ -316,6 +334,8 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
             if notified { readNext() }
             else if synced && localID != nil && !connected {
                 timeout?.cancel()
+                // iOS may retain an old Bluetooth name after the handheld is renamed.
+                if let id = localID, let name = shortNames[id] { receiverName = name }
                 // A BLE link alone does not establish a usable Meshtastic session.
                 remember(peripheral)
                 sessionStart = Date()
@@ -343,9 +363,11 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                     if senders.contains(id) || tracker == id { objectWillChange.send() }
                     shortNames[id] = name
                 }
-            case .cachedBattery(let level):
-                if handheldBattery?.received == nil { handheldBattery = (level, nil) }
-            case .handheld(let point, let timestamp, let cachedBattery):
+            case .handheldInfo(let name, let level):
+                if let name { receiverName = name }
+                if let level, handheldBattery?.received == nil { handheldBattery = (level, nil) }
+            case .handheld(let point, let timestamp, let cachedBattery, let name):
+                if let name { receiverName = name }
                 if let cachedBattery, handheldBattery?.received == nil {
                     handheldBattery = (cachedBattery, nil)
                 }

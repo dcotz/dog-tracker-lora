@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 0.10.0 · Build 16**  
+**User manual · Version 0.11.0 · Build 17**  
 iOS 16 or later · Meshtastic handheld receiver · Foreground use
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected dog is from you.
@@ -74,6 +74,17 @@ On a fresh launch, the app tries the last successfully synchronised handheld onc
 - **Cancel** ends a connection attempt. **Disconnect** ends an established session. Both preserve the saved choice.
 - To switch radios, cancel or disconnect, scan and select another handheld. Only a successful sync replaces the previous choice.
 - After link loss, use **Retry** or scan manually. Switching tabs or returning from the background does not trigger a new attempt.
+
+### Reset receivers
+
+If both handhelds show the same name after a rename, first check the eight characters beside **Connect**. These identify the Bluetooth device on this iPhone. The app remembers only the last successfully synced handheld.
+
+1. Open **Tracking → Handheld receiver → Reset receivers…**. Choose **Cancel** to keep everything as it is, or **Reset receivers** to disconnect, stop scanning and clear the saved receiver and scan results.
+2. Tap **Scan for receivers**. If both still show the same name, power on just the intended handheld and scan again. iOS may retain a Bluetooth name independently of the app.
+3. Connect and compare **Bluetooth ID** with the scan result. After sync, check the handheld’s Meshtastic node ID. The app uses the handheld’s Meshtastic short name when supplied. This can differ from the Bluetooth name.
+4. The next successful sync saves the receiver for future launches. To leave automatic reconnect off, stop after resetting.
+
+Reset keeps your dogs, their last saved positions, downloaded map and iOS Bluetooth pairings. It does not rename or reconfigure either radio.
 
 ## My dogs
 

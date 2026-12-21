@@ -18,6 +18,7 @@ struct TrackingView: View {
     private enum Tab: Hashable { case map, tracking, status }
     @State private var tab = Tab.map
     @State private var usePhone = false
+    @State private var confirmingReset = false
 
     private func updateLocation() {
         phone.setActive(phase == .active && usePhone && tab != .tracking, compass: tab == .map)
@@ -65,6 +66,9 @@ struct TrackingView: View {
                     }
                     if let name = radio.receiverName {
                         Text(name)
+                        if let identifier = radio.receiverIdentifier {
+                            Text("Bluetooth ID • \(identifier)").font(.caption).monospaced()
+                        }
                         if let id = radio.localID { Text(TrackerProfile.label(id)).monospaced() }
                         Button(radio.connected ? "Disconnect" : "Cancel", role: .destructive) {
                             radio.disconnect()
@@ -91,6 +95,16 @@ struct TrackingView: View {
                                 }
                             }
                         }
+                    }
+                    Button("Reset receivers…", role: .destructive) {
+                        confirmingReset = true
+                    }
+                    .confirmationDialog("Reset receivers?", isPresented: $confirmingReset,
+                                        titleVisibility: .visible) {
+                        Button("Reset receivers", role: .destructive) { radio.resetReceivers() }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("Disconnect the handheld and clear the saved receiver and scan results. Dogs, saved positions, offline maps and iPhone Bluetooth pairings stay unchanged.")
                     }
                 }
 

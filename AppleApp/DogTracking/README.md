@@ -1,6 +1,6 @@
 # Dog Tracking for iPhone
 
-**0.10.0 (build 16)** · Installation and technical guide · iPhone running iOS 16 or later
+**0.11.0 (build 17)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
 
@@ -13,12 +13,12 @@ Use a Mac with Xcode 16.2 and the iOS platform installed. The deployment target 
 For a fresh checkout while this PR is open, run in Terminal
 
 ```sh
-git clone --branch codex/iphone-offline-maps https://github.com/dcotz/dog-tracker-lora.git
+git clone --branch codex/iphone-reset-receivers https://github.com/dcotz/dog-tracker-lora.git
 cd dog-tracker-lora
 open AppleApp/DogTracking/DogTracking.xcodeproj
 ```
 
-In an existing clean checkout, run `git fetch origin` and `git switch codex/iphone-offline-maps` and `git pull --ff-only origin codex/iphone-offline-maps`, then use the same `open` command. After merge, use updated `main` instead. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
+In an existing clean checkout, run `git fetch origin` and `git switch codex/iphone-reset-receivers` and `git pull --ff-only origin codex/iphone-reset-receivers`, then use the same `open` command. After merge, use updated `main` instead. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
 
 ## Sign and run
 
@@ -55,7 +55,7 @@ After the first successful sync, the app remembers the handheld name and its iOS
 
 On a fresh launch, once Bluetooth is ready, the app tries that identifier once. It waits up to 15 seconds for the Bluetooth link before offering **Retry** and **Scan for receivers**. If iOS no longer recognises the identifier, scan to select the radio again. Matching names alone never trigger a connection.
 
-Use **Cancel** during setup or **Disconnect** when connected to choose another radio. Neither action forgets the preference. Returning from the background, switching tabs or losing the link does not start another automatic attempt.
+Use **Cancel** during setup or **Disconnect** when connected to choose another radio. Neither action forgets the preference. **Tracking → Handheld receiver → Reset receivers…** asks for confirmation, removes only `last-receiver.json`, cancels the launch retry and ends discovery or the active link. A removal error leaves the session intact. The next successful sync saves a new choice. See [Reset receivers](USER_GUIDE.md#reset-receivers) for iOS naming limits. Returning from the background, switching tabs or losing the link does not start another automatic attempt.
 
 ## Map
 
@@ -99,6 +99,7 @@ Position field 3 is signed int32 metres above mean sea level. Field 9 is zigzag 
 - With Berry and Tiffy, compare each selected Map distance with Status. Switch between iPhone and receiver, check both rows and the reference label, and verify that leaving Map for Status keeps the iPhone fix. Check missing and incompatible heights, true zero and signed differences where available.
 - Watch independent battery and position ages. Check absent battery, powered and 0% reports when available. Disconnect and relaunch to verify saved ages, stale positions and unavailable receiver distances.
 
+- Rename a handheld and scan alongside another with a similar name. Compare Bluetooth ID prefixes before and after connecting. Check the synced short name and mesh ID. Cancel a reset, then confirm one. Relaunch before reconnecting and check there is no Retry or automatic connection. Verify saved dog positions and offline maps remain.
 - Connect a handheld, wait for **Connected**, quit and relaunch with the radio nearby. Verify the same handheld mesh ID. Repeat with it switched off. Check **Retry** after powering it up, then **Cancel** and scan for a different radio. Verify only a completed sync changes the next launch choice.
 - Open **Add dog** before a position arrives. When a sender appears, select it and confirm only the draft ID changes. Cancel and check the active tracker is unchanged. Repeat and save, then verify the saved ID.
 - Save two dogs with different colours and IDs. Receive a position for each in turn. Switch between them and check the names, coordinates and original timestamps. Relaunch and confirm the last dog returns with historical data until a new report arrives.

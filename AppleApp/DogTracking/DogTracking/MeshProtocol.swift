@@ -13,8 +13,8 @@ enum MeshProtocol {
     enum Event {
         case identity(UInt32)
         case shortName(UInt32, String)
-        case handheld(TrackerPosition?, Date?, cachedBattery: UInt32?)
-        case cachedBattery(UInt32)
+        case handheld(TrackerPosition?, Date?, cachedBattery: UInt32?, name: String?)
+        case handheldInfo(name: String?, battery: UInt32?)
         case battery(UInt32, UInt32)
         case complete
         case position(UInt32, TrackerPosition?)
@@ -26,11 +26,16 @@ enum MeshProtocol {
     static let request = Data([0x18, 0xae, 0x9e, 0x04]) // field 3, varint 69422
 
     private static func nameEvent(_ number: UInt32, user: Fields?) -> Event? {
-        guard number != 0, number != UInt32.max, let bytes = user?.bytes[3],
+        guard number != 0, number != UInt32.max, let name = shortName(user) else { return nil }
+        return .shortName(number, name)
+    }
+
+    private static func shortName(_ user: Fields?) -> String? {
+        guard let bytes = user?.bytes[3],
               let raw = String(data: bytes, encoding: .utf8) else { return nil }
         let name = raw.components(separatedBy: .controlCharacters).joined()
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return name.isEmpty ? nil : .shortName(number, String(name.prefix(16)))
+        return name.isEmpty ? nil : String(name.prefix(16))
     }
 
     /// Accept a single FromRadio datagram. Unsupported or malformed input yields nil.
@@ -43,11 +48,13 @@ enum MeshProtocol {
         if let node = frame.message(4), let number = node.integer(1) {
             if number == localID {
                 // NodeInfo.device_metrics has no battery sample time.
+                let name = shortName(node.message(2))
                 let level = node.message(6)?.integer(1)
                 if let position = node.message(3) {
-                    return handheldEvent(position, cachedBattery: level)
+                    return handheldEvent(position, cachedBattery: level, name: name)
                 }
-                return level.map { .cachedBattery($0) }
+                guard name != nil || level != nil else { return nil }
+                return .handheldInfo(name: name, battery: level)
             }
             return nameEvent(number, user: node.message(2))
         }
@@ -72,11 +79,11 @@ enum MeshProtocol {
         return .position(sender, coordinates(position))
     }
 
-    private static func handheldEvent(_ position: Fields?, cachedBattery: UInt32? = nil) -> Event {
+    private static func handheldEvent(_ position: Fields?, cachedBattery: UInt32? = nil, name: String? = nil) -> Event {
         // Field 7 is the GPS timestamp. Device clock time alone cannot date a fix.
         let seconds = position?.fixed[7] ?? 0
         let date = seconds == 0 ? nil : Date(timeIntervalSince1970: Double(seconds))
-        return .handheld(coordinates(position), date, cachedBattery: cachedBattery)
+        return .handheld(coordinates(position), date, cachedBattery: cachedBattery, name: name)
     }
 
     private static func coordinates(_ position: Fields?) -> TrackerPosition? {

@@ -4,7 +4,7 @@
 
 **[User manual](AppleApp/DogTracking/USER_GUIDE.md)** · [Quick start](AppleApp/DogTracking/USER_GUIDE.md#quick-start) · [Map controls](AppleApp/DogTracking/USER_GUIDE.md#map-controls) · [Troubleshooting](AppleApp/DogTracking/USER_GUIDE.md#troubleshooting)
 
-Version **0.10.0 (build 16)** opens on Map with each saved dog’s last position and the handheld connection status. Use **Tracking** to connect a Meshtastic handheld over Bluetooth LE, add dogs and select one for distance and detailed coordinates. Open [Status](AppleApp/DogTracking/USER_GUIDE.md#status) for a pinned handheld summary and every saved dog’s last battery report, position time, distance and relative height using the source chosen on Map. Keep the app visible for live reports. The age measures time since iPhone receipt.
+Version **0.11.0 (build 17)** opens on Map with each saved dog’s last position and the handheld connection status. Use **Tracking** to connect a Meshtastic handheld over Bluetooth LE, add dogs and select one for distance and detailed coordinates. After renaming a handheld, use [Reset receivers](AppleApp/DogTracking/USER_GUIDE.md#reset-receivers) to forget the saved connection and scan again. Open [Status](AppleApp/DogTracking/USER_GUIDE.md#status) for a pinned handheld summary and every saved dog’s last battery report, position time, distance and relative height using the source chosen on Map. Keep the app visible for live reports. The age measures time since iPhone receipt.
 
 **[Offline walks](AppleApp/DogTracking/USER_GUIDE.md#offline-map)** — Download the visible area in Dog Tracking before leaving coverage. One local OpenStreetMap road and trail map works alongside Bluetooth and GPS. Standard and Hybrid use Apple Maps online.
 
