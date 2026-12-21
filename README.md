@@ -25,6 +25,8 @@ Open [tools/Position App/position_app.py](tools/Position%20App/position_app.py) 
 
 ### Monitor
 
+Bold names in the sender dropdown indicate any packet heard on this connection. In **Log → Tracker**, bold indicates a position packet. In **Telemetry**, bold indicates a telemetry packet. Quiet nodes remain selectable.
+
 Use **Monitor** for a live, read-only view of packets delivered by the connected Meshtastic receiver. It does not change radio settings, send mesh messages or write a CSV.
 
 1. Connect on **Radio**. On **Monitor**, check **Connected receiver**. With multiple devices you can choose a different connected receiver for each idle tab.

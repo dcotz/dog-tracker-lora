@@ -2,6 +2,8 @@
 
 [RadioMonitor](radio_monitor.py) is a built-in widget of the combined app. It has no separate launcher. It reads a session supplied by [Radio](../ui/README.md) and can run alongside [Log](../position_logger/README.md).
 
+Bold sender entries indicate any identifiable packet during this connection, including encrypted traffic. Filters and Monitor restarts do not reset this session activity.
+
 ## Install and open
 
 Use the [Windows or macOS setup](../README.md#first-launch) to create a Python 3.10+ virtual environment. From the repository root with that environment active, install and launch the combined app.

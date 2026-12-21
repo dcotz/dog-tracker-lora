@@ -55,7 +55,7 @@ The [root requirements file](../../requirements.txt) includes the [logger](posit
 ## Follow one packet
 
 1. **Radio** opens a session. A spawned worker timestamps each Meshtastic receive callback. The session owns the node directory and private subscriber queues.
-2. **Monitor** formats packets and filters its bounded local display. **Log** shows all received positions, but writes only selected, eligible positions. Changing the Monitor filter cannot change the CSV.
+2. Bold dropdown entries identify senders heard since the session became ready. Monitor counts any packet, Log counts position packets and Telemetry counts telemetry packets. **Monitor** formats packets and filters its bounded local display. **Log** shows all received positions, but writes only selected, eligible positions. Changing the Monitor filter cannot change the CSV.
 3. **Log** flushes each file header before it announces the paths to the main window. The review menu opens a snapshot of one selected file. Reopen to include later packets.
 4. **Telemetry** reads the selected session’s latest battery and position snapshots once per second. It needs no Monitor or Log subscription and creates no CSV.
 5. **Stop** ends one consumer. **Disconnect selected** releases an idle session. Window close waits for file finalisation before the receiver cleanup timeout starts.

@@ -6,7 +6,7 @@ import time
 from collections import deque
 from threading import Event, Lock, Thread
 
-from .readings import Readings, packet_reading, update
+from .readings import Readings, packet_reading, packet_sender, update
 from .worker import serve
 
 SETUP_SECONDS = 180
@@ -43,6 +43,9 @@ class ReceiverSession(Thread):
         self._nodes = {}
         self._readings = {}
         self._telemetry_senders = set()
+        self._packet_senders = set()
+        self._position_senders = set()
+        self.activity_revision = 0
         self.revision = 0
         self.local_id = None
         self.position = None
@@ -67,6 +70,16 @@ class ReceiverSession(Thread):
         """Return a stable ID-to-short-name snapshot, including unnamed nodes."""
         with self._lock:
             return self._nodes.copy()
+
+    def packet_senders(self):
+        """Snapshot identifiable senders heard since ready, including encrypted traffic."""
+        with self._lock:
+            return self._packet_senders.copy()
+
+    def position_senders(self):
+        """Snapshot IDs heard on the position port, regardless of coordinate validity."""
+        with self._lock:
+            return self._position_senders.copy()
 
     def telemetry_senders(self):
         """Snapshot remote IDs heard on the telemetry port since this session became ready."""
@@ -149,12 +162,20 @@ class ReceiverSession(Thread):
             # writes these snapshots, so idle tabs never accumulate a backlog.
             if self.ready:
                 fields = packet_reading(value[2])
-                if fields:
-                    node, metrics, position, is_telemetry = fields
-                    with self._lock:
+                sender = fields[0] if fields else packet_sender(value[2])
+                with self._lock:
+                    # Activity is independent of the node directory and display filters.
+                    if sender and sender not in self._packet_senders:
+                        self._packet_senders.add(sender)
+                        self.activity_revision += 1
+                    if fields:
+                        node, metrics, position, is_telemetry = fields
                         # Directory snapshots can contain old metrics. Only live packets qualify.
                         if is_telemetry:
                             self._telemetry_senders.add(node)
+                        elif node not in self._position_senders:
+                            self._position_senders.add(node)
+                            self.activity_revision += 1
                         old = self._readings.get(node, Readings())
                         self._readings[node] = update(old, metrics, position, value[1])
                         if node not in self._nodes:

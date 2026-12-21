@@ -19,6 +19,17 @@ class NodePicker(QComboBox):
         completion.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         completion.setFilterMode(Qt.MatchFlag.MatchContains)
 
+    def highlight_senders(self, senders):
+        """Bold matching node IDs without changing labels, searches or selection."""
+        # FontRole also reaches the completion popup used for typed searches.
+        active = self.font()
+        active.setBold(True)
+        role = Qt.ItemDataRole.FontRole
+        for index in range(self.count()):
+            font = active if self.itemData(index) in senders else None
+            if self.itemData(index, role) != font:
+                self.setItemData(index, font, role)
+
     def showPopup(self):
         # The standard combo popup takes keyboard focus away from the editor.
         # Use the same completion list for the arrow and for subsequent typing.

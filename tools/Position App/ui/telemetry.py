@@ -238,14 +238,10 @@ class Telemetry(QWidget):
             # Keep partially typed searches intact when another sender appears.
             text = self.node.currentText()
             self.node.clear()
-            # FontRole reaches the searchable completion popup without changing the ID or label.
-            active_font = self.node.font()
-            active_font.setBold(True)
             candidates = (self.names.keys() | senders) - {session.local_id}
             for node in sorted(candidates, key=lambda key: self.label(key).casefold()):
                 self.node.addItem(self.label(node), node)
-                if node in senders:
-                    self.node.setItemData(self.node.count() - 1, active_font, Qt.ItemDataRole.FontRole)
+            self.node.highlight_senders(senders)
             self.node.setCurrentIndex(-1)
             self.node.setEditText(text)
         self.visible = [node for node in self.targets if node != session.local_id]

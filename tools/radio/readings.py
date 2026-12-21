@@ -66,11 +66,8 @@ def update(previous, metrics, position, received=None):
     return previous
 
 
-def packet_reading(packet):
-    """Return sender, device metrics, position and a telemetry flag for recognised packets."""
-    decoded = packet.get("decoded")
-    if packet.get("encrypted") or not isinstance(decoded, dict):
-        return None
+def packet_sender(packet):
+    """Return a canonical sender ID even when the payload is encrypted."""
     number = packet.get("from")
     if type(number) is int and 0 < number < 0xffffffff:
         node = f"!{number:08x}"
@@ -79,6 +76,17 @@ def packet_reading(packet):
         if not isinstance(node, str) or not re.fullmatch(r"![0-9a-fA-F]{8}", node):
             return None
         node = node.lower()
+    return node
+
+
+def packet_reading(packet):
+    """Return sender, device metrics, position and a telemetry flag for recognised packets."""
+    decoded = packet.get("decoded")
+    if packet.get("encrypted") or not isinstance(decoded, dict):
+        return None
+    node = packet_sender(packet)
+    if not node:
+        return None
     port = decoded.get("portnum", packet.get("portnum"))
     if port in ("POSITION_APP", 3):
         return node, None, decoded.get("position"), False

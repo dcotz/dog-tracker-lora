@@ -75,6 +75,8 @@ Enable Bluetooth on the computer and make sure the receiver is advertising over 
 
 ## Monitor
 
+In **Sender**, bold means the connected receiver heard at least one packet from that ID since the session became ready. This includes identifiable encrypted traffic and packets heard before starting Monitor. Changing filters or clearing the console leaves these highlights intact. Reconnect to start a new activity window.
+
 Choose **Connected receiver** and click **Start monitor**. Leave **All nodes** selected to see all senders. Search by short name or enter a full ID such as `!1234abcd` and press Enter. IDs disambiguate identical names.
 
 | Message filter | What it shows |
@@ -89,6 +91,8 @@ Sender and type filters apply together to retained and incoming lines. **All nod
 **Clear Diagnostic Console** clears visible history in the current tab. In Monitor, filtered-out rows remain available. Clearing leaves incoming events, counts and recording alone. **Stop monitor** releases only this subscription. Starting Monitor again resets its filters and history.
 
 ## Log
+
+In **Tracker**, bold means the receiver heard a position packet from that node during this connection. The packet may lack a valid GPS fix. You can still select a quiet tracker or type its ID before its first report. Bold does not select a tracker or start recording.
 
 1. Choose **Connected receiver**. Check any restored tracker IDs. Selections belong to the receiver’s node ID. A saved tracker missing from the current directory can still be entered by ID. Verify it before recording.
 2. For one tracker, type part of a name in **Tracker** and select the match, or enter its full ID. For several, select each and click **Add**. Use **Remove** to correct the list. A final populated picker is included at Start, so check both the list and picker.

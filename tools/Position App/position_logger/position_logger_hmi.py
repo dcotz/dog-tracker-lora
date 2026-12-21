@@ -73,6 +73,7 @@ class LoggerWindow(QWidget):
         self.worker = None
         self.session = None
         self.revision = -1
+        self.activity_revision = -1
         self.closing = False
         self.setWindowTitle("Position logger")
         self.resize(1280, 680)
@@ -93,6 +94,7 @@ class LoggerWindow(QWidget):
         form.addRow("Connected receiver", self.receiver)
         nodes = QHBoxLayout()
         self.node = NodePicker()
+        self.node.setToolTip("Bold trackers sent position packets during this connection.")
         nodes.addWidget(self.node, 1)
         self.add_node = QPushButton("Add")
         self.add_node.clicked.connect(self.add_tracker)
@@ -285,8 +287,14 @@ class LoggerWindow(QWidget):
 
     def sync_directory(self):
         session = self.session
-        if self.worker or session is None or self.revision == session.revision:
+        if self.worker or session is None:
             return
+        if self.revision == session.revision:
+            if self.activity_revision != session.activity_revision:
+                self.activity_revision = session.activity_revision
+                self.node.highlight_senders(session.position_senders())
+            return
+        self.activity_revision = session.activity_revision
         self.revision = session.revision
         nodes = [(name, node) for node, name in session.directory().items()
                  if node != session.local_id]
@@ -327,6 +335,7 @@ class LoggerWindow(QWidget):
         for index, (name, node_id) in enumerate(nodes):
             self.node.addItem(f"{name or 'Unnamed'} - {node_id}", node_id)
             self.node.setItemData(index, name, Qt.ItemDataRole.UserRole + 1)
+        self.node.highlight_senders(self.session.position_senders())
         # Never silently pick the first device or change an existing target.
         index = self.node.findData(previous)
         self.node.setCurrentIndex(index)

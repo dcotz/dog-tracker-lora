@@ -45,6 +45,7 @@ class RadioMonitor(QWidget):
         layout.addLayout(filters)
         filters.addWidget(QLabel("Sender"))
         self.picker = NodePicker()
+        self.picker.setToolTip("Bold senders sent packets during this connection.")
         self.picker.setMinimumWidth(240)
         self.picker.addItem("All nodes", None)
         self.picker.lineEdit().setPlaceholderText("Search short name or !nodeid")
@@ -161,6 +162,7 @@ class RadioMonitor(QWidget):
         self.picker.addItem("All nodes", None)
         self.choose(0)
         self.revision = -1
+        self.activity_revision = -1
         self.status.setText(f"Listening on {session.label} • Local time • In memory only")
         self.controls()
         self.timer.start()
@@ -195,6 +197,13 @@ class RadioMonitor(QWidget):
             for node, name in self.directory.items():
                 if name:
                     self.remember(node, clean(name))
+
+        if self.activity_revision != self.session.activity_revision:
+            self.activity_revision = self.session.activity_revision
+            heard = self.session.packet_senders()
+            for node in sorted(heard):
+                self.remember(node, "")
+            self.picker.highlight_senders(heard)
 
         # Formatting and filtering run only on this bounded display queue.
         lines = []
