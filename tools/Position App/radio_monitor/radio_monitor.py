@@ -4,6 +4,7 @@ import queue
 import re
 from collections import deque
 
+from meshtastic.protobuf.portnums_pb2 import PortNum
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QComboBox, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget,
@@ -11,7 +12,21 @@ from PySide6.QtWidgets import (
 
 from ui.desktop import SPACING, console_header
 from shared.node_picker import NodePicker
-from shared.packet_format import clean, packet_row
+from shared.packet_format import LABELS, clean, packet_row
+
+
+# Reuse the formatter's groups so both text encodings match one selection.
+# Keep the list bounded by the installed SDK, never by arbitrary radio input.
+COMMON_TYPES = {
+    **LABELS,
+    "Encrypted": "Encrypted",
+    "NODEINFO_APP": "Node info",
+    "ROUTING_APP": "Routing",
+    "WAYPOINT_APP": "Waypoint",
+    "TRACEROUTE_APP": "Traceroute",
+}
+EXTRA_PORTS = sorted(set(PortNum.keys()) - COMMON_TYPES.keys() - {"UNKNOWN_APP", "MAX"})
+FILTER_KEYS = {**COMMON_TYPES, **{port: port for port in EXTRA_PORTS}}
 
 
 class RadioMonitor(QWidget):
@@ -59,9 +74,15 @@ class RadioMonitor(QWidget):
         filters.addWidget(reset)
         self.kind = QComboBox()
         self.kind.addItem("All messages", None)
-        self.kind.addItem("Telemetry", "TELEMETRY_APP")
-        self.kind.addItem("Position", "POSITION_APP")
-        self.kind.addItem("Encrypted", "Encrypted")
+        for key in dict.fromkeys(COMMON_TYPES.values()):
+            self.kind.addItem(key, key)
+        self.kind.addItem("Other", "Other")
+        self.kind.insertSeparator(self.kind.count())
+        for port in EXTRA_PORTS:
+            self.kind.addItem(port.removesuffix("_APP").replace("_", " ").title(), port)
+        self.kind.setToolTip("Other shows unknown or unrecognised application ports.")
+        self.kind.setAccessibleName("Message type")
+        self.kind.setMaximumWidth(220)
         self.kind.currentIndexChanged.connect(self.render_history)
         filters.addWidget(self.kind)
         self.current_filter = QLabel("Showing all nodes")
@@ -133,7 +154,9 @@ class RadioMonitor(QWidget):
     def matches(self, node, port):
         """Apply the same ID and application filters to history and live rows."""
         kind = self.kind.currentData()
-        return (not self.filter_id or self.filter_id == node) and (not kind or kind == port)
+        return (not self.filter_id or self.filter_id == node) and (
+            kind is None or kind == FILTER_KEYS.get(port, "Other")
+        )
 
     def render_history(self):
         self.console.setPlainText("\n".join(
