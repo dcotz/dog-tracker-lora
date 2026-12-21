@@ -22,6 +22,51 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         static let notify = CBUUID(string: "ED9DA18C-A800-4F66-A670-AA7547E34453")
     }
 
+    @Published private(set) var chatSession = UUID()
+    @Published private(set) var chats: [ChannelChat] = []
+    @Published private(set) var pendingMessage: UUID?
+    private var hops: UInt32 = 3
+
+    func markRead(_ id: UUID) {
+        if let index = chats.firstIndex(where: { $0.id == id }), chats[index].unread > 0 {
+            chats[index].unread = 0
+        }
+    }
+
+    /// Return a local validation error without consuming the draft. Only one
+    /// GATT write can be outstanding because its callback carries no message ID.
+    func sendText(_ text: String, to id: UUID) -> String? {
+        guard connected, let active, let output, let localID,
+              let index = chats.firstIndex(where: { $0.id == id }) else {
+            return "Reconnect and choose the channel again."
+        }
+        guard pendingMessage == nil else { return "Wait for the previous write." }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let data = MeshProtocol.broadcast(text, channel: chats[index].slot, hops: hops),
+              data.count <= active.maximumWriteValueLength(for: .withResponse) else {
+            return "Enter a shorter, non-empty message."
+        }
+        let message = ChannelChat.Message(sender: localID, packet: 0, text: text,
+                                          delivery: "Sending to handheld…")
+        chats[index].append(message)
+        pendingMessage = message.id
+        active.writeValue(data, for: output, type: .withResponse)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            guard let self, self.pendingMessage == message.id else { return }
+            // Keep the write slot reserved until the callback or disconnect.
+            // A late response must never confirm a subsequent message.
+            self.updateDelivery("Unconfirmed • reconnect before sending again")
+        }
+        return nil
+    }
+
+    private func updateDelivery(_ status: String) {
+        guard let pendingMessage else { return }
+        for index in chats.indices {
+            chats[index].finish(pendingMessage, status: status)
+        }
+    }
+
     @Published private(set) var status = "Disconnected"
     @Published private(set) var devices: [Device] = []
     @Published private(set) var scanning = false
@@ -111,6 +156,8 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         launchAttemptPending = false
         storageWarning = nil
         savedReceiver = nil
+        chatSession = UUID()
+        chats.removeAll()
         disconnect("Receiver reset. Scan for receivers.")
     }
 
@@ -179,6 +226,9 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
 
     private func beginConnection(_ peripheral: CBPeripheral, name: String, reconnecting: Bool) {
         stopScan()
+        chatSession = UUID()
+        chats.removeAll()
+        hops = 3
         active = peripheral
         receiverName = name
         devices.removeAll()
@@ -205,6 +255,8 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         }
         input = nil
         output = nil
+        updateDelivery("Disconnected • delivery unknown")
+        pendingMessage = nil
         connected = false
         sessionStart = nil
         acknowledged = false
@@ -302,6 +354,11 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic,
                     error: Error?) {
         guard peripheral === active, characteristic.uuid == GATT.send else { return }
+        if pendingMessage != nil {
+            updateDelivery(error == nil ? "Sent to handheld" : "Bluetooth write failed")
+            pendingMessage = nil
+            return
+        }
         if let error { return disconnect(error.localizedDescription) }
         acknowledged = true
         readNext()
@@ -354,6 +411,19 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         }
         if let event = MeshProtocol.decode(data, localID: localID) {
             switch event {
+            case .channel(let slot, let name):
+                chats.removeAll { $0.slot == slot }
+                if let name {
+                    chats.append(ChannelChat(slot: slot, name: name))
+                    chats.sort { $0.slot < $1.slot }
+                }
+            case .hopLimit(let value):
+                hops = value
+            case .text(let slot, let sender, let packet, let body):
+                if connected, sender != localID,
+                   let index = chats.firstIndex(where: { $0.slot == slot }) {
+                    chats[index].receive(body, sender: sender, packet: packet)
+                }
             case .identity(let id):
                 localID = id
                 if tracker == id { tracker = nil }

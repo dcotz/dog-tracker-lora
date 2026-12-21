@@ -1,6 +1,6 @@
 # Dog Tracking for iPhone
 
-**0.11.0 (build 20)** · Installation and technical guide · iPhone running iOS 16 or later
+**0.11.0 (build 21)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
 
@@ -90,7 +90,15 @@ Position field 3 is signed int32 metres above mean sea level. Field 9 is zigzag 
 
 [Device metrics](https://github.com/meshtastic/protobufs/blob/43c8ac7b11aca842fb0d350f9959bbad46a22393/meshtastic/telemetry.proto) · [Firmware battery](https://github.com/meshtastic/firmware/blob/db5feaffb08dbf57033c4277bf9e130bea38e258/src/modules/Telemetry/DeviceTelemetry.cpp) · [Firmware height selection](https://github.com/meshtastic/firmware/blob/db5feaffb08dbf57033c4277bf9e130bea38e258/src/modules/PositionModule.cpp) · [Apple vertical accuracy](https://developer.apple.com/documentation/corelocation/cllocation/verticalaccuracy) · [MSL](https://developer.apple.com/documentation/corelocation/cllocation/altitude) · [Ellipsoid](https://developer.apple.com/documentation/corelocation/cllocation/ellipsoidalaltitude)
 
+## Messages
+
+Follow [channel messaging](USER_GUIDE.md#messages) after connecting. [MessagesView](DogTracking/MessagesView.swift) lists enabled channels by slot. [ChannelChat](DogTracking/ChannelChat.swift) holds up to 100 messages per slot in memory. Session and channel UUIDs keep drafts separate across reconnects and slot changes. The existing BLE session serialises text writes after setup. An unanswered write blocks further sends until a response or reconnect, leaving tracking active.
+
 ## Physical acceptance checklist
+
+- Use two radios on two shared channels. Compare names and slots, including an unnamed primary. Send a different short text each way on each channel. Verify the channel, sender, unread count and continued position updates. Check an accented message above 127 bytes and the 200-byte send cap. Confirm direct messages stay out of channel chats.
+- Disconnect while composing. Check that sending is disabled, then reconnect and verify no old draft, message or automatic retry crosses into the new session. Confirm receipt on the other radio independently.
+
 
 - Download a small known trail area. Confirm the offline badge, features and boundary. Try a failed replacement and verify the original remains available.
 - Disable Wi-Fi and cellular, keep Bluetooth and Location Services on and quit the app. Launch from the home screen. Check the saved area after a cold start, zoom, switch source, receive a new dog fix and compare Map with Status.
@@ -124,7 +132,7 @@ Screen-lock behaviour and a field walk still need device verification. This vers
 - [DogTrackingApp.swift](DogTracking/DogTrackingApp.swift) launches [TrackingView](DogTracking/TrackingView.swift). The shared DogTracking scheme still uses the existing wolf icon and automatic signing.
 - [ProfileControls](DogTracking/ProfileControls.swift) handles selection and editing. [TrackerProfiles](DogTracking/TrackerProfiles.swift) validates IDs and atomically saves a local JSON snapshot. Bluetooth access is required for live reports. iPhone location is optional.
 - [MeshReceiver](DogTracking/MeshReceiver.swift) owns discovery, connection, notification subscription and serialised reads on the main queue. It publishes receiver and tracker state independently of SwiftUI. No third-party packages or build generators are required.
-- [MeshProtocol](DogTracking/MeshProtocol.swift) handles a narrow protobuf subset using Foundation. The only application write is `ToRadio.want_config_id` with nonce 69422. A standard handshake supplies the node directory. The app reads short names from NodeInfo and live NODEINFO_APP announcements. Startup packet replay is drained before the receiver becomes ready. It does not change settings or send a mesh packet. Configuration and keys are ignored. Only the local receiver ID can supply a map position from NodeInfo during sync or from its own decoded position packets. Remote directory coordinates never update a dog.
+- [MeshProtocol](DogTracking/MeshProtocol.swift) handles a narrow protobuf subset using Foundation. Setup writes `ToRadio.want_config_id` with nonce 69422. A standard handshake supplies the node directory. The app reads short names from NodeInfo and live NODEINFO_APP announcements. Startup packet replay is drained before the receiver becomes ready. FromRadio.channel supplies the slot, role and display name. Only an explicit send writes a ToRadio.packet broadcast on TEXT_MESSAGE_APP. The encoder uses the reported LoRa hop limit or three when absent. Firmware assigns the packet ID and handles channel encryption. No settings are changed and no keys are retained. The chat accepts decoded group texts after startup, excluding direct, PKI and MQTT traffic. Bluetooth completion does not confirm radio transmission or group receipt. Only the local receiver ID can supply a map position from NodeInfo during sync or from its own decoded position packets. Remote directory coordinates never update a dog.
 - The app waits for receiver identity, matching completion and an empty FromRadio read before accepting live frames. FromNum notifications trigger another drain. It uses the sender in MeshPacket, decoded port 3, and signed fixed-width coordinates scaled by 10⁷. It excludes MQTT, encrypted frames, missing axes, invalid ranges, explicit no-fix type and the zero pair. Firmware versions may differ in their startup replay timing. Verify delivery with the actual receiver firmware.
 
 ### Official references

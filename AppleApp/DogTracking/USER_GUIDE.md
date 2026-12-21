@@ -1,12 +1,12 @@
 # Dog Tracking for iPhone
-**User manual · Version 0.11.0 · Build 20**  
+**User manual · Version 0.11.0 · Build 21**  
 iOS 16 or later · Meshtastic handheld receiver · Foreground use
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
 
 > **Before following a marker, check its age.** A dot can remain on the map after the handheld disconnects. **Handheld connected** confirms the link to your receiver. Only a new position report refreshes a dog’s location.
 
-[Quick start](#quick-start) · [Equipment and setup](#equipment-and-setup) · [Handheld connection](#handheld-connection) · [My dogs](#my-dogs) · [People and base stations](#people-and-base-stations) · [Map controls](#map-controls) · [Offline map](#offline-map) · [Status](#status) · [Position and age](#position-and-age) · [Field checklist](#field-checklist) · [Troubleshooting](#troubleshooting) · [Privacy and storage](#privacy-and-storage)
+[Quick start](#quick-start) · [Equipment and setup](#equipment-and-setup) · [Handheld connection](#handheld-connection) · [My dogs](#my-dogs) · [People and base stations](#people-and-base-stations) · [Map controls](#map-controls) · [Offline map](#offline-map) · [Status](#status) · [Messages](#messages) · [Position and age](#position-and-age) · [Field checklist](#field-checklist) · [Troubleshooting](#troubleshooting) · [Privacy and storage](#privacy-and-storage)
 
 ## Quick start
 
@@ -201,6 +201,18 @@ With iPhone selected and both positions available, **From iPhone** shows the dis
 Battery reports can be much less frequent than positions. A new position never refreshes battery age. **Saved** marks a reading from before the current connection or while disconnected. **Stale** applies to positions from 90 seconds onward. A recent report does not prove that a dog is still in range.
 
 A distance can be available without a height difference. Both fixes must include compatible heights measured from the same surface. A 2D fix, an old profile without altitude, missing phone vertical accuracy or incompatible height references can leave height unavailable. GPS heights are estimates. The app never borrows a previous height.
+
+## Messages
+
+**Agree on a channel, a meeting point and a fallback plan before leaving.** A radio message may be delayed or lost. Keep the app open in the foreground. This feature does not provide emergency dispatch or background alerts.
+
+1. Connect the handheld in **Tracking**. Open **Messages**, the fourth tab. Each enabled channel has its own conversation. The number is the slot on your handheld. An unnamed channel shows **Primary** or **Secondary**. If the list is empty, check the handheld configuration and reconnect.
+2. Check that everyone has compatible radio and channel settings. Confirm the intended channel before sharing anything sensitive. Everyone with access to that channel may read a broadcast. Matching names alone do not guarantee that two radios can communicate.
+3. Tap the channel, type a short message and tap the up arrow. The counter shows UTF-8 bytes out of 200. Emoji and accented letters can take several bytes. Your phone does not attach its location.
+4. **Sent to handheld** confirms a Bluetooth write only. Ask someone to reply before relying on the message. If a write fails or remains unconfirmed, check the link and reconnect if necessary. Check with the group before resending to avoid duplicates. There is no automatic resend by the app.
+5. The tab and channel badges count unread messages. Incoming messages show the sender’s node ID and short name when known. Times are local to the phone at receipt or send attempt. Direct messages are excluded.
+
+The last 100 messages per channel stay in memory. After disconnection you can still read them. Starting another connection, resetting receivers or quitting clears the chats. The app skips the initial receiver backlog and does not retrieve missed history.
 
 ## Position and age
 

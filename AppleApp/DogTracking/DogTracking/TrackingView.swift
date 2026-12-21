@@ -15,13 +15,13 @@ struct TrackingView: View {
 
     @StateObject private var phone = PhoneLocation()
     @Environment(\.scenePhase) private var phase
-    private enum Tab: Hashable { case map, tracking, status }
+    private enum Tab: Hashable { case map, tracking, status, messages }
     @State private var tab = Tab.map
     @State private var usePhone = false
     @State private var confirmingReset = false
 
     private func updateLocation() {
-        phone.setActive(phase == .active && usePhone && tab != .tracking, compass: tab == .map)
+        phone.setActive(phase == .active && usePhone && (tab == .map || tab == .status), compass: tab == .map)
     }
 
     var body: some View {
@@ -34,6 +34,10 @@ struct TrackingView: View {
             TrackerStatus(radio: radio, profiles: profiles, reference: reference)
                 .tag(Tab.status)
                 .tabItem { Label("Status", systemImage: "list.bullet.rectangle") }
+            MessagesView(radio: radio)
+                .tag(Tab.messages)
+                .tabItem { Label("Messages", systemImage: "bubble.left.and.bubble.right") }
+                .badge(radio.chats.reduce(0) { $0 + $1.unread })
         }
         .onChange(of: tab) { _ in updateLocation() }
         .onChange(of: phase) { _ in updateLocation() }

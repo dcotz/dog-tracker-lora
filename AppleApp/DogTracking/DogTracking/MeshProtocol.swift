@@ -8,9 +8,12 @@ struct TrackerPosition: Codable {
     var ellipsoid: Double?
 }
 
-/// Read-only subset of meshtastic/mesh.proto. Ignore all config and key material.
+/// Meshtastic BLE frames. Keep channel labels and routing metadata, never keys.
 enum MeshProtocol {
     enum Event {
+        case channel(UInt32, String?)
+        case hopLimit(UInt32)
+        case text(UInt32, UInt32, UInt32, String)
         case identity(UInt32)
         case shortName(UInt32, String)
         case handheld(TrackerPosition?, Date?, cachedBattery: UInt32?, name: String?)
@@ -41,6 +44,19 @@ enum MeshProtocol {
     /// Accept a single FromRadio datagram. Unsupported or malformed input yields nil.
     static func decode(_ data: Data, localID: UInt32?) -> Event? {
         guard let frame = Fields(data) else { return nil }
+        if let channel = frame.message(10) {
+            // Proto3 omits a zero index. Disabled slots have role zero.
+            let index = channel.integer(1) ?? 0
+            guard index < 8 else { return nil }
+            guard let role = channel.integer(3), role == 1 || role == 2 else {
+                return .channel(index, nil)
+            }
+            let name = shortName(channel.message(2)) ?? (role == 1 ? "Primary" : "Secondary")
+            return .channel(index, name)
+        }
+        if let hops = frame.message(5)?.message(6)?.integer(8), (1...7).contains(hops) {
+            return .hopLimit(hops)
+        }
         if let info = frame.message(3), let number = info.integer(1) {
             return .identity(number)
         }
@@ -64,6 +80,13 @@ enum MeshProtocol {
               let sender = packet.fixed[1], sender != 0, sender != UInt32.max,
               packet.integer(14) != 1, packet.integer(21) != 5,
               packet.bytes[5] == nil, let decoded = packet.message(4) else { return nil }
+        // Never put direct or PKI messages into a group conversation.
+        if decoded.integer(1) == 1 {
+            guard packet.fixed[2] == UInt32.max, packet.integer(17) != 1,
+                  let bytes = decoded.bytes[2], !bytes.isEmpty, bytes.count <= 233,
+                  let body = String(data: bytes, encoding: .utf8) else { return nil }
+            return .text(packet.integer(3) ?? 0, sender, packet.fixed[6] ?? 0, body)
+        }
         if decoded.integer(1) == 4 { // NODEINFO_APP carries a User message.
             return nameEvent(sender, user: decoded.message(2))
         }
@@ -77,6 +100,29 @@ enum MeshProtocol {
         let position = decoded.message(2)
         if sender == localID { return handheldEvent(position) }
         return .position(sender, coordinates(position))
+    }
+
+    // Leave room for packet overhead on transmit. Accept the full 233 bytes on receive.
+    static let textLimit = 200
+
+    /// Encode ToRadio.packet with a broadcast destination. The handheld supplies
+    /// the sender, packet ID and channel encryption. Lengths count UTF-8 bytes.
+    static func broadcast(_ text: String, channel: UInt32, hops: UInt32) -> Data? {
+        guard channel < 8, (1...7).contains(hops), !text.isEmpty,
+              text.utf8.count <= textLimit else { return nil }
+
+        // All three nested lengths are below 16 KiB, so need at most two bytes.
+        func field(_ tag: UInt8, _ body: Data) -> Data {
+            let count = body.count
+            let length: [UInt8] = count < 128 ? [UInt8(count)]
+                : [UInt8(count & 127) | 128, UInt8(count >> 7)]
+            return Data([tag] + length) + body
+        }
+        let decoded = Data([0x08, 1]) + field(0x12, Data(text.utf8))
+        var packet = Data([0x15, 255, 255, 255, 255, 0x18, UInt8(channel)])
+        packet.append(field(0x22, decoded))
+        packet.append(contentsOf: [0x48, UInt8(hops)])
+        return field(0x0a, packet)
     }
 
     private static func handheldEvent(_ position: Fields?, cachedBattery: UInt32? = nil, name: String? = nil) -> Event {
