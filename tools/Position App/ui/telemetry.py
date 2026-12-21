@@ -111,6 +111,7 @@ class Telemetry(QWidget):
         super().__init__()
         self.receiver = QComboBox()
         self.node = NodePicker()
+        self.node.lineEdit().setPlaceholderText("Search telemetry senders by short name or ID")
         self.add = QPushButton("Add")
         self.add_all = QPushButton("Add all")
         self.add_all.setToolTip("Add nodes that sent telemetry since this receiver connected.")
@@ -153,11 +154,12 @@ class Telemetry(QWidget):
 
     def change_receiver(self):
         self.revision = -1
+        self.senders = set()
         self.names.clear()
         self.node.clear()
         self.local.setRowCount(0)
         self.remote.setRowCount(0)
-        self.status.setText("Search by short name or enter a full node ID, then click Add.")
+        self.status.setText("Only senders heard on telemetry during this connection appear here.")
         self.refresh()
 
     def update_remove(self):
@@ -172,14 +174,14 @@ class Telemetry(QWidget):
         index = self.node.findText(text)
         node = self.node.itemData(index) if index >= 0 else text.lower()
         if not node or not re.fullmatch(r"!?[0-9a-f]{8}", node):
-            self.status.setText("Choose a sender or enter eight hexadecimal digits, e.g. !1234abcd.")
+            self.status.setText("Choose a listed telemetry sender or type its full node ID.")
             return
         node = "!" + node.removeprefix("!")
         session = self.receiver.currentData()
         if not session or not session.ready:
             return
-        if node == session.local_id:
-            self.status.setText("This receiver is already shown above.")
+        if node not in self.senders:
+            self.status.setText("Choose a listed node that sent telemetry on this connection.")
             return
         if node not in self.targets:
             self.targets.append(node)
@@ -194,9 +196,11 @@ class Telemetry(QWidget):
         session = self.receiver.currentData()
         if not session or not session.ready:
             return
-        senders = session.telemetry_senders()
-        new = senders.difference(self.targets)
-        self.targets.extend(sorted(new, key=lambda node: self.label(node).casefold()))
+        # Use the full picker model, independent of the current search text.
+        senders = [self.node.itemData(i) for i in range(self.node.count())]
+        watched = set(self.targets)
+        new = [node for node in senders if node not in watched]
+        self.targets.extend(new)
         self.refresh()
         if not senders:
             self.status.setText("No remote telemetry received yet. Try Add all again later.")
@@ -225,16 +229,18 @@ class Telemetry(QWidget):
             self.status.setText("Connect on Radio, then choose a receiver.")
             self.update_remove()
             return
-        if self.revision != session.revision:
+        # A known node's first telemetry packet need not change the directory.
+        senders = session.telemetry_senders()
+        if self.revision != session.revision or senders != self.senders:
+            self.senders = senders
             self.revision = session.revision
             self.names = {key: clean(name) if isinstance(name, str) else ""
                           for key, name in session.directory().items()}
             # Keep partially typed searches intact when another sender appears.
             text = self.node.currentText()
             self.node.clear()
-            for node in sorted(self.names, key=lambda key: self.label(key).casefold()):
-                if node != session.local_id:
-                    self.node.addItem(self.label(node), node)
+            for node in sorted(senders, key=lambda key: self.label(key).casefold()):
+                self.node.addItem(self.label(node), node)
             self.node.setCurrentIndex(-1)
             self.node.setEditText(text)
         self.visible = [node for node in self.targets if node != session.local_id]

@@ -73,7 +73,7 @@ These earlier startup observations predate Wi-Fi discovery. Use the current requ
 
 ## Smoke checklist
 
-- Connect a receiver and open [Telemetry](USER_GUIDE.md#telemetry) without starting a capture. Add one node manually, then click **Add all** twice. Verify that only remote telemetry senders from this session are appended and no rows repeat. Check independent ages, remove one and switch or disconnect the receiver. Confirm no previous session values remain. Repeat during Monitor and Log.
+- Connect a receiver and open [Telemetry](USER_GUIDE.md#telemetry) without starting a capture. Confirm a directory-only node appears in the dropdown only after sending telemetry. Select one listed sender, then click **Add all** twice. Verify that only remote telemetry senders from this session are appended and no rows repeat. Check independent ages, remove one and switch or disconnect the receiver. Confirm no previous session values remain. Repeat during Monitor and Log.
 
 1. On Windows and macOS follow First launch in a clean environment. Open Review without a receiver. In a separate Qt-free environment run CLI help.
 2. Repeat separately with USB, BLE and Wi-Fi. Cancel a connecting session with **Disconnect selected**. Try an unavailable receiver and confirm failure or the 180-second setup deadline, followed by cleanup and a successful reconnect.
