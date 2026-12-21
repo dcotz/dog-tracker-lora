@@ -102,4 +102,6 @@ The title shows the software version and an optional short Git HEAD. This identi
 3. Watch Radio before the first packet, after reception, after a quiet minute and after disconnect. Confirm an unfiltered packet resets the age even if Monitor is stopped.
 4. Open the data folder and compare it with the displayed path. Clear each console while recording. Verify fresh messages, increasing counts, saved rows and uninterrupted connection. Check all five tabs at normal and maximised sizes.
 
-For Wi-Fi discovery in version 1.5.0, follow the [LAN guide](ui/README.md#wi-fi-on-a-local-network). Both desktop windows use the same Radio tab. The command-line recorder still accepts USB or BLE only.
+In 1.6.0, [Monitor](radio_monitor/README.md) can filter by Text message, Node info, Routing, Waypoint, Traceroute and the remaining application types defined by the installed Meshtastic library. Other covers unknown ports.
+
+For Wi-Fi discovery, follow the [LAN guide](ui/README.md#wi-fi-on-a-local-network). Both desktop windows use the same Radio tab. The command-line recorder still accepts USB or BLE only.

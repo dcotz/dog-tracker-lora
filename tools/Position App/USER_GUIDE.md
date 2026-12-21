@@ -1,6 +1,6 @@
 # Position App user guide
 
-**Version 1.5.0 · Windows and macOS**
+**Version 1.6.0 · Windows and macOS**
 
 Use the desktop app to watch Meshtastic traffic, compare battery and GPS readings, save a separate CSV for each tracker and review position and timing data. The **receiver** is the radio connected to your computer. A **tracker** is the node whose positions you want to record. The tracker can stay wireless.
 
@@ -52,7 +52,7 @@ The title shows the app version and, when available, the short Git revision. Inc
 
 ### Updating an existing installation
 
-Close the app and update your checkout. From the repository root, repeat the **pip install** and launch lines above for your operating system. Keep your existing virtual environment. Wi-Fi discovery uses `zeroconf`, included in the requirements. Check the window title for **1.5.0** and the tabs in this order — **Radio**, **Monitor**, **Log**, **Telemetry**, **Review**. If you see only Radio and Log, you opened the standalone logger.
+Close the app and update your checkout. From the repository root, repeat the **pip install** and launch lines above for your operating system. Keep your existing virtual environment. Wi-Fi discovery uses `zeroconf`, included in the requirements. Check the window title for **1.6.0** and the tabs in this order — **Radio**, **Monitor**, **Log**, **Telemetry**, **Review**. If you see only Radio and Log, you opened the standalone logger.
 
 ## Radio
 
@@ -115,6 +115,13 @@ Choose **Connected receiver** and click **Start monitor**. Leave **All nodes** s
 | Message filter | What it shows |
 | --- | --- |
 | All messages | All packet types exposed by the receiver, including readable text where decoded |
+| Text message | Ordinary and compressed text packets. Message content appears only when decoded. |
+| Node info | Node identity announcements |
+| Routing | Routing responses, including acknowledgements and errors when exposed |
+| Waypoint | Shared map waypoints |
+| Traceroute | Route discovery traffic |
+| Other | Missing, unknown or unrecognised application ports |
+| Additional types below the separator | Individual application types from the installed Meshtastic library. Some show only metadata. |
 | Telemetry | Available sensor or device measurements |
 | Position | Decoded position reports, including repeated coordinates |
 | Encrypted | Packets explicitly marked encrypted, with metadata only |

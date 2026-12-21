@@ -22,7 +22,7 @@ PySide6 provides the widgets and timer. The receiver uses Meshtastic, PyPubSub a
 1. On **Radio** choose a USB port, a discovered Bluetooth LE receiver or a [Wi-Fi receiver via Refresh or manual host and TCP port](../ui/README.md#wi-fi-on-a-local-network). Click **Connect** and wait for **Connected**.
 2. Open **Monitor**. Check **Connected receiver** and click **Start monitor**. With the same receiver on Log, both tabs use one connection. You can also [monitor a different receiver](../USER_GUIDE.md#using-multiple-receivers), such as a Wi-Fi radio while Log records over USB.
 3. Leave **All nodes** selected, choose a short name and ID, or type the complete ID such as `!1234abcd` and press Enter. IDs distinguish senders with identical names.
-4. Choose **All messages**, **Telemetry**, **Position** or **Encrypted**. The sender and message filters apply together to history and incoming lines. **All nodes** resets just the sender filter.
+4. Choose **All messages**, **Text message**, **Telemetry**, **Position**, **Encrypted** or another Meshtastic application type. **Text message** includes ordinary and compressed text. Node info, Routing, Waypoint and Traceroute are listed directly. The remaining SDK types appear alphabetically below the separator. **Other** groups missing and unknown ports. The sender and message filters apply together to history and incoming lines. **All nodes** resets just the sender filter.
 5. Click **Stop monitor** to unsubscribe. Starting again clears this tab’s history and filters. Disconnect the receiver on Radio once its consumers have stopped.
 
 ## Reading the console
@@ -38,7 +38,7 @@ The time is local host delivery time. A receiver can buffer packets. Decoded tex
 ## Implementation and troubleshooting
 
 - `begin()` requests a new 512-event subscription. The Qt timer drains batches of up to 128 events per tick. The display history retains the latest 2,000 entries.
-- `poll()` uses the session directory and [packet_row](../shared/packet_format.py). `matches()` applies the same filters to new arrivals and history. Change presentation in the formatter and filter choices in this widget.
+- `poll()` uses the session directory and [packet_row](../shared/packet_format.py). `matches()` applies the same filters to new arrivals and history. The widget maps the application identifier through FILTER_KEYS, with shared display groups from LABELS and the remaining ports from PortNum.keys(). Displaying a new type does not enable new payload decoding.
 - An increasing dropped count indicates display backlog. It measures neither LoRa packet loss nor logger drops. Log has a separate queue and independent duplicate checks.
 - If the console is empty, check receiver status and both filters. Only packets delivered by the receiver appear. Cached node names alone produce no packet rows. After link loss reconnect on Radio and start again.
 
