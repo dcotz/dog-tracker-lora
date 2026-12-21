@@ -81,7 +81,7 @@ The combined app's **Log** tab and the standalone logger use the same controls. 
 1. Enable Bluetooth on the computer. The LilyGo must be powered and advertising Meshtastic BLE. Disconnect phone or web clients using it. The Heltec still sends its packets over LoRa.
 2. Select **Bluetooth LE**. Allow about ten seconds for discovery. On macOS, grant Bluetooth access to the launching application in **System Settings → Privacy & Security → Bluetooth** if prompted. On Windows, accept any pairing prompt for your receiver. Use the receiver's pairing PIN if requested.
 3. Verify the receiver name and address under **Radio**. Use **Refresh** if missing. The address on macOS is a UUID.
-4. Click **Connect** once. Allow time for the SDK to scan and download the node database. The diagnostics show milestones and the session row shows the current node count. A two-second pause allows queued traffic to drain. Choose a tracker on **Log** after the session says **Connected**.
+4. Click **Connect** once. Allow time for the SDK to scan and download the node database. The diagnostics show milestones and the receiver table shows the connection state and known-node count. A two-second pause allows queued traffic to drain. Choose a tracker on **Log** after the session says **Connected**.
 5. Choose one tracker or add several, then click **Start logging**. **Stop** or the timer closes all CSVs for that run. Start another recording with the same or a different tracker without another scan or download. Each run resets counters, the duplicate filter and the map. Packets delivered while idle are ignored.
 6. Use **Radio → Disconnect selected** to release the receiver after stopping both consumers. If the link drops, check the last saved row and reconnect manually.
 

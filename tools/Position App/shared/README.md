@@ -24,8 +24,8 @@ For a smaller installation, follow the [logger](../position_logger/README.md) or
 Construct `PositionMap` on the GUI thread with a Qt toolbar layout. The map adds its own checkboxes. Keep its parent window alive while browser callbacks run.
 
 - For live data, call `reset_capture()`, then `set_trackers()` with the ID-to-name mapping. Use `append_position()` with the per-tracker CSV row number and sender ID. Missing coordinates create gaps in a track. The live widget waits for the new map before revealing it.
-- For a CSV snapshot, group reception numbers by coordinate and use `show_positions()`. Use `select_reception()` to synchronise the highlighted dot with the selected table row.
-- Right-click to place a manual receiver. Distance uses the last valid point per tracker, which can be stale. Changing the selected Review row does not move that endpoint.
+- For a CSV snapshot, group reception numbers by coordinate and use `show_positions()`. Connect `reception_clicked(int)` to the table (one-based row, zero clears). The embedded Qt WebChannel uses PySide6’s bundled JavaScript client and checks the current map identity before accepting clicks. Use `select_reception()` from the table to update the ring and measurement.
+- Right-click to place a manual receiver. Live distance uses each tracker’s latest valid point. Review measures to the selected row or the last valid point when selection is clear. A selected row without coordinates suppresses the overlay.
 - The owner calls `shutdown()` after the Qt event loop exits to close the loopback HTTP server. The server serves generated map HTML from memory. Internet access is needed for hosted map libraries and imagery. Tile providers receive requests for the viewed region.
 
 Street tiles use OpenStreetMap. Hybrid imagery needs a [MapTiler key](https://cloud.maptiler.com/account/keys/). The map supports `MAPTILER_API_KEY` and the native Windows or macOS credential store. Keep keys out of source, screenshots and logs. A map loading error should not interrupt capture or CSV analysis.

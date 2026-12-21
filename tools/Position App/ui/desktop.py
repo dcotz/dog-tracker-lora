@@ -6,7 +6,7 @@ from pathlib import Path
 from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import QHBoxLayout, QPushButton
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 SPACING = 8
 TEXT = "#e0e9ef"
 SELECTED = "#65ed99"
