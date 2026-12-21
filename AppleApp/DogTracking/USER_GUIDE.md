@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 0.11.0 · Build 23**  
+**User manual · Version 0.12.0 · Build 24**  
 iOS 16 or later · Meshtastic handheld receiver · Foreground use
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
@@ -63,8 +63,18 @@ The upper-left map badge shows the state of the handheld. Open **Tracking → Ha
 1. Tap **Scan for receivers**. The scan lasts up to 15 seconds. **Stop scan** ends it early.
 2. Tap a receiver name. The characters after **Connect** identify the Bluetooth device on this iPhone. They are different from the dog’s mesh node ID.
 3. During **Pair if prompted…**, enter the PIN displayed or configured on the handheld if iOS asks. The app does not save the PIN.
-4. During **Synchronising receiver and node names…**, leave the receiver nearby. A large node directory can take time. A manual link attempt allows 45 seconds, setup and pairing another 45 seconds, and synchronisation up to three minutes.
+4. During **Synchronising receiver…** or **Synchronising receiver and node names…**, leave the receiver nearby. A large node directory can take time. A manual link attempt allows 45 seconds, setup and pairing another 45 seconds, and synchronisation up to three minutes.
 5. Once connected, check the handheld ID. A successful connection alone does not populate the dog list.
+
+### Fast connection and node downloads
+
+**Fast connection** starts on each app launch, including automatic reconnect. It requests the handheld identity, settings and channels without waiting for the remote node database. Saved profiles still work by node ID. Some names may appear as **Unknown** until the node announces itself or you download the directory.
+
+1. Open **Tracking → Handheld receiver**. Wait for **Connected** and finish any pending message or position share.
+2. Tap **Download node database**. Keep the phone nearby and the app open. The record count includes the handheld if reported. Live updates can pause and the app temporarily disables sending. If you need to send immediately, avoid starting a download.
+3. Wait for **Download complete**. Check sender names in Messages or **Choose a position sender**. That picker still lists only live position senders. A directory entry cannot add a profile or refresh a saved position. Names last for this connection. The app cannot restore records erased on the handheld.
+
+To load the directory at startup instead, disconnect, switch **Fast connection** off and reconnect. The setting lasts until you change it or relaunch the app. If a download stalls for 30 seconds without a node record or reaches three minutes overall, the app disconnects. Retry in fast mode. If the receiver restarts setup instead of returning just nodes, try full setup.
 
 ### Next time and changing receivers
 

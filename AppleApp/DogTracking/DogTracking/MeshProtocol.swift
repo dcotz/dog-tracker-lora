@@ -19,14 +19,30 @@ enum MeshProtocol {
         case handheld(TrackerPosition?, Date?, cachedBattery: UInt32?, name: String?)
         case handheldInfo(name: String?, battery: UInt32?)
         case battery(UInt32, UInt32)
-        case complete
+        case complete(UInt32)
+        case directoryNode(UInt32, String?)
         case position(UInt32, TrackerPosition?)
         case reboot
     }
 
-    // A normal want_config_id includes the receiver's node directory.
-    // Avoid the firmware's config-only and nodes-only nonces 69420 and 69421.
-    static let request = Data([0x18, 0xae, 0x9e, 0x04]) // field 3, varint 69422
+    /// PhoneAPI reserves two want_config_id values. Full setup uses a normal
+    /// nonce. Each reply must echo the request that is currently outstanding.
+    enum SyncRequest: UInt32 {
+        case fast = 69420
+        case nodes = 69421
+        case full = 69422
+
+        var data: Data {
+            var bytes = Data([0x18]) // ToRadio.want_config_id, field 3
+            var value = rawValue
+            while value >= 128 {
+                bytes.append(UInt8(value & 127) | 128)
+                value >>= 7
+            }
+            bytes.append(UInt8(value))
+            return bytes
+        }
+    }
 
     private static func nameEvent(_ number: UInt32, user: Fields?) -> Event? {
         guard number != 0, number != UInt32.max, let name = shortName(user) else { return nil }
@@ -42,7 +58,7 @@ enum MeshProtocol {
     }
 
     /// Accept a single FromRadio datagram. Unsupported or malformed input yields nil.
-    static func decode(_ data: Data, localID: UInt32?) -> Event? {
+    static func decode(_ data: Data, localID: UInt32?, directoryOnly: Bool = false) -> Event? {
         guard let frame = Fields(data) else { return nil }
         if let channel = frame.message(10) {
             // Proto3 omits a zero index. Disabled slots have role zero.
@@ -62,6 +78,10 @@ enum MeshProtocol {
         }
         // Only the handheld may supply a cached location. Never replay a dog's NodeInfo.
         if let node = frame.message(4), let number = node.integer(1) {
+            if directoryOnly {
+                guard number != 0, number != UInt32.max else { return nil }
+                return .directoryNode(number, shortName(node.message(2)))
+            }
             if number == localID {
                 // NodeInfo.device_metrics has no battery sample time.
                 let name = shortName(node.message(2))
@@ -74,7 +94,7 @@ enum MeshProtocol {
             }
             return nameEvent(number, user: node.message(2))
         }
-        if frame.integer(7) == 69422 { return .complete }
+        if let id = frame.integer(7), id != 0 { return .complete(id) }
         if frame.integer(8) == 1 { return .reboot }
         guard let packet = frame.message(2),
               let sender = packet.fixed[1], sender != 0, sender != UInt32.max,

@@ -1,6 +1,6 @@
 # Dog Tracking for iPhone
 
-**0.11.0 (build 23)** · Installation and technical guide · iPhone running iOS 16 or later
+**0.12.0 (build 24)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
 
@@ -13,12 +13,12 @@ Use a Mac with Xcode 16.2 and the iOS platform installed. The deployment target 
 For a fresh checkout while this PR is open, run in Terminal
 
 ```sh
-git clone --branch codex/iphone-reset-receivers https://github.com/dcotz/dog-tracker-lora.git
+git clone --branch codex/iphone-fast-connection https://github.com/dcotz/dog-tracker-lora.git
 cd dog-tracker-lora
 open AppleApp/DogTracking/DogTracking.xcodeproj
 ```
 
-In an existing clean checkout, run `git fetch origin` and `git switch codex/iphone-reset-receivers` and `git pull --ff-only origin codex/iphone-reset-receivers`, then use the same `open` command. After merge, use updated `main` instead. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
+In an existing clean checkout, run `git fetch origin` and `git switch codex/iphone-fast-connection` and `git pull --ff-only origin codex/iphone-fast-connection`, then use the same `open` command. After merge, use updated `main` instead. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
 
 ## Sign and run
 
@@ -51,6 +51,10 @@ Profiles contain sensitive location information. They are stored in a protected 
 5. Keep the app visible. Wait for the next position report from the selected tracker. **Waiting** means no matching report yet. **No fix** means a matching report lacks usable coordinates. Latitude and longitude are decimal degrees. Repeated coordinates on a new report still refresh the age.
 6. **Recent position** becomes **Stale** at 90 seconds without a usable update. This fixed threshold is a first bench setting. Longer configured broadcast intervals can cross it normally. Age starts at iPhone receipt and cannot establish GPS fix age, transmission time or direct radio range. Mesh relays and buffered packets can add delay.
 7. **Disconnect** ends the session. A prior fix stays labelled as historical and continues ageing. Tap **Retry** or scan again to reconnect. The app clears the live reading when connecting and retains the selected profile’s last saved fix. The receiver cannot track itself.
+
+## Fast connection and node downloads
+
+**Tracking → Handheld receiver** offers [Fast connection and Download node database](USER_GUIDE.md#fast-connection-and-node-downloads). Fast mode starts on each launch. Disconnect to change mode for the next connection. The manual download refreshes names in memory without reconnecting. Reports and message delivery may pause while the radio serves the directory.
 
 ## Reconnect a handheld
 
@@ -98,6 +102,9 @@ Follow [channel messaging](USER_GUIDE.md#messages) after connecting. [MessagesVi
 
 ## Physical acceptance checklist
 
+- Launch with a remembered receiver and confirm fast setup, channels and a fresh tracker report. In Tracking tap **Download node database**. Check progress, completion, names, preserved chat and unchanged saved fix timestamps for quiet profiles. Confirm sends resume and new positions still arrive.
+- Disconnect during a download, reconnect and retry. Disconnect again, turn Fast connection off and check full setup. Relaunch to check the default returns. Check that the download button is unavailable during a pending send.
+
 - Tap each profile icon in turn on Standard, Hybrid and offline maps. Check the dotted line and distance change without resetting zoom. Verify Tracking selects the same profile. Without your own fix, confirm selection still works and the line appears when the fix returns.
 
 - On a private test channel with a briefed partner using the standard Meshtastic client, cancel a preview and confirm silence. Let another preview expire after 30 seconds and refresh. Check both share actions, the coordinate text and fix time, and the handheld’s native map position. Repeat on a second slot. Verify ordinary text has no location, and disconnect mid-share to check partial status and no replay. Never send a test distress message to an unsuspecting group.
@@ -138,7 +145,7 @@ Screen-lock behaviour and a field walk still need device verification. This vers
 - [DogTrackingApp.swift](DogTracking/DogTrackingApp.swift) launches [TrackingView](DogTracking/TrackingView.swift). The shared DogTracking scheme still uses the existing wolf icon and automatic signing.
 - [ProfileControls](DogTracking/ProfileControls.swift) handles selection and editing. [TrackerProfiles](DogTracking/TrackerProfiles.swift) validates IDs and atomically saves a local JSON snapshot. Bluetooth access is required for live reports. iPhone location is optional.
 - [MeshReceiver](DogTracking/MeshReceiver.swift) owns discovery, connection, notification subscription and serialised reads on the main queue. It publishes receiver and tracker state independently of SwiftUI. No third-party packages or build generators are required.
-- [MeshProtocol](DogTracking/MeshProtocol.swift) handles a narrow protobuf subset using Foundation. Setup writes `ToRadio.want_config_id` with nonce 69422. A standard handshake supplies the node directory. The app reads short names from NodeInfo and live NODEINFO_APP announcements. Startup packet replay is drained before the receiver becomes ready. FromRadio.channel supplies the slot, role and display name. Explicit sends write ToRadio.packet on TEXT_MESSAGE_APP. Confirmed location shares also write POSITION_APP. The encoder uses the reported LoRa hop limit or three when absent. Firmware assigns the packet ID and handles channel encryption. No settings are changed and no keys are retained. The chat accepts decoded group texts after startup, excluding direct, PKI and MQTT traffic. Bluetooth completion does not confirm radio transmission or group receipt. Only the local receiver ID can supply a map position from NodeInfo during sync or from its own decoded position packets. Remote directory coordinates never update a dog.
+- [MeshProtocol](DogTracking/MeshProtocol.swift) handles a narrow protobuf subset using Foundation. Setup writes `ToRadio.want_config_id` with nonce 69420 for fast setup or 69422 for full setup. Manual directory transfers use 69421 on the same connection. See [firmware PhoneAPI constants](https://github.com/meshtastic/firmware/blob/v2.7.26.54e0d8d/src/mesh/PhoneAPI.h). The transfer shares the BLE write characteristic with chat. It requires both a successful write response and matching completion. Directory records can refresh names but never inject live position or battery events. The app reads short names from NodeInfo and live NODEINFO_APP announcements. Startup packet replay is drained before the receiver becomes ready. FromRadio.channel supplies the slot, role and display name. Explicit sends write ToRadio.packet on TEXT_MESSAGE_APP. Confirmed location shares also write POSITION_APP. The encoder uses the reported LoRa hop limit or three when absent. Firmware assigns the packet ID and handles channel encryption. No settings are changed and no keys are retained. The chat accepts decoded group texts after startup, excluding direct, PKI and MQTT traffic. Bluetooth completion does not confirm radio transmission or group receipt. Only the local receiver ID can supply a map position from NodeInfo during sync or from its own decoded position packets. Remote directory coordinates never update a dog.
 - The app waits for receiver identity, matching completion and an empty FromRadio read before accepting live frames. FromNum notifications trigger another drain. It uses the sender in MeshPacket, decoded port 3, and signed fixed-width coordinates scaled by 10⁷. It excludes MQTT, encrypted frames, missing axes, invalid ranges, explicit no-fix type and the zero pair. Firmware versions may differ in their startup replay timing. Verify delivery with the actual receiver firmware.
 
 ### Official references

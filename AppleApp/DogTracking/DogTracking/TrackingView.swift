@@ -65,6 +65,20 @@ struct TrackingView: View {
                 Section("Handheld receiver") {
                     Label(radio.status, systemImage: radio.connected ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right")
                         .foregroundColor(radio.connected ? .green : .secondary)
+                    Toggle("Fast connection", isOn: $radio.fastConnection)
+                        .disabled(radio.receiverName != nil)
+                    if radio.connected {
+                        Button("Download node database") { radio.downloadNodes() }
+                            .disabled(radio.downloadingNodes || radio.pendingMessage != nil)
+                        if let progress = radio.directoryStatus {
+                            Text(progress).font(.caption).monospacedDigit()
+                        }
+                        Text("Loads node names. Live updates may pause and sending is disabled during download.")
+                            .font(.caption).foregroundColor(.secondary)
+                    } else if radio.receiverName == nil {
+                        Text("Skip the node database at startup. You can download names after connecting.")
+                            .font(.caption).foregroundColor(.secondary)
+                    }
                     if let warning = radio.storageWarning {
                         Text(warning).font(.caption).foregroundColor(.orange)
                     }
