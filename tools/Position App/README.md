@@ -1,10 +1,10 @@
 # Position App
 
-**[Open the user guide](USER_GUIDE.md)** for setup, all five tabs, maps and troubleshooting. To connect over Wi-Fi, choose **Radio → Wi-Fi (LAN) → Refresh**, select a result and click **Connect**. For manual entry, [find the IP on the receiver display](USER_GUIDE.md#wi-fi-lan) and use **Radio → Wi-Fi (LAN)** with TCP port **4403**.
+**[Open the user guide](USER_GUIDE.md)** for setup, all six tabs, maps and troubleshooting. To connect over Wi-Fi, choose **Radio → Wi-Fi (LAN) → Refresh**, select a result and click **Connect**. For manual entry, [find the IP on the receiver display](USER_GUIDE.md#wi-fi-lan) and use **Radio → Wi-Fi (LAN)** with TCP port **4403**.
 
 [Back to the repository](../../README.md) · [Combined launcher](position_app.py)
 
-Use the combined desktop app for live monitoring, telemetry, logging and reviewing recordings. See [which view to use](USER_GUIDE.md#choose-the-right-view) and [how to distinguish receiver reports from tracker traffic](USER_GUIDE.md#why-the-receiver-sends-extra-telemetry). The CLI, standalone logger window and standalone viewer are also supported. Keep the whole checkout together. A standalone tool has its own entry point but still imports sibling packages.
+Use the combined desktop app for live monitoring, channel messages, telemetry, logging and reviewing recordings. See [which view to use](USER_GUIDE.md#choose-the-right-view) and [how to distinguish receiver reports from tracker traffic](USER_GUIDE.md#why-the-receiver-sends-extra-telemetry). The CLI, standalone logger window and standalone viewer are also supported. Keep the whole checkout together. A standalone tool has its own entry point but still imports sibling packages.
 
 ## First launch
 
@@ -32,10 +32,14 @@ Use the same interpreter as above with these paths. In an activated environment 
 
 | Goal | Command from the repository root | Needs a radio |
 | --- | --- | --- |
-| Radio, Monitor, Log, Telemetry and Review | `python "tools/Position App/position_app.py"` | Only for live work |
+| Radio, Monitor, Messages, Log, Telemetry and Review | `python "tools/Position App/position_app.py"` | Only for live work |
 | Radio and Log only | `python "tools/Position App/position_logger/position_logger_hmi.py"` | To record |
 | CLI options | `python "tools/Position App/position_logger/position_logger.py" --help` | Only to record |
 | Open saved recordings | `python "tools/Position App/position_viewer/position_viewer.py"` | No |
+
+## Troubleshoot a receiver
+
+Use [Connection diagnostics](USER_GUIDE.md#connection-diagnostics) to distinguish receiver discovery, SDK setup, an optional node download and live traffic. The same Radio console is available in both desktop recording windows. For a useful comparison keep the receiver and transport fixed and change only **Fast connection** between attempts. Save the relevant console lines before reconnecting. Check channel names in Messages, live reports in Monitor and the saved position counter in Log separately.
 
 ## Where to make changes
 
@@ -45,6 +49,7 @@ Use the same interpreter as above with these paths. In an activated environment 
 | [radio/](../radio/README.md) | Endpoint identity, USB, BLE and Wi-Fi TCP adapters, SDK worker, subscriptions and shutdown | Internal backend used by desktop and CLI |
 | [ui/](ui/README.md) | Radio tab, discovery controls, receiver selection and close coordination | Embedded in both desktop recording apps |
 | [ui/telemetry.py](ui/telemetry.py) | Pinned receiver and watched nodes with battery/power icons, separate battery age and grouped GPS coordinates, altitude and times | Telemetry, immediately before Review |
+| [ui/messages.py](ui/README.md#messages) | Channel selector, per-channel console and text composer | Messages tab in the main app |
 | [radio_monitor/](radio_monitor/README.md) | Packet console, history, sender and type filters | Monitor tab in the main app |
 | [position_logger/](position_logger/README.md) | Capture clock, duplicate handling, CSV schema, counters, live map controls | Log tab, standalone HMI and CLI |
 | [position_viewer/](position_viewer/README.md) | CSV validation, statistics, table and plots | Review tab and standalone viewer |
@@ -58,7 +63,8 @@ The [root requirements file](../../requirements.txt) includes the [logger](posit
 2. Bold dropdown entries identify senders heard since the session became ready. Monitor counts any packet, Log counts position packets and Telemetry counts telemetry packets. **Monitor** formats packets and filters its bounded local display. **Log** shows all received positions, but writes only selected, eligible positions. Changing the Monitor filter cannot change the CSV.
 3. **Log** flushes each file header before it announces the paths to the main window. The review menu opens a snapshot of one selected file. Reopen to include later packets. In Review, clicks on map or gap chart dots select CSV rows and the optional receiver distance follows the selection.
 4. **Telemetry** reads the selected session’s latest battery and position snapshots once per second. It needs no Monitor or Log subscription and creates no CSV.
-5. **Stop** ends one consumer. **Disconnect selected** releases an idle session. Window close waits for file finalisation before the receiver cleanup timeout starts.
+5. **Messages** uses a separate bounded subscription to receive channel text. Explicit sends go through the selected session. See [channel messaging](USER_GUIDE.md#messages).
+6. **Stop** ends one consumer. **Disconnect selected** releases an idle session. Window close waits for file finalisation before the receiver cleanup timeout starts.
 
 ## Maintenance notes
 
@@ -80,6 +86,8 @@ These earlier startup observations predate Wi-Fi discovery. Use the current requ
 3. Run Monitor and Log together on one receiver. Compare two senders, change Monitor filters and stop each tab independently. Verify only unique eligible positions reach the selected CSVs. Then [connect a second receiver](USER_GUIDE.md#using-multiple-receivers) on another interface. Use one for Monitor and the other for Log. Stop Monitor, disconnect its radio and check Log continues on the original receiver.
 4. Try manual Stop, a timed end and window close while packets arrive. Compare callback times at the boundary, reopen the final rows in Review and reconnect. Confirm link loss reports a failure.
 5. For one tracker add `--output` pointing to a disposable existing CSV outside the checkout. Confirm refusal and unchanged contents. Repeat with `--overwrite` only on that disposable file. Verify automatic captures always get fresh files.
+
+6. Send different short texts on two enabled channels and reply from a second radio. Verify timestamps, sender IDs, channel isolation, and switching receivers while Log and Monitor are running. Stop Log and Monitor before disconnecting.
 
 ## Separate follow-ups
 
@@ -104,4 +112,6 @@ The title shows the software version and an optional short Git HEAD. This identi
 
 In 1.6.0, [Monitor](radio_monitor/README.md) can filter by Text message, Node info, Routing, Waypoint, Traceroute and the remaining application types defined by the installed Meshtastic library. Other covers unknown ports.
 
-For Wi-Fi discovery, follow the [LAN guide](ui/README.md#wi-fi-on-a-local-network). Both desktop windows use the same Radio tab. The command-line recorder still accepts USB or BLE only.
+[Fast connection](USER_GUIDE.md#fast-connection-and-node-downloads) is the desktop default for USB, Bluetooth LE and Wi-Fi. Repeat this check on each transport. Verify live traffic before fetching the directory. Stop Monitor and Log, select the receiver row and click **Download node database**. Verify the completion count, returned names and unchanged channel list, then restart Monitor and Log.
+
+For Wi-Fi discovery, follow the [LAN guide](ui/README.md#wi-fi-on-a-local-network). Both desktop windows show Wi-Fi refresh and connection setup progress in **Radio → Connection diagnostics**. The command-line recorder still accepts USB or BLE only.

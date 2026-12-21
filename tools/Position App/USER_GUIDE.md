@@ -1,16 +1,17 @@
 # Position App user guide
 
-**Version 1.6.0 · Windows and macOS**
+**Version 1.7.0 · Windows and macOS**
 
 Use the desktop app to watch Meshtastic traffic, compare battery and GPS readings, save a separate CSV for each tracker and review position and timing data. The **receiver** is the radio connected to your computer. A **tracker** is the node whose positions you want to record. The tracker can stay wireless.
 
-[Install](#install-and-launch) · [Radio](#radio) · [Wi-Fi](#wi-fi-lan) · [Multiple receivers](#using-multiple-receivers) · [Monitor](#monitor) · [Log](#log) · [Maps](#maps-and-distance) · [Telemetry](#telemetry) · [Review](#review) · [Troubleshooting](#troubleshooting)
+[Install](#install-and-launch) · [Radio](#radio) · [Fast connection](#fast-connection-and-node-downloads) · [Diagnostics](#connection-diagnostics) · [Wi-Fi](#wi-fi-lan) · [Multiple receivers](#using-multiple-receivers) · [Monitor](#monitor) · [Messages](#messages) · [Log](#log) · [Maps](#maps-and-distance) · [Telemetry](#telemetry) · [Review](#review) · [Troubleshooting](#troubleshooting)
 
 ## Choose the right view
 
 | What you want to check | Where to look |
 | --- | --- |
 | Is the computer connected to the radio? | **Radio → Connection**. **Last RX** includes traffic from the receiver itself. |
+| How do I text the group? | Choose a receiver and channel in **Messages**. |
 | Is my tracker sending positions? | Start **Monitor**, select the tracker’s full ID under **Sender** and choose **Position**. This shows packets delivered to this receiver while Monitor runs. |
 | How old is the last usable location? | **Telemetry → GPS position**. Compare **Last received** with **Last fix**. |
 | Are positions reaching my file? | **Log → Unique positions saved**. Check the chosen receiver and tracker IDs. |
@@ -52,15 +53,40 @@ The title shows the app version and, when available, the short Git revision. Inc
 
 ### Updating an existing installation
 
-Close the app and update your checkout. From the repository root, repeat the **pip install** and launch lines above for your operating system. Keep your existing virtual environment. Wi-Fi discovery uses `zeroconf`, included in the requirements. Check the window title for **1.6.0** and the tabs in this order — **Radio**, **Monitor**, **Log**, **Telemetry**, **Review**. If you see only Radio and Log, you opened the standalone logger.
+Close the app and update your checkout. From the repository root, repeat the **pip install** and launch lines above for your operating system. Keep your existing virtual environment. Wi-Fi discovery uses `zeroconf`, included in the requirements. Check the window title for **1.7.0** and the tabs in this order — **Radio**, **Monitor**, **Messages**, **Log**, **Telemetry**, **Review**. If you see only Radio and Log, you opened the standalone logger.
 
 ## Radio
 
 Power the receiver and tracker. Make sure the receiver can decode the tracker’s position reports. Check the radios’ region, modem preset and shared channel settings in Meshtastic. The tracker needs position reporting enabled and usable coordinates for map points. The desktop app does not configure the radios. Close other clients using the receiver before connecting.
 
+### Fast connection and node downloads
+
+- **Fast connection** is checked each time you launch the app. On USB serial, Bluetooth LE and Wi-Fi the app requests configuration and channels without the remote node database. Wait for live reports or enter a known node ID in Log. For a full handshake, disconnect, untick Fast connection and reconnect. The checkbox applies to the next connection and leaves existing sessions alone.
+- **Download node database** loads the directory later. Stop Monitor and Log on the target radio and finish any pending send. Select its connected row in **Receiver sessions**, then click **Download node database**. Live messages and telemetry may pause. Watch **Connection diagnostics** for progress and **Node download complete** before restarting. The app merges the receiver’s IDs and names. Downloaded records do not count as live packets or restore erased records. After a database reset, let the radio hear peers again before downloading.
+- If the firmware cannot serve a nodes-only request or the transfer stalls, the session may disconnect. A timeout occurs after 30 seconds without a node record or three minutes overall. Reconnect with Fast connection checked. There is no automatic retry.
+
+### Connection diagnostics
+
+Open **Radio → Connection diagnostics** in either desktop recording window. The console keeps the latest 500 lines in memory. Copy the relevant lines before closing the app or clearing the console. **Clear Diagnostic Console** leaves the connection and recording running.
+
+| What you see | How to interpret it |
+| --- | --- |
+| `[Wi-Fi refresh +…s]` | Local discovery only. Finding a name and address tells you where to try connecting. |
+| `[USB +…s]`, `[BLE +…s]` or `[Wi-Fi +…s]` | Elapsed time since that connection attempt began. The receiver row can repeat the latest milestone without another connection attempt. |
+| `Node database: skip requested` | Fast connection was requested. Seeing only the receiver initially is normal. The full-download alternative reads `full download requested`. |
+| `Still waiting for setup` | A progress update every ten seconds. USB and BLE show the last recognised step. Wi-Fi adds frame and completion details. The SDK can time out before the app’s three-minute setup limit. |
+| `Handshake complete` | Check the session row for **Connected**. BLE also drains startup traffic before accepting live packets. |
+| `Node records` and `Node download complete` | An on-demand transfer reports the first record, every 25th and a final count and duration. Records can include the receiver and previously known nodes. This count can differ from the unique node count in the table. |
+
+**Reading a Wi-Fi timeout.** If the receiver sends configuration and the frame count then stops increasing, check the last frame age and completion status. A final `moduleConfig section: empty` line alone does not establish a fault. A snapshot with `completion=matched` and **Connected** can show one more frame than SDK returns because the SDK can signal readiness before its final handler returns. Check **Monitor** for actual live traffic.
+
+**When reporting a problem**, include the version and revision from the window title, operating system, connection type, Fast connection setting and whether you used Refresh, Connect or Download node database. Copy from the start of that action through completion or failure. Redact private device names, network addresses and node IDs before sharing publicly. Chat content, channel keys and position CSVs are unnecessary for connection troubleshooting.
+
 ### Wi-Fi (LAN)
 
 - **Prepare the receiver.** Use Wi-Fi-capable hardware and firmware supporting the native Meshtastic TCP API. In the Meshtastic client, open [Network configuration](https://meshtastic.org/docs/configuration/radio/network/), enter the SSID and password, enable Wi-Fi and save. Allow the radio to restart and join the network. Many ESP32 boards require 2.4 GHz. Enabling Wi-Fi disables Bluetooth on the receiver. Keep a USB data cable available for configuration.
+- **Read the Connect log.** After TCP connects, look for configuration section names, channel slots and node records. While setup waits, every ten seconds **Frames** counts complete frames passed to the SDK and **SDK returned** counts handler calls that returned normally. An unchanged frame count and increasing **last** age mean no new complete frame reached that handler. A persistent gap between the counts can indicate a blocked or failed handler. **Completion** shows whether the expected configuration ID arrived. A node count alone cannot identify the stalled step. Keep the final summary and timeout line for troubleshooting. Redact device names and addresses before sharing publicly.
+- **Read the refresh log.** In **Radio → Connection diagnostics**, look for `[Wi-Fi refresh +…s]`. Zero announcements means no Meshtastic advertisements were heard during the five-second window. If announcements arrive but the list stays empty, look for a resolution timeout, missing TCP port, unusable IPv4 address or withdrawal. Repeated updates can refer to one endpoint. An advertised address does not prove a TCP connection or successful Meshtastic synchronisation. Click **Connect** separately and compare the setup messages. The log includes local device names and addresses.
 - **Discover receivers.** On the same local network, click **Refresh** to browse Meshtastic announcements (mDNS). The dropdown shows short name and node ID when advertised, plus IPv4 address and TCP port. Select one to fill the connection fields. Refresh leaves saved or typed addresses intact and never connects automatically. These are LAN receivers, not trackers heard over LoRa.
 - **Find its address.** Check the receiver’s Wi-Fi screen first. The exact screen varies by board and firmware. If the address is blank or `0.0.0.0`, wait for the router to assign one. If necessary, look up the receiver in the router’s DHCP client list. The address can change after a restart. An optional DHCP reservation keeps it stable.
 - **Enter the host.** The computer can use Ethernet or Wi-Fi on the same reachable LAN. Enter a private IPv4 address such as `192.168.1.42` (example only) or a local name resolving to a private or link-local IPv4 address. Leave out `http://`, paths and the port. The mesh ID, Bluetooth address and router gateway are different identifiers.
@@ -73,7 +99,7 @@ Connect the receiver with a data cable. Choose **USB serial** and click **Refres
 
 ### Bluetooth LE
 
-Enable Bluetooth on the computer and make sure the receiver is advertising over BLE. If Wi-Fi was enabled, disable it and restore BLE on the receiver first. Disconnect competing phone or web clients. Choose **Bluetooth LE**, allow discovery to finish, select the receiver and click **Connect**. Accept any system permission or pairing prompt. macOS may show a UUID. A large node directory can take a minute or more to download.
+Enable Bluetooth on the computer and make sure the receiver is advertising over BLE. If Wi-Fi was enabled, disable it and restore BLE on the receiver first. Disconnect competing phone or web clients. Choose **Bluetooth LE**, allow discovery to finish, select the receiver and click **Connect**. Accept any system permission or pairing prompt. macOS may show a UUID. Fast connection still includes BLE discovery and pairing. A manual or full directory download can take a minute or more.
 
 ### Sessions and health
 
@@ -85,14 +111,14 @@ The **Receiver sessions** table has one row per receiver. Hover over a clipped v
 | Communication | USB serial, Bluetooth LE or Wi-Fi. |
 | Interface | Serial port, Bluetooth address or UUID, or LAN host and TCP port. |
 | Connection | Setup progress or connection state. Wait for **Connected** before using the receiver. |
-| Application | Active Log and Monitor subscriptions and the receiver selected in Telemetry, even if its tab is hidden. Idle means no current users. |
+| Application | Active Log and Monitor subscriptions and the sessions used by Messages and Telemetry, even if its tab is hidden. Idle means no current users. |
 | Nodes | Number of known nodes, including offline ones. |
 | Last RX | Time since any packet arrived. A dash means the session is not ready. |
 
 - Select a row to target **Disconnect selected**. You can also cancel a connecting session.
 - **No packets yet** means the ready session has not delivered a packet. **Last RX** shows seconds since any packet, even when Monitor and Log are stopped. **Quiet** appears after 60 seconds of silence. It does not prove a disconnection or tell you when a particular tracker last reported.
 - Monitor and Log can share one receiver and stop independently. They can also use different receivers at the same time, including different connection types.
-- Stop Monitor and Log if they are using the receiver you want to disconnect. Telemetry can stay open. Select its row and click **Disconnect selected**. The row disappears after cleanup. Closing the window requests a clean stop and waits for CSV finalisation. Allow shutdown to complete before unplugging the receiver.
+- Stop Monitor and Log if they are using the receiver you want to disconnect. Messages and Telemetry can stay open. Wait for pending sends before disconnecting. Select its row and click **Disconnect selected**. The row disappears after cleanup. Closing the window requests a clean stop and waits for CSV finalisation. Allow shutdown to complete before unplugging the receiver.
 - On restart the app restores transport, endpoint and recording duration. It runs discovery for the saved transport. With Wi-Fi selected, it keeps the saved host and port while refreshing the dropdown once. Missing saved devices require a new selection. You must still connect and start recording yourself.
 
 ### Using multiple receivers
@@ -129,6 +155,15 @@ Choose **Connected receiver** and click **Start monitor**. Leave **All nodes** s
 Sender and type filters apply together to retained and incoming lines. **All nodes** resets only the sender. Lines use local time. Monitor keeps a bounded in-memory history of up to 2,000 rows. The dropped count concerns display events and cannot establish radio packet loss. Monitor filters never control CSV recording.
 
 **Clear Diagnostic Console** clears visible history in the current tab. In Monitor, filtered-out rows remain available. Clearing leaves incoming events, counts and recording alone. **Stop monitor** releases only this subscription. Starting Monitor again resets its filters and history.
+
+## Messages
+
+1. Connect on **Radio** using USB, Bluetooth LE or Wi-Fi. In **Messages**, check **Connected receiver**. You can use the same session as Monitor and Log or a different one. No Monitor start is needed.
+2. Choose **Channel**. The list comes from the handheld at connection time. Slot numbers distinguish duplicate names. Unnamed channels show Primary or Secondary. If the list is empty or settings changed, check the handheld and reconnect.
+3. Type a single line of up to 200 UTF-8 bytes and press **Enter** or **Send**. Check the destination first. This is a group broadcast and may be public. The app never sends your position with a text.
+4. The console shows local time, sender short name when known, node ID and text. **[submitted]** means the Meshtastic software accepted the request. It does not confirm radio transmission or delivery. Ask for a reply. If a send stalls, check the receiver before reconnecting or resending.
+
+The selected receiver listens to all enabled channels while connected. Switch channels to read their separate histories and resume drafts. Direct messages and encrypted packets without readable text are excluded. **Clear Diagnostic Console** clears only the displayed channel. Each channel keeps up to 500 lines in memory. Changing receiver, disconnecting or closing the app clears this history and drafts. A dropped display packet may be any packet type. This console never writes a CSV.
 
 ## Log
 
@@ -221,6 +256,9 @@ Click **Open CSV…** and select one tracker file. No radio is required. Review 
 | --- | --- |
 | Telemetry tab missing | Launch `tools/Position App/position_app.py` from version 1.3.0 or later. The Telemetry filter in Monitor only selects packet types. |
 | Wi-Fi option missing | Check the title for version 1.1.0 or later and launch the combined app from the intended checkout. |
+| Only one node after connecting | With Fast connection enabled this is expected. Wait for live traffic or [download the node database](#fast-connection-and-node-downloads). |
+| Download button unavailable | Select a connected receiver row in Radio. Wait for an existing download to finish. Stop Monitor and Log on that receiver and let pending messages finish before requesting a download. |
+| Download stalls or disconnects | Reconnect with Fast connection checked. Keep the [diagnostic lines](#connection-diagnostics) showing the last count and error. The receiver can still be used with live reports if setup succeeds. |
 | No Wi-Fi radios found | Reinstall the app requirements for `zeroconf`, allow local network access and try Refresh again. Some firmware, hotspots and routers do not support or pass mDNS. Try the displayed IP directly. |
 | Wi-Fi connection refused or times out | Recheck the radio’s IP screen, port, local network permissions, client isolation and other connected clients. Try the numeric address instead of a name. |
 | Last RX is recent but the tracker looks stale | [Check which node sent the telemetry](#why-the-receiver-sends-extra-telemetry). Compare the same receiver and sender ID across tabs. |

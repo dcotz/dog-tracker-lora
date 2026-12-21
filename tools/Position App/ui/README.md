@@ -1,4 +1,4 @@
-# Radio and Telemetry controls
+# Radio, Messages and Telemetry controls
 
 [radio_tab.py](radio_tab.py) provides receiver controls for [the combined app](../position_app.py) and the [standalone logger](../position_logger/position_logger_hmi.py). It is an embedded Qt frontend with no direct launch command. The [radio package](../../radio/README.md) owns all SDK connections.
 
@@ -17,11 +17,17 @@ For the smaller Radio and Log window, install `python -m pip install -r "tools/P
 
 1. **USB serial** lists available ports. Use a data cable, close serial monitors and use **Refresh** to compare the list before and after plugging in the board.
 2. **Bluetooth LE** discovers advertising Meshtastic devices. Enable Bluetooth and allow the launching application to use it. Disconnect competing clients and accept the operating system pairing prompt if needed. macOS can display a UUID instead of a MAC address.
-3. For [Wi-Fi (LAN)](#wi-fi-on-a-local-network), click **Refresh** and select a receiver or enter its host and TCP port manually. For USB or BLE, select the endpoint and click **Connect**. Watch the node count and setup messages. The SDK downloads the node directory, which can take a minute for a large mesh. A waiting message alone does not confirm packet reception.
-4. The receiver table separates short name, transport, interface, connection, application, node count and packet age. The label in the other tabs combines transport, endpoint and the receiver’s own short name, for example `USB-COM6-SLVR`. The receiver ID is the fallback when available. Choose the active session in **Monitor**, **Log** or **Telemetry**.
+3. For [Wi-Fi (LAN)](#wi-fi-on-a-local-network), click **Refresh** and select a receiver or enter its host and TCP port manually. For USB or BLE, select the endpoint and click **Connect**. Watch the node count and setup messages. When Fast connection is unchecked the SDK also downloads the node directory, which can take a minute for a large mesh. A waiting message alone does not confirm packet reception.
+4. The receiver table separates short name, transport, interface, connection, application, node count and packet age. The label in the other tabs combines transport, endpoint and the receiver’s own short name, for example `USB-COM6-SLVR`. The receiver ID is the fallback when available. Choose the active session in **Monitor**, **Messages**, **Log** or **Telemetry**.
 5. Connect another receiver using any transport without releasing the first. Each live tab selects one session. Stop Log or Monitor before changing its receiver. Duplicate local node IDs are refused during setup. See [using multiple receivers](../USER_GUIDE.md#using-multiple-receivers).
 
-Select a session row with no running Log or Monitor subscription (Telemetry alone is safe) and click **Disconnect selected**. The row disappears after cleanup. Errors remain in diagnostics. If a link drops, check the cable or advertising state, reconnect and restart the affected consumers.
+Select a session row with no running Log or Monitor subscription (Messages and Telemetry can stay open) and click **Disconnect selected**. The row disappears after cleanup. Errors remain in diagnostics. If a link drops, check the cable or advertising state, reconnect and restart the affected consumers.
+
+**Fast connection** starts checked on each launch of the combined app and standalone logger. It skips the remote directory on new USB, Bluetooth LE and Wi-Fi connections. **Download node database** targets the selected receiver row, independently of the connection controls. Stop Monitor and Log first. During transfer, Messages pauses sends and the session table shows download status. Refresh still only discovers receivers.
+
+## Messages
+
+[Messages](messages.py) is a combined-app widget using the setup above. [Choose a receiver and channel](../USER_GUIDE.md#messages) before sending. RadioTab offers ready sessions and releases the Messages subscription before disconnect and window close. The widget polls a bounded FIFO and a send future without waiting on Qt. It keeps drafts and up to 500 plain-text rows per slot on the selected receiver. Only decoded text addressed to broadcast is eligible. Absent channel means slot zero.
 
 ## Telemetry
 
@@ -33,6 +39,10 @@ Monitor, Log and Telemetry share `NodePicker.highlight_senders()` for the bold s
 
 RadioTab offers ready sessions through the existing receiver selector. Telemetry uses the shared NodePicker and polls immutable session readings once per second. It never opens a radio or holds a subscription that could block Disconnect. Keep the receiver separate from the scrollable watch list. Never carry samples across receivers or infer a charging state from voltage.
 
+## Diagnostic console
+
+The Radio console retains up to 500 lines. Discovery progress arrives via a queued Qt signal. `sync()` drains per-session diagnostic queues and reports changes to receiver state and active applications. A summary can repeat the latest setup milestone with the receiver label and node count. Keep the detailed milestones available for [connection troubleshooting](../USER_GUIDE.md#connection-diagnostics). Clearing this widget does not clear pending events or close a session.
+
 ## Code responsibilities
 
 | Component | Behaviour |
@@ -41,7 +51,7 @@ RadioTab offers ready sessions through the existing receiver selector. Telemetry
 | `RadioTab.open_radio()` | Passes the endpoint to the manager, which reuses an existing session for the same key. |
 | `sync()` and `offer()` | Update status, diagnostics and idle receiver selectors. Preserve a surviving selection when another session disappears. |
 | `users()` and `disconnect_selected()` | Guard active tabs and give the user a reason for a rejected disconnect. The backend also guards subscriptions. |
-| `request_close()` | Stops Monitor, requests CSV finalisation, then releases workers. Qt can retry the close while cleanup completes. |
+| `request_close()` | Releases Messages, stops Monitor, requests CSV finalisation, then releases workers. Qt can retry the close while cleanup completes. |
 | `RadioWindow` | Hosts Radio and Log when running the standalone logger HMI. |
 
 Keep transport-specific work in the adapters. Keep tab construction and the Review menu in the combined launcher. A change to this module affects both desktop recording windows.
@@ -57,6 +67,10 @@ Read the session row for connection state. **No packets yet** means no live pack
 [desktop.py](desktop.py) contains the app version, shared layout spacing, colours and controls. Call `configure(app)` once before building the window. `build_label()` optionally adds the Git revision. Git is optional. `console_header(label, console, clear=None)` styles the console and returns a row with a clear button. Supply a display-only callback for views backed by history. This module needs only PySide6 and the standard library.
 
 ## Wi-Fi on a local network
+
+After Connect, the worker sends Wi-Fi handshake summaries through the existing session diagnostics. See [the user guide](../USER_GUIDE.md#wi-fi-lan) for frame counts and timeout interpretation.
+
+Both startup and manual Wi-Fi refreshes send elapsed-time messages from the discovery thread to **Connection diagnostics** through a queued Qt signal. Check the final unique endpoint count against the dropdown. A missing dependency or browser failure appears in the same console. Refresh leaves manual entries and live sessions alone.
 
 1. Use a receiver with Wi-Fi hardware and Meshtastic firmware supporting the TCP API. Follow the official [Network configuration](https://meshtastic.org/docs/configuration/radio/network/) to join your trusted LAN. Use a supported band (typically 2.4 GHz on ESP32). Enabling Wi-Fi disables Bluetooth on that receiver. The desktop app never configures the radio or asks for Wi-Fi credentials.
 2. **Cycle through the receiver’s display screens until the Wi-Fi information screen shows its IP address.** This worked on Silver after enabling Wi-Fi. If your board has no display or the firmware lacks this screen, check the router’s connected devices or DHCP leases. If the IP is blank or `0.0.0.0`, wait for the radio to join the network. See the [user guide](../USER_GUIDE.md#wi-fi-lan). The computer can use Ethernet or Wi-Fi on the same reachable LAN. Guest network isolation, firewall rules and competing API clients can block access. Keep the native TCP API private. It is a plain TCP connection. Do not expose or forward it to the internet.

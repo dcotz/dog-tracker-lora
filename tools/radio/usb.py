@@ -2,6 +2,8 @@
 
 import os
 
+from .node_download import NodeDownloadMixin
+
 
 def key(port):
     # Resolve serial aliases for ownership checks. Keep the requested device
@@ -16,7 +18,10 @@ def discover():
     return [(device.device, device.description) for device in sorted(list_ports.comports())]
 
 
-def connect(port):
+def connect(port, *, skip_nodes=False):
     from meshtastic.serial_interface import SerialInterface
 
-    return SerialInterface(devPath=port)
+    class SerialReceiver(NodeDownloadMixin, SerialInterface):
+        """Keep directory downloads on this receiver's existing connection."""
+
+    return SerialReceiver(devPath=port, noNodes=skip_nodes)

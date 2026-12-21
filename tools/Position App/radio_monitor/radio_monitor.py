@@ -169,6 +169,9 @@ class RadioMonitor(QWidget):
         if not session or not session.ready:
             self.status.setText("Connect a receiver on Radio first.")
             return
+        if session.downloading_nodes:
+            self.status.setText("Wait for the node download before starting Monitor.")
+            return
         try:
             self.subscription = session.subscribe(capacity=512)
         except ConnectionError as exc:

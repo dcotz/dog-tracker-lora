@@ -3,9 +3,9 @@
 import time
 from html import escape
 
-from PySide6.QtCore import QSettings, QThread, Qt, QTimer
+from PySide6.QtCore import QSettings, QThread, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
-    QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QLineEdit,
+    QAbstractItemView, QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit,
     QPlainTextEdit, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 
@@ -17,6 +17,12 @@ from ui.desktop import SPACING, build_label, console_header
 class Discovery(QThread):
     """Keep blocking platform discovery off the GUI thread."""
 
+    progress = Signal(str)
+
+    def report(self, message):
+        elapsed = time.monotonic() - self.started_at
+        self.progress.emit(f"[Wi-Fi refresh +{elapsed:.1f}s] {message}")
+
     def __init__(self, transport):
         super().__init__()
         self.transport = transport
@@ -24,25 +30,30 @@ class Discovery(QThread):
         self.error = None
 
     def run(self):
+        self.started_at = time.monotonic()
         try:
             if self.transport == "Wi-Fi":
-                self.devices = RadioManager.discover_wifi()
+                self.report("Starting discovery • no TCP connection attempted")
+                self.devices = RadioManager.discover_wifi(report=self.report)
             else:
                 self.devices = RadioManager.discover(self.transport == "BLE")
         except ModuleNotFoundError as exc:
             self.error = f"Missing {exc.name}. Reinstall the app requirements and restart."
         except (Exception, SystemExit) as exc:
             self.error = f"Discovery failed ({type(exc).__name__}). Check permissions and refresh."
+        if self.transport == "Wi-Fi" and self.error:
+            self.report(self.error)
 
 
 class RadioTab(QWidget):
     """Configure receivers once and offer each ready session to both consumers."""
 
-    def __init__(self, logger, monitor=None, telemetry=None):
+    def __init__(self, logger, monitor=None, telemetry=None, messages=None):
         super().__init__()
         self.logger = logger
         self.monitor = monitor
         self.telemetry = telemetry
+        self.messages = messages
         self.manager = RadioManager()
         self.scan = None
         self.closing = False
@@ -92,6 +103,12 @@ class RadioTab(QWidget):
         controls.addWidget(self.receiver, 1)
         controls.addWidget(self.refresh)
         controls.addWidget(self.open_button)
+        self.skip_nodes = QCheckBox("Fast connection")
+        self.skip_nodes.setChecked(True)
+        self.skip_nodes.setToolTip(
+            "Skip the remote node database on new connections. Download it later from the selected receiver."
+        )
+        layout.addWidget(self.skip_nodes)
         self.status = QLabel()
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
@@ -102,6 +119,11 @@ class RadioTab(QWidget):
         heading.addWidget(self.heading, 1)
         self.release = QPushButton("Disconnect selected")
         self.release.setEnabled(False)
+        self.download = QPushButton("Download node database")
+        self.download.setEnabled(False)
+        self.download.setToolTip("Select a connected receiver row. Stop Log and Monitor first. Live traffic can pause.")
+        self.download.clicked.connect(self.download_nodes)
+        heading.addWidget(self.download)
         heading.addWidget(self.release)
         columns = ("Receiver short name", "Communication", "Interface", "Connection",
                    "Application", "Nodes", "Last RX")
@@ -169,6 +191,7 @@ class RadioTab(QWidget):
         self.refresh.setEnabled(False)
         self.open_button.setEnabled(False)
         self.scan = Discovery(self.transport_key)
+        self.scan.progress.connect(self.log.appendPlainText, Qt.ConnectionType.QueuedConnection)
         self.scan.finished.connect(self.discovered)
         self.scan.start()
 
@@ -210,12 +233,17 @@ class RadioTab(QWidget):
             if self.transport_key == "Wi-Fi":
                 host = self.host.text().strip()
                 port = self.tcp_port.value()
-                session = self.manager.connect_wifi(host, port)
+                session = self.manager.connect_wifi(
+                    host, port, skip_nodes=self.skip_nodes.isChecked()
+                )
                 self.preferences.setValue("wifi/host", host)
                 self.preferences.setValue("wifi/port", port)
             else:
                 self.remember_receiver()
-                session = self.manager.connect(self.receiver.currentData(), self.transport_key == "BLE")
+                session = self.manager.connect(
+                    self.receiver.currentData(), self.transport_key == "BLE",
+                    skip_nodes=self.skip_nodes.isChecked(),
+                )
         except ValueError as exc:
             self.status.setText(str(exc))
             return
@@ -261,6 +289,22 @@ class RadioTab(QWidget):
                 item.setText(value)
                 item.setToolTip(f"<pre>{escape(value)}</pre>")
 
+    def download_nodes(self):
+        row = self.selected_session_row()
+        if row < 0:
+            return
+        session = self.rows[row]
+        users = self.users(session)
+        if users:
+            self.status.setText("Stop " + " and ".join(users) + " before downloading nodes.")
+            return
+        try:
+            session.download_nodes()
+        except (ConnectionError, RuntimeError) as exc:
+            self.status.setText(str(exc))
+            return
+        self.sync()
+
     def disconnect_selected(self):
         index = self.selected_session_row()
         if index < 0:
@@ -270,6 +314,8 @@ class RadioTab(QWidget):
         if users:
             self.status.setText("Stop " + " and ".join(users) + " before disconnecting this receiver.")
             return
+        if self.messages and self.messages.session is session:
+            self.messages.release()
         try:
             session.disconnect()
         except RuntimeError as exc:
@@ -335,6 +381,8 @@ class RadioTab(QWidget):
             if session.ready:
                 ready.append(session)
             apps = self.users(session)
+            if self.messages and self.messages.session is session:
+                apps.append("Messages")
             # Telemetry reads snapshots and never holds a disconnect-blocking subscription.
             if self.telemetry is not None and self.telemetry.receiver.currentData() is session:
                 apps.append("Telemetry")
@@ -354,6 +402,10 @@ class RadioTab(QWidget):
                 self.log.appendPlainText(message)
         row = self.selected_session_row()
         self.release.setEnabled(row >= 0 and sessions[row].is_alive())
+        self.download.setEnabled(
+            row >= 0 and sessions[row].ready
+            and not sessions[row].downloading_nodes
+        )
         if not self.logger.worker:
             self.offer(self.logger.receiver, ready)
             self.logger.sync_directory()
@@ -361,6 +413,8 @@ class RadioTab(QWidget):
             self.offer(self.monitor.receiver, ready)
         if self.telemetry is not None:
             self.offer(self.telemetry.receiver, ready)
+        if self.messages:
+            self.offer(self.messages.receiver, ready)
 
     def request_close(self):
         """Stop consumers first and keep the event loop alive during cleanup."""
@@ -369,6 +423,8 @@ class RadioTab(QWidget):
             self.preferences.sync()
         self.closing = True
         self.window().setEnabled(False)
+        if self.messages:
+            self.messages.release()
         if self.monitor and self.monitor.subscription is not None:
             self.monitor.halt()
         if self.logger.closing and self.logger.worker is not None:

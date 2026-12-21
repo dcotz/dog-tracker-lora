@@ -4,6 +4,7 @@ import multiprocessing
 import queue
 import time
 from collections import deque
+from concurrent.futures import Future
 from threading import Event, Lock, Thread
 
 from .readings import Readings, packet_reading, packet_sender, update
@@ -53,15 +54,21 @@ class ReceiverIdentities:
 class ReceiverSession(Thread):
     """One endpoint. Only the pump thread reads IPC, never the GUI or subscribers."""
 
-    def __init__(self, port, transport, *, identities=None):
+    def __init__(self, port, transport, *, identities=None, skip_nodes=False):
         super().__init__(name=f"Receiver {port}")
         self._identities = identities if identities is not None else ReceiverIdentities()
         self.port = port
         self.transport = transport
+        self.skip_nodes = skip_nodes
         self.bluetooth = transport == "BLE"  # Existing logger argument compatibility.
         self._lock = Lock()
         self._subscriptions = set()
         self._nodes = {}
+        self._channels = {}
+        self._outgoing = queue.SimpleQueue()
+        self._sending = None
+        self.downloading_nodes = False
+        self._download_count = 0
         self._readings = {}
         self._telemetry_senders = set()
         self._packet_senders = set()
@@ -86,6 +93,54 @@ class ReceiverSession(Thread):
         with self._lock:
             name = self._nodes.get(self.local_id) or self.local_id or "Unknown"
         return f"{self.transport}-{self.port}-{' '.join(name.split())}"
+
+    def channels(self):
+        """Return enabled channel slots and names from the receiver handshake."""
+        with self._lock:
+            return self._channels.copy()
+
+    def download_nodes(self):
+        """Start a directory refresh. Live traffic can pause during the transfer."""
+        with self._lock:
+            if not self.ready or self._closing.is_set():
+                raise ConnectionError("Select a connected receiver.")
+            if self.downloading_nodes or self._sending is not None:
+                raise RuntimeError("Wait for the current transfer to finish.")
+            if any(not sub.events.maxsize for sub in self._subscriptions):
+                raise RuntimeError("Stop recording before downloading nodes.")
+            self._download_count = 0
+            self._download_start = self._last_node = time.monotonic()
+            self.downloading_nodes = True
+            self.status = "Downloading node database…"
+            self.diagnostics.append(f"[{self.transport} {self.port}] Requesting node database only")
+            self._outgoing.put("download_nodes")
+
+    def send_text(self, slot, text):
+        """Broadcast UTF-8 text. Future completion means SDK submission only."""
+        if not text.strip() or len(text.encode("utf-8")) > 200:
+            raise ValueError("Enter a message of 1–200 UTF-8 bytes.")
+        with self._lock:
+            if not self.ready or self._closing.is_set() or slot not in self._channels:
+                raise ConnectionError("Select an active channel on a connected receiver.")
+            if self.downloading_nodes:
+                raise RuntimeError("Wait for the node download to finish.")
+            if self._sending is not None:
+                raise RuntimeError("A message is still pending.")
+            result = Future()
+            # Submission is irrevocable once queued. Never retry on a new session.
+            result.set_running_or_notify_cancel()
+            self._sending = result
+            self._outgoing.put((slot, self._channels[slot], text, time.monotonic() + 15))
+            return result
+
+    def _finish_send(self, error):
+        with self._lock:
+            result, self._sending = self._sending, None
+        if result is not None:
+            if error:
+                result.set_exception(ConnectionError(f"Send unconfirmed ({error})"))
+            else:
+                result.set_result(None)
 
     def directory(self):
         """Return a stable ID-to-short-name snapshot, including unnamed nodes."""
@@ -117,6 +172,8 @@ class ReceiverSession(Thread):
         with self._lock:
             if not self.ready or self._closing.is_set():
                 raise ConnectionError("Receiver is not connected")
+            if self.downloading_nodes and not capacity:
+                raise ConnectionError("Wait for the node download before recording.")
             consumer = Subscription(capacity)
             self._subscriptions.add(consumer)
             self._released.clear()
@@ -143,7 +200,25 @@ class ReceiverSession(Thread):
         if kind == "status":
             self.status = value
             self.diagnostics.append(value)
-        elif kind == "node":
+        elif kind == "channels":
+            with self._lock:
+                self._channels = value
+        elif kind == "sent":
+            self._finish_send(value)
+        elif kind == "nodes_complete":
+            with self._lock:
+                self.downloading_nodes = False
+                self.status = "Connected"
+            self.diagnostics.append(
+                f"[{self.transport} {self.port}] Node download complete • {self._download_count} records "
+                f"in {time.monotonic() - self._download_start:.1f}s"
+            )
+        elif kind in ("node", "directory_node"):
+            if kind == "directory_node":
+                self._last_node = time.monotonic()
+                self._download_count += 1
+                if self._download_count == 1 or self._download_count % 25 == 0:
+                    self.diagnostics.append(f"[{self.transport} {self.port}] Node records: {self._download_count}")
             number, name = value
             with self._lock:
                 node = f"!{number:08x}"
@@ -231,9 +306,12 @@ class ReceiverSession(Thread):
 
     def _run_worker(self):
         context = multiprocessing.get_context("spawn")
-        reader, writer = context.Pipe(duplex=False)
+        reader, writer = context.Pipe(duplex=True)
         stop = context.Event()
-        process = context.Process(target=serve, args=(self.port, self.transport, writer, stop))
+        process = context.Process(
+            target=serve, args=(self.port, self.transport, writer, stop),
+            kwargs={"skip_nodes": self.skip_nodes},
+        )
         try:
             process.start()
             writer.close()
@@ -243,6 +321,21 @@ class ReceiverSession(Thread):
                 if not self.ready and time.monotonic() >= setup_deadline:
                     self.error = f"Setup timed out after {SETUP_SECONDS}s on {self.port}. Reconnect."
                     break
+                # A stalled config transfer may leave firmware outside packet mode.
+                # Never report a healthy live session until completion is confirmed.
+                if self.downloading_nodes and (time.monotonic() - self._last_node >= 30
+                                              or time.monotonic() - self._download_start >= SETUP_SECONDS):
+                    self.error = (f"Node download timed out after {self._download_count} records "
+                                  f"on {self.port}. Reconnect with Fast connection.")
+                    break
+                # Only this thread writes to the worker. Qt never waits on IPC.
+                try:
+                    command = self._outgoing.get_nowait()
+                except queue.Empty:
+                    pass
+                else:
+                    reader.send(command)
+                    del command
                 if reader.poll(0.1):
                     self._handle(*reader.recv())
                 elif not process.is_alive():
@@ -252,6 +345,8 @@ class ReceiverSession(Thread):
         finally:
             self.ready = False
             self._closing.set()
+            self.downloading_nodes = False
+            self._finish_send("receiver disconnected")
             # Link loss can happen while a CSV is open. Consumers see ready=False
             # independently of queue capacity. Never apply a kill deadline to file I/O.
             self.status = "Releasing consumers…"

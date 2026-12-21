@@ -46,7 +46,7 @@ CONNECTION_STEPS = {
 }
 
 
-def open_receiver(port, *, transport, report):
+def open_receiver(port, *, transport, report, skip_nodes=False):
     """Report timed setup milestones and return an open receiver for the caller to close."""
     started = time.monotonic()
     adapter = {"USB": usb, "BLE": ble, "Wi-Fi": wifi}[transport]
@@ -56,9 +56,12 @@ def open_receiver(port, *, transport, report):
     def write(message):
         report(f"[{transport} +{time.monotonic() - started:.1f}s] {message}")
 
+    trace = wifi.SetupTrace(write) if transport == "Wi-Fi" else None
+
     def waiting():
         while not done.wait(10):
-            write(f"Still waiting for setup. Last step: {last_step}")
+            detail = trace.snapshot() if trace else f"Last step: {last_step}"
+            write(f"Still waiting for setup. {detail}")
 
     def observe(logger, resources):
         original_level = logger.getEffectiveLevel()
@@ -86,13 +89,30 @@ def open_receiver(port, *, transport, report):
         heartbeat = Thread(target=waiting, daemon=True)
         heartbeat.start()
         try:
-            radio = adapter.connect(port)
+            write("Node database: skip requested" if skip_nodes else "Node database: full download requested")
+            if trace:
+                radio = wifi.connect(port, trace=trace, skip_nodes=skip_nodes)
+            else:
+                radio = adapter.connect(port, skip_nodes=skip_nodes)
         except (Exception, SystemExit) as exc:
-            write(f"Setup failed after '{last_step}' ({type(exc).__name__})")
+            reason = type(exc).__name__
+            if trace:
+                # Only expose recognised, constant SDK errors. Other exceptions
+                # can contain configuration, payloads or local filesystem paths.
+                write(trace.snapshot())
+                if str(exc) in ("Timed out waiting for connection completion",
+                                "Timed out waiting for interface config"):
+                    reason += f" • {exc}"
+                last_step = trace.kind if trace.frames else last_step
+            write(f"Setup failed after '{last_step}' ({reason})")
             raise
         finally:
+            if trace:
+                trace.active = False
             done.set()
             heartbeat.join()
+    if trace:
+        write(trace.snapshot())
     write("Handshake complete" if radio.isConnected.is_set() else "Handshake incomplete")
     return radio
 
@@ -100,7 +120,8 @@ def open_receiver(port, *, transport, report):
 def packet_snapshot(packet):
     """Keep plain receive data, excluding SDK objects and admin/config payloads."""
     result = {k: packet[k] for k in (
-        "from", "fromId", "id", "channel", "rxTime", "rxRssi", "rxSnr", "viaMqtt", "portnum"
+        "from", "fromId", "to", "pkiEncrypted", "id", "channel", "rxTime",
+        "rxRssi", "rxSnr", "viaMqtt", "portnum"
     ) if k in packet}
     if "encrypted" in packet:
         result["encrypted"] = True
@@ -118,7 +139,19 @@ def packet_snapshot(packet):
     return result
 
 
-def serve(port, transport, pipe, stop):
+def active_channels(radio):
+    """Expose only enabled slot numbers and display names, never channel keys."""
+    from meshtastic.protobuf.channel_pb2 import Channel
+
+    roles = {Channel.Role.PRIMARY: "Primary", Channel.Role.SECONDARY: "Secondary"}
+    return {
+        item.index: item.settings.name.strip() or roles[item.role]
+        for item in (getattr(getattr(radio, "localNode", None), "channels", None) or ())
+        if item.role in roles
+    }
+
+
+def serve(port, transport, pipe, stop, *, skip_nodes=False):
     """Timestamp once at the SDK callback and serialize events from one thread."""
     from pubsub import pub
 
@@ -155,6 +188,25 @@ def serve(port, transport, pipe, stop):
     def report(message):
         pending.put(("status", message))
 
+    def request_nodes():
+        try:
+            radio.request_nodes(pending)
+        except (Exception, SystemExit) as exc:
+            pending.put(("error", f"Node request failed ({type(exc).__name__})"))
+
+    def send_text(slot, name, text, deadline):
+        # An SDK write can block. Keep the receive pump and link checks independent.
+        try:
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Stale send request")
+            if stop.is_set() or lost.is_set() or active_channels(radio).get(slot) != name:
+                raise ConnectionError("Channel unavailable")
+            radio.sendText(text, channelIndex=slot, wantAck=False)
+        except (Exception, SystemExit) as exc:
+            pending.put(("sent", type(exc).__name__))
+        else:
+            pending.put(("sent", None))
+
     # SDK setup blocks. Keep progress flowing during the initial database transfer.
     def pump():
         next_marker = time.monotonic() + 0.25
@@ -185,7 +237,9 @@ def serve(port, transport, pipe, stop):
                                         (on_loss, "meshtastic.connection.lost")):
                     pub.subscribe(callback, topic)
                     listeners.callback(pub.unsubscribe, callback, topic)
-                radio = open_receiver(port, transport=transport, report=report)
+                radio = open_receiver(
+                    port, transport=transport, report=report, skip_nodes=skip_nodes
+                )
                 cleanup.callback(radio.close)
                 if transport == "BLE":
                     report("Draining startup traffic…")
@@ -202,6 +256,7 @@ def serve(port, transport, pipe, stop):
                         sample = update(Readings(), info.get("deviceMetrics"), info.get("position"))
                         if sample.level is not None or sample.point is not None:
                             pending.put(("readings", (info["num"], sample)))
+                pending.put(("channels", active_channels(radio)))
                 pending.put(("ready", radio.myInfo.my_node_num))
                 previous = None
                 while not stop.is_set():
@@ -211,7 +266,13 @@ def serve(port, transport, pipe, stop):
                     if point != previous:
                         pending.put(("position", point))
                         previous = point
-                    stop.wait(0.25)
+                    # ReceiverSession allows one small outbound request at a time.
+                    if pipe.poll(0.25):
+                        command = pipe.recv()
+                        if command == "download_nodes":
+                            Thread(target=request_nodes, daemon=True).start()
+                        else:
+                            Thread(target=send_text, args=command, daemon=True).start()
         except (Exception, SystemExit) as exc:
             reason = type(exc).__name__
             if transport == "Wi-Fi":

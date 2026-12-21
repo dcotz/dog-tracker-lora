@@ -46,12 +46,21 @@ Use **Radio → Connect** for desktop access. For the CLI run `python "tools/Pos
 | File | Responsibility |
 | --- | --- |
 | `manager.py` | Discover receivers and reuse one session per transport and normalised endpoint. Share a receiver ID registry across all transports. |
+| `node_download.py` | Shared SDK mixin for nodes-only requests and replies on USB, BLE and Wi-Fi. Each adapter uses the same class before its SDK base. |
 | `wifi.py` | Validate LAN endpoints and own the SDK TCP socket lifecycle. Browse local Meshtastic mDNS services via `zeroconf`. |
 | `usb.py`, `bluetooth.py` | Discover ports or BLE devices, normalise keys and construct the Meshtastic interface. |
 | `worker.py` | Own SDK callbacks in a spawned process, timestamp packets, snapshot selected fields and report nodes, status and link loss. |
 | `readings.py` | Qt-free last battery and GPS samples, valid coordinates and independent receipt times. |
 | `session.py` | Read worker events off the GUI thread, maintain the node directory and dispatch packets to private subscriber queues. |
 | [Radio tab](../Position%20App/ui/radio_tab.py) | Show connections and errors, offer ready sessions to idle tabs and coordinate window close. |
+
+## Channel broadcasts
+
+After the session becomes ready, `session.channels()` returns a copy of enabled slot numbers mapped to names from the handshake. Unnamed slots use their role. Reconnect after changing channel settings. Keys stay inside the SDK process.
+
+`session.send_text(slot, text)` queues a broadcast of 1–200 UTF-8 bytes and returns a concurrent Future. Invalid text raises ValueError, an unavailable receiver or slot raises ConnectionError and another pending send raises RuntimeError. Poll completion outside the session thread. Success means the SDK call returned, without a delivery guarantee. Failures complete the future with ConnectionError. Never retry automatically. A queued request expires after 15 seconds before SDK submission. An SDK call already in progress cannot be cancelled.
+
+The session thread sends commands on the reverse direction of the process pipe. A worker thread checks the selected slot and calls `sendText` independently of the receive pump. Receive snapshots include destination and PKI metadata for channel filtering. Use a normal subscription and release it before disconnect. [Messages](../Position%20App/ui/README.md#messages) owns its own history and display.
 
 ## Supported API and connection lifecycle
 
@@ -75,6 +84,12 @@ The pump updates one snapshot per node after packet delivery. This API has no hi
 Each SDK process owns one interface. This isolates global PubSub callbacks and allows a stalled Bluetooth, TCP or USB close to be bounded. The worker captures monotonic and UTC time together at callback entry. An ordered pipe carries plain events to the session thread. Status, node and error events update session state directly, outside consumer queues.
 
 `session.subscribe()` returns a new FIFO of `(monotonic_time, utc_time, packet)` events. Treat each packet as read-only. The subscription rejects earlier arrivals still in transit. [Log](../Position%20App/position_logger/position_logger.py) also rejects events before the CSV start time and owns all filtering, counters, duplicate detection, file handles and summaries. Its queue has no display cap, so sustained disk stalls can increase memory use. [Monitor](../Position%20App/radio_monitor/radio_monitor.py) requests a 512-event queue, formats bounded batches and keeps 2,000 display rows. When full it counts dropped display events without waiting. No monitor filter affects another subscriber.
+
+## Interpreting setup diagnostics
+
+The worker reports elapsed setup time, the requested node download mode and recognised SDK milestones. A ten-second heartbeat continues while the SDK constructor blocks. On Wi-Fi, frame counters sample the reader thread and can differ transiently at completion. Use the session readiness flag for control decisions. Never parse progress strings to decide when to subscribe.
+
+The session keeps the latest 100 pending diagnostic lines in a deque. Desktop consumers drain it into a separate bounded console. Report section names, counts and recognised error descriptions only. Keep SDK payloads, configuration values and channel secrets out of diagnostics. See the [operator guide](../Position%20App/USER_GUIDE.md#connection-diagnostics).
 
 ## Shutdown
 
@@ -114,7 +129,17 @@ The setup deadline is 180 seconds from worker launch for every transport, indepe
 
 Read `session.last_packet_at` as a monotonic timestamp or `None` before the first packet dispatched while ready. Check `session.ready` first. Compare with `time.monotonic()` in the same host session. This snapshot updates independently of subscriptions and filters. Setup status, directory updates and progress markers do not count. Receiver-generated telemetry delivered as a packet does count. Use sender and application filters for tracker-specific activity. Silence alone cannot establish link loss. The desktop app owns its quiet threshold and labels.
 
+## Fast connection and node downloads
+
+The desktop UI defaults to fast mode. The Python API keeps its existing full-download default. The optional keyword `skip_nodes=True` requests the SDK’s `noNodes` handshake on a new USB, Bluetooth LE or Wi-Fi session through either `manager.connect(..., skip_nodes=True)` or `manager.connect_wifi(..., skip_nodes=True)`. The firmware can skip the initial remote directory while sending configuration and channels. Normal readiness checks still apply. The session exposes the requested mode as `skip_nodes`. A conflicting mode on a live endpoint raises `ValueError` until disconnected. There is no automatic fallback or persistent radio change.
+
+On any ready session call `session.download_nodes()` to request the directory asynchronously. Firmware must support PhoneAPI’s nodes-only nonce 69421. The adapter sends one ToRadio request through SDK 2.7’s private `_sendToRadio` and consumes the matching completion separately from setup. Check `session.downloading_nodes`, `diagnostics`, `ready` and `error`. Node IDs and names merge into the directory without marking senders active. Pause consumers first. The backend refuses overlaps with unbounded capture subscriptions, pending sends and other downloads. Bounded subscribers may see a pause. A stalled download closes the session after 30 seconds of inactivity or 180 seconds total.
+
 ## Local Meshtastic TCP API
+
+During Wi-Fi setup, `SetupTrace` observes complete FromRadio frames before the SDK handler and counts normal returns. It inspects protobuf field names, slot indices and completion ID agreement without logging values or keys. The worker reports a snapshot every ten seconds and at completion or failure. A return does not guarantee that the SDK accepted the record. After setup the adapter forwards frames directly. This hook uses the Meshtastic 2.7 SDK’s private `_handleFromRadio` method. Recheck that entry point when upgrading the SDK.
+
+Pass an optional `report` callback to receive single-line progress, service resolution outcomes, endpoint addresses and totals on the discovery thread. Keep the callback non-blocking. No raw TXT records are logged. The result format is unchanged.
 
 Call `RadioManager.discover_wifi()` off the UI thread for a five-second IPv4 browse of `_meshtastic._tcp.local.` via `zeroconf`. It returns (host, port, label) triples for advertised LAN endpoints. An empty list means no usable advertisements were resolved. Discovery opens no radio sessions. Treat labels as unverified. Manual entry remains available if multicast or the dependency is unavailable. See the [firmware service registration](https://github.com/meshtastic/firmware/blob/develop/src/mesh/wifi/WiFiAPClient.cpp).
 
