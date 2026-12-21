@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 0.11.0 · Build 17**  
+**User manual · Version 0.11.0 · Build 18**  
 iOS 16 or later · Meshtastic handheld receiver · Foreground use
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected dog is from you.
@@ -133,7 +133,7 @@ The initial choices are **Standard** and **Receiver** unless you have enabled th
 | Symbol | How to read it |
 |---|---|
 | Coloured dot | A dog’s latest valid reported location. The label shows its name, age and any position warning. |
-| Person in a dark circle | Your position from the source you selected. It disappears if that source is unavailable. |
+| Person in a dark circle | The label shows the handheld’s Meshtastic short name after sync when available, otherwise its Bluetooth name or **Receiver**. With phone GPS selected it reads **iPhone**. The marker disappears if the selected source is unavailable. |
 | Thin dotted line | Straight-line separation between the person and the selected dog. It can use an old reading. It gives no information about paths, obstacles or safe crossings. |
 | Distance label | Rounded metres below 1 km, such as **345 m**. From 1 km, kilometres with two decimal places, such as **1.25 km**. The label moves aside when markers are close. |
 | Translucent blue cone | The direction the top of the iPhone screen faces. The cone can turn while you stand still. It appears only in iPhone mode with a position and usable compass heading. |

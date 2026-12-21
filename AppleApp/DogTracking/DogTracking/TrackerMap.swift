@@ -45,10 +45,7 @@ struct TrackerMap: View {
             if let dog = pin.dog {
                 return AnyView(dogMarker(dog))
             }
-            return AnyView(Image(systemName: "person.fill")
-                .foregroundColor(.white).padding(7).background(.black, in: Circle())
-                .overlay(Circle().stroke(.white, lineWidth: 2))
-                .accessibilityLabel("My position"))
+            return AnyView(ownerMarker)
         }
         // Extend only the tiles under the status bar. Keep controls in the safe area
         // and leave the bottom tab bar and Apple Maps attribution unobstructed.
@@ -147,6 +144,28 @@ struct TrackerMap: View {
         .accessibilityLabel(Text(label))
     }
 
+
+    private var ownerMarker: some View {
+        let label = usePhone ? "iPhone" : (radio.receiverName ?? "Receiver")
+        return Image(systemName: "person.fill")
+            .foregroundColor(.white).padding(7).background(.black, in: Circle())
+            .overlay(Circle().stroke(.white, lineWidth: 2))
+            // An overlay keeps the person centred on the GPS coordinate.
+            .overlay(alignment: .bottom) {
+                Text(label)
+                    .font(.caption.bold())
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .frame(maxWidth: 160)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
+                    .background(.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 9))
+                    .offset(y: -40)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("My position, \(label)"))
+    }
 
     private func dogMarker(_ dog: MeshReceiver.Reading) -> some View {
         let profile = profiles.profile(for: dog.sender)
@@ -370,12 +389,12 @@ struct TrackerMap: View {
                                    width: size.width, height: size.height)
                 // Nearby fixes and a vertical line can put the label over the dog age.
                 let dogBadge = CGRect(x: b.x - 95, y: b.y - 90, width: 190, height: 105)
-                let person = CGRect(x: a.x - 20, y: a.y - 20, width: 40, height: 40)
+                let person = CGRect(x: a.x - 86, y: a.y - 60, width: 172, height: 80)
                 let box = label.insetBy(dx: -6, dy: -4)
                 if box.intersects(dogBadge) || box.intersects(person) {
                     let lower = max(a.y, b.y) + 25
                     label.origin.y = lower + size.height + 8 < bounds.maxY
-                        ? lower : min(a.y - 25, b.y - 95) - size.height
+                        ? lower : min(a.y - 65, b.y - 95) - size.height
                 }
                 UIColor.black.withAlphaComponent(0.82).setFill()
                 UIBezierPath(roundedRect: label.insetBy(dx: -6, dy: -4), cornerRadius: 7).fill()
