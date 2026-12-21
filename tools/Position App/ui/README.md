@@ -18,10 +18,10 @@ For the smaller Radio and Log window, install `python -m pip install -r "tools/P
 1. **USB serial** lists available ports. Use a data cable, close serial monitors and use **Refresh** to compare the list before and after plugging in the board.
 2. **Bluetooth LE** discovers advertising Meshtastic devices. Enable Bluetooth and allow the launching application to use it. Disconnect competing clients and accept the operating system pairing prompt if needed. macOS can display a UUID instead of a MAC address.
 3. For [Wi-Fi (LAN)](#wi-fi-on-a-local-network), click **Refresh** and select a receiver or enter its host and TCP port manually. For USB or BLE, select the endpoint and click **Connect**. Watch the node count and setup messages. The SDK downloads the node directory, which can take a minute for a large mesh. A waiting message alone does not confirm packet reception.
-4. The label combines transport, endpoint and the receiver’s own short name, for example `USB-COM6-SLVR`. The receiver ID is the fallback when available. Choose the active session in **Monitor**, **Log** or **Telemetry**.
+4. The receiver table separates short name, transport, interface, connection, application, node count and packet age. The label in the other tabs combines transport, endpoint and the receiver’s own short name, for example `USB-COM6-SLVR`. The receiver ID is the fallback when available. Choose the active session in **Monitor**, **Log** or **Telemetry**.
 5. Two distinct endpoints of the same transport can run together. Mixed transports are blocked because they can identify the same radio. Stop a consumer before changing its receiver.
 
-Select an idle session row and click **Disconnect selected**. The row disappears after cleanup. Errors remain in diagnostics. If a link drops, check the cable or advertising state, reconnect and restart the affected consumers.
+Select a session row with no running Log or Monitor subscription (Telemetry alone is safe) and click **Disconnect selected**. The row disappears after cleanup. Errors remain in diagnostics. If a link drops, check the cable or advertising state, reconnect and restart the affected consumers.
 
 ## Telemetry
 
@@ -50,7 +50,7 @@ Select a connecting row and use **Disconnect selected** to cancel USB, BLE or Wi
 
 ## Preferences and health
 
-Radio remembers USB, BLE or Wi-Fi and the last selected endpoint for each transport via QSettings. Device discovery may take time. Missing saved endpoints require a new choice or Refresh. Restoration never invokes Connect. On close, save logger preferences before shutdown can clear the receiver selection.
+Radio remembers USB, BLE or Wi-Fi and the last selected endpoint for each transport via QSettings. Device discovery may take time. Missing saved endpoints require a new choice or Refresh. Restoring Wi-Fi triggers the same background discovery as Refresh once at startup. Switching to Wi-Fi manually still uses the Refresh button. Restoration never invokes Connect. On close, save logger preferences before shutdown can clear the receiver selection.
 
 Read the session row for connection state. **No packets yet** means no live packet has reached this ready session. **Last RX** measures seconds from the most recent callback for any sender or application. **Quiet** starts at 60 seconds and is informational. It never triggers a disconnect. When the final session is removed the heading reads **Disconnected**. **Clear Diagnostic Console** clears rendered diagnostics only. Queued messages still appear.
 
@@ -66,7 +66,7 @@ Read the session row for connection state. **No packets yet** means no live pack
 
 ### Bench checklist
 
-- Start with the desktop launcher. Confirm Wi-Fi fields restore after restart without a connection. Check that a malformed address is refused and an offline receiver never reaches Connected.
+- Start with the desktop launcher. Restart with Wi-Fi selected. Confirm the saved fields remain intact, one automatic refresh populates the picker and no connection starts. Check that a malformed address is refused and an offline receiver never reaches Connected.
 - Connect to your Wi-Fi receiver. Start Monitor and Log on the same session. Observe a live tracker position, confirm the saved count and open the CSV in Review. Stop either tab and verify the other continues.
 - Stop both, disconnect and reconnect. Interrupt the receiver link during a disposable capture. Confirm loss is reported, the CSV remains readable and manual reconnect starts a fresh session.
 - Disconnect Wi-Fi sessions before switching transport. Repeat the shared capture separately on USB and BLE using a BLE-enabled radio. If using the same receiver, restore its Bluetooth availability first.

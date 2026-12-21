@@ -9,7 +9,8 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import quote
 
-from PySide6.QtCore import QUrl, Signal
+from PySide6.QtCore import QFile, QIODevice, QObject, QUrl, Signal, Slot
+from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtGui import QContextMenuEvent
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (
@@ -92,16 +93,29 @@ def build_map(positions):
     return view, street.get_name()
 
 
+class ReviewSelection(QObject):
+    """Expose only a reception number and page identity to the embedded map."""
+
+    @Slot(str, int)
+    def select(self, name, number):
+        view = self.parent()
+        # A previous CSV can finish sending a click after another file opens.
+        if name == view.map_name and (number == 0 or number in view.locations):
+            view.reception_clicked.emit(number)
+
+
 class PositionMap(QWebEngineView):
     """Display numbered fixes with shared layer controls in the supplied toolbar."""
 
     unavailable = Signal(str)
     map_ready = Signal()
+    reception_clicked = Signal(int)  # One-based CSV row, or zero to clear.
 
     def __init__(self, bar, *, wait_for_map=False):
         """With wait_for_map, keep the placeholder visible until Leaflet is ready."""
         super().__init__()
         self.wait_for_map = wait_for_map
+        self.channel = None
         self.map_server = None
         self.receiver = None
         self.manual_receiver = False
@@ -187,6 +201,11 @@ class PositionMap(QWebEngineView):
         """Load a complete capture grouped by coordinate with one-based row numbers."""
         self.locations = {number: point for point, numbers in positions.items() for number in numbers}
         if positions:
+            if self.channel is None:
+                self.channel = QWebChannel(self)
+                self.selection_bridge = ReviewSelection(self)
+                self.channel.registerObject("review", self.selection_bridge)
+                self.page().setWebChannel(self.channel)
             self.show_map(positions)
 
     def contextMenuEvent(self, event):
@@ -315,6 +334,9 @@ class PositionMap(QWebEngineView):
     def update_distance(self):
         if not self.loaded or self.receiver is None or not self.locations:
             return
+        selected = self.locations.get(self.selected_number)
+        # A selected row without coordinates must never measure a different row.
+        visible = self.distance.isChecked() and (self.selected_number is None or selected is not None)
         # The route and numbered labels are independent overlays. Use a separate
         # pane so hiding the numbers keeps the distance legible.
         self.page().runJavaScript(f"""
@@ -325,14 +347,14 @@ class PositionMap(QWebEngineView):
                     map.distanceOverlay.remove();
                     map.distanceOverlay = null;
                 }}
-                if (!{json.dumps(self.distance.isChecked())}) return;
+                if (!{json.dumps(visible)}) return;
 
                 const receiver = map.receiverPin.getLatLng();
                 const overlay = L.layerGroup().addTo(map);
                 map.distanceOverlay = overlay;
                 let index = 0;
                 for (const track of map.tracks.values()) {{
-                    const tracker = L.latLng(track.lastPoint);
+                    const tracker = L.latLng({json.dumps(selected)} || track.lastPoint);
                     const metres = map.distance(receiver, tracker);
                     const text = metres < 1000
                         ? metres.toFixed(2) + ' m'
@@ -387,12 +409,57 @@ class PositionMap(QWebEngineView):
         # Replay any positions received while the page was loading, in CSV order.
         fixes = list(self.locations.items())
         self.draw_fixes(fixes if self.live else sorted(fixes), follow=self.live)
+        if self.channel is not None:
+            self.enable_review_clicks()
         self.draw_receiver()
         self.update_distance()
         self.update_overlays()
         self.highlight_map()
         self.change_key.setVisible(bool(self.imagery_key) and not self.environment_key)
         self.toggle_hybrid(self.hybrid.isChecked())
+
+    def enable_review_clicks(self):
+        """Wire the completed CSV layer to Qt, leaving the live map independent."""
+        # Load Qt's bundled client locally instead of depending on another CDN.
+        client = QFile(":/qtwebchannel/qwebchannel.js")
+        if not client.open(QIODevice.OpenModeFlag.ReadOnly):
+            self.unavailable.emit("Map selection unavailable. Select a row in the table.")
+            return
+        script = bytes(client.readAll()).decode("utf-8")
+        self.page().runJavaScript(script + f"""
+            ;(() => {{
+                const name = {json.dumps(self.map_name)};
+                const map = window[name];
+                if (!map || !map.fixes) return;
+                new QWebChannel(qt.webChannelTransport, channel => {{
+                    const select = n => channel.objects.review.select(name, n);
+                    map.on('click', () => select(0));
+                    for (const {{dot, numbers}} of map.fixes.values()) {{
+                        // A marker click must not bubble to the background clear handler.
+                        dot.options.bubblingMouseEvents = false;
+                        dot.on('click', () => select(numbers[numbers.length - 1]));
+                        if (numbers.length < 2) continue;
+                        dot.setPopupContent(() => {{
+                            const box = document.createElement('div');
+                            const point = dot.getLatLng();
+                            box.textContent = 'Latitude ' + point.lat.toFixed(7) +
+                                ' · Longitude ' + point.lng.toFixed(7);
+                            const choices = document.createElement('div');
+                            choices.style.cssText = 'max-height:140px;overflow:auto';
+                            choices.textContent = 'Receptions ';
+                            for (const n of numbers) {{
+                                const button = document.createElement('button');
+                                button.textContent = n;
+                                button.onclick = () => select(n);
+                                choices.appendChild(button);
+                            }}
+                            box.appendChild(choices);
+                            return box;
+                        }});
+                    }}
+                }});
+            }})();
+        """)
 
     def draw_fixes(self, fixes, follow):
         # Viewer rows have integer keys. Live rows are unique only within a sender.
@@ -601,6 +668,7 @@ class PositionMap(QWebEngineView):
         """Highlight the given CSV row, or clear the ring for None."""
         self.selected_number = number
         self.highlight_map()
+        self.update_distance()
 
     def highlight_map(self):
         if self.map_name is None:

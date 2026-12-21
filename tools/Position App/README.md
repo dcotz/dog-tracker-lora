@@ -54,9 +54,9 @@ The [root requirements file](../../requirements.txt) includes the [logger](posit
 
 ## Follow one packet
 
-1. **Radio** opens a session. A spawned worker timestamps each Meshtastic receive callback. The session owns the node directory and private subscriber queues.
+1. **Radio** opens a session. The table shows one row per receiver. Selecting a row targets Disconnect without changing the other tabs’ receiver choices. A spawned worker timestamps each Meshtastic receive callback. The session owns the node directory and private subscriber queues.
 2. Bold dropdown entries identify senders heard since the session became ready. Monitor counts any packet, Log counts position packets and Telemetry counts telemetry packets. **Monitor** formats packets and filters its bounded local display. **Log** shows all received positions, but writes only selected, eligible positions. Changing the Monitor filter cannot change the CSV.
-3. **Log** flushes each file header before it announces the paths to the main window. The review menu opens a snapshot of one selected file. Reopen to include later packets.
+3. **Log** flushes each file header before it announces the paths to the main window. The review menu opens a snapshot of one selected file. Reopen to include later packets. In Review, clicks on map or gap chart dots select CSV rows and the optional receiver distance follows the selection.
 4. **Telemetry** reads the selected session’s latest battery and position snapshots once per second. It needs no Monitor or Log subscription and creates no CSV.
 5. **Stop** ends one consumer. **Disconnect selected** releases an idle session. Window close waits for file finalisation before the receiver cleanup timeout starts.
 
@@ -91,7 +91,7 @@ These earlier startup observations predate Wi-Fi discovery. Use the current requ
 
 The combined app and standalone logger use per-user Qt settings under `dog-tracker-lora/position-app`. These local preferences contain the last transport, one endpoint per transport, tracker IDs per receiver node ID, minutes and manual duration mode. The endpoint may be a USB port, Bluetooth address, UUID or local Wi-Fi host and TCP port. This store contains no packet history, credentials or coordinates. Review keeps its existing folder settings separately.
 
-At launch, the selected USB or BLE transport starts discovery. Wi-Fi restores fields without connecting or scanning. An unavailable saved endpoint leaves the picker unselected even if another device is present. Choose a replacement explicitly or refresh. After you connect, Log restores the selected receiver’s IDs using fresh short names. Verify any IDs absent from the directory. No connection, monitoring or capture starts automatically.
+At launch, the selected USB or BLE transport starts discovery. If Wi-Fi was selected, startup restores the host and port and refreshes the LAN discovery list once without connecting. An unavailable saved endpoint leaves the picker unselected even if another device is present. Choose a replacement explicitly or refresh. After you connect, Log restores the selected receiver’s IDs using fresh short names. Verify any IDs absent from the directory. No connection, monitoring or capture starts automatically.
 
 The title shows the software version and an optional short Git HEAD. This identifies the checkout at launch and does not detect uncommitted edits. Shared control and console styling lives in [ui/desktop.py](ui/desktop.py).
 
@@ -102,4 +102,4 @@ The title shows the software version and an optional short Git HEAD. This identi
 3. Watch Radio before the first packet, after reception, after a quiet minute and after disconnect. Confirm an unfiltered packet resets the age even if Monitor is stopped.
 4. Open the data folder and compare it with the displayed path. Clear each console while recording. Verify fresh messages, increasing counts, saved rows and uninterrupted connection. Check all five tabs at normal and maximised sizes.
 
-For Wi-Fi discovery in version 1.3.0, follow the [LAN guide](ui/README.md#wi-fi-on-a-local-network). Both desktop windows use the same Radio tab. The command-line recorder still accepts USB or BLE only.
+For Wi-Fi discovery in version 1.4.0, follow the [LAN guide](ui/README.md#wi-fi-on-a-local-network). Both desktop windows use the same Radio tab. The command-line recorder still accepts USB or BLE only.

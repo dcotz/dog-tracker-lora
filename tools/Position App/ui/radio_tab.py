@@ -1,11 +1,12 @@
 """Qt controls for discovering and managing shared receivers."""
 
 import time
+from html import escape
 
 from PySide6.QtCore import QSettings, QThread, Qt, QTimer
 from PySide6.QtWidgets import (
-    QComboBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QPlainTextEdit, QPushButton, QSpinBox,
-    QTabWidget, QVBoxLayout, QWidget,
+    QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QLineEdit,
+    QPlainTextEdit, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from radio.manager import RadioManager
@@ -102,7 +103,20 @@ class RadioTab(QWidget):
         self.release = QPushButton("Disconnect selected")
         self.release.setEnabled(False)
         heading.addWidget(self.release)
-        self.sessions = QListWidget()
+        columns = ("Receiver short name", "Communication", "Interface", "Connection",
+                   "Application", "Nodes", "Last RX")
+        self.sessions = QTableWidget(0, len(columns))
+        self.sessions.setHorizontalHeaderLabels(columns)
+        self.sessions.verticalHeader().hide()
+        self.sessions.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.sessions.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.sessions.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.sessions.setAlternatingRowColors(True)
+        self.sessions.setWordWrap(False)
+        header = self.sessions.horizontalHeader()
+        for column, width in enumerate((175, 150, 210, 170, 225, 75, 180)):
+            self.sessions.setColumnWidth(column, max(width, header.sectionSizeHint(column)))
+        header.setStretchLastSection(True)
         layout.addWidget(self.sessions, 1)
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
@@ -116,7 +130,7 @@ class RadioTab(QWidget):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.sync)
         self.timer.start(150)
-        self.discover()
+        self.discover(refresh=True)
 
     def remember_receiver(self):
         if self.transport_key == "Wi-Fi":
@@ -146,7 +160,7 @@ class RadioTab(QWidget):
         self.receiver.setPlaceholderText("Discovered radios" if network else "Select a receiver")
         self.receiver.setEnabled(not network)
         if network and not refresh:
-            # Never scan the network or open a saved endpoint on startup.
+            # Switching to Wi-Fi manually leaves discovery to the Refresh button.
             self.update_wifi_button()
             self.status.setText("Click Refresh to find local radios or enter a host and TCP port.")
             return
@@ -208,7 +222,7 @@ class RadioTab(QWidget):
         self.sync()
         # A failed connection may already have finished during sync.
         if session in self.rows:
-            self.sessions.setCurrentRow(self.rows.index(session))
+            self.sessions.selectRow(self.rows.index(session))
             self.status.setText(f"{session.label} • {session.status}")
 
     def users(self, session):
@@ -219,8 +233,36 @@ class RadioTab(QWidget):
             active.append("Monitor")
         return active
 
+    def selected_session_row(self):
+        """A cleared selection can still have a current cell in Qt."""
+        selected = self.sessions.selectionModel().selectedRows()
+        return selected[0].row() if selected else -1
+
+    def show_session(self, row, session, directory, connection, applications):
+        """Refresh changed cells without disturbing selection or the scroll position."""
+        name = directory.get(session.local_id) or session.local_id or "—"
+        transport = {"USB": "USB serial", "BLE": "Bluetooth LE"}.get(session.transport, session.transport)
+        last_rx = "—"
+        if session.ready:
+            last = session.last_packet_at
+            if last is None:
+                last_rx = "No packets yet"
+            else:
+                age = max(0, int(time.monotonic() - last))
+                last_rx = ("Quiet • " if age >= 60 else "") + f"{age}s ago"
+        cells = (" ".join(name.split()), transport, session.port, connection,
+                 applications, str(len(directory)), last_rx)
+        for column, value in enumerate(cells):
+            item = self.sessions.item(row, column)
+            if item is None:
+                item = QTableWidgetItem()
+                self.sessions.setItem(row, column, item)
+            if item.text() != value:
+                item.setText(value)
+                item.setToolTip(f"<pre>{escape(value)}</pre>")
+
     def disconnect_selected(self):
-        index = self.sessions.currentRow()
+        index = self.selected_session_row()
         if index < 0:
             return
         session = self.rows[index]
@@ -277,12 +319,13 @@ class RadioTab(QWidget):
         if sessions != self.rows:
             # Keep the same receiver selected if rows above it disappear.
             # Removing the selected receiver must not arm Disconnect for another.
-            row = self.sessions.currentRow()
+            row = self.selected_session_row()
             previous = self.rows[row] if row >= 0 else None
-            self.sessions.clear()
+            self.sessions.setRowCount(0)
             self.rows = sessions
-            self.sessions.addItems([""] * len(sessions))
-            self.sessions.setCurrentRow(sessions.index(previous) if previous in sessions else -1)
+            self.sessions.setRowCount(len(sessions))
+            if previous in sessions:
+                self.sessions.selectRow(sessions.index(previous))
             self.states = {s: state for s, state in self.states.items() if s in sessions}
         self.heading.setText("Receiver sessions" if sessions else "Receiver sessions • Disconnected")
         ready = []
@@ -291,30 +334,25 @@ class RadioTab(QWidget):
                 self.log.appendPlainText(session.diagnostics.popleft())
             if session.ready:
                 ready.append(session)
-            activity = " + ".join(self.users(session)) or "Idle"
+            apps = self.users(session)
+            # Telemetry reads snapshots and never holds a disconnect-blocking subscription.
+            if self.telemetry is not None and self.telemetry.receiver.currentData() is session:
+                apps.append("Telemetry")
+            activity = (" + ".join(apps) or "Idle") if session.ready else "—"
             detail = session.status if session.is_alive() else "Disconnected"
             if not session.ready and detail == "Connected":
                 detail = "Disconnecting…"
+            directory = session.directory()
+            self.show_session(index, session, directory, detail, activity)
             if session.ready:
                 detail += f" • {activity}"
-            state = f"{session.label} • {detail} • {len(session.directory())} nodes"
-            # Update elapsed time in place without filling diagnostics each second.
-            row_text = state
-            if session.ready:
-                last = session.last_packet_at
-                if last is None:
-                    row_text += " • No packets yet"
-                else:
-                    age = max(0, int(time.monotonic() - last))
-                    quiet = "Quiet • " if age >= 60 else ""
-                    row_text += f" • {quiet}Last RX {age}s ago"
-            self.sessions.item(index).setText(row_text)
+            state = f"{session.label} • {detail} • {len(directory)} nodes"
             if self.states.get(session) != detail:
                 self.states[session] = detail
                 message = session.error or state
                 self.status.setText(message)
                 self.log.appendPlainText(message)
-        row = self.sessions.currentRow()
+        row = self.selected_session_row()
         self.release.setEnabled(row >= 0 and sessions[row].is_alive())
         if not self.logger.worker:
             self.offer(self.logger.receiver, ready)
