@@ -3,7 +3,7 @@ import MapKit
 import SwiftUI
 import UIKit
 
-/// Show every saved dog. Only the selected dog gets a distance guide.
+/// Show every saved profile. Only the selected profile gets a distance guide.
 struct TrackerMap: View {
     @ObservedObject var radio: MeshReceiver
     @ObservedObject var profiles: TrackerProfiles
@@ -22,19 +22,19 @@ struct TrackerMap: View {
 
     private struct Pin {
         let coordinate: CLLocationCoordinate2D
-        let dog: MeshReceiver.Reading?
-        var id: UInt32? { dog?.sender } // nil is reserved for the owner.
+        let target: MeshReceiver.Reading?
+        var id: UInt32? { target?.sender } // nil is reserved for the owner.
     }
 
     private var pins: [Pin] {
         var result = [Pin]()
         if let owner = reference.point?.coordinate {
-            result.append(Pin(coordinate: owner, dog: nil))
+            result.append(Pin(coordinate: owner, target: nil))
         }
-        for dog in profiles.dogs {
-            let live = radio.reading.flatMap { $0.sender == dog.id ? $0 : nil }
-            guard let reading = live ?? dog.last else { continue }
-            result.append(Pin(coordinate: reading.point.coordinate, dog: reading))
+        for profile in profiles.items {
+            let live = radio.reading.flatMap { $0.sender == profile.id ? $0 : nil }
+            guard let reading = live ?? profile.last else { continue }
+            result.append(Pin(coordinate: reading.point.coordinate, target: reading))
         }
         return result
     }
@@ -42,8 +42,8 @@ struct TrackerMap: View {
     var body: some View {
         MapSurface(pins: pins, region: region, fitRequest: fitRequest, hybrid: hybrid,
                    maps: maps, offline: maps.active, usePhone: usePhone, phone: phone, selected: radio.tracker) { pin in
-            if let dog = pin.dog {
-                return AnyView(dogMarker(dog))
+            if let target = pin.target {
+                return AnyView(profileMarker(target))
             }
             return AnyView(ownerMarker)
         }
@@ -58,8 +58,8 @@ struct TrackerMap: View {
                     .font(.caption2.bold())
                 if maps.enabled { Text("Offline map • Grey outside saved area").bold() }
                 if usePhone || radio.connected { Text(reference.detail) }
-                if !pins.contains(where: { $0.dog != nil }) {
-                    Text(profiles.dogs.isEmpty ? "Add a dog in Tracking" : "Waiting for dog positions")
+                if !pins.contains(where: { $0.target != nil }) {
+                    Text(profiles.items.isEmpty ? "Add a profile in Tracking" : "Waiting for positions")
                 }
             }
             .font(.caption)
@@ -167,18 +167,27 @@ struct TrackerMap: View {
             .accessibilityLabel(Text("My position, \(label)"))
     }
 
-    private func dogMarker(_ dog: MeshReceiver.Reading) -> some View {
-        let profile = profiles.profile(for: dog.sender)
-        let name = profile?.name ?? TrackerProfile.label(dog.sender)
+    private func profileMarker(_ target: MeshReceiver.Reading) -> some View {
+        let profile = profiles.profile(for: target.sender)
+        let name = profile?.name ?? TrackerProfile.label(target.sender)
         let state = !radio.connected ? "Disconnected" :
-            dog.sender != radio.tracker ? "Saved" : radio.noFix ? "No fix" : radio.reading == nil ? "Saved" : ""
+            target.sender != radio.tracker ? "Saved" : radio.noFix ? "No fix" : radio.reading == nil ? "Saved" : ""
+        let kind = profile?.kind ?? .dog
+        let diameter: CGFloat = kind == .dog ? 19 : 25
         return Circle().fill(profile?.tint.color ?? .orange)
-            .frame(width: 19, height: 19)
+            .frame(width: diameter, height: diameter)
+            .overlay {
+                if kind != .dog {
+                    Image(systemName: kind.symbol)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(.white)
+                }
+            }
             .overlay(Circle().stroke(.white, lineWidth: 2))
             .shadow(radius: 2)
             .overlay(alignment: .bottom) {
                 TimelineView(.periodic(from: .now, by: 1)) { tick in
-                    let seconds = max(0, Int(tick.date.timeIntervalSince(dog.received)))
+                    let seconds = max(0, Int(tick.date.timeIntervalSince(target.received)))
                     let age = PositionAge.label(seconds)
                     VStack(spacing: 2) {
                         Text(name).bold().lineLimit(1)
@@ -196,7 +205,7 @@ struct TrackerMap: View {
     private func fit() {
         let points = pins.map(\.coordinate)
         guard let first = points.first else { return }
-        // Unwrap around one marker so nearby dogs across the date line stay together.
+        // Unwrap around one marker so nearby markers across the date line stay together.
         var south = first.latitude, north = first.latitude
         var west = first.longitude, east = first.longitude
         for point in points.dropFirst() {
@@ -317,15 +326,15 @@ struct TrackerMap: View {
             var heading: CLLocationDirection?
             private var showHeading = false
             private var owner: CLLocationCoordinate2D?
-            private var dog: CLLocationCoordinate2D?
+            private var target: CLLocationCoordinate2D?
             private var distance = ""
 
             func update(pins: [Pin], usePhone: Bool, selected: UInt32?) {
-                owner = pins.first { $0.dog == nil }?.coordinate
-                dog = pins.first { $0.dog != nil && $0.id == selected }?.coordinate
+                owner = pins.first { $0.target == nil }?.coordinate
+                target = pins.first { $0.target != nil && $0.id == selected }?.coordinate
                 showHeading = usePhone
-                if let owner, let dog {
-                    distance = PositionReference.distance(owner, dog)
+                if let owner, let target {
+                    distance = PositionReference.distance(owner, target)
                 }
                 setNeedsDisplay()
             }
@@ -346,8 +355,8 @@ struct TrackerMap: View {
                     UIColor.systemBlue.withAlphaComponent(0.32).setFill()
                     cone.fill()
                 }
-                guard let dog else { return }
-                let end = map.convert(dog, toPointTo: self)
+                guard let target else { return }
+                let end = map.convert(target, toPointTo: self)
                 guard end.x.isFinite, end.y.isFinite else { return }
                 let dx = end.x - start.x
                 let dy = end.y - start.y
@@ -387,11 +396,11 @@ struct TrackerMap: View {
                 var label = CGRect(x: (a.x + b.x - size.width) / 2,
                                    y: (a.y + b.y - size.height) / 2,
                                    width: size.width, height: size.height)
-                // Nearby fixes and a vertical line can put the label over the dog age.
-                let dogBadge = CGRect(x: b.x - 95, y: b.y - 90, width: 190, height: 105)
+                // Nearby fixes and a vertical line can put the label over the target age.
+                let targetBadge = CGRect(x: b.x - 95, y: b.y - 90, width: 190, height: 105)
                 let person = CGRect(x: a.x - 86, y: a.y - 60, width: 172, height: 80)
                 let box = label.insetBy(dx: -6, dy: -4)
-                if box.intersects(dogBadge) || box.intersects(person) {
+                if box.intersects(targetBadge) || box.intersects(person) {
                     let lower = max(a.y, b.y) + 25
                     label.origin.y = lower + size.height + 8 < bounds.maxY
                         ? lower : min(a.y - 65, b.y - 95) - size.height

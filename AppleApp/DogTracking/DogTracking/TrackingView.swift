@@ -104,7 +104,7 @@ struct TrackingView: View {
                         Button("Reset receivers", role: .destructive) { radio.resetReceivers() }
                         Button("Cancel", role: .cancel) {}
                     } message: {
-                        Text("Disconnect the handheld and clear the saved receiver and scan results. Dogs, saved positions, offline maps and iPhone Bluetooth pairings stay unchanged.")
+                        Text("Disconnect the handheld and clear the saved receiver and scan results. Profiles, saved positions, offline maps and iPhone Bluetooth pairings stay unchanged.")
                     }
                 }
 
@@ -112,7 +112,7 @@ struct TrackingView: View {
 
                 Section("Last position") {
                     if let profile = profiles.profile(for: radio.tracker) {
-                        Label(profile.name, systemImage: "pawprint.fill")
+                        Label(profile.name, systemImage: profile.kind.symbol)
                             .foregroundColor(profile.tint.color)
                     }
                     if let reading = radio.reading ?? profiles.profile(for: radio.tracker)?.last {
@@ -139,7 +139,7 @@ struct TrackingView: View {
                     } else if !radio.connected {
                         Text("No active receiver connection")
                     } else if radio.tracker == nil {
-                        Text("Select a dog in My dogs")
+                        Text("Select a saved profile above")
                     } else {
                         Text(radio.noFix ? "No fix • Missing or invalid coordinates" : "Waiting for a position")
                     }

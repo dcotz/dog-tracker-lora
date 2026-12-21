@@ -3,7 +3,7 @@ import UIKit
 
 extension TrackerProfile.Tint {
     /// Native picker menus can replace a template symbol's tint with system grey.
-    /// Draw the same colour as the profile paw into an original-rendering image.
+    /// Draw the same colour as the profile icon into an original-rendering image.
     var swatch: Image {
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20))
         let image = renderer.image { context in
@@ -26,15 +26,43 @@ extension TrackerProfile.Tint {
     }
 }
 
+extension TrackerProfile.Kind {
+    var sectionName: String {
+        switch self {
+        case .dog: return "My dogs"
+        case .person: return "People"
+        case .station: return "Base stations"
+        }
+    }
+
+    var noun: String {
+        switch self {
+        case .dog: return "dog"
+        case .person: return "person"
+        case .station: return "base station"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .dog: return "pawprint.fill"
+        case .person: return "figure.walk"
+        case .station: return "antenna.radiowaves.left.and.right"
+        }
+    }
+}
+
 /// A separate draft keeps Cancel from changing a saved profile.
 private struct Draft: Identifiable {
     let id = UUID()
+    let kind: TrackerProfile.Kind
     let original: UInt32?
     var name: String
     var node: String
     var tint: TrackerProfile.Tint
 
-    init(profile: TrackerProfile? = nil) {
+    init(kind: TrackerProfile.Kind, profile: TrackerProfile? = nil) {
+        self.kind = kind
         original = profile?.id
         name = profile?.name ?? ""
         node = profile.map { TrackerProfile.label($0.id) } ?? ""
@@ -70,38 +98,43 @@ struct ProfileControls: View {
     @State private var draft: Draft?
 
     var body: some View {
-        Section("My dogs") {
-            if let warning = profiles.warning { Text(warning).foregroundColor(.red) }
-            ForEach(profiles.dogs) { dog in
-                HStack {
-                    Button {
-                        radio.select(dog.id)
-                    } label: {
-                        HStack {
-                            Image(systemName: "pawprint.fill").foregroundColor(dog.tint.color)
-                            VStack(alignment: .leading) {
-                                Text(dog.name).foregroundColor(.primary)
-                                Text(TrackerProfile.label(dog.id)).font(.caption.monospaced())
-                            }
-                            Spacer()
-                            if radio.tracker == dog.id { Image(systemName: "checkmark") }
-                        }.contentShape(Rectangle())
-                    }
-                    .disabled(dog.id == radio.localID)
-                    Button("Edit") { draft = Draft(profile: dog) }
-                }
-                .buttonStyle(.borderless)
-            }
-            Button {
-                draft = Draft()
-            } label: {
-                Label("Add dog", systemImage: "plus.circle")
-            }
+        ForEach(TrackerProfile.Kind.allCases, id: \.self) { kind in
+            profileSection(kind)
         }
         .sheet(item: $draft) { item in
             ProfileEditor(draft: item, radio: radio, profiles: profiles)
         }
+    }
 
+    private func profileSection(_ kind: TrackerProfile.Kind) -> some View {
+        Section(kind.sectionName) {
+            if kind == .dog, let warning = profiles.warning { Text(warning).foregroundColor(.red) }
+            ForEach(profiles.items.filter { $0.kind == kind }) { entry in
+                HStack {
+                    Button {
+                        radio.select(entry.id)
+                    } label: {
+                        HStack {
+                            Image(systemName: kind.symbol).foregroundColor(entry.tint.color)
+                            VStack(alignment: .leading) {
+                                Text(entry.name).foregroundColor(.primary)
+                                Text(TrackerProfile.label(entry.id)).font(.caption.monospaced())
+                            }
+                            Spacer()
+                            if radio.tracker == entry.id { Image(systemName: "checkmark") }
+                        }.contentShape(Rectangle())
+                    }
+                    .disabled(entry.id == radio.localID)
+                    Button("Edit") { draft = Draft(kind: kind, profile: entry) }
+                }
+                .buttonStyle(.borderless)
+            }
+            Button {
+                draft = Draft(kind: kind)
+            } label: {
+                Label("Add \(kind.noun)", systemImage: "plus.circle")
+            }
+        }
     }
 }
 
@@ -123,9 +156,9 @@ private struct ProfileEditor: View {
 
     private var issue: String? {
         guard let node else { return "Enter eight hexadecimal digits, optionally prefixed by !." }
-        if node == radio.localID { return "Choose the tracker, not the handheld receiver." }
+        if node == radio.localID { return "Choose a node other than the connected handheld." }
         if node != draft.original && profiles.profile(for: node) != nil {
-            return "This node ID already belongs to a saved dog."
+            return "This node ID already belongs to a saved profile."
         }
         return nil
     }
@@ -133,11 +166,20 @@ private struct ProfileEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Dog name") { TextField("Dog name", text: $draft.name) }
+                Section("\(draft.kind.noun.capitalized) name") {
+                    TextField("Name", text: $draft.name)
+                    if draft.kind == .station {
+                        Text("The station appears on Map after it reports a position. Adding it here does not change mesh routing.")
+                            .font(.caption).foregroundColor(.secondary)
+                    } else if draft.kind == .person {
+                        Text("Ask before saving someone’s shared location.")
+                            .font(.caption).foregroundColor(.secondary)
+                    }
+                }
                 Section("Meshtastic node ID") {
                     if draft.original == nil {
                         PositionSenderMenu(radio: radio) { id in
-                            // Keep the active tracker and local dog name intact until Save.
+                            // Keep the active tracker and local name intact until Save.
                             draft.node = TrackerProfile.label(id)
                         }
                         if radio.senders.isEmpty {
@@ -169,7 +211,7 @@ private struct ProfileEditor: View {
                 if let warning = profiles.warning { Text(warning).foregroundColor(.red) }
                 if let original = draft.original {
                     Button("Delete profile", role: .destructive) { confirmDelete = true }
-                        .confirmationDialog("Delete this dog and its saved position?", isPresented: $confirmDelete,
+                        .confirmationDialog("Delete this profile and its saved position?", isPresented: $confirmDelete,
                                             titleVisibility: .visible) {
                             Button("Delete", role: .destructive) {
                                 if profiles.remove(original) {
@@ -180,13 +222,13 @@ private struct ProfileEditor: View {
                         }
                 }
             }
-            .navigationTitle(draft.original == nil ? "Add dog" : "Edit dog")
+            .navigationTitle(draft.original == nil ? "Add \(draft.kind.noun)" : "Edit \(draft.kind.noun)")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         guard let node else { return }
-                        let profile = TrackerProfile(id: node, name: name, tint: draft.tint)
+                        let profile = TrackerProfile(id: node, name: name, tint: draft.tint, category: draft.kind)
                         if profiles.save(profile, replacing: draft.original, live: radio.reading) {
                             radio.select(node)
                             dismiss()
