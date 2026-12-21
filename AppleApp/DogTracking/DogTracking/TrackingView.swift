@@ -127,41 +127,6 @@ struct TrackingView: View {
                 }
 
                 ProfileControls(radio: radio, profiles: profiles)
-
-                Section("Last position") {
-                    if let profile = profiles.profile(for: radio.tracker) {
-                        Label(profile.name, systemImage: profile.kind.symbol)
-                            .foregroundColor(profile.tint.color)
-                    }
-                    if let reading = radio.reading ?? profiles.profile(for: radio.tracker)?.last {
-                        TimelineView(.periodic(from: .now, by: 1)) { context in
-                            let age = max(0, Int(context.date.timeIntervalSince(reading.received)))
-                            VStack(alignment: .leading, spacing: 10) {
-                                if !radio.connected {
-                                    Text("Disconnected • Last known position").foregroundColor(.red)
-                                } else if radio.noFix {
-                                    Text("No fix • Last known position").foregroundColor(.orange)
-                                } else if radio.reading == nil {
-                                    Text("Saved position • Waiting for a new report").foregroundColor(.secondary)
-                                } else if age < 90 {
-                                    Text("Recent position").foregroundColor(.green)
-                                }
-                                if age >= 90 { Text("Stale • No recent position").foregroundColor(.orange) }
-                                Text(reading.received.formatted(date: .abbreviated, time: .standard))
-                                    .font(.subheadline)
-                                Text("Received \(PositionAge.label(age)) ago").monospacedDigit()
-                                LabeledContent("Latitude", value: String(format: "%.7f°", reading.point.latitude))
-                                LabeledContent("Longitude", value: String(format: "%.7f°", reading.point.longitude))
-                            }
-                        }
-                    } else if !radio.connected {
-                        Text("No active receiver connection")
-                    } else if radio.tracker == nil {
-                        Text("Select a saved profile above")
-                    } else {
-                        Text(radio.noFix ? "No fix • Missing or invalid coordinates" : "Waiting for a position")
-                    }
-                }
             }
             .navigationTitle("Dog Tracking")
         }

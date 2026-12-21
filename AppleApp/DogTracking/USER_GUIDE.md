@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 0.12.0 · Build 24**  
+**User manual · Version 0.12.1 · Build 25**  
 iOS 16 or later · Meshtastic handheld receiver · Foreground use
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
@@ -16,7 +16,7 @@ If the app is already installed and your radios are configured, start here.
 2. Open **Dog Tracking** and allow Bluetooth. The app opens on **Map**. An empty map is normal before the first report.
 3. Tap **Tracking → Scan for receivers**. Choose the radio you carry. Pair if prompted and wait for **Connected**.
 4. Under **My dogs**, tap **Add dog**. Enter the dog’s name and pick a colour. Choose a position sender or enter the tracker’s node ID. Tap **Save**.
-5. Keep the app visible. Wait for the next valid report. In **Last position**, check the coordinates and the time received.
+5. Keep the app visible. Wait for the next valid report. Check the marker on **Map** and the receipt time in **Status**.
 6. Return to **Map**. Tap the middle button on the right to switch from the handheld to the iPhone for your own location. Allow location access if prompted. Tap the bottom button to fit the markers.
 
 **First successful setup** — You should see your dog’s name, coloured dot and report age. With your own position available, you should also see a person symbol and a distance. A second valid report resets the age even if the dot stays still.
@@ -120,7 +120,7 @@ Tap **Save** and wait for the next valid position. The report that made a sender
 
 ### Select, edit or remove a dog
 
-Tap a saved row to select it. A checkmark identifies the dog used for **Last position** and the distance line. Other saved dogs continue to update. For example, with Tiffany selected, a new report from Berry updates Berry’s marker without moving Tiffany’s line.
+Tap a saved row to select it. A checkmark identifies the dog used for the distance line on Map. Other saved dogs continue to update. For example, with Tiffany selected, a new report from Berry updates Berry’s marker without moving Tiffany’s line.
 
 Tap **Edit** to change a profile. Saving selects that dog. A new name or colour preserves its position. **Changing the node ID clears the old position** so it cannot be attributed to another tracker. To remove a dog, tap **Delete profile** and confirm **Delete**. This removes its saved position from the phone and leaves the radio unchanged.
 
@@ -131,7 +131,7 @@ In **Tracking**, scroll below **My dogs**. Ask companions before saving their sh
 1. Choose **People → Add person** for a hiking companion or **Base stations → Add base station** for a fixed radio.
 2. Enter a local name and choose a colour. Use **Choose a position sender** or enter the full mesh node ID. Each ID can appear only once across all sections. Your connected handheld already has its own marker.
 3. Tap **Save**. Check **Status** for the new row. Wait for the next valid position, then tap **Fit map**. A walker marks a person and an antenna marks a station. Dogs keep their coloured dots. Your own marker has no text label.
-4. Tap a dog, walker or antenna icon on Map or any saved row in Tracking to move the distance line and **Last position** details to that profile. All other markers keep updating. Use **Edit** to rename or remove a profile.
+4. Tap a dog, walker or antenna icon on Map or any saved row in Tracking to move the distance line to that profile. All other markers keep updating. Use **Edit** to rename or remove a profile.
 
 A station without GPS can appear if its radio broadcasts a configured fixed position. A node that only relays messages can remain in Status without a map marker. Meshtastic handles relaying according to the radios’ settings. Adding a profile neither enables forwarding nor confirms which nodes carried a packet.
 
@@ -236,7 +236,7 @@ The last 100 messages per channel stay in memory. After disconnection you can st
 
 ## Position and age
 
-Open **Tracking → Last position** for the selected profile’s receipt date and time, age, latitude and longitude. Coordinates are decimal degrees. Negative latitude means south and negative longitude means west. The number of decimal places does not establish accuracy.
+Open **Status** to check the receipt time and age for each saved profile. Open **Map** to see where each report placed the marker.
 
 **Age starts when this iPhone receives a usable report.** A delayed or relayed message can contain older GPS data. A new report at identical coordinates still resets the age. Restarting the app or switching dogs preserves the original receipt time.
 
@@ -251,12 +251,11 @@ Open **Tracking → Last position** for the selected profile’s receipt date an
 
 | Message | Meaning |
 |---|---|
-| **Waiting for a position** | The selected profile has no usable report to show yet. |
-| **Recent position** | A valid report for the selected profile arrived in the current selection less than 90 seconds ago. |
-| **Saved** or **Saved position** | A stored reading. Map also uses **Saved** for profiles outside the current selection, even if they just updated. Check the age. |
+| **Never received** | This profile has no saved position yet. |
+| **Saved** | A stored reading. Map also uses **Saved** for profiles outside the current selection, even if they just updated. Check the age. |
 | **No fix** | The selected tracker sent a position message without usable coordinates. The earlier valid point, if any, keeps its original age. |
 | **Stale** | At least 90 seconds have passed since the last usable report. A longer broadcast interval can cause this during normal operation. |
-| **Disconnected** or **No active receiver connection** | New reports cannot arrive over the current link. Previously saved markers can remain visible. |
+| **Disconnected** | New reports cannot arrive over the current link. Previously saved markers can remain visible. |
 
 ## Field checklist
 
@@ -283,7 +282,7 @@ Open **Tracking → Last position** for the selected profile’s receipt date an
 | A dot stops moving | Check the age. If it resets, new reports may contain the same coordinates. If it rises, check radio range, power and reporting interval. A gap alone cannot identify where delivery stopped. |
 | Missing distance | Tap a profile icon or select a profile in **Tracking**. Check that both you and the selected node have coordinates and tap **Fit map**. At the same point there may be no visible line length. |
 | Missing person or cone | Check the source. For iPhone, check location permission and go outdoors. Move away from magnetic interference. Receiver mode has no cone. |
-| Map imagery is blank | Check the network and try Standard. Read coordinates and receipt time in **Tracking** while imagery loads. |
+| Map imagery is blank | Check the network and try Standard. Check receipt time and distance in **Status** while imagery loads. |
 | Storage warning | Unlock the phone and check available space. Verify that changes persist after a successful save. The displayed live fix may be newer than the stored one. |
 
 ## Privacy and storage
