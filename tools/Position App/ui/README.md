@@ -37,7 +37,7 @@ RadioTab offers ready sessions through the existing receiver selector. Telemetry
 
 | Component | Behaviour |
 | --- | --- |
-| `Discovery` | Calls the manager off the GUI thread for USB, Bluetooth LE and on-demand Wi-Fi discovery. |
+| `Discovery` | Runs discovery off the GUI thread. Wi-Fi discovery runs on Refresh and when the app starts with Wi-Fi selected. |
 | `RadioTab.open_radio()` | Passes the endpoint to the manager, which reuses an existing session for the same key. |
 | `sync()` and `offer()` | Update status, diagnostics and idle receiver selectors. Preserve a surviving selection when another session disappears. |
 | `users()` and `disconnect_selected()` | Guard active tabs and give the user a reason for a rejected disconnect. The backend also guards subscriptions. |
@@ -52,7 +52,7 @@ Select a connecting row and use **Disconnect selected** to cancel USB, BLE or Wi
 
 Radio remembers USB, BLE or Wi-Fi and the last selected endpoint for each transport via QSettings. Device discovery may take time. Missing saved endpoints require a new choice or Refresh. Restoring Wi-Fi triggers the same background discovery as Refresh once at startup. Switching to Wi-Fi manually still uses the Refresh button. Restoration never invokes Connect. On close, save logger preferences before shutdown can clear the receiver selection.
 
-Read the session row for connection state. **No packets yet** means no live packet has reached this ready session. **Last RX** measures seconds from the most recent callback for any sender or application. **Quiet** starts at 60 seconds and is informational. It never triggers a disconnect. When the final session is removed the heading reads **Disconnected**. **Clear Diagnostic Console** clears rendered diagnostics only. Queued messages still appear.
+Read the session row for connection state. **No packets yet** means no live packet has reached this ready session. **Last RX** measures seconds from the most recent callback for any sender or application. Receiver-local packets count, even if a tracker has stopped reporting. **Quiet** starts at 60 seconds and is informational. It never triggers a disconnect. When the final session is removed the heading reads **Disconnected**. **Clear Diagnostic Console** clears rendered diagnostics only. Queued messages still appear.
 
 [desktop.py](desktop.py) contains the app version, shared layout spacing, colours and controls. Call `configure(app)` once before building the window. `build_label()` optionally adds the Git revision. Git is optional. `console_header(label, console, clear=None)` styles the console and returns a row with a clear button. Supply a display-only callback for views backed by history. This module needs only PySide6 and the standard library.
 

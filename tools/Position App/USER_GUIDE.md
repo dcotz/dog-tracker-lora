@@ -4,13 +4,23 @@
 
 Use the desktop app to watch Meshtastic traffic, compare battery and GPS readings, save a separate CSV for each tracker and review position and timing data. The **receiver** is the radio connected to your computer. A **tracker** is the node whose positions you want to record. The tracker can stay wireless.
 
-[Install](#install-and-launch) · [Radio](#radio) · [Wi-Fi](#wi-fi-lan) · [Monitor](#monitor) · [Log](#log) · [Maps](#maps-and-distance) · [Telemetry](#telemetry) · [Review](#review) · [Troubleshooting](#troubleshooting)
+[Install](#install-and-launch) · [Radio](#radio) · [Wi-Fi](#wi-fi-lan) · [Multiple receivers](#using-multiple-receivers) · [Monitor](#monitor) · [Log](#log) · [Maps](#maps-and-distance) · [Telemetry](#telemetry) · [Review](#review) · [Troubleshooting](#troubleshooting)
+
+## Choose the right view
+
+| What you want to check | Where to look |
+| --- | --- |
+| Is the computer connected to the radio? | **Radio → Connection**. **Last RX** includes traffic from the receiver itself. |
+| Is my tracker sending positions? | Start **Monitor**, select the tracker’s full ID under **Sender** and choose **Position**. This shows packets delivered to this receiver while Monitor runs. |
+| How old is the last usable location? | **Telemetry → GPS position**. Compare **Last received** with **Last fix**. |
+| Are positions reaching my file? | **Log → Unique positions saved**. Check the chosen receiver and tracker IDs. |
+| Where did a long gap end? | In **Review**, click the gap chart dot. The table selects the reception that ended the interval. |
 
 ## First recording over Wi-Fi
 
 Already installed? Start here. If you have only a CSV, skip directly to [Review](#review).
 
-1. Join the receiver to your trusted Wi-Fi network. On a receiver with a display, **cycle through the radio screens until the Wi-Fi information screen shows its IP address**. Silver showed this screen after Wi-Fi was enabled. If your model lacks that screen, check your router’s connected devices or DHCP leases.
+1. Join the receiver to your trusted Wi-Fi network. On a receiver with a display, **cycle through the radio screens until the Wi-Fi information screen shows its IP address**. If your model lacks that screen, check your router’s connected devices or DHCP leases.
 2. On **Radio**, choose **Wi-Fi (LAN)**. Click **Refresh**, wait about five seconds and choose a radio in **Discovered radios**. This fills the address and port. Alternatively enter the displayed IP and TCP **4403** manually. Click **Connect**. Wait for **Connected** and check the receiver name.
 3. On **Monitor**, select that receiver and click **Start monitor**. Choose **Position** to identify the tracker by its short name and full node ID.
 4. On **Log**, select the same receiver and tracker. Choose a duration and click **Start logging**. Watch **Unique positions saved** increase. The first saved position has no previous gap.
@@ -94,6 +104,8 @@ The **Receiver sessions** table has one row per receiver. Hover over a clipped v
 
 **Duplicate receiver** means the reported local node ID is already in use. Reuse the existing session or stop its consumers and wait for disconnection before changing interfaces. A second endpoint can briefly open before the ID is known. Avoid opening a second path to a radio during recording because some devices reset on USB open or replace a TCP client. Two radios reporting the same ID cannot be used together. This check applies within one app instance.
 
+Selecting a row in **Radio** targets **Disconnect selected**. To change the radio supplying data, use **Connected receiver** in the relevant tab. Stop a running Monitor or Log before switching that tab. On restart, reconnect each radio individually.
+
 ## Monitor
 
 In **Sender**, bold means the connected receiver heard at least one packet from that ID since the session became ready. This includes identifiable encrypted traffic and packets heard before starting Monitor. Changing filters or clearing the console leaves these highlights intact. Reconnect to start a new activity window.
@@ -173,6 +185,18 @@ Use **Telemetry**, immediately before **Review**, to compare the connected recei
 
 A quiet node can retain old readings. Check the ages before relying on them. If a field remains empty, check the selected radio and node ID, then use Monitor to see whether the receiver supplies decoded position or device telemetry. This tab never requests a transmission.
 
+### Why the receiver sends extra telemetry
+
+Connecting a client can make the receiver’s own reports appear more often. For example, [Meshtastic firmware 2.7.26](https://github.com/meshtastic/firmware/blob/v2.7.26.54e0d8d/src/modules/Telemetry/DeviceTelemetry.cpp#L34-L46) can send device metrics directly to a connected client between mesh broadcasts. Its [local intervals](https://github.com/meshtastic/firmware/blob/v2.7.26.54e0d8d/src/modules/Telemetry/DeviceTelemetry.h#L51-L52) are one minute for device metrics and 15 minutes for local statistics. Actual delivery depends on firmware, mesh broadcasts and queue availability. Client-only reports use no LoRa airtime.
+
+To check the source, start **Monitor** on the same receiver, choose **Telemetry** and compare the sender ID with the pinned receiver ID in the Telemetry tab. Select the tracker’s ID to isolate its reports. A receiver report can reset **Last RX** while the tracker’s position keeps ageing.
+
+Three things happen at different times:
+
+- **Connection** loads the radio’s directory. A cached battery level or position can appear immediately with unknown receipt time.
+- **Packet arrival** updates the relevant live readings. A local statistics report can appear in Monitor without changing battery or GPS values.
+- **Screen refresh** reads those values once per second. It sends no telemetry requests to the receiver or trackers.
+
 ## Review
 
 Click **Open CSV…** and select one tracker file. No radio is required. Review reads a snapshot and leaves the file unchanged. Open another file to inspect a different tracker. The graph, map and table share reception numbers.
@@ -192,7 +216,10 @@ Click **Open CSV…** and select one tracker file. No radio is required. Review 
 | Wi-Fi option missing | Check the title for version 1.1.0 or later and launch the combined app from the intended checkout. |
 | No Wi-Fi radios found | Reinstall the app requirements for `zeroconf`, allow local network access and try Refresh again. Some firmware, hotspots and routers do not support or pass mDNS. Try the displayed IP directly. |
 | Wi-Fi connection refused or times out | Recheck the radio’s IP screen, port, local network permissions, client isolation and other connected clients. Try the numeric address instead of a name. |
+| Last RX is recent but the tracker looks stale | [Check which node sent the telemetry](#why-the-receiver-sends-extra-telemetry). Compare the same receiver and sender ID across tabs. |
+| Duplicate receiver | Reuse the existing session or wait for it to disconnect. [Check both receiver IDs](#using-multiple-receivers) before connecting again. |
 | Connected but no saved positions | Start Monitor with All nodes and Position. Check the sender ID, shared channel, tracker broadcast settings and the Log selection. Encrypted traffic alone cannot provide decoded coordinates. |
+| Review is missing recent rows | Review opens a snapshot. Click **Review recording** in Log again or reopen the CSV. |
 | CSV rows but no dots | Check the latitude and longitude columns. A position message can arrive without a valid fix. |
 | Recording interrupted | Wait for cleanup, inspect the last saved rows, reconnect manually and start a fresh recording. A silent TCP failure can take time to detect. |
 | Disconnect blocked | Stop Monitor and Log for that receiver, then select its row again. |
