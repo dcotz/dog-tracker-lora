@@ -41,7 +41,7 @@ For a single tracker the window shows the CSV path. For multiple trackers it sho
 
 ### Record several trackers together
 
-Both connection types support simultaneous logging. The computer connects to one LilyGo. Berry and Tiffany send positions to it over LoRa.
+Log uses one receiver for all selected trackers. Other tabs can use separate radios on different interfaces. In this example Log uses one LilyGo. Berry and Tiffany send positions to it over LoRa.
 
 | Connection | Before selecting trackers | After Stop |
 | --- | --- | --- |
@@ -264,4 +264,4 @@ On normal close the desktop logger remembers the minutes, **Run until stopped** 
 
 **Open Data Folder** creates the current data directory if needed and asks the system file manager to open it. This leaves existing files untouched. **Clear Diagnostic Console** clears only the Log text. New messages continue, including while recording. Counts, map points and CSV rows are preserved.
 
-Wi-Fi is available in the desktop Radio tab only. CLI connection arguments remain `--port` and `--ble`. Monitor and Log share one connection. The same packet filters, recording boundaries and per-tracker CSV format apply on all transports.
+Wi-Fi is available in the desktop Radio tab only. CLI connection arguments remain `--port` and `--ble`. Monitor and Log can share one connection or [use different receivers](../USER_GUIDE.md#using-multiple-receivers). The same packet filters, recording boundaries and per-tracker CSV format apply on all transports.

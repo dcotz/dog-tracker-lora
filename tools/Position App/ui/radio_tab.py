@@ -50,7 +50,7 @@ class RadioTab(QWidget):
         self.releasing = False
         layout = QVBoxLayout(self)
         layout.setSpacing(SPACING)
-        layout.addWidget(QLabel("Connect once, then start Log or Monitor independently."
+        layout.addWidget(QLabel("Connect different radios over USB, Bluetooth LE or Wi-Fi. Choose one receiver in each tab."
                                 if monitor else "Connect a receiver, then open Log."))
         controls = QHBoxLayout()
         layout.addLayout(controls)

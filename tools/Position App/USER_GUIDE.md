@@ -1,6 +1,6 @@
 # Position App user guide
 
-**Version 1.3.0 · Windows and macOS**
+**Version 1.4.0 · Windows and macOS**
 
 Use the desktop app to watch Meshtastic traffic, compare battery and GPS readings, save a separate CSV for each tracker and review position and timing data. The **receiver** is the radio connected to your computer. A **tracker** is the node whose positions you want to record. The tracker can stay wireless.
 
@@ -42,7 +42,7 @@ The title shows the app version and, when available, the short Git revision. Inc
 
 ### Updating an existing installation
 
-Close the app and update your checkout. From the repository root, repeat the **pip install** and launch lines above for your operating system. Keep your existing virtual environment. Wi-Fi discovery uses `zeroconf`, included in the requirements. Check the window title for **1.3.0** and the tabs in this order — **Radio**, **Monitor**, **Log**, **Telemetry**, **Review**. If you see only Radio and Log, you opened the standalone logger.
+Close the app and update your checkout. From the repository root, repeat the **pip install** and launch lines above for your operating system. Keep your existing virtual environment. Wi-Fi discovery uses `zeroconf`, included in the requirements. Check the window title for **1.4.0** and the tabs in this order — **Radio**, **Monitor**, **Log**, **Telemetry**, **Review**. If you see only Radio and Log, you opened the standalone logger.
 
 ## Radio
 
@@ -69,9 +69,18 @@ Enable Bluetooth on the computer and make sure the receiver is advertising over 
 
 - A session row shows the transport, endpoint, receiver name or ID, state and known-node count. Known nodes can be offline. Wait for **Connected** before using Monitor, Log or Telemetry. A connecting session can be cancelled with **Disconnect selected**.
 - **No packets yet** means the ready session has not delivered a packet. **Last RX** shows seconds since any packet, even when Monitor and Log are stopped. **Quiet** appears after 60 seconds of silence. It does not prove a disconnection or tell you when a particular tracker last reported.
-- Monitor and Log can share one receiver and stop independently. To use different radios, connect distinct endpoints of the same transport and choose one in each tab. Mixed transports are blocked because two addresses could refer to the same physical receiver.
+- Monitor and Log can share one receiver and stop independently. They can also use different receivers at the same time, including different connection types.
 - Stop Monitor and Log if they are using the receiver you want to disconnect. Telemetry can stay open. Select its row and click **Disconnect selected**. The row disappears after cleanup. Closing the window requests a clean stop and waits for CSV finalisation. Allow shutdown to complete before unplugging the receiver.
 - On restart the app restores transport, endpoint and recording duration. It discovers USB or BLE devices or restores the Wi-Fi fields. Missing saved devices require a new selection. You must still connect and start recording yourself.
+
+### Using multiple receivers
+
+1. On **Radio**, connect the first receiver over Wi-Fi and wait for **Connected**.
+2. Switch the connection selector to **USB serial**, choose the port for a different radio and click **Connect**. The first session stays open. Bluetooth LE and multiple radios on the same connection type also work with distinct node IDs.
+3. In **Monitor**, select the Wi-Fi session and start monitoring. In **Log**, select the USB session and choose trackers before starting. **Telemetry** can use either receiver independently. Each tab uses one receiver at a time. Log records only from its chosen receiver.
+4. To release just the Wi-Fi radio, stop Monitor, select that session on Radio and click **Disconnect selected**. Log stays on USB. If one link fails, its consumers do not switch to another radio automatically.
+
+**Duplicate receiver** means the reported local node ID is already in use. Reuse the existing session or stop its consumers and wait for disconnection before changing interfaces. A second endpoint can briefly open before the ID is known. Avoid opening a second path to a radio during recording because some devices reset on USB open or replace a TCP client. Two radios reporting the same ID cannot be used together. This check applies within one app instance.
 
 ## Monitor
 

@@ -30,11 +30,32 @@ class Subscription:
                 self.dropped += 1
 
 
+class ReceiverIdentities:
+    """Reserve each reported local node ID for one session within a RadioManager."""
+
+    def __init__(self):
+        self._lock = Lock()
+        self._owners = {}
+
+    def claim(self, session):
+        """Return the winning session even when two handshake threads finish together."""
+        # Never acquire a session lock here. Each caller already holds its own.
+        with self._lock:
+            return self._owners.setdefault(session.local_id, session)
+
+    def release(self, session):
+        """A rejected duplicate must never release the original receiver's claim."""
+        with self._lock:
+            if self._owners.get(session.local_id) is session:
+                del self._owners[session.local_id]
+
+
 class ReceiverSession(Thread):
     """One endpoint. Only the pump thread reads IPC, never the GUI or subscribers."""
 
-    def __init__(self, port, transport):
+    def __init__(self, port, transport, *, identities=None):
         super().__init__(name=f"Receiver {port}")
+        self._identities = identities if identities is not None else ReceiverIdentities()
         self.port = port
         self.transport = transport
         self.bluetooth = transport == "BLE"  # Existing logger argument compatibility.
@@ -146,8 +167,22 @@ class ReceiverSession(Thread):
                         )
         elif kind == "ready":
             with self._lock:
+                if self._closing.is_set():
+                    return
+                if type(value) is not int or not 0 < value < 0xffffffff:
+                    self.error = f"Invalid receiver node ID on {self.port}. Check the radio and reconnect."
+                    self._closing.set()
+                    return
                 self.local_id = f"!{value:08x}"
-                self.ready = not self._closing.is_set()
+                owner = self._identities.claim(self)
+                if owner is not self:
+                    self.error = (f"Duplicate receiver {self.local_id} on {self.transport} {self.port}. "
+                                  f"Already in use on {owner.transport} {owner.port}. "
+                                  "Use the existing session or wait for it to disconnect.")
+                    self.diagnostics.append(self.error)
+                    self._closing.set()
+                    return
+                self.ready = True
                 self.status = "Connected"
         elif kind == "progress":
             # Only the IPC pump writes this, after all prior deliveries.
@@ -188,6 +223,13 @@ class ReceiverSession(Thread):
             self._closing.set()
 
     def run(self):
+        # Hold ownership until subscribers finish their files and the worker exits.
+        try:
+            self._run_worker()
+        finally:
+            self._identities.release(self)
+
+    def _run_worker(self):
         context = multiprocessing.get_context("spawn")
         reader, writer = context.Pipe(duplex=False)
         stop = context.Event()

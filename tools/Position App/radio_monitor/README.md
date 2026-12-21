@@ -18,7 +18,7 @@ PySide6 provides the widgets and timer. The receiver uses Meshtastic, PyPubSub a
 ## Use
 
 1. On **Radio** choose a USB port, a discovered Bluetooth LE receiver or a [Wi-Fi receiver via Refresh or manual host and TCP port](../ui/README.md#wi-fi-on-a-local-network). Click **Connect** and wait for **Connected**.
-2. Open **Monitor**. Check **Connected receiver** and click **Start monitor**. With the same receiver on Log, both tabs use one connection.
+2. Open **Monitor**. Check **Connected receiver** and click **Start monitor**. With the same receiver on Log, both tabs use one connection. You can also [monitor a different receiver](../USER_GUIDE.md#using-multiple-receivers), such as a Wi-Fi radio while Log records over USB.
 3. Leave **All nodes** selected, choose a short name and ID, or type the complete ID such as `!1234abcd` and press Enter. IDs distinguish senders with identical names.
 4. Choose **All messages**, **Telemetry**, **Position** or **Encrypted**. The sender and message filters apply together to history and incoming lines. **All nodes** resets just the sender filter.
 5. Click **Stop monitor** to unsubscribe. Starting again clears this tab’s history and filters. Disconnect the receiver on Radio once its consumers have stopped.
