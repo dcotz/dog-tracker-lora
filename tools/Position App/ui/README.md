@@ -1,4 +1,4 @@
-# Radio tab and standalone window
+# Radio and Telemetry controls
 
 [radio_tab.py](radio_tab.py) provides receiver controls for [the combined app](../position_app.py) and the [standalone logger](../position_logger/position_logger_hmi.py). It is an embedded Qt frontend with no direct launch command. The [radio package](../../radio/README.md) owns all SDK connections.
 
@@ -11,23 +11,33 @@ python -m pip install -r requirements.txt
 python "tools/Position App/position_app.py"
 ```
 
-For the smaller Radio and Log window, install `python -m pip install -r "tools/Position App/position_logger/requirements.txt"` and launch `python "tools/Position App/position_logger/position_logger_hmi.py"`. The controls use PySide6. Device access uses Meshtastic, PyPubSub and pyserial through the backend. The logger also needs the shared map dependencies.
+For the smaller Radio and Log window, install `python -m pip install -r "tools/Position App/position_logger/requirements.txt"` and launch `python "tools/Position App/position_logger/position_logger_hmi.py"`. The controls use PySide6. Device access uses Meshtastic, PyPubSub and pyserial through the backend. Wi-Fi discovery uses `zeroconf`, included through the radio requirements. The logger also needs the shared map dependencies.
 
 ## Choose a receiver
 
 1. **USB serial** lists available ports. Use a data cable, close serial monitors and use **Refresh** to compare the list before and after plugging in the board.
 2. **Bluetooth LE** discovers advertising Meshtastic devices. Enable Bluetooth and allow the launching application to use it. Disconnect competing clients and accept the operating system pairing prompt if needed. macOS can display a UUID instead of a MAC address.
 3. For [Wi-Fi (LAN)](#wi-fi-on-a-local-network), click **Refresh** and select a receiver or enter its host and TCP port manually. For USB or BLE, select the endpoint and click **Connect**. Watch the node count and setup messages. The SDK downloads the node directory, which can take a minute for a large mesh. A waiting message alone does not confirm packet reception.
-4. The label combines transport, endpoint and the receiver’s own short name, for example `USB-COM6-SLVR`. The receiver ID is the fallback when available. Choose the active session in **Monitor** or **Log**.
+4. The label combines transport, endpoint and the receiver’s own short name, for example `USB-COM6-SLVR`. The receiver ID is the fallback when available. Choose the active session in **Monitor**, **Log** or **Telemetry**.
 5. Two distinct endpoints of the same transport can run together. Mixed transports are blocked because they can identify the same radio. Stop a consumer before changing its receiver.
 
 Select an idle session row and click **Disconnect selected**. The row disappears after cleanup. Errors remain in diagnostics. If a link drops, check the cable or advertising state, reconnect and restart the affected consumers.
+
+## Telemetry
+
+Both tables use the same battery delegate and GPS cell formatter. Hover over a cell for its text, including any details clipped on narrow screens.
+
+[telemetry.py](telemetry.py) is embedded only in the combined app immediately before the final Review tab. Use the same installation above and follow the [user guide](../USER_GUIDE.md#telemetry). No additional packages are needed.
+
+Monitor, Log and Telemetry share `NodePicker.highlight_senders()` for the bold style. The Telemetry picker checks `telemetry_senders()` independently of directory revisions. The full remote directory stays searchable. Bold entries have sent telemetry this session. **Add** also accepts quiet nodes and unlisted IDs. **Add all** appends only telemetry senders missing from the watch list. It never enables automatic watching or changes the Log selection.
+
+RadioTab offers ready sessions through the existing receiver selector. Telemetry uses the shared NodePicker and polls immutable session readings once per second. It never opens a radio or holds a subscription that could block Disconnect. Keep the receiver separate from the scrollable watch list. Never carry samples across receivers or infer a charging state from voltage.
 
 ## Code responsibilities
 
 | Component | Behaviour |
 | --- | --- |
-| `Discovery` | Calls the manager off the GUI thread so a BLE scan does not freeze the window. |
+| `Discovery` | Calls the manager off the GUI thread for USB, Bluetooth LE and on-demand Wi-Fi discovery. |
 | `RadioTab.open_radio()` | Passes the endpoint to the manager, which reuses an existing session for the same key. |
 | `sync()` and `offer()` | Update status, diagnostics and idle receiver selectors. Preserve a surviving selection when another session disappears. |
 | `users()` and `disconnect_selected()` | Guard active tabs and give the user a reason for a rejected disconnect. The backend also guards subscriptions. |

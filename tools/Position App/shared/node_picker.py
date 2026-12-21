@@ -1,4 +1,4 @@
-"""Editable sender search used by Log and Monitor."""
+"""Editable sender search used by Log, Monitor and Telemetry."""
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QCompleter
@@ -18,6 +18,17 @@ class NodePicker(QComboBox):
         completion.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
         completion.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         completion.setFilterMode(Qt.MatchFlag.MatchContains)
+
+    def highlight_senders(self, senders):
+        """Bold matching node IDs without changing labels, searches or selection."""
+        # FontRole also reaches the completion popup used for typed searches.
+        active = self.font()
+        active.setBold(True)
+        role = Qt.ItemDataRole.FontRole
+        for index in range(self.count()):
+            font = active if self.itemData(index) in senders else None
+            if self.itemData(index, role) != font:
+                self.setItemData(index, font, role)
 
     def showPopup(self):
         # The standard combo popup takes keyboard focus away from the editor.

@@ -2,6 +2,8 @@
 
 [RadioMonitor](radio_monitor.py) is a built-in widget of the combined app. It has no separate launcher. It reads a session supplied by [Radio](../ui/README.md) and can run alongside [Log](../position_logger/README.md).
 
+Bold sender entries indicate any identifiable packet during this connection, including encrypted traffic. Filters and Monitor restarts do not reset this session activity.
+
 ## Install and open
 
 Use the [Windows or macOS setup](../README.md#first-launch) to create a Python 3.10+ virtual environment. From the repository root with that environment active, install and launch the combined app.
@@ -39,3 +41,5 @@ The time is local host delivery time. A receiver can buffer packets. Decoded tex
 - If the console is empty, check receiver status and both filters. Only packets delivered by the receiver appear. Cached node names alone produce no packet rows. After link loss reconnect on Radio and start again.
 
 **Clear Diagnostic Console** removes currently matching rows from the display history. Rows hidden by filters remain available. Changing filters cannot bring cleared rows back. Packet and dropped-event counts, the sender list, current filters, pending events and subscriptions all continue unchanged.
+
+The **Telemetry** filter shows telemetry packets in the console. For battery and GPS readings together, open the [Telemetry tab](../USER_GUIDE.md#telemetry). Its watch list and selected receiver are independent of Monitor filters.

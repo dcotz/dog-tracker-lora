@@ -37,7 +37,7 @@ python -m pip install -r requirements.txt
 python "tools/Position App/position_app.py"
 ```
 
-The backend uses `meshtastic` for the official API, `PyPubSub` for receive and connection callbacks, and `pyserial` for serial discovery. The SDK installs the BLE library Bleak on supported platforms. Session isolation, queues, clocks and locks come from Python’s standard library. The [logger requirements](../Position%20App/position_logger/requirements.txt) also cover the desktop logger. This package has no Qt dependency.
+The backend uses `meshtastic` for the official API, `PyPubSub` for receive and connection callbacks, `pyserial` for serial discovery and `zeroconf` for local Wi-Fi service discovery. The SDK installs the BLE library Bleak on supported platforms. Session isolation, queues, clocks and locks come from Python’s standard library. The [logger requirements](../Position%20App/position_logger/requirements.txt) also cover the desktop logger. This package has no Qt dependency.
 
 Use **Radio → Connect** for desktop access. For the CLI run `python "tools/Position App/position_logger/position_logger.py" --help` and choose one receiver with `--port` or `--ble`. Release that receiver in other applications first. A CLI process cannot reuse a session in an already running desktop process.
 
@@ -49,6 +49,7 @@ Use **Radio → Connect** for desktop access. For the CLI run `python "tools/Pos
 | `wifi.py` | Validate LAN endpoints and own the SDK TCP socket lifecycle. Browse local Meshtastic mDNS services via `zeroconf`. |
 | `usb.py`, `bluetooth.py` | Discover ports or BLE devices, normalise keys and construct the Meshtastic interface. |
 | `worker.py` | Own SDK callbacks in a spawned process, timestamp packets, snapshot selected fields and report nodes, status and link loss. |
+| `readings.py` | Qt-free last battery and GPS samples, valid coordinates and independent receipt times. |
 | `session.py` | Read worker events off the GUI thread, maintain the node directory and dispatch packets to private subscriber queues. |
 | [Radio tab](../Position%20App/ui/radio_tab.py) | Show connections and errors, offer ready sessions to idle tabs and coordinate window close. |
 
@@ -58,6 +59,16 @@ Use **Radio → Connect** for desktop access. For the CLI run `python "tools/Pos
 2. `manager.connect(port, bluetooth)` starts or reuses a session. It returns before the handshake completes. Wait for `ready` and observe `status`, `diagnostics` and `error`. The label is for display. Endpoint identity uses a normalised transport-specific key.
 3. `directory()` returns a copy. A changed `revision` indicates the cached names need refreshing. `local_id` identifies the receiver. Its cached position can be missing and is independent of tracker positions.
 4. Subscribe only while ready. Call `disconnect()` after all subscriptions are released. `remove_closed()` lets the frontend collect final diagnostics before dropping finished rows. The caller serialises changes to the manager registry.
+
+## Latest readings
+
+Call `session.readings(["!1234abcd"])` for a dictionary of immutable snapshots by lowercase node ID. Use `session.local_id` for the connected receiver. An unknown ID returns empty fields. `level` is the raw Meshtastic battery value, including zero and powered values above 100. `point` is the last valid latitude/longitude pair. `no_fix` flags a later unusable position. `fix_at` is the optional GPS timestamp. `altitude_m` is the same point’s reported integer height in metres above mean sea level (MSL). It resets to `None` for a new point without altitude or with an explicit 2D fix. `battery_at` and `position_at` are separate UTC callback times. Initial directory values have no known receipt time. Keep these snapshots within the session that produced them.
+
+`session.packet_senders()` and `session.position_senders()` return independent copies of IDs heard since the session became ready. The first includes identifiable encrypted packets. The second requires a recognised position port and includes reports without a valid fix. Poll `session.activity_revision` for changes to either set. These are session snapshots independent of subscriber queues and cached directory entries.
+
+`session.telemetry_senders()` returns a copy of the remote node IDs seen on the telemetry port since the session became ready. It includes reports without device metrics and excludes encrypted packets, initial directory data and the receiver itself. A new session starts empty. No packet history is stored.
+
+The pump updates one snapshot per node after packet delivery. This API has no history, subscription or teardown and requires no Qt installation. It is intended for latest-value displays such as [Telemetry](../Position%20App/ui/README.md#telemetry). Continue using subscriptions for captures.
 
 ## Packet flow
 

@@ -6,6 +6,7 @@ import time
 from collections import deque
 from threading import Event, Lock, Thread
 
+from .readings import Readings, packet_reading, packet_sender, update
 from .worker import serve
 
 SETUP_SECONDS = 180
@@ -40,6 +41,11 @@ class ReceiverSession(Thread):
         self._lock = Lock()
         self._subscriptions = set()
         self._nodes = {}
+        self._readings = {}
+        self._telemetry_senders = set()
+        self._packet_senders = set()
+        self._position_senders = set()
+        self.activity_revision = 0
         self.revision = 0
         self.local_id = None
         self.position = None
@@ -64,6 +70,26 @@ class ReceiverSession(Thread):
         """Return a stable ID-to-short-name snapshot, including unnamed nodes."""
         with self._lock:
             return self._nodes.copy()
+
+    def packet_senders(self):
+        """Snapshot identifiable senders heard since ready, including encrypted traffic."""
+        with self._lock:
+            return self._packet_senders.copy()
+
+    def position_senders(self):
+        """Snapshot IDs heard on the position port, regardless of coordinate validity."""
+        with self._lock:
+            return self._position_senders.copy()
+
+    def telemetry_senders(self):
+        """Snapshot remote IDs heard on the telemetry port since this session became ready."""
+        with self._lock:
+            return self._telemetry_senders.difference((self.local_id,))
+
+    def readings(self, nodes):
+        """Snapshot immutable last readings by canonical ID without subscribing."""
+        with self._lock:
+            return {node: self._readings.get(node, Readings()) for node in nodes}
 
     def subscribe(self, capacity=0):
         """Attach to future arrivals only. Call unsubscribe when finished."""
@@ -103,8 +129,21 @@ class ReceiverSession(Thread):
                 if self._nodes.get(node) != name:
                     self._nodes[node] = name
                     self.revision += 1
+        elif kind == "readings":
+            number, sample = value
+            with self._lock:
+                self._readings[f"!{number:08x}"] = sample
         elif kind == "position":
             self.position = value
+            # The SDK can refresh the local position outside packet callbacks.
+            # A matching cache poll must not replace the real receipt timestamp.
+            if self.local_id and value is not None:
+                with self._lock:
+                    old = self._readings.get(self.local_id, Readings())
+                    if old.point != value:
+                        self._readings[self.local_id] = update(
+                            old, None, {"latitude": value[0], "longitude": value[1]}
+                        )
         elif kind == "ready":
             with self._lock:
                 self.local_id = f"!{value:08x}"
@@ -119,6 +158,29 @@ class ReceiverSession(Thread):
             with self._lock:
                 for consumer in self._subscriptions:
                     consumer.deliver(value)
+            # Keep presentation work outside the capture queue. Only the pump
+            # writes these snapshots, so idle tabs never accumulate a backlog.
+            if self.ready:
+                fields = packet_reading(value[2])
+                sender = fields[0] if fields else packet_sender(value[2])
+                with self._lock:
+                    # Activity is independent of the node directory and display filters.
+                    if sender and sender not in self._packet_senders:
+                        self._packet_senders.add(sender)
+                        self.activity_revision += 1
+                    if fields:
+                        node, metrics, position, is_telemetry = fields
+                        # Directory snapshots can contain old metrics. Only live packets qualify.
+                        if is_telemetry:
+                            self._telemetry_senders.add(node)
+                        elif node not in self._position_senders:
+                            self._position_senders.add(node)
+                            self.activity_revision += 1
+                        old = self._readings.get(node, Readings())
+                        self._readings[node] = update(old, metrics, position, value[1])
+                        if node not in self._nodes:
+                            self._nodes[node] = ""
+                            self.revision += 1
         elif kind in ("error", "closing"):
             if kind == "error":
                 self.error = f"{value} on {self.port}. Check the receiver and reconnect."

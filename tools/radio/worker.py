@@ -9,28 +9,14 @@ from datetime import datetime, timezone
 from threading import Event, Lock, Thread
 
 from . import bluetooth as ble, usb, wifi
-
-
-def coordinate(position, axis):
-    if position.get(axis) is not None:
-        return position[axis]
-    scaled = position.get(axis + "I")
-    return scaled / 10_000_000 if scaled is not None else None
+# Preserve the public coordinate import used by existing desktop and CLI callers.
+from .readings import Readings, coordinate, coordinates, update
 
 
 def receiver_position(radio):
     """Read the connected node's last reported coordinates without transmitting."""
     info = radio.getMyNodeInfo() or {}
-    position = info.get("position") or {}
-    try:
-        lat = float(coordinate(position, "latitude"))
-        lon = float(coordinate(position, "longitude"))
-    except (TypeError, ValueError, OverflowError):
-        return None
-    # Radios without a fix can report a zero pair. Either axis alone may be zero.
-    if (lat, lon) == (0, 0) or not (-90 <= lat <= 90 and -180 <= lon <= 180):
-        return None
-    return lat, lon
+    return coordinates(info.get("position") or {})
 
 
 def receiver_connected(radio, transport):
@@ -210,6 +196,12 @@ def serve(port, transport, pipe, stop):
                     raise ConnectionError("Disconnected during setup")
                 for info in (radio.nodesByNum or {}).copy().values():
                     updated(info, radio)
+                    # Only allow-listed measurements cross IPC. Never use connection
+                    # time as the receipt time for the SDK's cached node directory.
+                    if isinstance(info.get("num"), int):
+                        sample = update(Readings(), info.get("deviceMetrics"), info.get("position"))
+                        if sample.level is not None or sample.point is not None:
+                            pending.put(("readings", (info["num"], sample)))
                 pending.put(("ready", radio.myInfo.my_node_num))
                 previous = None
                 while not stop.is_set():

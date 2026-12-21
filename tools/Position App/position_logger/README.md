@@ -16,11 +16,13 @@ Use this folder as the **Log** tab of the [combined app](../README.md), as a sta
 | --- | --- |
 | [position_logger.py](position_logger.py) | CLI argument parsing, session subscription, capture interval, per-tracker files, statistics and callbacks. |
 | [position_logger_hmi.py](position_logger_hmi.py) | Qt controls, background capture thread, live map and status. The standalone entry point creates the [Radio window](../ui/radio_tab.py). |
-| [requirements.txt](requirements.txt) | Meshtastic, PyPubSub and pyserial for receivers. PySide6, Folium and keyring for the interface, map and credentials. |
+| [requirements.txt](requirements.txt) | Meshtastic, PyPubSub and pyserial for receivers, plus zeroconf for desktop Wi-Fi discovery. PySide6, Folium and keyring for the interface, map and credentials. |
 
 Run the commands below from the repository root. For the combined app use the root requirements. For the logger alone use the [macOS](#install-dependencies-on-macos) or [Windows](#install-python-and-dependencies) commands in this guide.
 
 ## Desktop controls
+
+Bold entries in **Tracker** have sent a position packet during the current connection. Quiet nodes remain selectable. A bold entry does not guarantee a GPS fix or a saved CSV row.
 
 Install the dependencies once using the [macOS](#install-dependencies-on-macos) or [Windows](#install-python-and-dependencies) section below. If you already installed the command-line logger, repeat the pip install command below to install the HMI and map dependencies.
 
@@ -44,7 +46,7 @@ Both connection types support simultaneous logging. The computer connects to one
 | Connection | Before selecting trackers | After Stop |
 | --- | --- | --- |
 | USB serial | Choose the COM port on Windows or serial device on macOS and click **Connect**. | The port stays open until **Disconnect selected** or app exit. |
-| Wi-Fi (LAN) | Click **Refresh** and select a discovered receiver or use the [IP shown on the receiver’s Wi-Fi screen](../USER_GUIDE.md#wi-fi-lan) and TCP port 4403, then connect. | Stop both consumers before disconnecting. |
+| Wi-Fi (LAN) | Click **Refresh** and select a discovered receiver or use the [IP shown on the receiver’s Wi-Fi screen](../USER_GUIDE.md#wi-fi-lan) and TCP port 4403, then connect. | Stop Log and any active Monitor on that receiver before disconnecting. Telemetry can stay open. |
 | Bluetooth LE | Select the advertising LilyGo, click **Connect** and wait for **Connected**. | The link stays open. Use **Disconnect selected** when finished. |
 
 1. Choose Berry in **Tracker** and click **Add**. Repeat for Tiffany. You can also add full node IDs. The list ignores duplicate IDs. Select a row and click **Remove** to drop it.

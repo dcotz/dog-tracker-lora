@@ -1,6 +1,6 @@
 # Position App
 
-**[Open the user guide](USER_GUIDE.md)** for setup, all four tabs, maps and troubleshooting. To connect over Wi-Fi, choose **Radio → Wi-Fi (LAN) → Refresh**, select a result and click **Connect**. For manual entry, [find the IP on the receiver display](USER_GUIDE.md#wi-fi-lan) and use **Radio → Wi-Fi (LAN)** with TCP port **4403**.
+**[Open the user guide](USER_GUIDE.md)** for setup, all five tabs, maps and troubleshooting. To connect over Wi-Fi, choose **Radio → Wi-Fi (LAN) → Refresh**, select a result and click **Connect**. For manual entry, [find the IP on the receiver display](USER_GUIDE.md#wi-fi-lan) and use **Radio → Wi-Fi (LAN)** with TCP port **4403**.
 
 [Back to the repository](../../README.md) · [Combined launcher](position_app.py)
 
@@ -32,7 +32,7 @@ Use the same interpreter as above with these paths. In an activated environment 
 
 | Goal | Command from the repository root | Needs a radio |
 | --- | --- | --- |
-| Radio, Monitor, Log and Review | `python "tools/Position App/position_app.py"` | Only for live work |
+| Radio, Monitor, Log, Telemetry and Review | `python "tools/Position App/position_app.py"` | Only for live work |
 | Radio and Log only | `python "tools/Position App/position_logger/position_logger_hmi.py"` | To record |
 | CLI options | `python "tools/Position App/position_logger/position_logger.py" --help` | Only to record |
 | Open saved recordings | `python "tools/Position App/position_viewer/position_viewer.py"` | No |
@@ -44,19 +44,21 @@ Use the same interpreter as above with these paths. In an activated environment 
 | [position_app.py](position_app.py) | Creates the Qt window, tab order, recording menu and Review handoff | Main launcher |
 | [radio/](../radio/README.md) | Endpoint identity, USB, BLE and Wi-Fi TCP adapters, SDK worker, subscriptions and shutdown | Internal backend used by desktop and CLI |
 | [ui/](ui/README.md) | Radio tab, discovery controls, receiver selection and close coordination | Embedded in both desktop recording apps |
+| [ui/telemetry.py](ui/telemetry.py) | Pinned receiver and watched nodes with battery/power icons, separate battery age and grouped GPS coordinates, altitude and times | Telemetry, immediately before Review |
 | [radio_monitor/](radio_monitor/README.md) | Packet console, history, sender and type filters | Monitor tab in the main app |
 | [position_logger/](position_logger/README.md) | Capture clock, duplicate handling, CSV schema, counters, live map controls | Log tab, standalone HMI and CLI |
 | [position_viewer/](position_viewer/README.md) | CSV validation, statistics, table and plots | Review tab and standalone viewer |
 | [shared/](shared/README.md) | Node picker, packet text and embedded map | Imported by the tabs that use each component |
 
-The [root requirements file](../../requirements.txt) includes the [logger](position_logger/requirements.txt) and [viewer](position_viewer/requirements.txt) dependency lists. Install once for the combined app. These folders are built-in Python packages. There is no plugin installer or registration step.
+The [root requirements file](../../requirements.txt) includes the [logger](position_logger/requirements.txt) and [viewer](position_viewer/requirements.txt) dependency lists. Install once for the combined app. When upgrading, rerun the pip command above in the same environment to pick up `zeroconf` for Wi-Fi discovery. These folders are built-in Python packages. There is no plugin installer or registration step.
 
 ## Follow one packet
 
 1. **Radio** opens a session. A spawned worker timestamps each Meshtastic receive callback. The session owns the node directory and private subscriber queues.
-2. **Monitor** formats packets and filters its bounded local display. **Log** shows all received positions, but writes only selected, eligible positions. Changing the Monitor filter cannot change the CSV.
+2. Bold dropdown entries identify senders heard since the session became ready. Monitor counts any packet, Log counts position packets and Telemetry counts telemetry packets. **Monitor** formats packets and filters its bounded local display. **Log** shows all received positions, but writes only selected, eligible positions. Changing the Monitor filter cannot change the CSV.
 3. **Log** flushes each file header before it announces the paths to the main window. The review menu opens a snapshot of one selected file. Reopen to include later packets.
-4. **Stop** ends one consumer. **Disconnect selected** releases an idle session. Window close waits for file finalisation before the receiver cleanup timeout starts.
+4. **Telemetry** reads the selected session’s latest battery and position snapshots once per second. It needs no Monitor or Log subscription and creates no CSV.
+5. **Stop** ends one consumer. **Disconnect selected** releases an idle session. Window close waits for file finalisation before the receiver cleanup timeout starts.
 
 ## Maintenance notes
 
@@ -67,9 +69,11 @@ The [root requirements file](../../requirements.txt) includes the [logger](posit
 
 ## Dependency baseline
 
-Two fresh Linux environments used CPython 3.12.16, Meshtastic 2.7.11, Bleak 3.1.0, PyPubSub 4.0.7, pyserial 3.5 and protobuf 7.37.0. The [Qt-free environment](../radio/README.md#qt-free-install) displayed CLI help. The full install added PySide6 6.12.1, folium 0.20.0, keyring 25.7.0 and Matplotlib 3.11.2. The combined window stayed open offscreen for seven seconds with software rendering and cloud device-access warnings. These are installation and startup observations only. Dependency ranges remain in requirements files. Windows, macOS, map rendering and radio operation require separate checks.
+These earlier startup observations predate Wi-Fi discovery. Use the current requirements files for installation. Two fresh Linux environments used CPython 3.12.16, Meshtastic 2.7.11, Bleak 3.1.0, PyPubSub 4.0.7, pyserial 3.5 and protobuf 7.37.0. The [Qt-free environment](../radio/README.md#qt-free-install) displayed CLI help. The full install added PySide6 6.12.1, folium 0.20.0, keyring 25.7.0 and Matplotlib 3.11.2. The combined window stayed open offscreen for seven seconds with software rendering and cloud device-access warnings. These are installation and startup observations only. Dependency ranges remain in requirements files. Windows, macOS, map rendering and radio operation require separate checks.
 
 ## Smoke checklist
+
+- Connect a receiver and open [Telemetry](USER_GUIDE.md#telemetry) without starting a capture. Confirm a directory-only node changes from regular to bold after sending telemetry. Add a quiet node and an unlisted ID, then click **Add all** twice. Verify that only remote telemetry senders from this session are appended and no rows repeat. Check independent ages, remove one and switch or disconnect the receiver. Confirm no previous session values remain. Repeat during Monitor and Log.
 
 1. On Windows and macOS follow First launch in a clean environment. Open Review without a receiver. In a separate Qt-free environment run CLI help.
 2. Repeat separately with USB, BLE and Wi-Fi. Cancel a connecting session with **Disconnect selected**. Try an unavailable receiver and confirm failure or the 180-second setup deadline, followed by cleanup and a successful reconnect.
@@ -87,7 +91,7 @@ Two fresh Linux environments used CPython 3.12.16, Meshtastic 2.7.11, Bleak 3.1.
 
 The combined app and standalone logger use per-user Qt settings under `dog-tracker-lora/position-app`. These local preferences contain the last transport, one endpoint per transport, tracker IDs per receiver node ID, minutes and manual duration mode. The endpoint may be a USB port, Bluetooth address, UUID or local Wi-Fi host and TCP port. This store contains no packet history, credentials or coordinates. Review keeps its existing folder settings separately.
 
-USB and BLE discovery starts on launch. Wi-Fi restores fields without connecting or scanning. An unavailable saved endpoint leaves the picker unselected even if another device is present. Choose a replacement explicitly or refresh. After you connect, Log restores the selected receiver’s IDs using fresh short names. Verify any IDs absent from the directory. No connection, monitoring or capture starts automatically.
+At launch, the selected USB or BLE transport starts discovery. Wi-Fi restores fields without connecting or scanning. An unavailable saved endpoint leaves the picker unselected even if another device is present. Choose a replacement explicitly or refresh. After you connect, Log restores the selected receiver’s IDs using fresh short names. Verify any IDs absent from the directory. No connection, monitoring or capture starts automatically.
 
 The title shows the software version and an optional short Git HEAD. This identifies the checkout at launch and does not detect uncommitted edits. Shared control and console styling lives in [ui/desktop.py](ui/desktop.py).
 
@@ -96,6 +100,6 @@ The title shows the software version and an optional short Git HEAD. This identi
 1. Choose a receiver, add two trackers and set a timed duration. Close normally and reopen. Check the version, duration and receiver. Connect manually and check the IDs. Repeat with manual duration and a single tracker without Add.
 2. Restart with the receiver missing. Check that another port is not substituted. Reconnect and check missing IDs before recording.
 3. Watch Radio before the first packet, after reception, after a quiet minute and after disconnect. Confirm an unfiltered packet resets the age even if Monitor is stopped.
-4. Open the data folder and compare it with the displayed path. Clear each console while recording. Verify fresh messages, increasing counts, saved rows and uninterrupted connection. Check all four tabs at normal and maximised sizes.
+4. Open the data folder and compare it with the displayed path. Clear each console while recording. Verify fresh messages, increasing counts, saved rows and uninterrupted connection. Check all five tabs at normal and maximised sizes.
 
-For Wi-Fi discovery in version 1.2.0, follow the [LAN guide](ui/README.md#wi-fi-on-a-local-network). Both desktop windows use the same Radio tab. The command-line recorder still accepts USB or BLE only.
+For Wi-Fi discovery in version 1.3.0, follow the [LAN guide](ui/README.md#wi-fi-on-a-local-network). Both desktop windows use the same Radio tab. The command-line recorder still accepts USB or BLE only.
