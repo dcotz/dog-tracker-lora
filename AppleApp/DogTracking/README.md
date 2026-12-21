@@ -1,6 +1,6 @@
 # Dog Tracking for iPhone
 
-**0.11.0 (build 22)** · Installation and technical guide · iPhone running iOS 16 or later
+**0.11.0 (build 23)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
 
@@ -69,7 +69,7 @@ The app starts on **Map**, with **Tracking** second. The compact upper-left badg
 3. Tap the middle antenna button to switch to **iPhone**. Tap the phone icon to return to the receiver. When prompted, allow location while using the app. Enable Precise Location for the best available estimate. Check the accuracy estimate in metres. Denying permission should leave the dog visible. Restore access in **Settings → Privacy & Security → Location Services → Dog Tracking**. Switching sources never silently substitutes the other source.
 4. Tap the top map or globe button to switch between **Standard** for streets and **Hybrid** for Apple Maps satellite imagery with road and place labels. No API key is required. Check that switching views keeps the same zoom, selected source and dog age. Imagery coverage and detail vary by location.
 5. Pan or zoom and tap the bottom viewfinder button (**Fit map**) to bring all profiles with positions and your available position back into view. Check both sources outdoors against a known landmark. Apple Maps may require network access for map imagery. Viewing Map alone never sends your iPhone location to the radio.
-6. With your position and the selected profile’s position available, check the dotted line and straight-line distance. The label shows rounded metres below 1 km and kilometres with two decimals from 1 km. For close markers the label moves away from the icons. The distance uses the displayed coordinates, including saved or stale positions. It does not measure walking distance.
+6. Tap a dog, walker or antenna icon to select that profile without changing zoom. With your position and the selected profile’s position available, check the dotted line and straight-line distance. The label shows rounded metres below 1 km and kilometres with two decimals from 1 km. For close markers the label moves away from the icons. The distance uses the displayed coordinates, including saved or stale positions. It does not measure walking distance.
 7. Select **iPhone**, hold the phone flat and turn outdoors. The blue cone follows the direction the top of the screen faces, even when stationary. Rotate the map and check the cone against a landmark. It uses true north when available, otherwise magnetic north. The cone hides without a usable compass reading or iPhone position and in receiver mode. Magnetic interference can affect the heading.
 
 [TrackerMap](DogTracking/TrackerMap.swift) uses MapKit. [PhoneLocation](DogTracking/PhoneLocation.swift) supplies one foreground fix to Map and Status when iPhone is selected. Heading runs on Map only. All tabs share one BLE session and profile store.
@@ -97,6 +97,8 @@ Follow [channel messaging](USER_GUIDE.md#messages) after connecting. [MessagesVi
 [Position sharing](USER_GUIDE.md#share-your-position-or-request-assistance) uses a separate foreground PhoneLocation instance during preview. Both packets use the same frozen fix and requested channel. The text goes first. A Bluetooth completion, including an explicit write failure, lets the native write proceed. A timeout, disconnect or channel change stops the pending second write. Firmware can block or redirect native coordinates. See [PhoneAPI](https://github.com/meshtastic/firmware/blob/master/src/mesh/PhoneAPI.cpp) and [Position](https://github.com/meshtastic/protobufs/blob/master/meshtastic/mesh.proto).
 
 ## Physical acceptance checklist
+
+- Tap each profile icon in turn on Standard, Hybrid and offline maps. Check the dotted line and distance change without resetting zoom. Verify Tracking selects the same profile. Without your own fix, confirm selection still works and the line appears when the fix returns.
 
 - On a private test channel with a briefed partner using the standard Meshtastic client, cancel a preview and confirm silence. Let another preview expire after 30 seconds and refresh. Check both share actions, the coordinate text and fix time, and the handheld’s native map position. Repeat on a second slot. Verify ordinary text has no location, and disconnect mid-share to check partial status and no replay. Never send a test distress message to an unsuspecting group.
 

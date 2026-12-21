@@ -14,6 +14,7 @@ struct TrackerMap: View {
     @State private var choosingArea = false
     @State private var selection = MKMapRect.null
     @State private var hybrid = false
+    @State private var tappedProfile: UInt32?
     @State private var fitRequest = 0
     @State private var region = MKCoordinateRegion(
         center: .init(latitude: 0, longitude: 0),
@@ -41,7 +42,12 @@ struct TrackerMap: View {
 
     var body: some View {
         MapSurface(pins: pins, region: region, fitRequest: fitRequest, hybrid: hybrid,
-                   maps: maps, offline: maps.active, usePhone: usePhone, phone: phone, selected: radio.tracker) { pin in
+                   maps: maps, offline: maps.active, usePhone: usePhone, phone: phone,
+                   selected: radio.tracker, selectProfile: { id in
+                       guard id != radio.tracker, id != radio.localID else { return }
+                       tappedProfile = id
+                       radio.select(id)
+                   }) { pin in
             if let target = pin.target {
                 return AnyView(profileMarker(target))
             }
@@ -123,7 +129,11 @@ struct TrackerMap: View {
         .task { await maps.restore() }
         .onAppear { if !maps.enabled { fit() } }
         .onChange(of: usePhone) { _ in fit() }
-        .onChange(of: radio.tracker) { _ in fit() }
+        .onChange(of: radio.tracker) { id in
+            // A map tap should preserve the current zoom, unlike a change in Tracking.
+            if tappedProfile == nil || tappedProfile != id { fit() }
+            tappedProfile = nil
+        }
         // Fit newly available markers without undoing manual pans on every GPS update.
         .onChange(of: pins.count) { _ in if !maps.enabled { fit() } }
     }
@@ -226,6 +236,7 @@ struct TrackerMap: View {
         let usePhone: Bool
         let phone: PhoneLocation
         let selected: UInt32?
+        let selectProfile: (UInt32) -> Void
         let marker: (Pin) -> AnyView
 
         func makeCoordinator() -> Coordinator { Coordinator() }
@@ -235,6 +246,10 @@ struct TrackerMap: View {
             maps.map = map
             let coordinator = context.coordinator
             map.delegate = coordinator
+            let tap = UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.pickProfile(_:)))
+            tap.cancelsTouchesInView = false
+            tap.delegate = coordinator
+            map.addGestureRecognizer(tap)
             let guide = coordinator.guide
             guide.frame = map.bounds
             guide.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -252,6 +267,7 @@ struct TrackerMap: View {
 
         func updateUIView(_ map: MKMapView, context: Context) {
             let coordinator = context.coordinator
+            coordinator.selectProfile = selectProfile
             coordinator.guide.update(pins: pins, usePhone: usePhone, selected: selected)
             if coordinator.layer !== offline {
                 if let previous = coordinator.layer { map.removeOverlay(previous) }
@@ -398,7 +414,33 @@ struct TrackerMap: View {
             }
         }
 
-        final class Coordinator: NSObject, MKMapViewDelegate {
+        final class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
+            var selectProfile: ((UInt32) -> Void)?
+
+            func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                                   shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+                true
+            }
+
+            @objc func pickProfile(_ tap: UITapGestureRecognizer) {
+                guard let map = tap.view as? MKMapView else { return }
+                let location = tap.location(in: map)
+                // Annotation views include a large transparent area for the age.
+                // Hit-test the nearest visible icon instead, excluding our own pin.
+                var closest: UInt32?
+                var radius: CGFloat = 22
+                for (key, point) in points {
+                    guard let id = key, let view = map.view(for: point), !view.isHidden else { continue }
+                    let center = map.convert(point.coordinate, toPointTo: map)
+                    let distance = hypot(center.x - location.x, center.y - location.y)
+                    if distance <= radius {
+                        closest = id
+                        radius = distance
+                    }
+                }
+                if let closest { selectProfile?(closest) }
+            }
+
             let guide = Guide()
             var compass: AnyCancellable?
 

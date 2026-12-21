@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 0.11.0 · Build 22**  
+**User manual · Version 0.11.0 · Build 23**  
 iOS 16 or later · Meshtastic handheld receiver · Foreground use
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
@@ -121,13 +121,13 @@ In **Tracking**, scroll below **My dogs**. Ask companions before saving their sh
 1. Choose **People → Add person** for a hiking companion or **Base stations → Add base station** for a fixed radio.
 2. Enter a local name and choose a colour. Use **Choose a position sender** or enter the full mesh node ID. Each ID can appear only once across all sections. Your connected handheld already has its own marker.
 3. Tap **Save**. Check **Status** for the new row. Wait for the next valid position, then tap **Fit map**. A walker marks a person and an antenna marks a station. Dogs keep their coloured dots. Your own marker has no text label.
-4. Tap any saved row in Tracking to move the distance line and **Last position** details to that profile. All other markers keep updating. Use **Edit** to rename or remove a profile.
+4. Tap a dog, walker or antenna icon on Map or any saved row in Tracking to move the distance line and **Last position** details to that profile. All other markers keep updating. Use **Edit** to rename or remove a profile.
 
 A station without GPS can appear if its radio broadcasts a configured fixed position. A node that only relays messages can remain in Status without a map marker. Meshtastic handles relaying according to the radios’ settings. Adding a profile neither enables forwarding nor confirms which nodes carried a packet.
 
 ## Map controls
 
-Map opens first and restores the last saved positions before the handheld connects. A profile without a valid position has no marker yet. Drag to pan and pinch to zoom.
+Map opens first and restores the last saved positions before the handheld connects. A profile without a valid position has no marker yet. Drag to pan and pinch to zoom. Tap a coloured icon to select that profile without changing zoom. The dotted line and distance follow your selection when your own position is available. If icons overlap, zoom in or select the exact row in Tracking.
 
 ### Three buttons on the right
 
@@ -271,7 +271,7 @@ Open **Tracking → Last position** for the selected profile’s receipt date an
 | **Save** is disabled | Enter a name and a valid unique tracker ID. Check for a duplicate profile, a missing leading zero or the connected handheld’s own ID. |
 | Connected but no dog dot | Verify the dog’s full ID, outdoor GPS fix and broadcast interval. Check that the handheld actually receives and decodes that tracker’s position channel. The app cannot decrypt encrypted payloads itself. |
 | A dot stops moving | Check the age. If it resets, new reports may contain the same coordinates. If it rises, check radio range, power and reporting interval. A gap alone cannot identify where delivery stopped. |
-| Missing distance | Select a profile in **Tracking**. Check that both you and the selected node have coordinates and tap **Fit map**. At the same point there may be no visible line length. |
+| Missing distance | Tap a profile icon or select a profile in **Tracking**. Check that both you and the selected node have coordinates and tap **Fit map**. At the same point there may be no visible line length. |
 | Missing person or cone | Check the source. For iPhone, check location permission and go outdoors. Move away from magnetic interference. Receiver mode has no cone. |
 | Map imagery is blank | Check the network and try Standard. Read coordinates and receipt time in **Tracking** while imagery loads. |
 | Storage warning | Unlock the phone and check available space. Verify that changes persist after a successful save. The displayed live fix may be newer than the stored one. |
