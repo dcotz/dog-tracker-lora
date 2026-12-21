@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 0.13.0 · Build 26**  
+**User manual · Version 0.14.0 · Build 27**  
 iOS 16 or later · Meshtastic handheld receiver · Foreground use
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
@@ -145,7 +145,7 @@ Map opens first and restores the last saved positions before the handheld connec
 |---|---|---|
 | Top · Map style | Map or globe | Switch between **Standard** streets and **Hybrid** satellite imagery with road and place labels. No API key is required. |
 | Middle · My position | Antenna or phone | Switch between **Receiver** and **iPhone**. The symbol represents the current source. |
-| Bottom · Fit map | Viewfinder | Frame all available markers and your position. The button is dimmed when there are no points to frame. |
+| Bottom · Fit map | Viewfinder | Frame all visible markers and your position. The button is dimmed when there are no points to frame. |
 
 The initial choices are **Standard** and **Receiver** unless you have enabled the saved offline map. Changing your source affects the person symbol and distance. It does not change the radio connection or a dog’s coordinates.
 
@@ -183,7 +183,7 @@ For a practical comparison, stand near a known landmark outside and switch sourc
 
 The downloaded area stays available when you close and reopen the app. The handheld still supplies remote positions over Bluetooth. The source selector, compass, distance line, report ages and Status work independently of the map download. **Handheld offline** means the radio is disconnected. **Offline map** means you are using local map data. They are separate indicators.
 
-Tap **Fit map** to find all markers. If a marker moves beyond the saved boundary it can still update over Bluetooth, but the background there stays grey. Tap the lower-left checkmark and **Show saved area** to return to the downloaded region. The top-right network button returns to online maps.
+Tap **Fit map** to find all visible markers. If a marker moves beyond the saved boundary it can still update over Bluetooth, but the background there stays grey. Tap the lower-left checkmark and **Show saved area** to return to the downloaded region. The top-right network button returns to online maps.
 
 ### Manage the download
 
@@ -192,6 +192,10 @@ Tap **Fit map** to find all markers. If a marker moves beyond the saved boundary
 - **Delete saved area** requires confirmation. It leaves saved profiles and receiver settings alone. The local map does not refresh automatically.
 
 ## Status
+
+**Choose who appears on Map.** Find Berry in **Status** and turn off **Show on Map** when she stays home. Her marker and distance line disappear. Automatic framing and **Fit map** ignore her position. The switch works for dogs, people and base stations, and your iPhone remembers it between walks.
+
+Hidden profiles still receive reports and show details in Status. Hiding Berry leaves the current selection unchanged. Tap Tiffany on Map to see her distance line. To bring Berry back, turn her switch on again. Her latest available position appears, even if it is old. Check its age. On a saved offline map, tap **Fit map** to reframe the visible points.
 
 Open **Status**, the third tab, to compare all saved profiles, even before their first report. A coloured paw, walker or antenna identifies each category alongside the name and node ID.
 
@@ -294,7 +298,7 @@ Open **Status** to check the receipt time and age for each saved profile. Open *
 | **Save** is disabled | Enter a name and a valid unique tracker ID. Check for a duplicate profile, a missing leading zero or the connected handheld’s own ID. |
 | Connected but no dog dot | Verify the dog’s full ID, outdoor GPS fix and broadcast interval. Check that the handheld actually receives and decodes that tracker’s position channel. The app cannot decrypt encrypted payloads itself. |
 | A dot stops moving | Check the age. If it resets, new reports may contain the same coordinates. If it rises, check radio range, power and reporting interval. A gap alone cannot identify where delivery stopped. |
-| Missing distance | Tap a profile icon or select a profile in **Tracking**. Check that both you and the selected node have coordinates and tap **Fit map**. At the same point there may be no visible line length. |
+| Missing distance | Check **Show on Map** in Status. Tap a profile icon or select a profile in **Tracking**. Check that both you and the selected node have coordinates and tap **Fit map**. At the same point there may be no visible line length. |
 | Missing person or cone | Check the source. For iPhone, check location permission and go outdoors. Move away from magnetic interference. Receiver mode has no cone. |
 | Map imagery is blank | Check the network and try Standard. Check receipt time and distance in **Status** while imagery loads. |
 | Storage warning | Unlock the phone and check available space. Verify that changes persist after a successful save. The displayed live fix may be newer than the stored one. |

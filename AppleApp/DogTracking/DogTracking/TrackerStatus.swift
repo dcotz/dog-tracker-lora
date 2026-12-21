@@ -156,6 +156,12 @@ struct TrackerStatus: View {
                 Spacer()
                 Text(TrackerProfile.label(profile.id)).font(.caption.monospaced())
             }
+            Toggle("Show on Map", isOn: Binding(
+                get: { profiles.profile(for: profile.id)?.shownOnMap ?? false },
+                set: { profiles.setShownOnMap($0, for: profile.id) }
+            ))
+            .toggleStyle(.switch)
+            .accessibilityLabel("Show \(profile.name) on Map")
             if let battery = profile.battery {
                 LabeledContent("Last battery", value: batteryLabel(battery.level))
                 Text(age(battery.received, now: now, position: false)).foregroundColor(.secondary)

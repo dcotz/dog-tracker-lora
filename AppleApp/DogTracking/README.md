@@ -1,6 +1,6 @@
 # Dog Tracking for iPhone
 
-**0.13.0 (build 26)** · Installation and technical guide · iPhone running iOS 16 or later
+**0.14.0 (build 27)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
 
@@ -68,11 +68,11 @@ Use **Cancel** during setup or **Disconnect** when connected to choose another r
 
 The app starts on **Map**, with **Tracking** second. The compact upper-left badge shows whether the handheld is offline, connecting or connected, even with iPhone location selected. Three small buttons on the right show the current map style, the current position source and the viewfinder for **Fit map**, from top to bottom.
 
-1. Map restores every saved profile with a valid last position, even before Bluetooth connects. Each dot uses the saved colour. New valid reports update the matching profile, including profiles outside the current selection. The age above the dot measures time since iPhone receipt. Check that the age resets when another report arrives while Map stays open. Tracking and Map show seconds up to 59 s, then completed minutes only (60–119 s displays as 1 min). After 90 seconds it shows **Stale**. Saved, disconnected and no-fix labels identify historical reports.
+1. Map restores each visible profile with a valid last position, even before Bluetooth connects. Each dot uses the saved colour. New valid reports update the matching profile, including profiles outside the current selection. The age above the dot measures time since iPhone receipt. Check that the age resets when another report arrives while Map stays open. Status and Map show seconds up to 59 s, then completed minutes only (60–119 s displays as 1 min). After 90 seconds it shows **Stale**. Saved, disconnected and no-fix labels identify historical reports.
 2. **Receiver** is the default for **My position**. Switch to **iPhone** and back to **Receiver**. Check that your marker has no visible text in either mode. In Receiver mode the person symbol uses the handheld’s own reported coordinates, which may be cached, fixed or supplied by another device. Compare the displayed GPS time with the current time. If the receiver omits the timestamp, freshness is unknown. If it provides no usable position or disconnects, the symbol disappears.
 3. Tap the middle antenna button to switch to **iPhone**. Tap the phone icon to return to the receiver. When prompted, allow location while using the app. Enable Precise Location for the best available estimate. Check the accuracy estimate in metres. Denying permission should leave the dog visible. Restore access in **Settings → Privacy & Security → Location Services → Dog Tracking**. Switching sources never silently substitutes the other source.
 4. Tap the top map or globe button to switch between **Standard** for streets and **Hybrid** for Apple Maps satellite imagery with road and place labels. No API key is required. Check that switching views keeps the same zoom, selected source and dog age. Imagery coverage and detail vary by location.
-5. Pan or zoom and tap the bottom viewfinder button (**Fit map**) to bring all profiles with positions and your available position back into view. Check both sources outdoors against a known landmark. Apple Maps may require network access for map imagery. Viewing Map alone never sends your iPhone location to the radio.
+5. Pan or zoom and tap the bottom viewfinder button (**Fit map**) to bring all visible profiles with positions and your available position back into view. Check both sources outdoors against a known landmark. Apple Maps may require network access for map imagery. Viewing Map alone never sends your iPhone location to the radio.
 6. Tap a dog, walker or antenna icon to select that profile without changing zoom. With your position and the selected profile’s position available, check the dotted line and straight-line distance. The label shows rounded metres below 1 km and kilometres with two decimals from 1 km. For close markers the label moves away from the icons. The distance uses the displayed coordinates, including saved or stale positions. It does not measure walking distance.
 7. Select **iPhone**, hold the phone flat and turn outdoors. The blue cone follows the direction the top of the screen faces, even when stationary. Rotate the map and check the cone against a landmark. It uses true north when available, otherwise magnetic north. The cone hides without a usable compass reading or iPhone position and in receiver mode. Magnetic interference can affect the heading.
 
@@ -85,6 +85,8 @@ Use the [field guide](USER_GUIDE.md#offline-map) for download and removal. The l
 [OfflineMaps](DogTracking/OfflineMaps.swift) stores one validated response, bounds, date and enabled flag in a protected Application Support file excluded from backups. Atomic replacement keeps the last usable download if a new request fails. [WalkOverlay](DogTracking/WalkOverlay.swift) decodes geometries off the main queue. A world-sized opaque [MapKit overlay](https://developer.apple.com/documentation/mapkit/mkoverlay/canreplacemapcontent()) draws the downloaded vectors and grey beyond the area. The existing MapKit camera, annotations, distance guide and compass remain in use. No Apple imagery is copied. Data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
 
 ## Status
+
+Each saved profile has a **Show on Map** switch. The optional `hiddenOnMap` field defaults to visible for existing profiles. TrackerMap filters pins before building annotations, fitting the view or drawing the selected distance guide. Hidden profiles still receive updates and remain selectable in Tracking. The handheld reference stays separate.
 
 [TrackingView](DogTracking/TrackingView.swift) owns the tab selection, location manager and source choice. [TrackerStatus](DogTracking/TrackerStatus.swift) shares the reference and horizontal distance calculation with Map. The selected reference is never substituted. A cached receiver position can be used with its original time or an unknown-time warning.
 
@@ -105,6 +107,8 @@ During normal setup the receiver sends its identity and channel list before drai
 **Fetch Messages** joins the existing FromRadio drain or starts a read on the connected handheld. The first empty response with no outstanding notification ends the check. Count only newly accepted channel texts. A 20-second timeout ends the progress indication without cancelling the shared reader. Starting a directory download clears the check.
 
 ## Physical acceptance checklist
+
+- Select Berry with a distant fix and keep Tiffany visible. Hide Berry in Status. Check that the marker and line disappear, Fit map excludes Berry and Status still updates. Relaunch and show Berry again. Check the latest fix, selection and line with a valid reference. Repeat with all profiles hidden and on a saved offline map.
 
 - Tap **Fetch Messages** while connected. Check the result and time. Repeat on an empty queue and verify no duplicate or unread increase. Confirm live tracking continues and the button disables on disconnect.
 

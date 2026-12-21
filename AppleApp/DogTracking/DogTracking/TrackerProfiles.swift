@@ -16,6 +16,9 @@ struct TrackerProfile: Identifiable, Codable {
     // Profiles created before categories were introduced are all dogs.
     var category: Kind?
     var kind: Kind { category ?? .dog }
+    // Older snapshots omit this field. Keep their markers visible on upgrade.
+    var hiddenOnMap: Bool?
+    var shownOnMap: Bool { hiddenOnMap != true }
     var last: MeshReceiver.Reading?
     struct Battery: Codable {
         let level: UInt32
@@ -86,6 +89,7 @@ final class TrackerProfiles: ObservableObject {
         guard entry.id == old || profile(for: entry.id) == nil else { return false }
         var next = snapshot
         var updated = entry
+        updated.hiddenOnMap = profile(for: old)?.hiddenOnMap
         updated.battery = profile(for: entry.id)?.battery
         updated.last = live?.sender == entry.id ? live : profile(for: entry.id)?.last
         if let index = next.items.firstIndex(where: { $0.id == old }) {
@@ -95,6 +99,15 @@ final class TrackerProfiles: ObservableObject {
         }
         next.selected = entry.id
         return commit(next)
+    }
+
+    /// Visibility only affects map presentation. Keep selection and incoming reports intact.
+    func setShownOnMap(_ shown: Bool, for id: UInt32) {
+        guard let index = items.firstIndex(where: { $0.id == id }),
+              items[index].shownOnMap != shown else { return }
+        var next = snapshot
+        next.items[index].hiddenOnMap = !shown
+        _ = commit(next)
     }
 
     func remove(_ id: UInt32) -> Bool {
