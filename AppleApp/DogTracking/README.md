@@ -1,6 +1,6 @@
 # Dog Tracking for iPhone
 
-**0.12.1 (build 25)** · Installation and technical guide · iPhone running iOS 16 or later
+**0.13.0 (build 26)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
 
@@ -96,11 +96,17 @@ Position field 3 is signed int32 metres above mean sea level. Field 9 is zigzag 
 
 ## Messages
 
-Follow [channel messaging](USER_GUIDE.md#messages) after connecting. [MessagesView](DogTracking/MessagesView.swift) lists enabled channels by slot. [ChannelChat](DogTracking/ChannelChat.swift) holds up to 100 messages per slot in memory. Session and channel UUIDs keep drafts separate across reconnects and slot changes. The existing BLE session serialises text writes after setup. An unanswered write blocks further sends until a response or reconnect, leaving tracking active.
+Follow [channel messaging](USER_GUIDE.md#messages) after connecting. [MessagesView](DogTracking/MessagesView.swift) lists enabled channels by slot. [ChannelChat](DogTracking/ChannelChat.swift) keeps the last 100 messages and read state per receiver node ID, slot and SHA-256 fingerprint of the reported channel frame. Changes to the encoded settings can start a separate history. Protected JSON files in Application Support/ChannelHistory are excluded from backup. No channel settings or keys are archived. Clear all history removes these files for all receivers. Session and channel UUIDs keep drafts separate across reconnects and slot changes. The existing BLE session serialises text writes after setup. An unanswered write blocks further sends until a response or reconnect, leaving tracking active.
 
 [Position sharing](USER_GUIDE.md#share-your-position-or-request-assistance) uses a separate foreground PhoneLocation instance during preview. Both packets use the same frozen fix and requested channel. The text goes first. A Bluetooth completion, including an explicit write failure, lets the native write proceed. A timeout, disconnect or channel change stops the pending second write. Firmware can block or redirect native coordinates. See [PhoneAPI](https://github.com/meshtastic/firmware/blob/master/src/mesh/PhoneAPI.cpp) and [Position](https://github.com/meshtastic/protobufs/blob/master/meshtastic/mesh.proto).
 
+During normal setup the receiver sends its identity and channel list before draining queued packets. Accept decoded channel broadcasts during that drain, while keeping the live position gate unchanged. Use [MeshPacket.rx_time](https://github.com/meshtastic/protobufs/blob/master/meshtastic/mesh.proto) when it falls between 2020 and five minutes ahead of the phone clock. Otherwise label the phone import time. Deduplicate incoming sender and nonzero packet ID pairs within retained history. Packets without an ID can repeat. The [firmware queue](https://github.com/meshtastic/firmware/blob/master/src/mesh/MeshService.cpp) is finite. No history request, background BLE mode or automatic resend is added.
+
+**Fetch Messages** joins the existing FromRadio drain or starts a read on the connected handheld. The first empty response with no outstanding notification ends the check. Count only newly accepted channel texts. A 20-second timeout ends the progress indication without cancelling the shared reader. Starting a directory download clears the check.
+
 ## Physical acceptance checklist
+
+- Tap **Fetch Messages** while connected. Check the result and time. Repeat on an empty queue and verify no duplicate or unread increase. Confirm live tracking continues and the button disables on disconnect.
 
 - Launch with a remembered receiver and confirm fast setup, channels and a fresh tracker report. In Tracking tap **Download node database**. Check progress, completion, names, preserved chat and unchanged saved fix timestamps for quiet profiles. Confirm sends resume and new positions still arrive.
 - Disconnect during a download, reconnect and retry. Disconnect again, turn Fast connection off and check full setup. Relaunch to check the default returns. Check that the download button is unavailable during a pending send.
@@ -110,7 +116,8 @@ Follow [channel messaging](USER_GUIDE.md#messages) after connecting. [MessagesVi
 - On a private test channel with a briefed partner using the standard Meshtastic client, cancel a preview and confirm silence. Let another preview expire after 30 seconds and refresh. Check both share actions, the coordinate text and fix time, and the handheld’s native map position. Repeat on a second slot. Verify ordinary text has no location, and disconnect mid-share to check partial status and no replay. Never send a test distress message to an unsuspecting group.
 
 - Use two radios on two shared channels. Compare names and slots, including an unnamed primary. Send a different short text each way on each channel. Verify the channel, sender, unread count and continued position updates. Check an accented message above 127 bytes and the 200-byte send cap. Confirm direct messages stay out of channel chats.
-- Disconnect while composing. Check that sending is disabled, then reconnect and verify no old draft, message or automatic retry crosses into the new session. Confirm receipt on the other radio independently.
+- Keep the radio powered while disconnected. Send a channel text from another node. Reconnect in Fast and full modes, check available queued texts and timestamp labels. Relaunch before opening the channel, check unread state, open it and reconnect to verify no duplicate or renewed badge. Check another receiver with the same slot remains separate. Only on a disposable test history, confirm clearing all history.
+- Disconnect while composing. Check that sending is disabled, then reconnect and verify the same channel restores history without restoring a draft or retrying sends. Confirm receipt on the other radio independently.
 
 
 - Download a small known trail area. Confirm the offline badge, features and boundary. Try a failed replacement and verify the original remains available.

@@ -3,6 +3,8 @@ import SwiftUI
 struct MessagesView: View {
     @ObservedObject var radio: MeshReceiver
 
+    @State private var confirmingErase = false
+
     var body: some View {
         NavigationStack {
             List {
@@ -10,6 +12,16 @@ struct MessagesView: View {
                     Label(radio.connected ? (radio.receiverName ?? "Connected") : radio.status,
                           systemImage: radio.connected ? "antenna.radiowaves.left.and.right" : "antenna.radiowaves.left.and.right.slash")
                     if !radio.connected { Text("Connect a handheld in Tracking to chat.") }
+                    if let status = radio.fetchStatus {
+                        Text(status).font(.subheadline).foregroundColor(.secondary)
+                    }
+                    if radio.chats.contains(where: { $0.storageIssue }) {
+                        Text("History unavailable or unsaved. Unlock the phone, check free space and reconnect.")
+                            .foregroundColor(.orange)
+                    }
+                    if radio.eraseFailed {
+                        Text("Could not clear all history. Unlock the phone and try again.").foregroundColor(.orange)
+                    }
                 }
                 Section {
                     if radio.connected && radio.chats.isEmpty {
@@ -28,10 +40,26 @@ struct MessagesView: View {
                 } header: {
                     Text("Channels")
                 } footer: {
-                    Text("Channel broadcasts may be public. Ask for a reply to confirm receipt. History clears when you connect again or quit.")
+                    Text("Channel broadcasts may be public. Ask for a reply to confirm receipt. Reconnect to catch up on texts still queued on the handheld. Some messages may be missing. The last 100 per channel are kept on this iPhone.")
                 }
             }
             .navigationTitle("Messages")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Fetch Messages") { radio.fetchMessages() }
+                        .disabled(!radio.canFetchMessages)
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button { confirmingErase = true } label: {
+                        Label("Clear all history", systemImage: "trash")
+                    }
+                    .disabled(radio.pendingMessage != nil || radio.fetchID != nil)
+                }
+            }
+            .confirmationDialog("Clear saved chats for all handhelds on this iPhone?",
+                                isPresented: $confirmingErase, titleVisibility: .visible) {
+                Button("Clear all history", role: .destructive) { radio.clearHistory() }
+            }
             .navigationDestination(for: UUID.self) { id in
                 Conversation(radio: radio, id: id)
             }
@@ -125,8 +153,12 @@ private struct Conversation: View {
             Text(mine ? "You" : (name.map { "\($0) · \(sender)" } ?? sender))
                 .font(.caption.bold())
             Text(verbatim: message.text).textSelection(.enabled)
-            HStack {
-                Text(message.date, style: .time)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(message.date.formatted(date: .abbreviated, time: .standard))
+                if !mine {
+                    Text((message.duringSetup ? "Catch-up • " : "") +
+                         (message.radioTime ? "Radio receipt" : "Phone import time"))
+                }
                 if let delivery = message.delivery { Text(delivery) }
             }.font(.caption2).foregroundColor(.secondary)
         }

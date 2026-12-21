@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 0.12.1 · Build 25**  
+**User manual · Version 0.13.0 · Build 26**  
 iOS 16 or later · Meshtastic handheld receiver · Foreground use
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
@@ -220,9 +220,23 @@ A distance can be available without a height difference. Both fixes must include
 2. Check that everyone has compatible radio and channel settings. Confirm the intended channel before sharing anything sensitive. Everyone with access to that channel may read a broadcast. Matching names alone do not guarantee that two radios can communicate.
 3. Tap the channel, type a short message and tap the up arrow. The counter shows UTF-8 bytes out of 200. Emoji and accented letters can take several bytes. Ordinary typed messages do not attach your location.
 4. **Sent to handheld** confirms a Bluetooth write only. Ask someone to reply before relying on the message. If a write fails or remains unconfirmed, check the link and reconnect if necessary. Check with the group before resending to avoid duplicates. There is no automatic resend by the app.
-5. The tab and channel badges count unread messages. Incoming messages show the sender’s node ID and short name when known. Times are local to the phone at receipt or send attempt. Direct messages are excluded.
+5. The tab and channel badges count unread messages. Incoming messages show the sender’s node ID and short name when known. Opening a conversation marks its messages read. Times use the iPhone’s local time zone. Direct messages are excluded.
 
-The last 100 messages per channel stay in memory. After disconnection you can still read them. Starting another connection, resetting receivers or quitting clears the chats. The app skips the initial receiver backlog and does not retrieve missed history.
+### Message history and privacy
+
+**To check now**, open **Messages** and tap **Fetch Messages** at the top left. The result below the receiver name shows the check time and how many new channel texts arrived across all channels. **No new messages** means the check added none. The app normally reads messages automatically, so check the conversations too. This button cannot recover messages already removed from the radio.
+
+If the button is dimmed, connect in **Tracking** or wait for the current send, node download or check to finish. If the check times out, try again or reconnect. No background polling is required.
+
+Leave the handheld powered and in radio range. When you return, open the app and check **Tracking**. Reconnect if necessary, then open **Messages**. The app automatically accepts channel texts the handheld still has queued. You do not need **Download node database**. That button refreshes names.
+
+- **Catch-up** means the phone imported the message during connection setup. It can be old.
+- **Radio receipt** uses the handheld’s reported reception time. Its clock can be wrong. **Phone import time** means the radio timestamp was missing or implausible. It tells you when the app read the message. Outgoing times show the send attempt.
+- The handheld has limited space. Messages can be lost when the queue fills, another client reads them or the radio restarts. There are no background alerts. Never rely on catch-up for urgent communication.
+
+The iPhone keeps the last 100 messages per receiver and channel, including unread state and any locations shared in text. After disconnecting, you can still read the current chats. After relaunch, reconnect to the same handheld with the same channel settings to restore them. A changed channel configuration can open a fresh conversation. A repeated sender and packet ID is ignored while retained. Messages without an ID may repeat.
+
+To erase saved chats for **all handhelds** on this phone, tap the trash icon in **Messages** and confirm **Clear all history**. Resetting receivers leaves saved chats intact. Clearing history does not erase the radio queue or other people’s copies. If a storage warning appears, unlock the phone, check available space and reconnect. Unsaved messages may be lost.
 
 ### Share your position or request assistance
 
@@ -289,6 +303,6 @@ Open **Status** to check the receipt time and age for each saved profile. Open *
 
 Profile categories, names, colours, tracker IDs, last valid coordinates and available heights, latest reported battery, separate receipt times and the selected profile are saved locally. The app separately remembers the last successfully synced handheld’s name and iOS Bluetooth identifier. The app uses protected files excluded from backup. Deleting the app removes this local data.
 
-Downloading an area sends the map bounds to Overpass and saves that area locally, excluded from backup. The request contains no dog names, node IDs or marker coordinates. The bounds can reveal where you plan to walk. Confirmed shares send your iPhone coordinates to the handheld. The text stays in session history and recipients may retain or forward it. The app does not save a GPS trail or synchronise profiles to the cloud. Apple Maps may use the network for imagery. Keep screenshots containing coordinates or device identifiers private.
+Downloading an area sends the map bounds to Overpass and saves that area locally, excluded from backup. The request contains no dog names, node IDs or marker coordinates. The bounds can reveal where you plan to walk. Confirmed shares send your iPhone coordinates to the handheld. The text is kept in local message history and recipients may retain or forward it. The app does not save a GPS trail or synchronise profiles to the cloud. Apple Maps may use the network for imagery. Keep screenshots containing coordinates or device identifiers private.
 
 **Need installation help?** See the [iPhone setup and technical guide](README.md). When reporting a problem, include the app version and build, iPhone and iOS version, receiver firmware, exact status text and the last action you took. Omit PINs, channel keys and private coordinates.

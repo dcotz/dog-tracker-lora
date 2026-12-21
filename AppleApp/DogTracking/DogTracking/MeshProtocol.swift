@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 /// A valid horizontal position in decimal degrees. Optional heights preserve older saved fixes.
 struct TrackerPosition: Codable {
@@ -11,9 +12,9 @@ struct TrackerPosition: Codable {
 /// Meshtastic BLE frames. Keep channel labels and routing metadata, never keys.
 enum MeshProtocol {
     enum Event {
-        case channel(UInt32, String?)
+        case channel(UInt32, String?, String)
         case hopLimit(UInt32)
-        case text(UInt32, UInt32, UInt32, String)
+        case text(UInt32, UInt32, UInt32, String, UInt32?)
         case identity(UInt32)
         case shortName(UInt32, String)
         case handheld(TrackerPosition?, Date?, cachedBattery: UInt32?, name: String?)
@@ -65,10 +66,14 @@ enum MeshProtocol {
             let index = channel.integer(1) ?? 0
             guard index < 8 else { return nil }
             guard let role = channel.integer(3), role == 1 || role == 2 else {
-                return .channel(index, nil)
+                return .channel(index, nil, "")
             }
             let name = shortName(channel.message(2)) ?? (role == 1 ? "Primary" : "Secondary")
-            return .channel(index, name)
+            // A reused slot or name must not expose the prior group's messages.
+            // Retain only a fingerprint. Never archive the channel settings or PSK.
+            guard let raw = frame.bytes[10] else { return nil }
+            let fingerprint = SHA256.hash(data: raw).map { String(format: "%02x", $0) }.joined()
+            return .channel(index, name, fingerprint)
         }
         if let hops = frame.message(5)?.message(6)?.integer(8), (1...7).contains(hops) {
             return .hopLimit(hops)
@@ -105,7 +110,7 @@ enum MeshProtocol {
             guard packet.fixed[2] == UInt32.max, packet.integer(17) != 1,
                   let bytes = decoded.bytes[2], !bytes.isEmpty, bytes.count <= 233,
                   let body = String(data: bytes, encoding: .utf8) else { return nil }
-            return .text(packet.integer(3) ?? 0, sender, packet.fixed[6] ?? 0, body)
+            return .text(packet.integer(3) ?? 0, sender, packet.fixed[6] ?? 0, body, packet.fixed[7])
         }
         if decoded.integer(1) == 4 { // NODEINFO_APP carries a User message.
             return nameEvent(sender, user: decoded.message(2))
