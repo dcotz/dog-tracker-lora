@@ -25,6 +25,10 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     @Published private(set) var chatSession = UUID()
     @Published private(set) var chats: [ChannelChat] = []
     @Published private(set) var pendingMessage: UUID?
+    // The second packet is bound to the confirmed conversation, never a slot alone.
+    private var nextPosition: (chat: UUID, data: Data)?
+    private var textResult: String?
+    private var writeToken: UUID?
     private var hops: UInt32 = 3
 
     func markRead(_ id: UUID) {
@@ -36,6 +40,15 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     /// Return a local validation error without consuming the draft. Only one
     /// GATT write can be outstanding because its callback carries no message ID.
     func sendText(_ text: String, to id: UUID) -> String? {
+        submit(text, fix: nil, to: id)
+    }
+
+    func share(_ fix: SharedFix, assistance: Bool, to id: UUID) -> String? {
+        guard fix.recent else { return "Fix expired. Refresh your position." }
+        return submit(fix.message(assistance: assistance), fix: fix, to: id)
+    }
+
+    private func submit(_ text: String, fix: SharedFix?, to id: UUID) -> String? {
         guard connected, let active, let output, let localID,
               let index = chats.firstIndex(where: { $0.id == id }) else {
             return "Reconnect and choose the channel again."
@@ -46,18 +59,44 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
               data.count <= active.maximumWriteValueLength(for: .withResponse) else {
             return "Enter a shorter, non-empty message."
         }
+        if let fix {
+            let position = MeshProtocol.position(fix, channel: chats[index].slot, hops: hops)
+            guard position.count <= active.maximumWriteValueLength(for: .withResponse) else {
+                return "Bluetooth cannot write the position packet."
+            }
+            nextPosition = (id, position)
+        }
         let message = ChannelChat.Message(sender: localID, packet: 0, text: text,
                                           delivery: "Sending to handheld…")
         chats[index].append(message)
         pendingMessage = message.id
+        write(data, using: active, output: output)
+        return nil
+    }
+
+    private func write(_ data: Data, using active: CBPeripheral, output: CBCharacteristic) {
+        let token = UUID()
+        writeToken = token
         active.writeValue(data, for: output, type: .withResponse)
         DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
-            guard let self, self.pendingMessage == message.id else { return }
+            guard let self, self.writeToken == token else { return }
             // Keep the write slot reserved until the callback or disconnect.
             // A late response must never confirm a subsequent message.
-            self.updateDelivery("Unconfirmed • reconnect before sending again")
+            self.interruptWrite("Timed out • reconnect before sending again")
         }
-        return nil
+    }
+
+    private func interruptWrite(_ reason: String) {
+        if let textResult {
+            updateDelivery("\(textResult) • Position unconfirmed • \(reason)")
+        } else if nextPosition != nil {
+            updateDelivery("Text unconfirmed • Position not sent • \(reason)")
+        } else {
+            updateDelivery(reason)
+        }
+        nextPosition = nil
+        textResult = nil
+        writeToken = nil
     }
 
     private func updateDelivery(_ status: String) {
@@ -255,7 +294,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         }
         input = nil
         output = nil
-        updateDelivery("Disconnected • delivery unknown")
+        if writeToken != nil { interruptWrite("Disconnected • delivery unknown") }
         pendingMessage = nil
         connected = false
         sessionStart = nil
@@ -355,8 +394,27 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                     error: Error?) {
         guard peripheral === active, characteristic.uuid == GATT.send else { return }
         if pendingMessage != nil {
-            updateDelivery(error == nil ? "Sent to handheld" : "Bluetooth write failed")
-            pendingMessage = nil
+            defer { if writeToken == nil { pendingMessage = nil } }
+            // Ignore late completion after timeout. Never send delayed coordinates.
+            guard writeToken != nil else { return }
+            writeToken = nil
+            let result = error == nil ? "sent to handheld" : "Bluetooth write failed"
+            if let next = nextPosition {
+                nextPosition = nil
+                guard connected, let output, chats.contains(where: { $0.id == next.chat }) else {
+                    updateDelivery("Text \(result) • Position not sent")
+                    return
+                }
+                // Attempt the native report even if the text write failed.
+                textResult = "Text \(result)"
+                updateDelivery("Text \(result) • Sending position…")
+                write(next.data, using: peripheral, output: output)
+            } else if let textResult {
+                updateDelivery("\(textResult) • Position \(result)")
+                self.textResult = nil
+            } else {
+                updateDelivery(error == nil ? "Sent to handheld" : "Bluetooth write failed")
+            }
             return
         }
         if let error { return disconnect(error.localizedDescription) }

@@ -43,6 +43,7 @@ struct MessagesView: View {
 private struct Conversation: View {
     @ObservedObject var radio: MeshReceiver
     let id: UUID
+    @State private var sharing: ShareAction?
     @State private var draft = ""
     @State private var issue: String?
     @State private var visible = false
@@ -77,6 +78,14 @@ private struct Conversation: View {
                 Divider()
                 if let issue { Text(issue).font(.caption).foregroundColor(.red) }
                 HStack {
+                    Menu {
+                        Button("Share my position") { sharing = .position }
+                        Button("Request assistance", role: .destructive) { sharing = .assistance }
+                    } label: {
+                        Image(systemName: "location.circle").font(.title)
+                    }
+                    .accessibilityLabel("Position sharing options")
+                    .disabled(!radio.connected || radio.pendingMessage != nil)
                     TextField("Message channel #\(chat.slot)", text: $draft, axis: .vertical)
                         .lineLimit(1...4).textFieldStyle(.roundedBorder)
                     Button {
@@ -92,6 +101,9 @@ private struct Conversation: View {
                 }.padding(.horizontal)
                 Text("\(draft.utf8.count) / \(MeshProtocol.textLimit) bytes")
                     .font(.caption).foregroundColor(draft.utf8.count > MeshProtocol.textLimit ? Color.red : Color.secondary)
+            }
+            .sheet(item: $sharing) { action in
+                SharePreview(radio: radio, chat: chat, action: action)
             }
             .navigationTitle(chat.title)
             .navigationBarTitleDisplayMode(.inline)
@@ -121,5 +133,85 @@ private struct Conversation: View {
         .background(mine ? Color.blue.opacity(0.15) : Color.secondary.opacity(0.12),
                     in: RoundedRectangle(cornerRadius: 14))
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+    }
+}
+
+private enum ShareAction: String, Identifiable {
+    case position = "Share my position"
+    case assistance = "Request assistance"
+    var id: String { rawValue }
+}
+
+/// Request iPhone location only while the preview is open, independently of Map.
+private struct SharePreview: View {
+    @ObservedObject var radio: MeshReceiver
+    let chat: ChannelChat
+    let action: ShareAction
+    @StateObject private var phone = PhoneLocation()
+    @State private var preview: SharedFix?
+    @State private var issue: String?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+
+    private var assistance: Bool { action == .assistance }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Broadcast to") {
+                    Text(chat.title).font(.headline)
+                    Text("Everyone on this channel may see your precise iPhone coordinates in the text, even if position sharing is restricted. Firmware may redirect or block the native position.")
+                    Text("This may replace the handheld’s position on other maps. No emergency services are contacted.")
+                }
+                Section("iPhone location") {
+                    if let fix = preview {
+                        Text(verbatim: fix.message(assistance: assistance))
+                        TimelineView(.periodic(from: .now, by: 1)) { tick in
+                            let age = max(0, Int(tick.date.timeIntervalSince(fix.timestamp)))
+                            Text("±\(Int(fix.accuracy.rounded(.up))) m • \(age) s ago")
+                            if !fix.recent {
+                                Text("Fix expired. Refresh before sending.").foregroundColor(.orange)
+                            }
+                        }
+                    } else {
+                        Text(phone.status)
+                    }
+                    Button("Refresh position") {
+                        preview = phone.fix.flatMap(SharedFix.init).flatMap { $0.recent ? $0 : nil }
+                        issue = nil
+                    }
+                }
+                Section {
+                    if let issue { Text(issue).foregroundColor(.red) }
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                        Button(assistance ? "Send assistance request and position" : "Send text and position",
+                               role: assistance ? .destructive : nil) {
+                            guard let preview else { return }
+                            issue = radio.share(preview, assistance: assistance, to: chat.id)
+                            if issue == nil { dismiss() }
+                        }
+                        .disabled(preview?.recent != true || !radio.connected ||
+                                  radio.pendingMessage != nil || phase != .active)
+                    }
+                } footer: {
+                    Text("Two separate packets. Neither is guaranteed to arrive. Ask for a reply.")
+                }
+            }
+            .navigationTitle(action.rawValue)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            }
+        }
+        .onAppear { phone.setActive(phase == .active, compass: false) }
+        .onDisappear { phone.setActive(false, compass: false) }
+        .onChange(of: phase) { state in
+            if state != .active { preview = nil }
+            phone.setActive(state == .active, compass: false)
+        }
+        .onReceive(phone.$fix) { sample in
+            guard let sample else { preview = nil; return }
+            if preview == nil { preview = SharedFix(sample) }
+        }
     }
 }

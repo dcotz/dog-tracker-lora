@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 0.11.0 · Build 21**  
+**User manual · Version 0.11.0 · Build 22**  
 iOS 16 or later · Meshtastic handheld receiver · Foreground use
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
@@ -45,7 +45,7 @@ Use your usual Meshtastic client to configure radios before opening Dog Tracking
 ### Permissions
 
 - **Bluetooth** is required for new radio reports. If denied, open **Settings → Privacy & Security → Bluetooth** and enable Dog Tracking.
-- **Location** is optional. Choose the iPhone source on Map, then allow access **While Using the App**. For better precision enable **Precise Location** under **Settings → Privacy & Security → Location Services → Dog Tracking**. You can still see dog reports without granting phone location.
+- **Location** is optional. Choose the iPhone source on Map or open a share preview in Messages, then allow access **While Using the App**. For better precision enable **Precise Location** under **Settings → Privacy & Security → Location Services → Dog Tracking**. You can still see dog reports without granting phone location.
 - Apple Maps imagery may need mobile data or Wi-Fi. The Bluetooth link does not require internet access. Download a local map before you leave coverage.
 
 ## Handheld connection
@@ -208,11 +208,21 @@ A distance can be available without a height difference. Both fixes must include
 
 1. Connect the handheld in **Tracking**. Open **Messages**, the fourth tab. Each enabled channel has its own conversation. The number is the slot on your handheld. An unnamed channel shows **Primary** or **Secondary**. If the list is empty, check the handheld configuration and reconnect.
 2. Check that everyone has compatible radio and channel settings. Confirm the intended channel before sharing anything sensitive. Everyone with access to that channel may read a broadcast. Matching names alone do not guarantee that two radios can communicate.
-3. Tap the channel, type a short message and tap the up arrow. The counter shows UTF-8 bytes out of 200. Emoji and accented letters can take several bytes. Your phone does not attach its location.
+3. Tap the channel, type a short message and tap the up arrow. The counter shows UTF-8 bytes out of 200. Emoji and accented letters can take several bytes. Ordinary typed messages do not attach your location.
 4. **Sent to handheld** confirms a Bluetooth write only. Ask someone to reply before relying on the message. If a write fails or remains unconfirmed, check the link and reconnect if necessary. Check with the group before resending to avoid duplicates. There is no automatic resend by the app.
 5. The tab and channel badges count unread messages. Incoming messages show the sender’s node ID and short name when known. Times are local to the phone at receipt or send attempt. Direct messages are excluded.
 
 The last 100 messages per channel stay in memory. After disconnection you can still read them. Starting another connection, resetting receivers or quitting clears the chats. The app skips the initial receiver backlog and does not retrieve missed history.
+
+### Share your position or request assistance
+
+**Both actions broadcast precise coordinates to the group.** The text can reveal more detail than your radio’s normal position settings allow. Use a trusted channel. This does not call emergency services.
+
+1. Open **Messages**, select the intended channel and tap the location arrow beside the text box.
+2. Choose **Share my position** for a routine update or **Request assistance** to include “I need assistance. Please reply.”
+3. Allow location access while using the app. Check the channel, message, coordinates, UTC fix time, estimated accuracy and age. This always uses the iPhone, even when Map uses Receiver. Tap **Refresh position** for a newer sample. A preview expires at 30 seconds. If the accuracy looks poor, move to open sky if safe.
+4. Tap the send button to confirm or **Cancel** to leave without sending. The app requests two broadcasts on the selected channel. First comes text with coordinates and a Google Maps link. Then a native position lets compatible clients update the handheld’s marker. It may replace the receiver’s own reported location. Firmware can reroute or block the native packet. The text can still arrive. Reading coordinates works offline, but opening the link may require internet.
+5. Check each Bluetooth result in the conversation. Either packet may be lost. If the link drops or the text write times out, the second packet may never leave the phone. There is no automatic retry. Seek a reply and use your backup plan if help is needed.
 
 ## Position and age
 
@@ -270,6 +280,6 @@ Open **Tracking → Last position** for the selected profile’s receipt date an
 
 Profile categories, names, colours, tracker IDs, last valid coordinates and available heights, latest reported battery, separate receipt times and the selected profile are saved locally. The app separately remembers the last successfully synced handheld’s name and iOS Bluetooth identifier. The app uses protected files excluded from backup. Deleting the app removes this local data.
 
-Downloading an area sends the map bounds to Overpass and saves that area locally, excluded from backup. The request contains no dog names, node IDs or marker coordinates. The bounds can reveal where you plan to walk. The app does not save your own GPS trail, send your location to the handheld, synchronise profiles to the cloud or maintain a position history. Apple Maps may use the network for imagery. Keep screenshots containing coordinates or device identifiers private.
+Downloading an area sends the map bounds to Overpass and saves that area locally, excluded from backup. The request contains no dog names, node IDs or marker coordinates. The bounds can reveal where you plan to walk. Confirmed shares send your iPhone coordinates to the handheld. The text stays in session history and recipients may retain or forward it. The app does not save a GPS trail or synchronise profiles to the cloud. Apple Maps may use the network for imagery. Keep screenshots containing coordinates or device identifiers private.
 
 **Need installation help?** See the [iPhone setup and technical guide](README.md). When reporting a problem, include the app version and build, iPhone and iOS version, receiver firmware, exact status text and the last action you took. Omit PINs, channel keys and private coordinates.

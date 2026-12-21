@@ -111,6 +111,26 @@ enum MeshProtocol {
         guard channel < 8, (1...7).contains(hops), !text.isEmpty,
               text.utf8.count <= textLimit else { return nil }
 
+        return broadcast(Data(text.utf8), port: 1, channel: channel, hops: hops)
+    }
+
+    /// POSITION_APP uses signed ten-millionths of a degree and a UTC fix timestamp.
+    static func position(_ fix: SharedFix, channel: UInt32, hops: UInt32) -> Data {
+        func fixed(_ tag: UInt8, _ value: UInt32) -> Data {
+            var little = value.littleEndian
+            return Data([tag]) + withUnsafeBytes(of: &little) { Data($0) }
+        }
+        var body = fixed(0x0d, UInt32(bitPattern: fix.latitude))
+        body.append(fixed(0x15, UInt32(bitPattern: fix.longitude)))
+        let seconds = UInt32(fix.timestamp.timeIntervalSince1970)
+        body.append(fixed(0x25, seconds))
+        body.append(contentsOf: [0x28, 3]) // LOC_EXTERNAL
+        body.append(fixed(0x3d, seconds))
+        body.append(contentsOf: [0xb8, 0x01, 32]) // precision_bits, field 23
+        return broadcast(body, port: 3, channel: channel, hops: hops)
+    }
+
+    private static func broadcast(_ payload: Data, port: UInt8, channel: UInt32, hops: UInt32) -> Data {
         // All three nested lengths are below 16 KiB, so need at most two bytes.
         func field(_ tag: UInt8, _ body: Data) -> Data {
             let count = body.count
@@ -118,7 +138,7 @@ enum MeshProtocol {
                 : [UInt8(count & 127) | 128, UInt8(count >> 7)]
             return Data([tag] + length) + body
         }
-        let decoded = Data([0x08, 1]) + field(0x12, Data(text.utf8))
+        let decoded = Data([0x08, port]) + field(0x12, payload)
         var packet = Data([0x15, 255, 255, 255, 255, 0x18, UInt8(channel)])
         packet.append(field(0x22, decoded))
         packet.append(contentsOf: [0x48, UInt8(hops)])

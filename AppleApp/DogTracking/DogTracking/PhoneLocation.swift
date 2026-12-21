@@ -2,7 +2,37 @@ import Combine
 import CoreLocation
 import Foundation
 
-/// Foreground location for Map and Status. Never persist or transmit these fixes.
+/// One immutable preview for both packets. Freeze the coordinates while the user
+/// reads the prompt, then reject an expired preview rather than silently replacing it.
+struct SharedFix {
+    let latitude: Int32
+    let longitude: Int32
+    let timestamp: Date
+    let accuracy: Double
+
+    init?(_ location: CLLocation) {
+        guard CLLocationCoordinate2DIsValid(location.coordinate),
+              location.horizontalAccuracy.isFinite, location.horizontalAccuracy >= 0,
+              (1...Double(UInt32.max)).contains(location.timestamp.timeIntervalSince1970) else { return nil }
+        latitude = Int32((location.coordinate.latitude * 1e7).rounded())
+        longitude = Int32((location.coordinate.longitude * 1e7).rounded())
+        timestamp = location.timestamp
+        accuracy = location.horizontalAccuracy
+        guard latitude != 0 || longitude != 0 else { return nil }
+    }
+
+    var recent: Bool { abs(timestamp.timeIntervalSinceNow) < 30 }
+
+    func message(assistance: Bool) -> String {
+        let coordinates = String(format: "%.7f,%.7f", locale: Locale(identifier: "en_US_POSIX"),
+                                 Double(latitude) / 1e7, Double(longitude) / 1e7)
+        let title = assistance ? "I need assistance. Please reply." : "My position"
+        let time = ISO8601DateFormatter().string(from: timestamp)
+        return "\(title)\n\(coordinates)\nFix: \(time)\nhttps://maps.google.com/?q=\(coordinates)"
+    }
+}
+
+/// Foreground location for Map, Status and an explicit share preview.
 final class PhoneLocation: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private var requested = false
