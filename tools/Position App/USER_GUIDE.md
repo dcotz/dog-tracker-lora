@@ -1,6 +1,6 @@
 # Position App user guide
 
-**Version 1.3.0 · Windows and macOS**
+**Version 1.4.0 · Windows and macOS**
 
 Use the desktop app to watch Meshtastic traffic, compare battery and GPS readings, save a separate CSV for each tracker and review position and timing data. The **receiver** is the radio connected to your computer. A **tracker** is the node whose positions you want to record. The tracker can stay wireless.
 
@@ -42,7 +42,7 @@ The title shows the app version and, when available, the short Git revision. Inc
 
 ### Updating an existing installation
 
-Close the app and update your checkout. From the repository root, repeat the **pip install** and launch lines above for your operating system. Keep your existing virtual environment. Wi-Fi discovery uses `zeroconf`, included in the requirements. Check the window title for **1.3.0** and the tabs in this order — **Radio**, **Monitor**, **Log**, **Telemetry**, **Review**. If you see only Radio and Log, you opened the standalone logger.
+Close the app and update your checkout. From the repository root, repeat the **pip install** and launch lines above for your operating system. Keep your existing virtual environment. Wi-Fi discovery uses `zeroconf`, included in the requirements. Check the window title for **1.4.0** and the tabs in this order — **Radio**, **Monitor**, **Log**, **Telemetry**, **Review**. If you see only Radio and Log, you opened the standalone logger.
 
 ## Radio
 
@@ -71,7 +71,7 @@ Enable Bluetooth on the computer and make sure the receiver is advertising over 
 - **No packets yet** means the ready session has not delivered a packet. **Last RX** shows seconds since any packet, even when Monitor and Log are stopped. **Quiet** appears after 60 seconds of silence. It does not prove a disconnection or tell you when a particular tracker last reported.
 - Monitor and Log can share one receiver and stop independently. To use different radios, connect distinct endpoints of the same transport and choose one in each tab. Mixed transports are blocked because two addresses could refer to the same physical receiver.
 - Stop Monitor and Log if they are using the receiver you want to disconnect. Telemetry can stay open. Select its row and click **Disconnect selected**. The row disappears after cleanup. Closing the window requests a clean stop and waits for CSV finalisation. Allow shutdown to complete before unplugging the receiver.
-- On restart the app restores transport, endpoint and recording duration. It discovers USB or BLE devices or restores the Wi-Fi fields. Missing saved devices require a new selection. You must still connect and start recording yourself.
+- On restart the app restores transport, endpoint and recording duration. It runs discovery for the saved transport. With Wi-Fi selected, it keeps the saved host and port while refreshing the dropdown once. Missing saved devices require a new selection. You must still connect and start recording yourself.
 
 ## Monitor
 
@@ -123,7 +123,7 @@ Log shows the live map when coordinates become available. Review maps a CSV auto
 | Track | Connect consecutive valid positions in reception order. Missing coordinates break the line. Each tracker stays separate. Straight segments only approximate the route. |
 | Get receiver position | During Log, place the red pin using the receiver’s latest cached coordinates. Click again to update. No valid location means no new pin. |
 | Right-click | Place or move a manual receiver pin in Log or Review. This does not change the radio configuration or CSV. |
-| Distance | Available after placing a receiver pin. Draw a line to each tracker’s latest valid point, in metres below 1 km or kilometres otherwise. A selected Review row does not move the distance endpoint. |
+| Distance | Right-click to place a receiver. Review shows the distance automatically to the selection, or the latest valid point if nothing is selected. Untick to hide it. In Log, tick to measure to each tracker’s latest valid point. Distances use metres below 1 km and kilometres otherwise. |
 | Hybrid | Switch from street tiles to satellite imagery with labels. **Change key…** replaces the imagery key. |
 
 Street maps need no API key. For Hybrid, create a browser key in [MapTiler Cloud](https://cloud.maptiler.com/account/keys/), tick **Hybrid** and paste the key when prompted. Cancel to stay on Street. The app uses Windows Credential Manager or macOS Keychain when available. See [imagery settings](position_viewer/README.md#hybrid-checkbox) for storage issues and environment configuration.
@@ -156,6 +156,7 @@ A quiet node can retain old readings. Check the ages before relying on them. If 
 
 Click **Open CSV…** and select one tracker file. No radio is required. Review reads a snapshot and leaves the file unchanged. Open another file to inspect a different tracker. The graph, map and table share reception numbers.
 
+- Click a map dot to select its row and scroll it into view. For repeated coordinates, the most recent reception there is selected first. Click a numbered button in the popup for another reception. Click empty map space to clear the selection and measure to the latest valid point. A selected row without coordinates hides the distance line.
 - Select a row or use the arrow keys to highlight its location and gap in orange. Missing values have no corresponding highlight. The first row has no preceding gap.
 - **Timing** uses `gap_s`, measured on the host’s monotonic clock. The graph shows consecutive intervals and the histogram counts gaps by range. Compare the median, mean, extremes and standard deviation with the tracker’s configured broadcast interval. A long gap alone cannot prove a missed transmission. Check for computer sleep or queued arrivals.
 - **Position** uses the mean latitude and longitude and the RMS radius around that centre. For a stationary tracker, a smaller spread means better repeatability. To measure absolute accuracy compare with an independently known location. Movement also increases spread.

@@ -71,13 +71,13 @@ The position and gap calculations independently skip missing values. Each spread
 
 Opening a capture with valid coordinates automatically displays a street map beside the interval graph, above the raw table. Zoom with the mouse wheel or +/− controls and drag to pan. Drag the divider to resize the map. Opening another CSV resets the map. Zoom in to separate nearby readings and use the scale bar to estimate their spread. The blue dots mark the reported locations. The numbers above them match the reception numbers in the table and graph.
 
-- Click a dot to see its latitude, longitude and all reception numbers at that location. For example, **7 +3** means reception 7 and three more readings shared exactly the same coordinates.
+- Click a dot to scroll to its row and highlight its gap. The popup shows coordinates. If several receptions share a dot, the latest is selected first and each number in the popup selects that row. For example, **7 +3** means reception 7 and three more readings shared exactly the same coordinates.
 - The count beside the filename shows how many rows have usable coordinates. Missing, nonnumeric or out-of-range values stay in the table and are skipped on the map. If no valid pairs are available, the graph uses the full width above the table.
 - For a stationary tracker, the spread shows repeatability. To evaluate absolute accuracy, compare readings with an independently known location. Several readings can cluster tightly away from the true position. Radio coordinate resolution can also hide small movements.
 
 ### Measure from a manual receiver
 
-Right-click the map to place a red receiver pin. Right-click again to move it. Check **Distance** to measure from the pin to the last valid tracker point in the CSV. Selecting a table row highlights that reading while the distance stays tied to the latest point. The manual pin belongs to this snapshot and clears when another capture loads. This works without a connected radio.
+Right-click the map to place a red receiver pin. Right-click again to move it. **Distance** starts checked. It measures to the reception selected on the map or in the table. Rows without coordinates hide the line. Click empty map space to clear the selection and return to the last valid point in CSV order. Untick **Distance** to hide the measurement. The manual pin belongs to this snapshot and clears when another capture loads. This works without a connected radio.
 
 ### Labels and Track
 

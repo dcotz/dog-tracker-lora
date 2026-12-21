@@ -116,7 +116,7 @@ class RadioTab(QWidget):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.sync)
         self.timer.start(150)
-        self.discover()
+        self.discover(refresh=True)
 
     def remember_receiver(self):
         if self.transport_key == "Wi-Fi":
@@ -146,7 +146,7 @@ class RadioTab(QWidget):
         self.receiver.setPlaceholderText("Discovered radios" if network else "Select a receiver")
         self.receiver.setEnabled(not network)
         if network and not refresh:
-            # Never scan the network or open a saved endpoint on startup.
+            # Switching to Wi-Fi manually leaves discovery to the Refresh button.
             self.update_wifi_button()
             self.status.setText("Click Refresh to find local radios or enter a host and TCP port.")
             return

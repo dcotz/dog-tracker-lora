@@ -50,7 +50,7 @@ Select a connecting row and use **Disconnect selected** to cancel USB, BLE or Wi
 
 ## Preferences and health
 
-Radio remembers USB, BLE or Wi-Fi and the last selected endpoint for each transport via QSettings. Device discovery may take time. Missing saved endpoints require a new choice or Refresh. Restoration never invokes Connect. On close, save logger preferences before shutdown can clear the receiver selection.
+Radio remembers USB, BLE or Wi-Fi and the last selected endpoint for each transport via QSettings. Device discovery may take time. Missing saved endpoints require a new choice or Refresh. Restoring Wi-Fi triggers the same background discovery as Refresh once at startup. Switching to Wi-Fi manually still uses the Refresh button. Restoration never invokes Connect. On close, save logger preferences before shutdown can clear the receiver selection.
 
 Read the session row for connection state. **No packets yet** means no live packet has reached this ready session. **Last RX** measures seconds from the most recent callback for any sender or application. **Quiet** starts at 60 seconds and is informational. It never triggers a disconnect. When the final session is removed the heading reads **Disconnected**. **Clear Diagnostic Console** clears rendered diagnostics only. Queued messages still appear.
 
@@ -66,7 +66,7 @@ Read the session row for connection state. **No packets yet** means no live pack
 
 ### Bench checklist
 
-- Start with the desktop launcher. Confirm Wi-Fi fields restore after restart without a connection. Check that a malformed address is refused and an offline receiver never reaches Connected.
+- Start with the desktop launcher. Restart with Wi-Fi selected. Confirm the saved fields remain intact, one automatic refresh populates the picker and no connection starts. Check that a malformed address is refused and an offline receiver never reaches Connected.
 - Connect to your Wi-Fi receiver. Start Monitor and Log on the same session. Observe a live tracker position, confirm the saved count and open the CSV in Review. Stop either tab and verify the other continues.
 - Stop both, disconnect and reconnect. Interrupt the receiver link during a disposable capture. Confirm loss is reported, the CSV remains readable and manual reconnect starts a fresh session.
 - Disconnect Wi-Fi sessions before switching transport. Repeat the shared capture separately on USB and BLE using a BLE-enabled radio. If using the same receiver, restore its Bluetooth availability first.

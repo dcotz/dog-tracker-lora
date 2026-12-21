@@ -132,6 +132,9 @@ class Viewer(QWidget):
         self.filename.setTextFormat(Qt.TextFormat.PlainText)
         bar.addWidget(self.filename, 1)
         self.map_view = PositionMap(bar)
+        self.map_view.distance.setToolTip("Measure to the selected reception or the latest valid point")
+        self.map_view.distance.setChecked(True)
+        self.map_view.reception_clicked.connect(self.select_map_row)
         self.map_view.unavailable.connect(lambda text: QMessageBox.warning(self, "Map", text))
 
         panes = QSplitter(Qt.Orientation.Vertical)
@@ -216,6 +219,15 @@ class Viewer(QWidget):
             self.map_view.show_positions(positions)
             self.charts.setSizes([1_000, 1_000])
         return True
+
+    def select_map_row(self, number):
+        """Let the table drive both highlights for mouse and keyboard selections."""
+        if number == 0:
+            self.table.clearSelection()
+        elif 1 <= number <= self.table.rowCount():
+            row = number - 1
+            self.table.selectRow(row)
+            self.table.scrollToItem(self.table.item(row, 0), QAbstractItemView.ScrollHint.PositionAtCenter)
 
     def highlight_selection(self):
         rows = self.table.selectionModel().selectedRows()
