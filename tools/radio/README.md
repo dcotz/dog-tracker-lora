@@ -85,6 +85,12 @@ Each SDK process owns one interface. This isolates global PubSub callbacks and a
 
 `session.subscribe()` returns a new FIFO of `(monotonic_time, utc_time, packet)` events. Treat each packet as read-only. The subscription rejects earlier arrivals still in transit. [Log](../Position%20App/position_logger/position_logger.py) also rejects events before the CSV start time and owns all filtering, counters, duplicate detection, file handles and summaries. Its queue has no display cap, so sustained disk stalls can increase memory use. [Monitor](../Position%20App/radio_monitor/radio_monitor.py) requests a 512-event queue, formats bounded batches and keeps 2,000 display rows. When full it counts dropped display events without waiting. No monitor filter affects another subscriber.
 
+## Interpreting setup diagnostics
+
+The worker reports elapsed setup time, the requested node download mode and recognised SDK milestones. A ten-second heartbeat continues while the SDK constructor blocks. On Wi-Fi, frame counters sample the reader thread and can differ transiently at completion. Use the session readiness flag for control decisions. Never parse progress strings to decide when to subscribe.
+
+The session keeps the latest 100 pending diagnostic lines in a deque. Desktop consumers drain it into a separate bounded console. Report section names, counts and recognised error descriptions only. Keep SDK payloads, configuration values and channel secrets out of diagnostics. See the [operator guide](../Position%20App/USER_GUIDE.md#connection-diagnostics).
+
 ## Shutdown
 
 Every consumer calls `session.unsubscribe(subscription)` when finished. Log registers cleanup before opening CSVs so the files close first. The GUI refuses to disconnect a busy receiver. On link loss, readiness clears, consumers finish, and the session waits for their release before starting the ten-second worker cleanup deadline. Explicit app exit stops the monitor and requests recording finalisation before disconnecting. The worker owns no CSV. The command-line logger owns its own session, with the same capture engine and cleanup order.

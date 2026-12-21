@@ -4,7 +4,7 @@
 
 Use the desktop app to watch Meshtastic traffic, compare battery and GPS readings, save a separate CSV for each tracker and review position and timing data. The **receiver** is the radio connected to your computer. A **tracker** is the node whose positions you want to record. The tracker can stay wireless.
 
-[Install](#install-and-launch) · [Radio](#radio) · [Wi-Fi](#wi-fi-lan) · [Multiple receivers](#using-multiple-receivers) · [Monitor](#monitor) · [Messages](#messages) · [Log](#log) · [Maps](#maps-and-distance) · [Telemetry](#telemetry) · [Review](#review) · [Troubleshooting](#troubleshooting)
+[Install](#install-and-launch) · [Radio](#radio) · [Fast connection](#fast-connection-and-node-downloads) · [Diagnostics](#connection-diagnostics) · [Wi-Fi](#wi-fi-lan) · [Multiple receivers](#using-multiple-receivers) · [Monitor](#monitor) · [Messages](#messages) · [Log](#log) · [Maps](#maps-and-distance) · [Telemetry](#telemetry) · [Review](#review) · [Troubleshooting](#troubleshooting)
 
 ## Choose the right view
 
@@ -61,9 +61,26 @@ Power the receiver and tracker. Make sure the receiver can decode the tracker’
 
 ### Fast connection and node downloads
 
-- **Fast connection** is checked each time you launch the app. USB serial, Bluetooth LE and Wi-Fi setup requests configuration and channels without the remote node database. Wait for live reports or enter a known node ID in Log. For a full handshake, disconnect, untick Fast connection and reconnect. The checkbox applies to the next connection and leaves existing sessions alone.
+- **Fast connection** is checked each time you launch the app. On USB serial, Bluetooth LE and Wi-Fi the app requests configuration and channels without the remote node database. Wait for live reports or enter a known node ID in Log. For a full handshake, disconnect, untick Fast connection and reconnect. The checkbox applies to the next connection and leaves existing sessions alone.
 - **Download node database** loads the directory later. Stop Monitor and Log on the target radio and finish any pending send. Select its connected row in **Receiver sessions**, then click **Download node database**. Live messages and telemetry may pause. Watch **Connection diagnostics** for progress and **Node download complete** before restarting. The app merges the receiver’s IDs and names. Downloaded records do not count as live packets or restore erased records. After a database reset, let the radio hear peers again before downloading.
 - If the firmware cannot serve a nodes-only request or the transfer stalls, the session may disconnect. A timeout occurs after 30 seconds without a node record or three minutes overall. Reconnect with Fast connection checked. There is no automatic retry.
+
+### Connection diagnostics
+
+Open **Radio → Connection diagnostics** in either desktop recording window. The console keeps the latest 500 lines in memory. Copy the relevant lines before closing the app or clearing the console. **Clear Diagnostic Console** leaves the connection and recording running.
+
+| What you see | How to interpret it |
+| --- | --- |
+| `[Wi-Fi refresh +…s]` | Local discovery only. Finding a name and address tells you where to try connecting. |
+| `[USB +…s]`, `[BLE +…s]` or `[Wi-Fi +…s]` | Elapsed time since that connection attempt began. The receiver row can repeat the latest milestone without another connection attempt. |
+| `Node database: skip requested` | Fast connection was requested. Seeing only the receiver initially is normal. The full-download alternative reads `full download requested`. |
+| `Still waiting for setup` | A progress update every ten seconds. USB and BLE show the last recognised step. Wi-Fi adds frame and completion details. The SDK can time out before the app’s three-minute setup limit. |
+| `Handshake complete` | Check the session row for **Connected**. BLE also drains startup traffic before accepting live packets. |
+| `Node records` and `Node download complete` | An on-demand transfer reports the first record, every 25th and a final count and duration. Records can include the receiver and previously known nodes. This count can differ from the unique node count in the table. |
+
+**Reading a Wi-Fi timeout.** If the receiver sends configuration and the frame count then stops increasing, check the last frame age and completion status. A final `moduleConfig section: empty` line alone does not establish a fault. A snapshot with `completion=matched` and **Connected** can show one more frame than SDK returns because the SDK can signal readiness before its final handler returns. Check **Monitor** for actual live traffic.
+
+**When reporting a problem**, include the version and revision from the window title, operating system, connection type, Fast connection setting and whether you used Refresh, Connect or Download node database. Copy from the start of that action through completion or failure. Redact private device names, network addresses and node IDs before sharing publicly. Chat content, channel keys and position CSVs are unnecessary for connection troubleshooting.
 
 ### Wi-Fi (LAN)
 
@@ -239,6 +256,9 @@ Click **Open CSV…** and select one tracker file. No radio is required. Review 
 | --- | --- |
 | Telemetry tab missing | Launch `tools/Position App/position_app.py` from version 1.3.0 or later. The Telemetry filter in Monitor only selects packet types. |
 | Wi-Fi option missing | Check the title for version 1.1.0 or later and launch the combined app from the intended checkout. |
+| Only one node after connecting | With Fast connection enabled this is expected. Wait for live traffic or [download the node database](#fast-connection-and-node-downloads). |
+| Download button unavailable | Select a connected receiver row in Radio. Wait for an existing download to finish. Stop Monitor and Log on that receiver and let pending messages finish before requesting a download. |
+| Download stalls or disconnects | Reconnect with Fast connection checked. Keep the [diagnostic lines](#connection-diagnostics) showing the last count and error. The receiver can still be used with live reports if setup succeeds. |
 | No Wi-Fi radios found | Reinstall the app requirements for `zeroconf`, allow local network access and try Refresh again. Some firmware, hotspots and routers do not support or pass mDNS. Try the displayed IP directly. |
 | Wi-Fi connection refused or times out | Recheck the radio’s IP screen, port, local network permissions, client isolation and other connected clients. Try the numeric address instead of a name. |
 | Last RX is recent but the tracker looks stale | [Check which node sent the telemetry](#why-the-receiver-sends-extra-telemetry). Compare the same receiver and sender ID across tabs. |

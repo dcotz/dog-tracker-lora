@@ -37,6 +37,10 @@ Use the same interpreter as above with these paths. In an activated environment 
 | CLI options | `python "tools/Position App/position_logger/position_logger.py" --help` | Only to record |
 | Open saved recordings | `python "tools/Position App/position_viewer/position_viewer.py"` | No |
 
+## Troubleshoot a receiver
+
+Use [Connection diagnostics](USER_GUIDE.md#connection-diagnostics) to distinguish receiver discovery, SDK setup, an optional node download and live traffic. The same Radio console is available in both desktop recording windows. For a useful comparison keep the receiver and transport fixed and change only **Fast connection** between attempts. Save the relevant console lines before reconnecting. Check channel names in Messages, live reports in Monitor and the saved position counter in Log separately.
+
 ## Where to make changes
 
 | Location | Role | Entry point or integration |

@@ -14,7 +14,7 @@ For installation, follow [Open in Xcode 16.2](AppleApp/DogTracking/README.md#ope
 
 ## Position app
 
-**[Position App 1.7.0 user guide](tools/Position%20App/USER_GUIDE.md)** · [First recording over Wi-Fi](tools/Position%20App/USER_GUIDE.md#first-recording-over-wi-fi) · [Troubleshooting](tools/Position%20App/USER_GUIDE.md#troubleshooting)
+**[Position App 1.7.0 user guide](tools/Position%20App/USER_GUIDE.md)** · [Connection diagnostics](tools/Position%20App/USER_GUIDE.md#connection-diagnostics) · [First recording over Wi-Fi](tools/Position%20App/USER_GUIDE.md#first-recording-over-wi-fi) · [Troubleshooting](tools/Position%20App/USER_GUIDE.md#troubleshooting)
 
 Open [tools/Position App/position_app.py](tools/Position%20App/position_app.py) in VS Code with the project's `.venv` interpreter and click **Run Python File**. For a fresh checkout, [install the dependencies](#set-up-the-position-logger-and-viewer) first.
 

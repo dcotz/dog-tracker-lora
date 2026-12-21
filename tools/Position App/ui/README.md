@@ -39,6 +39,10 @@ Monitor, Log and Telemetry share `NodePicker.highlight_senders()` for the bold s
 
 RadioTab offers ready sessions through the existing receiver selector. Telemetry uses the shared NodePicker and polls immutable session readings once per second. It never opens a radio or holds a subscription that could block Disconnect. Keep the receiver separate from the scrollable watch list. Never carry samples across receivers or infer a charging state from voltage.
 
+## Diagnostic console
+
+The Radio console retains up to 500 lines. Discovery progress arrives via a queued Qt signal. `sync()` drains per-session diagnostic queues and reports changes to receiver state and active applications. A summary can repeat the latest setup milestone with the receiver label and node count. Keep the detailed milestones available for [connection troubleshooting](../USER_GUIDE.md#connection-diagnostics). Clearing this widget does not clear pending events or close a session.
+
 ## Code responsibilities
 
 | Component | Behaviour |
