@@ -51,6 +51,7 @@ Click **Open CSV…** and select a file saved by the [position logger](../positi
 
 - The graph plots seconds since the previous reception against the reception number in file order. Point 2 measures the interval from row 1 to row 2. The vertical scale follows the measured intervals in each capture.
 - The summary uses measured intervals only. The first reception has no preceding interval. Blank or NA gaps break the line. A file with fewer than two receptions still shows its raw rows.
+- Click a measured dot on the gap chart to select the reception at the end of that interval. The table scrolls to the row and the map highlights its coordinates when available. Clicking away from the dots leaves the selection unchanged.
 - Select a table row or use the up and down arrow keys. Orange rings highlight its measured gap and GPS location. The map keeps its zoom and pans when needed. A label identifies the selected reception even when several share a dot. A missing gap or coordinate clears the corresponding highlight. The first reception can have a map highlight only.
 - Match the graph's reception number to the first table column. All subsequent columns come from the CSV. Scroll horizontally for signal readings or drag the divider to enlarge the table.
 

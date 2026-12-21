@@ -156,6 +156,7 @@ A quiet node can retain old readings. Check the ages before relying on them. If 
 
 Click **Open CSV…** and select one tracker file. No radio is required. Review reads a snapshot and leaves the file unchanged. Open another file to inspect a different tracker. The graph, map and table share reception numbers.
 
+- Click a dot on the gap chart to see where the interval ended. For example, dot 12 represents the time from reception 11 to 12. It selects row 12, highlights its map point and updates the receiver distance if available. A missing position still lets you inspect the row.
 - Click a map dot to select its row and scroll it into view. For repeated coordinates, the most recent reception there is selected first. Click a numbered button in the popup for another reception. Click empty map space to clear the selection and measure to the latest valid point. A selected row without coordinates hides the distance line.
 - Select a row or use the arrow keys to highlight its location and gap in orange. Missing values have no corresponding highlight. The first row has no preceding gap.
 - **Timing** uses `gap_s`, measured on the host’s monotonic clock. The graph shows consecutive intervals and the histogram counts gaps by range. Compare the median, mean, extremes and standard deviation with the tracker’s configured broadcast interval. A long gap alone cannot prove a missed transmission. Check for computer sleep or queued arrivals.

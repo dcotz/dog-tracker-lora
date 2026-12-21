@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+from matplotlib.backend_bases import MouseButton
 from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
 
@@ -134,7 +135,7 @@ class Viewer(QWidget):
         self.map_view = PositionMap(bar)
         self.map_view.distance.setToolTip("Measure to the selected reception or the latest valid point")
         self.map_view.distance.setChecked(True)
-        self.map_view.reception_clicked.connect(self.select_map_row)
+        self.map_view.reception_clicked.connect(self.select_reception_row)
         self.map_view.unavailable.connect(lambda text: QMessageBox.warning(self, "Map", text))
 
         panes = QSplitter(Qt.Orientation.Vertical)
@@ -144,6 +145,8 @@ class Viewer(QWidget):
         figure = Figure(figsize=(6, 4), dpi=100, layout="constrained")
         self.axes = figure.add_subplot()
         self.canvas = FigureCanvasQTAgg(figure)
+        self.canvas.setToolTip("Click a gap dot to select the reception that ended the interval.")
+        self.canvas.mpl_connect("button_press_event", self.select_gap)
         self.charts.addWidget(self.canvas)
         self.charts.addWidget(self.map_view)
         self.charts.setChildrenCollapsible(False)
@@ -220,7 +223,32 @@ class Viewer(QWidget):
             self.charts.setSizes([1_000, 1_000])
         return True
 
-    def select_map_row(self, number):
+    def select_gap(self, event):
+        """Select the nearest measured dot within eight display points of a left click."""
+        if event.button != MouseButton.LEFT or event.inaxes is not self.axes or not self.gaps:
+            return
+
+        # Search only nearby reception numbers. Compare screen distances so chart
+        # resizing, DPI and a large outlier on the time axis don't bias the pick.
+        radius = 8 * self.canvas.figure.dpi / 72
+        transform = self.axes.transData
+        inverse = transform.inverted()
+        left = inverse.transform((event.x - radius, event.y))[0]
+        right = inverse.transform((event.x + radius, event.y))[0]
+        nearest = None
+        best = radius ** 2
+        for number in range(max(1, math.ceil(left)), min(len(self.gaps), math.floor(right)) + 1):
+            gap = self.gaps[number - 1]
+            if not math.isfinite(gap):
+                continue
+            x, y = transform.transform((number, gap))
+            distance = (x - event.x) ** 2 + (y - event.y) ** 2
+            if distance <= best:
+                nearest, best = number, distance
+        if nearest is not None:
+            self.select_reception_row(nearest)
+
+    def select_reception_row(self, number):
         """Let the table drive both highlights for mouse and keyboard selections."""
         if number == 0:
             self.table.clearSelection()

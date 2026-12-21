@@ -21,7 +21,7 @@ Open [tools/Position App/position_app.py](tools/Position%20App/position_app.py) 
 - Recording status, progress, time, counters and controls stay on **Log**. Switching tabs leaves capture running. Return to **Log** to stop it.
 - **Log → Review recording** lets you open one tracker CSV from the most recent run. It becomes available when the CSV is ready. Click again to refresh the snapshot while logging or after stopping.
 - **[Telemetry](tools/Position%20App/USER_GUIDE.md#telemetry)** sits immediately before **Review**, the last tab. Choose a connected receiver, then add any remote node by name or ID. **Add all** adds only bold nodes, which sent telemetry during this connection. Compare battery or external power icons and GPS coordinates with altitude, receipt time and fix time. The receiver stays above the list. No recording is required.
-- **Review → Open CSV…** opens any saved recording, even without a radio connected. Click a map dot to select and scroll to its CSV row. Right-click to place a receiver and measure to the selected point, or to the latest valid point when nothing is selected. Switching tabs preserves the open file and the recording session. Closing the window requests a clean stop from any tab.
+- **Review → Open CSV…** opens any saved recording, even without a radio connected. Click a map dot or a gap chart dot to select and scroll to its CSV row. Right-click to place a receiver and measure to the selected point, or to the latest valid point when nothing is selected. Switching tabs preserves the open file and the recording session. Closing the window requests a clean stop from any tab.
 
 ### Monitor
 
