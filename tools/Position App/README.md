@@ -4,7 +4,7 @@
 
 [Back to the repository](../../README.md) · [Combined launcher](position_app.py)
 
-Use the combined desktop app for live monitoring, logging and reviewing recordings. The CLI, standalone logger window and standalone viewer are also supported. Keep the whole checkout together. A standalone tool has its own entry point but still imports sibling packages.
+Use the combined desktop app for live monitoring, telemetry, logging and reviewing recordings. See [which view to use](USER_GUIDE.md#choose-the-right-view) and [how to distinguish receiver reports from tracker traffic](USER_GUIDE.md#why-the-receiver-sends-extra-telemetry). The CLI, standalone logger window and standalone viewer are also supported. Keep the whole checkout together. A standalone tool has its own entry point but still imports sibling packages.
 
 ## First launch
 

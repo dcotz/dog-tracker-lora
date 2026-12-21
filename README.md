@@ -12,7 +12,7 @@ For installation, follow [Open in Xcode 16.2](AppleApp/DogTracking/README.md#ope
 
 ## Position app
 
-**[Position App user guide](tools/Position%20App/USER_GUIDE.md)** · [First recording over Wi-Fi](tools/Position%20App/USER_GUIDE.md#first-recording-over-wi-fi) · [Troubleshooting](tools/Position%20App/USER_GUIDE.md#troubleshooting)
+**[Position App 1.5.0 user guide](tools/Position%20App/USER_GUIDE.md)** · [First recording over Wi-Fi](tools/Position%20App/USER_GUIDE.md#first-recording-over-wi-fi) · [Troubleshooting](tools/Position%20App/USER_GUIDE.md#troubleshooting)
 
 Open [tools/Position App/position_app.py](tools/Position%20App/position_app.py) in VS Code with the project's `.venv` interpreter and click **Run Python File**. For a fresh checkout, [install the dependencies](#set-up-the-position-logger-and-viewer) first.
 
@@ -30,7 +30,7 @@ Bold names in the sender dropdown indicate any packet heard on this connection. 
 Use **Monitor** for a live, read-only view of packets delivered by the connected Meshtastic receiver. It does not change radio settings, send mesh messages or write a CSV.
 
 1. Connect on **Radio**. On **Monitor**, check **Connected receiver**. With multiple devices you can choose a different connected receiver for each idle tab.
-2. Click **Start monitor**. The console starts with **All nodes**. Each line shows local callback time, application, sender and available details. The time includes any queueing delay. The monitor shows only packets the receiver delivers to the Python API.
+2. Click **Start monitor**. The console starts with **All nodes**. Each line shows local callback time, application, sender and available details. The timestamp includes time spent waiting for delivery to the callback. [Receiver-local reports](tools/Position%20App/USER_GUIDE.md#why-the-receiver-sends-extra-telemetry) can appear alongside mesh traffic. The monitor shows only packets the receiver delivers to the Python API.
 3. Choose **All messages**, **Telemetry**, **Position** or **Encrypted** to filter retained and incoming packets. This combines with the sender filter. While recording, Log shows all incoming positions in the same format. Selected trackers appear in green. Other senders appear in light grey and do not affect CSVs, counters or map tracks. Search **Sender** by short name or `!nodeid` and select a match. Check the ID beside duplicate names. You can also enter a full ID and press Enter before the first packet. **All nodes** restores the retained history without reconnecting.
 4. **Stop monitor** ends only the display subscription. Recording continues. Starting the monitor again clears its history and filter. Changing tabs keeps both consumers running.
 

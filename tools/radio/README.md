@@ -112,7 +112,7 @@ The setup deadline is 180 seconds from worker launch for every transport, indepe
 
 ### Last packet time
 
-Read `session.last_packet_at` as a monotonic timestamp or `None` before the first packet dispatched while ready. Check `session.ready` first. Compare with `time.monotonic()` in the same host session. This snapshot updates independently of subscriptions and filters. Setup status, directory updates and progress markers do not count. Silence alone cannot establish link loss. The desktop app owns its quiet threshold and labels.
+Read `session.last_packet_at` as a monotonic timestamp or `None` before the first packet dispatched while ready. Check `session.ready` first. Compare with `time.monotonic()` in the same host session. This snapshot updates independently of subscriptions and filters. Setup status, directory updates and progress markers do not count. Receiver-generated telemetry delivered as a packet does count. Use sender and application filters for tracker-specific activity. Silence alone cannot establish link loss. The desktop app owns its quiet threshold and labels.
 
 ## Local Meshtastic TCP API
 

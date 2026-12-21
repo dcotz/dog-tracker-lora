@@ -4,6 +4,8 @@
 
 Bold sender entries indicate any identifiable packet during this connection, including encrypted traffic. Filters and Monitor restarts do not reset this session activity.
 
+To isolate tracker telemetry, select the receiver, start Monitor, then choose the tracker ID and **Telemetry**. The receiver can also deliver its own `deviceMetrics` and `localStats` over the client connection. [Check the sender before interpreting packet intervals](../USER_GUIDE.md#why-the-receiver-sends-extra-telemetry).
+
 ## Install and open
 
 Use the [Windows or macOS setup](../README.md#first-launch) to create a Python 3.10+ virtual environment. From the repository root with that environment active, install and launch the combined app.
