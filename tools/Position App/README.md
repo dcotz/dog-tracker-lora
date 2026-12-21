@@ -77,7 +77,7 @@ These earlier startup observations predate Wi-Fi discovery. Use the current requ
 
 1. On Windows and macOS follow First launch in a clean environment. Open Review without a receiver. In a separate Qt-free environment run CLI help.
 2. Repeat separately with USB, BLE and Wi-Fi. Cancel a connecting session with **Disconnect selected**. Try an unavailable receiver and confirm failure or the 180-second setup deadline, followed by cleanup and a successful reconnect.
-3. Run Monitor and Log together on one receiver. Compare two senders, change Monitor filters and stop each tab independently. Verify only unique eligible positions reach the selected CSVs.
+3. Run Monitor and Log together on one receiver. Compare two senders, change Monitor filters and stop each tab independently. Verify only unique eligible positions reach the selected CSVs. Then [connect a second receiver](USER_GUIDE.md#using-multiple-receivers) on another interface. Use one for Monitor and the other for Log. Stop Monitor, disconnect its radio and check Log continues on the original receiver.
 4. Try manual Stop, a timed end and window close while packets arrive. Compare callback times at the boundary, reopen the final rows in Review and reconnect. Confirm link loss reports a failure.
 5. For one tracker add `--output` pointing to a disposable existing CSV outside the checkout. Confirm refusal and unchanged contents. Repeat with `--overwrite` only on that disposable file. Verify automatic captures always get fresh files.
 
@@ -102,4 +102,4 @@ The title shows the software version and an optional short Git HEAD. This identi
 3. Watch Radio before the first packet, after reception, after a quiet minute and after disconnect. Confirm an unfiltered packet resets the age even if Monitor is stopped.
 4. Open the data folder and compare it with the displayed path. Clear each console while recording. Verify fresh messages, increasing counts, saved rows and uninterrupted connection. Check all five tabs at normal and maximised sizes.
 
-For Wi-Fi discovery in version 1.4.0, follow the [LAN guide](ui/README.md#wi-fi-on-a-local-network). Both desktop windows use the same Radio tab. The command-line recorder still accepts USB or BLE only.
+For Wi-Fi discovery in version 1.5.0, follow the [LAN guide](ui/README.md#wi-fi-on-a-local-network). Both desktop windows use the same Radio tab. The command-line recorder still accepts USB or BLE only.

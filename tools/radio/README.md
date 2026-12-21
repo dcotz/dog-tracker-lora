@@ -45,7 +45,7 @@ Use **Radio → Connect** for desktop access. For the CLI run `python "tools/Pos
 
 | File | Responsibility |
 | --- | --- |
-| `manager.py` | Discover receivers and reuse one session per transport and normalised endpoint. Block concurrent mixed transports. |
+| `manager.py` | Discover receivers and reuse one session per transport and normalised endpoint. Share a receiver ID registry across all transports. |
 | `wifi.py` | Validate LAN endpoints and own the SDK TCP socket lifecycle. Browse local Meshtastic mDNS services via `zeroconf`. |
 | `usb.py`, `bluetooth.py` | Discover ports or BLE devices, normalise keys and construct the Meshtastic interface. |
 | `worker.py` | Own SDK callbacks in a spawned process, timestamp packets, snapshot selected fields and report nodes, status and link loss. |
@@ -80,7 +80,9 @@ Each SDK process owns one interface. This isolates global PubSub callbacks and a
 
 Every consumer calls `session.unsubscribe(subscription)` when finished. Log registers cleanup before opening CSVs so the files close first. The GUI refuses to disconnect a busy receiver. On link loss, readiness clears, consumers finish, and the session waits for their release before starting the ten-second worker cleanup deadline. Explicit app exit stops the monitor and requests recording finalisation before disconnecting. The worker owns no CSV. The command-line logger owns its own session, with the same capture engine and cleanup order.
 
-The manager is local to one app instance. USB paths, BLE addresses and TCP endpoints do not provide a common physical ID. Use distinct endpoints on one transport for concurrent independent receivers.
+One manager supports concurrent USB, BLE and Wi-Fi sessions. Reconnecting to an existing endpoint reuses its session. For different endpoints, the pump threads atomically claim the local Meshtastic node ID before publishing `ready`. The first successful claim wins. A duplicate or invalid ID leaves the new session unready with an error and triggers its cleanup. The claim is held through subscriber release and worker shutdown. Poll `remove_closed()` for final diagnostics.
+
+The manager can only check the ID after opening the transport. It cannot prevent hardware resets or firmware client takeover during setup. Use distinct radios and one manager per process. Short names and IDs of remote trackers are irrelevant to ownership.
 
 ## Consumer contract
 
@@ -116,7 +118,7 @@ Read `session.last_packet_at` as a monotonic timestamp or `None` before the firs
 
 Call `RadioManager.discover_wifi()` off the UI thread for a five-second IPv4 browse of `_meshtastic._tcp.local.` via `zeroconf`. It returns (host, port, label) triples for advertised LAN endpoints. An empty list means no usable advertisements were resolved. Discovery opens no radio sessions. Treat labels as unverified. Manual entry remains available if multicast or the dependency is unavailable. See the [firmware service registration](https://github.com/meshtastic/firmware/blob/develop/src/mesh/wifi/WiFiAPClient.cpp).
 
-Call `manager.connect_wifi(host, port=4403)` with a bare hostname or private IPv4 string and an integer port (1–65535). Invalid syntax or a mixed transport raises `ValueError`. Resolution, TCP connection and configuration run in the spawned worker. Check `ready`, `status` and `error` as for USB and BLE. The session exposes `transport` (USB, BLE or Wi-Fi) and `port` (host:port for Wi-Fi). Use the same subscription and cleanup contract. No Qt, discovery or network credentials are involved.
+Call `manager.connect_wifi(host, port=4403)` with a bare hostname or private IPv4 string and an integer port (1–65535). Invalid syntax raises `ValueError`. Resolution, TCP connection and configuration run in the spawned worker. Check `ready`, `status` and `error` as for USB and BLE. The session exposes `transport` (USB, BLE or Wi-Fi) and `port` (host:port for Wi-Fi). Use the same subscription and cleanup contract. No Qt, discovery or network credentials are involved.
 
 Names are case-normalised. Use one address per physical receiver. Different DNS aliases and raw IP addresses are separate keys. The worker checks the resolved IPv4 address against RFC 1918 and IPv4 link-local ranges and connects to that numeric destination. Use trusted local networks only. No public addresses, IPv6, remote access or port forwarding.
 

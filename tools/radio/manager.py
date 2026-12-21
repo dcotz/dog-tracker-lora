@@ -1,7 +1,7 @@
 """Transport selection and receiver ownership. The caller serializes manager operations."""
 
 from . import bluetooth as ble, usb, wifi
-from .session import ReceiverSession
+from .session import ReceiverIdentities, ReceiverSession
 
 
 class RadioManager:
@@ -9,6 +9,7 @@ class RadioManager:
 
     def __init__(self):
         self.sessions = {}
+        self._identities = ReceiverIdentities()
 
     @staticmethod
     def discover(bluetooth):
@@ -34,12 +35,9 @@ class RadioManager:
 
     def _connect(self, transport, port, identity):
         key = transport, identity
-        for session in self.sessions.values():
-            if session.is_alive() and session.transport != transport:
-                raise ValueError("Disconnect other radios first. Different transports may address the same device.")
         session = self.sessions.get(key)
         if session is None or not session.is_alive():
-            session = ReceiverSession(port, transport)
+            session = ReceiverSession(port, transport, identities=self._identities)
             self.sessions[key] = session
             session.start()
         return session
