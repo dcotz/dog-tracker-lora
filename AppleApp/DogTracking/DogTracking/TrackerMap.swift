@@ -3,7 +3,7 @@ import MapKit
 import SwiftUI
 import UIKit
 
-/// Show every saved profile. Only the selected profile gets a distance guide.
+/// Use the same visible pins for markers, framing and the selected distance guide.
 struct TrackerMap: View {
     @ObservedObject var radio: MeshReceiver
     @ObservedObject var profiles: TrackerProfiles
@@ -32,7 +32,7 @@ struct TrackerMap: View {
         if let owner = reference.point?.coordinate {
             result.append(Pin(coordinate: owner, target: nil))
         }
-        for profile in profiles.items {
+        for profile in profiles.items where profile.shownOnMap {
             let live = radio.reading.flatMap { $0.sender == profile.id ? $0 : nil }
             guard let reading = live ?? profile.last else { continue }
             result.append(Pin(coordinate: reading.point.coordinate, target: reading))
@@ -65,7 +65,13 @@ struct TrackerMap: View {
                 if maps.enabled { Text("Offline map • Grey outside saved area").bold() }
                 if usePhone || radio.connected { Text(reference.detail) }
                 if !pins.contains(where: { $0.target != nil }) {
-                    Text(profiles.items.isEmpty ? "Add a profile in Tracking" : "Waiting for positions")
+                    if profiles.items.isEmpty {
+                        Text("Add a profile in Tracking")
+                    } else if profiles.items.contains(where: { $0.shownOnMap }) {
+                        Text("Waiting for positions")
+                    } else {
+                        Text("All profiles hidden • Show in Status")
+                    }
                 }
             }
             .font(.caption)
@@ -135,7 +141,7 @@ struct TrackerMap: View {
             tappedProfile = nil
         }
         // Fit newly available markers without undoing manual pans on every GPS update.
-        .onChange(of: pins.count) { _ in if !maps.enabled { fit() } }
+        .onChange(of: pins.map(\.id)) { _ in if !maps.enabled { fit() } }
     }
 
     /// Keep a full touch target around each compact symbol.
