@@ -355,7 +355,7 @@ struct TrackerMap: View {
                 if showHeading, let heading {
                     // The compass measures the phone's physical top. Account for the
                     // screen's rotation relative to portrait and the map camera's bearing.
-                    let angle = CGFloat(heading - map.camera.heading) * .pi / 180 + screenOffset
+                    let angle = CGFloat(heading - map.camera.heading) * .pi / 180 + (window?.screen.portraitUpAngle ?? -.pi / 2)
                     let cone = UIBezierPath()
                     cone.move(to: start)
                     cone.addArc(withCenter: start, radius: 78, startAngle: angle - .pi / 6,
@@ -385,14 +385,6 @@ struct TrackerMap: View {
                     path.stroke()
                 }
                 drawDistance(from: start, to: end)
-            }
-
-            private var screenOffset: CGFloat {
-                guard let screen = window?.screen else { return -.pi / 2 }
-                let portrait = screen.fixedCoordinateSpace
-                let origin = screen.coordinateSpace.convert(CGPoint.zero, to: portrait)
-                let up = screen.coordinateSpace.convert(CGPoint(x: 0, y: -1), to: portrait)
-                return atan2(up.y - origin.y, up.x - origin.x)
             }
 
             private func drawDistance(from a: CGPoint, to b: CGPoint) {
@@ -471,5 +463,15 @@ struct TrackerMap: View {
                 return view
             }
         }
+    }
+}
+
+// Core Location reports heading for the portrait top edge. Both overlays need
+// the current screen's up vector in that fixed coordinate space.
+extension UIScreen {
+    var portraitUpAngle: CGFloat {
+        let origin = coordinateSpace.convert(CGPoint.zero, to: fixedCoordinateSpace)
+        let up = coordinateSpace.convert(CGPoint(x: 0, y: -1), to: fixedCoordinateSpace)
+        return atan2(up.y - origin.y, up.x - origin.x)
     }
 }

@@ -1,6 +1,6 @@
 # Dog Tracking for iPhone
 
-**0.14.0 (build 27)** · Installation and technical guide · iPhone running iOS 16 or later
+**0.15.0 (build 28)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
 
@@ -66,7 +66,7 @@ Use **Cancel** during setup or **Disconnect** when connected to choose another r
 
 ## Map
 
-The app starts on **Map**, with **Tracking** second. The compact upper-left badge shows whether the handheld is offline, connecting or connected, even with iPhone location selected. Three small buttons on the right show the current map style, the current position source and the viewfinder for **Fit map**, from top to bottom.
+The app starts on **Map**, with **Compass** second and **Tracking** third. The compact upper-left badge shows whether the handheld is offline, connecting or connected, even with iPhone location selected. Three small buttons on the right show the current map style, the current position source and the viewfinder for **Fit map**, from top to bottom.
 
 1. Map restores each visible profile with a valid last position, even before Bluetooth connects. Each dot uses the saved colour. New valid reports update the matching profile, including profiles outside the current selection. The age above the dot measures time since iPhone receipt. Check that the age resets when another report arrives while Map stays open. Status and Map show seconds up to 59 s, then completed minutes only (60–119 s displays as 1 min). After 90 seconds it shows **Stale**. Saved, disconnected and no-fix labels identify historical reports.
 2. **Receiver** is the default for **My position**. Switch to **iPhone** and back to **Receiver**. Check that your marker has no visible text in either mode. In Receiver mode the person symbol uses the handheld’s own reported coordinates, which may be cached, fixed or supplied by another device. Compare the displayed GPS time with the current time. If the receiver omits the timestamp, freshness is unknown. If it provides no usable position or disconnects, the symbol disappears.
@@ -76,13 +76,17 @@ The app starts on **Map**, with **Tracking** second. The compact upper-left badg
 6. Tap a dog, walker or antenna icon to select that profile without changing zoom. With your position and the selected profile’s position available, check the dotted line and straight-line distance. The label shows rounded metres below 1 km and kilometres with two decimals from 1 km. For close markers the label moves away from the icons. The distance uses the displayed coordinates, including saved or stale positions. It does not measure walking distance.
 7. Select **iPhone**, hold the phone flat and turn outdoors. The blue cone follows the direction the top of the screen faces, even when stationary. Rotate the map and check the cone against a landmark. It uses true north when available, otherwise magnetic north. The cone hides without a usable compass reading or iPhone position and in receiver mode. Magnetic interference can affect the heading.
 
-[TrackerMap](DogTracking/TrackerMap.swift) uses MapKit. [PhoneLocation](DogTracking/PhoneLocation.swift) supplies one foreground fix to Map and Status when iPhone is selected. Heading runs on Map only. All tabs share one BLE session and profile store.
+[TrackerMap](DogTracking/TrackerMap.swift) uses MapKit. [PhoneLocation](DogTracking/PhoneLocation.swift) supplies one foreground fix to Map and Status when iPhone is selected. Heading runs on Map in iPhone mode and on Compass with either reference. All tabs share one BLE session and profile store.
 
 ## Offline map
 
 Use the [field guide](USER_GUIDE.md#offline-map) for download and removal. The lower-left button takes a snapshot of the visible map rectangle. Keep both sides within 8 km. A single foreground POST sends its bounding box to the public [Overpass API](https://overpass-api.de/) on explicit request. This personal field build has no key, bulk tile fetch, automatic refresh or retry loop. The service can throttle or reject requests. Review the [public instance guidelines](https://dev.overpass-api.de/overpass-doc/en/preface/commons.html) before distributing the app at scale.
 
 [OfflineMaps](DogTracking/OfflineMaps.swift) stores one validated response, bounds, date and enabled flag in a protected Application Support file excluded from backups. Atomic replacement keeps the last usable download if a new request fails. [WalkOverlay](DogTracking/WalkOverlay.swift) decodes geometries off the main queue. A world-sized opaque [MapKit overlay](https://developer.apple.com/documentation/mapkit/mkoverlay/canreplacemapcontent()) draws the downloaded vectors and grey beyond the area. The existing MapKit camera, annotations, distance guide and compass remain in use. No Apple imagery is copied. Data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
+
+## Compass
+
+[TrackerCompass](DogTracking/TrackerCompass.swift) shares the selected profile, reference, distance and height formatting with Map and Status. It calculates an initial great-circle bearing from the selected origin to the latest report. Core Location needs foreground location for true north even with a receiver origin. The arrow uses screen orientation and true heading only, with a ten-second sample lifetime and a maximum estimated heading error of 30°. Map keeps its existing magnetic fallback. Switching away from Compass restores the usual foreground sensor policy. No background mode or extra signing capability is needed.
 
 ## Status
 
@@ -107,6 +111,8 @@ During normal setup the receiver sends its identity and channel list before drai
 **Fetch Messages** joins the existing FromRadio drain or starts a read on the connected handheld. The first empty response with no outstanding notification ends the check. Count only newly accepted channel texts. A 20-second timeout ends the progress indication without cancelling the shared reader. Starting a directory download clears the check.
 
 ## Physical acceptance checklist
+
+- Outdoors, select a distant known landmark tracker and compare Compass with Map and Status for each reference. Turn 90° and check the arrow compensates while the bearing stays fixed. Check portrait and landscape, a hidden profile, an old report, a missing height and a disconnected handheld. Deny phone location to check the missing-heading state with a valid receiver origin.
 
 - Select Berry with a distant fix and keep Tiffany visible. Hide Berry in Status. Check that the marker and line disappear, Fit map excludes Berry and Status still updates. Relaunch and show Berry again. Check the latest fix, selection and line with a valid reference. Repeat with all profiles hidden and on a saved offline map.
 

@@ -1,12 +1,12 @@
 # Dog Tracking for iPhone
-**User manual · Version 0.14.0 · Build 27**  
+**User manual · Version 0.15.0 · Build 28**  
 iOS 16 or later · Meshtastic handheld receiver · Foreground use
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
 
 > **Before following a marker, check its age.** A dot can remain on the map after the handheld disconnects. **Handheld connected** confirms the link to your receiver. Only a new position report refreshes a dog’s location.
 
-[Quick start](#quick-start) · [Equipment and setup](#equipment-and-setup) · [Handheld connection](#handheld-connection) · [My dogs](#my-dogs) · [People and base stations](#people-and-base-stations) · [Map controls](#map-controls) · [Offline map](#offline-map) · [Status](#status) · [Messages](#messages) · [Position and age](#position-and-age) · [Field checklist](#field-checklist) · [Troubleshooting](#troubleshooting) · [Privacy and storage](#privacy-and-storage)
+[Quick start](#quick-start) · [Equipment and setup](#equipment-and-setup) · [Handheld connection](#handheld-connection) · [My dogs](#my-dogs) · [People and base stations](#people-and-base-stations) · [Map controls](#map-controls) · [Compass](#compass) · [Offline map](#offline-map) · [Status](#status) · [Messages](#messages) · [Position and age](#position-and-age) · [Field checklist](#field-checklist) · [Troubleshooting](#troubleshooting) · [Privacy and storage](#privacy-and-storage)
 
 ## Quick start
 
@@ -167,6 +167,17 @@ The initial choices are **Standard** and **Receiver** unless you have enabled th
 
 For a practical comparison, stand near a known landmark outside and switch sources. Compare both markers with the landmark and check the receiver time. To orient yourself, hold the phone flat, away from magnets or metal, and turn slowly. The cone uses true north when available and magnetic north otherwise. Compare it with the dotted line to see whether you face the selected profile’s last reported point.
 
+## Compass
+
+1. On **Map**, choose **iPhone** or **Receiver** as your starting position. If you choose Receiver, carry it with you and check the fix time. An old or fixed receiver position can point you in the wrong direction.
+2. Open **Compass**, the second tab. Tap the name at the top to choose a dog, person or base station. This also selects the profile on Map and in Tracking. A profile hidden in Status stays hidden on Map.
+3. Allow location access while using the app. Hold the phone flat, away from metal and magnets. Turn until the arrow points to the top of the screen. The arrow points toward the last reported position. It cannot account for later movement, obstacles or safe crossings.
+4. Read the distance and bearing. For example, **NE · 45° true** means northeast measured clockwise from true north. The bearing stays steady as you turn in place. Positive height means above the chosen origin. Incompatible or missing heights show **Unavailable**.
+
+**Check the age before following the arrow.** Orange indicates a saved, disconnected, no-fix or stale reading. A report becomes stale after 90 seconds. With iPhone as your source you can still use a saved target after losing Bluetooth. With Receiver selected the app waits for a connected handheld with a position.
+
+The phone needs foreground location for true north even in Receiver mode. The receiver remains the origin for distance and direction. If heading is missing, old or uncertain, the arrow disappears. You can still read the true bearing with two distinct positions. At effectively the same point there is no useful direction. Allow for GPS error, especially over short distances.
+
 ## Offline map
 
 **Prepare the area inside Dog Tracking while you still have internet access.** An area saved in the separate Apple Maps app is not imported. The offline view uses [OpenStreetMap](https://www.openstreetmap.org/copyright) roads, trails, rail lines, water features and named places. Apple satellite imagery and the Standard street style require the online view.
@@ -197,13 +208,13 @@ Tap **Fit map** to find all visible markers. If a marker moves beyond the saved 
 
 Hidden profiles still receive reports and show details in Status. Hiding Berry leaves the current selection unchanged. Tap Tiffany on Map to see her distance line. To bring Berry back, turn her switch on again. Her latest available position appears, even if it is old. Check its age. On a saved offline map, tap **Fit map** to reframe the visible points.
 
-Open **Status**, the third tab, to compare all saved profiles, even before their first report. A coloured paw, walker or antenna identifies each category alongside the name and node ID.
+Open **Status**, the fourth tab, to compare all saved profiles, even before their first report. A coloured paw, walker or antenna identifies each category alongside the name and node ID.
 
 The **handheld receiver** stays at the top while you scroll, even with no profiles saved. Check its name, mesh ID and connection state here. When connected, **Last battery** shows the handheld’s own reading. **Cached • age unknown** means the receiver supplied a value during setup without a reliable measurement time. A new battery report shows its receipt age instead. **Last GPS fix** shows the receiver’s reported fix time, **Time unknown** for coordinates without a timestamp or **Unavailable** without coordinates. Disconnecting clears the receiver readings.
 
 With iPhone selected and both positions available, **From iPhone** shows the distance to the handheld and its height relative to the phone. This measurement is omitted when the handheld itself is the reference.
 
-**Reference** shows **iPhone** or **Receiver**. To change it, open Map, tap the middle button on the right and return to Status. All rows use the new source. The iPhone keeps its location fix between Map and Status. The compass runs only on Map. If the chosen source has no coordinates, both measurements are unavailable. For the handheld, check the last fix time or the unknown-time warning.
+**Reference** shows **iPhone** or **Receiver**. To change it, open Map, tap the middle button on the right and return to Status. All rows use the new source. The iPhone keeps its location fix between Map and Status. The heading sensor runs on Compass and in Map’s iPhone mode. If the chosen source has no coordinates, both measurements are unavailable. For the handheld, check the last fix time or the unknown-time warning.
 
 | Reading | How to interpret it |
 |---|---|
@@ -220,7 +231,7 @@ A distance can be available without a height difference. Both fixes must include
 
 **Agree on a channel, a meeting point and a fallback plan before leaving.** A radio message may be delayed or lost. Keep the app open in the foreground. This feature does not provide emergency dispatch or background alerts.
 
-1. Connect the handheld in **Tracking**. Open **Messages**, the fourth tab. Each enabled channel has its own conversation. The number is the slot on your handheld. An unnamed channel shows **Primary** or **Secondary**. If the list is empty, check the handheld configuration and reconnect.
+1. Connect the handheld in **Tracking**. Open **Messages**, the fifth tab. Each enabled channel has its own conversation. The number is the slot on your handheld. An unnamed channel shows **Primary** or **Secondary**. If the list is empty, check the handheld configuration and reconnect.
 2. Check that everyone has compatible radio and channel settings. Confirm the intended channel before sharing anything sensitive. Everyone with access to that channel may read a broadcast. Matching names alone do not guarantee that two radios can communicate.
 3. Tap the channel, type a short message and tap the up arrow. The counter shows UTF-8 bytes out of 200. Emoji and accented letters can take several bytes. Ordinary typed messages do not attach your location.
 4. **Sent to handheld** confirms a Bluetooth write only. Ask someone to reply before relying on the message. If a write fails or remains unconfirmed, check the link and reconnect if necessary. Check with the group before resending to avoid duplicates. There is no automatic resend by the app.

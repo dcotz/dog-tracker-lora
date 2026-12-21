@@ -1,7 +1,7 @@
 import SwiftUI
 import Combine
 
-/// Both tabs use elapsed whole units since receipt, independently of the stale threshold.
+/// All tabs use elapsed whole units since receipt, independently of the stale threshold.
 enum PositionAge {
     static func label(_ seconds: Int) -> String {
         seconds < 60 ? "\(seconds) s" : "\(seconds / 60) min"
@@ -15,13 +15,16 @@ struct TrackingView: View {
 
     @StateObject private var phone = PhoneLocation()
     @Environment(\.scenePhase) private var phase
-    private enum Tab: Hashable { case map, tracking, status, messages }
+    private enum Tab: Hashable { case map, compass, tracking, status, messages }
     @State private var tab = Tab.map
     @State private var usePhone = false
     @State private var confirmingReset = false
 
     private func updateLocation() {
-        phone.setActive(phase == .active && usePhone && (tab == .map || tab == .status), compass: tab == .map)
+        // True north needs a phone fix even when the handheld supplies the origin.
+        let needsFix = tab == .compass || (usePhone && (tab == .map || tab == .status))
+        phone.setActive(phase == .active && needsFix, compass: tab == .map || tab == .compass,
+                        continuousHeading: tab == .compass)
     }
 
     var body: some View {
@@ -30,6 +33,9 @@ struct TrackingView: View {
             TrackerMap(radio: radio, profiles: profiles, phone: phone, reference: reference, usePhone: $usePhone)
                 .tag(Tab.map)
                 .tabItem { Label("Map", systemImage: "map") }
+            TrackerCompass(radio: radio, profiles: profiles, phone: phone, reference: reference)
+                .tag(Tab.compass)
+                .tabItem { Label("Compass", systemImage: "location.north.circle") }
             trackerTab.tag(Tab.tracking).tabItem { Label("Tracking", systemImage: "pawprint") }
             TrackerStatus(radio: radio, profiles: profiles, reference: reference)
                 .tag(Tab.status)
