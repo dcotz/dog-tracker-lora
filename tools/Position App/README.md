@@ -108,6 +108,6 @@ The title shows the software version and an optional short Git HEAD. This identi
 
 In 1.6.0, [Monitor](radio_monitor/README.md) can filter by Text message, Node info, Routing, Waypoint, Traceroute and the remaining application types defined by the installed Meshtastic library. Other covers unknown ports.
 
-[Fast connection](USER_GUIDE.md#wi-fi-lan) is the default Wi-Fi mode. Verify live traffic before fetching the directory. Stop Monitor and Log, select the receiver row and click **Download node database**. Verify the completion count, returned names and unchanged channel list, then restart Monitor and Log.
+[Fast connection](USER_GUIDE.md#fast-connection-and-node-downloads) is the desktop default for USB, Bluetooth LE and Wi-Fi. Repeat this check on each transport. Verify live traffic before fetching the directory. Stop Monitor and Log, select the receiver row and click **Download node database**. Verify the completion count, returned names and unchanged channel list, then restart Monitor and Log.
 
 For Wi-Fi discovery, follow the [LAN guide](ui/README.md#wi-fi-on-a-local-network). Both desktop windows show Wi-Fi refresh and connection setup progress in **Radio → Connection diagnostics**. The command-line recorder still accepts USB or BLE only.

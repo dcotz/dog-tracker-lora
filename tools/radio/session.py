@@ -100,10 +100,10 @@ class ReceiverSession(Thread):
             return self._channels.copy()
 
     def download_nodes(self):
-        """Start a Wi-Fi directory refresh. Live traffic can pause during the transfer."""
+        """Start a directory refresh. Live traffic can pause during the transfer."""
         with self._lock:
-            if self.transport != "Wi-Fi" or not self.ready or self._closing.is_set():
-                raise ConnectionError("Select a connected Wi-Fi receiver.")
+            if not self.ready or self._closing.is_set():
+                raise ConnectionError("Select a connected receiver.")
             if self.downloading_nodes or self._sending is not None:
                 raise RuntimeError("Wait for the current transfer to finish.")
             if any(not sub.events.maxsize for sub in self._subscriptions):
@@ -112,7 +112,7 @@ class ReceiverSession(Thread):
             self._download_start = self._last_node = time.monotonic()
             self.downloading_nodes = True
             self.status = "Downloading node database…"
-            self.diagnostics.append(f"[Wi-Fi {self.port}] Requesting node database only")
+            self.diagnostics.append(f"[{self.transport} {self.port}] Requesting node database only")
             self._outgoing.put("download_nodes")
 
     def send_text(self, slot, text):
@@ -210,7 +210,7 @@ class ReceiverSession(Thread):
                 self.downloading_nodes = False
                 self.status = "Connected"
             self.diagnostics.append(
-                f"[Wi-Fi {self.port}] Node download complete • {self._download_count} records "
+                f"[{self.transport} {self.port}] Node download complete • {self._download_count} records "
                 f"in {time.monotonic() - self._download_start:.1f}s"
             )
         elif kind in ("node", "directory_node"):
@@ -218,7 +218,7 @@ class ReceiverSession(Thread):
                 self._last_node = time.monotonic()
                 self._download_count += 1
                 if self._download_count == 1 or self._download_count % 25 == 0:
-                    self.diagnostics.append(f"[Wi-Fi {self.port}] Node records: {self._download_count}")
+                    self.diagnostics.append(f"[{self.transport} {self.port}] Node records: {self._download_count}")
             number, name = value
             with self._lock:
                 node = f"!{number:08x}"

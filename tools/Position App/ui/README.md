@@ -17,11 +17,13 @@ For the smaller Radio and Log window, install `python -m pip install -r "tools/P
 
 1. **USB serial** lists available ports. Use a data cable, close serial monitors and use **Refresh** to compare the list before and after plugging in the board.
 2. **Bluetooth LE** discovers advertising Meshtastic devices. Enable Bluetooth and allow the launching application to use it. Disconnect competing clients and accept the operating system pairing prompt if needed. macOS can display a UUID instead of a MAC address.
-3. For [Wi-Fi (LAN)](#wi-fi-on-a-local-network), click **Refresh** and select a receiver or enter its host and TCP port manually. For USB or BLE, select the endpoint and click **Connect**. Watch the node count and setup messages. The SDK downloads the node directory, which can take a minute for a large mesh. A waiting message alone does not confirm packet reception.
+3. For [Wi-Fi (LAN)](#wi-fi-on-a-local-network), click **Refresh** and select a receiver or enter its host and TCP port manually. For USB or BLE, select the endpoint and click **Connect**. Watch the node count and setup messages. When Fast connection is unchecked the SDK also downloads the node directory, which can take a minute for a large mesh. A waiting message alone does not confirm packet reception.
 4. The receiver table separates short name, transport, interface, connection, application, node count and packet age. The label in the other tabs combines transport, endpoint and the receiver’s own short name, for example `USB-COM6-SLVR`. The receiver ID is the fallback when available. Choose the active session in **Monitor**, **Messages**, **Log** or **Telemetry**.
 5. Connect another receiver using any transport without releasing the first. Each live tab selects one session. Stop Log or Monitor before changing its receiver. Duplicate local node IDs are refused during setup. See [using multiple receivers](../USER_GUIDE.md#using-multiple-receivers).
 
 Select a session row with no running Log or Monitor subscription (Messages and Telemetry can stay open) and click **Disconnect selected**. The row disappears after cleanup. Errors remain in diagnostics. If a link drops, check the cable or advertising state, reconnect and restart the affected consumers.
+
+**Fast connection** starts checked on each launch of the combined app and standalone logger. It skips the remote directory on new USB, Bluetooth LE and Wi-Fi connections. **Download node database** targets the selected receiver row, independently of the connection controls. Stop Monitor and Log first. During transfer, Messages pauses sends and the session table shows download status. Refresh still only discovers receivers.
 
 ## Messages
 
@@ -61,8 +63,6 @@ Read the session row for connection state. **No packets yet** means no live pack
 [desktop.py](desktop.py) contains the app version, shared layout spacing, colours and controls. Call `configure(app)` once before building the window. `build_label()` optionally adds the Git revision. Git is optional. `console_header(label, console, clear=None)` styles the console and returns a row with a clear button. Supply a display-only callback for views backed by history. This module needs only PySide6 and the standard library.
 
 ## Wi-Fi on a local network
-
-**Fast connection** starts checked on each launch of the combined app and standalone logger. It skips the remote directory on new Wi-Fi connections. **Download node database** targets the selected Wi-Fi session row, independently of the connection controls. Stop Monitor and Log first. During transfer, Messages pauses sends and the session table shows download status. Refresh still only discovers receivers.
 
 After Connect, the worker sends Wi-Fi handshake summaries through the existing session diagnostics. See [the user guide](../USER_GUIDE.md#wi-fi-lan) for frame counts and timeout interpretation.
 

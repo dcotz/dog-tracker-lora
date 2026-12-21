@@ -22,7 +22,7 @@ Run the commands below from the repository root. For the combined app use the ro
 
 ## Desktop controls
 
-With **Radio → Wi-Fi (LAN) → Fast connection** enabled by default, the tracker picker may initially be empty. Enter the full tracker ID, wait for live packets or use **Download node database** on the selected receiver row before recording. See [Wi-Fi setup](../USER_GUIDE.md#wi-fi-lan).
+With **Radio → Fast connection** enabled by default, the tracker picker may initially be empty. Enter the full tracker ID, wait for live packets or use **Download node database** on the selected receiver row before recording. See [Fast connection and node downloads](../USER_GUIDE.md#fast-connection-and-node-downloads).
 
 Bold entries in **Tracker** have sent a position packet during the current connection. Quiet nodes remain selectable. A bold entry does not guarantee a GPS fix or a saved CSV row.
 
@@ -83,7 +83,7 @@ The combined app's **Log** tab and the standalone logger use the same controls. 
 1. Enable Bluetooth on the computer. The LilyGo must be powered and advertising Meshtastic BLE. Disconnect phone or web clients using it. The Heltec still sends its packets over LoRa.
 2. Select **Bluetooth LE**. Allow about ten seconds for discovery. On macOS, grant Bluetooth access to the launching application in **System Settings → Privacy & Security → Bluetooth** if prompted. On Windows, accept any pairing prompt for your receiver. Use the receiver's pairing PIN if requested.
 3. Verify the receiver name and address under **Radio**. Use **Refresh** if missing. The address on macOS is a UUID.
-4. Click **Connect** once. Allow time for the SDK to scan and download the node database. The diagnostics show milestones and the receiver table shows the connection state and known-node count. Bluetooth LE setup includes a two-second pause to drain queued traffic. USB and Wi-Fi skip this pause. Choose a tracker on **Log** after the session says **Connected**.
+4. Click **Connect** once. Allow time for the handshake. Untick Fast connection before connecting if you also want the initial node database. The diagnostics show milestones and the receiver table shows the connection state and known-node count. Bluetooth LE setup includes a two-second pause to drain queued traffic. USB and Wi-Fi skip this pause. Choose a tracker on **Log** after the session says **Connected**.
 5. Choose one tracker or add several, then click **Start logging**. **Stop** or the timer closes all CSVs for that run. Start another recording with the same or a different tracker without another scan or download. Each run resets counters, the duplicate filter and the map. Packets delivered while idle are ignored.
 6. Use **Radio → Disconnect selected** to release the receiver after stopping both consumers. If the link drops, check the last saved row and reconnect manually.
 

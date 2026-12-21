@@ -6,7 +6,7 @@ Bold sender entries indicate any identifiable packet during this connection, inc
 
 To isolate tracker telemetry, select the receiver, start Monitor, then choose the tracker ID and **Telemetry**. The receiver can also deliver its own `deviceMetrics` and `localStats` over the client connection. [Check the sender before interpreting packet intervals](../USER_GUIDE.md#why-the-receiver-sends-extra-telemetry).
 
-Stop Monitor before using **Download node database** on its Wi-Fi session. Wait for the completion line in Radio before restarting Monitor.
+Stop Monitor before using **Download node database** on its USB, Bluetooth LE or Wi-Fi session. Wait for the completion line in Radio before restarting Monitor.
 
 ## Install and open
 

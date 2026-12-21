@@ -89,11 +89,11 @@ def open_receiver(port, *, transport, report, skip_nodes=False):
         heartbeat = Thread(target=waiting, daemon=True)
         heartbeat.start()
         try:
+            write("Node database: skip requested" if skip_nodes else "Node database: full download requested")
             if trace:
-                write("Node database: skip requested" if skip_nodes else "Node database: full download requested")
                 radio = wifi.connect(port, trace=trace, skip_nodes=skip_nodes)
             else:
-                radio = adapter.connect(port)
+                radio = adapter.connect(port, skip_nodes=skip_nodes)
         except (Exception, SystemExit) as exc:
             reason = type(exc).__name__
             if trace:
@@ -269,7 +269,7 @@ def serve(port, transport, pipe, stop, *, skip_nodes=False):
                     # ReceiverSession allows one small outbound request at a time.
                     if pipe.poll(0.25):
                         command = pipe.recv()
-                        if command == "download_nodes" and transport == "Wi-Fi":
+                        if command == "download_nodes":
                             Thread(target=request_nodes, daemon=True).start()
                         else:
                             Thread(target=send_text, args=command, daemon=True).start()

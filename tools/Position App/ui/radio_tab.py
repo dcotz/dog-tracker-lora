@@ -106,7 +106,7 @@ class RadioTab(QWidget):
         self.skip_nodes = QCheckBox("Fast connection")
         self.skip_nodes.setChecked(True)
         self.skip_nodes.setToolTip(
-            "Skip the remote node database on new Wi-Fi connections. Download it later from the selected receiver."
+            "Skip the remote node database on new connections. Download it later from the selected receiver."
         )
         layout.addWidget(self.skip_nodes)
         self.status = QLabel()
@@ -121,7 +121,7 @@ class RadioTab(QWidget):
         self.release.setEnabled(False)
         self.download = QPushButton("Download node database")
         self.download.setEnabled(False)
-        self.download.setToolTip("Select a connected Wi-Fi row. Stop Log and Monitor first. Live traffic can pause.")
+        self.download.setToolTip("Select a connected receiver row. Stop Log and Monitor first. Live traffic can pause.")
         self.download.clicked.connect(self.download_nodes)
         heading.addWidget(self.download)
         heading.addWidget(self.release)
@@ -179,7 +179,6 @@ class RadioTab(QWidget):
         network = self.transport_key == "Wi-Fi"
         self.host.setVisible(network)
         self.tcp_port.setVisible(network)
-        self.skip_nodes.setVisible(network)
         self.receiver.setPlaceholderText("Discovered radios" if network else "Select a receiver")
         self.receiver.setEnabled(not network)
         if network and not refresh:
@@ -241,7 +240,10 @@ class RadioTab(QWidget):
                 self.preferences.setValue("wifi/port", port)
             else:
                 self.remember_receiver()
-                session = self.manager.connect(self.receiver.currentData(), self.transport_key == "BLE")
+                session = self.manager.connect(
+                    self.receiver.currentData(), self.transport_key == "BLE",
+                    skip_nodes=self.skip_nodes.isChecked(),
+                )
         except ValueError as exc:
             self.status.setText(str(exc))
             return
@@ -401,7 +403,7 @@ class RadioTab(QWidget):
         row = self.selected_session_row()
         self.release.setEnabled(row >= 0 and sessions[row].is_alive())
         self.download.setEnabled(
-            row >= 0 and sessions[row].transport == "Wi-Fi" and sessions[row].ready
+            row >= 0 and sessions[row].ready
             and not sessions[row].downloading_nodes
         )
         if not self.logger.worker:

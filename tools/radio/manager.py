@@ -21,12 +21,13 @@ class RadioManager:
         """Return local (IPv4, TCP port, display name) triples. Optional report(str) runs on the calling thread."""
         return wifi.discover(report=report)
 
-    def connect(self, port, bluetooth=False):
-        """Start or reuse an asynchronous session. Check ready before subscribing."""
+    def connect(self, port, bluetooth=False, *, skip_nodes=False):
+        """Start USB or BLE with optional fast setup. Check ready before subscribing."""
         if not port:
             raise ValueError("Choose a receiver first")
         transport = "BLE" if bluetooth else "USB"
-        return self._connect(transport, port, (ble if bluetooth else usb).key(port))
+        identity = (ble if bluetooth else usb).key(port)
+        return self._connect(transport, port, identity, skip_nodes=skip_nodes)
 
     def connect_wifi(self, host, port=wifi.DEFAULT_PORT, *, skip_nodes=False):
         """Request a LAN session, optionally omitting the initial remote directory."""

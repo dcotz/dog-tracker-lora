@@ -46,6 +46,7 @@ Use **Radio → Connect** for desktop access. For the CLI run `python "tools/Pos
 | File | Responsibility |
 | --- | --- |
 | `manager.py` | Discover receivers and reuse one session per transport and normalised endpoint. Share a receiver ID registry across all transports. |
+| `node_download.py` | Shared SDK mixin for nodes-only requests and replies on USB, BLE and Wi-Fi. Each adapter uses the same class before its SDK base. |
 | `wifi.py` | Validate LAN endpoints and own the SDK TCP socket lifecycle. Browse local Meshtastic mDNS services via `zeroconf`. |
 | `usb.py`, `bluetooth.py` | Discover ports or BLE devices, normalise keys and construct the Meshtastic interface. |
 | `worker.py` | Own SDK callbacks in a spawned process, timestamp packets, snapshot selected fields and report nodes, status and link loss. |
@@ -122,6 +123,12 @@ The setup deadline is 180 seconds from worker launch for every transport, indepe
 
 Read `session.last_packet_at` as a monotonic timestamp or `None` before the first packet dispatched while ready. Check `session.ready` first. Compare with `time.monotonic()` in the same host session. This snapshot updates independently of subscriptions and filters. Setup status, directory updates and progress markers do not count. Receiver-generated telemetry delivered as a packet does count. Use sender and application filters for tracker-specific activity. Silence alone cannot establish link loss. The desktop app owns its quiet threshold and labels.
 
+## Fast connection and node downloads
+
+The desktop UI defaults to fast mode. The Python API keeps its existing full-download default. The optional keyword `skip_nodes=True` requests the SDK’s `noNodes` handshake on a new USB, Bluetooth LE or Wi-Fi session through either `manager.connect(..., skip_nodes=True)` or `manager.connect_wifi(..., skip_nodes=True)`. The firmware can skip the initial remote directory while sending configuration and channels. Normal readiness checks still apply. The session exposes the requested mode as `skip_nodes`. A conflicting mode on a live endpoint raises `ValueError` until disconnected. There is no automatic fallback or persistent radio change.
+
+On any ready session call `session.download_nodes()` to request the directory asynchronously. Firmware must support PhoneAPI’s nodes-only nonce 69421. The adapter sends one ToRadio request through SDK 2.7’s private `_sendToRadio` and consumes the matching completion separately from setup. Check `session.downloading_nodes`, `diagnostics`, `ready` and `error`. Node IDs and names merge into the directory without marking senders active. Pause consumers first. The backend refuses overlaps with unbounded capture subscriptions, pending sends and other downloads. Bounded subscribers may see a pause. A stalled download closes the session after 30 seconds of inactivity or 180 seconds total.
+
 ## Local Meshtastic TCP API
 
 During Wi-Fi setup, `SetupTrace` observes complete FromRadio frames before the SDK handler and counts normal returns. It inspects protobuf field names, slot indices and completion ID agreement without logging values or keys. The worker reports a snapshot every ten seconds and at completion or failure. A return does not guarantee that the SDK accepted the record. After setup the adapter forwards frames directly. This hook uses the Meshtastic 2.7 SDK’s private `_handleFromRadio` method. Recheck that entry point when upgrading the SDK.
@@ -129,10 +136,6 @@ During Wi-Fi setup, `SetupTrace` observes complete FromRadio frames before the S
 Pass an optional `report` callback to receive single-line progress, service resolution outcomes, endpoint addresses and totals on the discovery thread. Keep the callback non-blocking. No raw TXT records are logged. The result format is unchanged.
 
 Call `RadioManager.discover_wifi()` off the UI thread for a five-second IPv4 browse of `_meshtastic._tcp.local.` via `zeroconf`. It returns (host, port, label) triples for advertised LAN endpoints. An empty list means no usable advertisements were resolved. Discovery opens no radio sessions. Treat labels as unverified. Manual entry remains available if multicast or the dependency is unavailable. See the [firmware service registration](https://github.com/meshtastic/firmware/blob/develop/src/mesh/wifi/WiFiAPClient.cpp).
-
-The desktop UI defaults to fast mode. The Python API keeps its existing full-download default. The optional keyword `skip_nodes=True` requests the SDK’s `noNodes` handshake on a new Wi-Fi session. The firmware can skip the initial remote directory while sending configuration and channels. Normal readiness checks still apply. The session exposes the requested mode as `skip_nodes`. A conflicting mode on a live endpoint raises `ValueError` until disconnected. There is no automatic fallback or persistent radio change.
-
-On a ready Wi-Fi session call `session.download_nodes()` to request the directory asynchronously. Firmware must support PhoneAPI’s nodes-only nonce 69421. The adapter sends one ToRadio request through SDK 2.7’s private `_sendToRadio` and consumes the matching completion separately from setup. Check `session.downloading_nodes`, `diagnostics`, `ready` and `error`. Node IDs and names merge into the directory without marking senders active. Pause consumers first. The backend refuses overlaps with unbounded capture subscriptions, pending sends and other downloads. Bounded subscribers may see a pause. A stalled download closes the session after 30 seconds of inactivity or 180 seconds total.
 
 Call `manager.connect_wifi(host, port=4403)` with a bare hostname or private IPv4 string and an integer port (1–65535). Invalid syntax raises `ValueError`. Resolution, TCP connection and configuration run in the spawned worker. Check `ready`, `status` and `error` as for USB and BLE. The session exposes `transport` (USB, BLE or Wi-Fi) and `port` (host:port for Wi-Fi). Use the same subscription and cleanup contract. No Qt, discovery or network credentials are involved.
 
