@@ -56,9 +56,12 @@ def open_receiver(port, *, transport, report):
     def write(message):
         report(f"[{transport} +{time.monotonic() - started:.1f}s] {message}")
 
+    trace = wifi.SetupTrace(write) if transport == "Wi-Fi" else None
+
     def waiting():
         while not done.wait(10):
-            write(f"Still waiting for setup. Last step: {last_step}")
+            detail = trace.snapshot() if trace else f"Last step: {last_step}"
+            write(f"Still waiting for setup. {detail}")
 
     def observe(logger, resources):
         original_level = logger.getEffectiveLevel()
@@ -86,13 +89,26 @@ def open_receiver(port, *, transport, report):
         heartbeat = Thread(target=waiting, daemon=True)
         heartbeat.start()
         try:
-            radio = adapter.connect(port)
+            radio = wifi.connect(port, trace=trace) if trace else adapter.connect(port)
         except (Exception, SystemExit) as exc:
-            write(f"Setup failed after '{last_step}' ({type(exc).__name__})")
+            reason = type(exc).__name__
+            if trace:
+                # Only expose recognised, constant SDK errors. Other exceptions
+                # can contain configuration, payloads or local filesystem paths.
+                write(trace.snapshot())
+                if str(exc) in ("Timed out waiting for connection completion",
+                                "Timed out waiting for interface config"):
+                    reason += f" • {exc}"
+                last_step = trace.kind if trace.frames else last_step
+            write(f"Setup failed after '{last_step}' ({reason})")
             raise
         finally:
+            if trace:
+                trace.active = False
             done.set()
             heartbeat.join()
+    if trace:
+        write(trace.snapshot())
     write("Handshake complete" if radio.isConnected.is_set() else "Handshake incomplete")
     return radio
 

@@ -124,6 +124,8 @@ Read `session.last_packet_at` as a monotonic timestamp or `None` before the firs
 
 ## Local Meshtastic TCP API
 
+During Wi-Fi setup, `SetupTrace` observes complete FromRadio frames before the SDK handler and counts normal returns. It inspects protobuf field names, slot indices and completion ID agreement without logging values or keys. The worker reports a snapshot every ten seconds and at completion or failure. A return does not guarantee that the SDK accepted the record. After setup the adapter forwards frames directly. This hook uses the Meshtastic 2.7 SDK’s private `_handleFromRadio` method. Recheck that entry point when upgrading the SDK.
+
 Pass an optional `report` callback to receive single-line progress, service resolution outcomes, endpoint addresses and totals on the discovery thread. Keep the callback non-blocking. No raw TXT records are logged. The result format is unchanged.
 
 Call `RadioManager.discover_wifi()` off the UI thread for a five-second IPv4 browse of `_meshtastic._tcp.local.` via `zeroconf`. It returns (host, port, label) triples for advertised LAN endpoints. An empty list means no usable advertisements were resolved. Discovery opens no radio sessions. Treat labels as unverified. Manual entry remains available if multicast or the dependency is unavailable. See the [firmware service registration](https://github.com/meshtastic/firmware/blob/develop/src/mesh/wifi/WiFiAPClient.cpp).

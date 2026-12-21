@@ -62,6 +62,8 @@ Read the session row for connection state. **No packets yet** means no live pack
 
 ## Wi-Fi on a local network
 
+After Connect, the worker sends Wi-Fi handshake summaries through the existing session diagnostics. See [the user guide](../USER_GUIDE.md#wi-fi-lan) for frame counts and timeout interpretation.
+
 Both startup and manual Wi-Fi refreshes send elapsed-time messages from the discovery thread to **Connection diagnostics** through a queued Qt signal. Check the final unique endpoint count against the dropdown. A missing dependency or browser failure appears in the same console. Refresh leaves manual entries and live sessions alone.
 
 1. Use a receiver with Wi-Fi hardware and Meshtastic firmware supporting the TCP API. Follow the official [Network configuration](https://meshtastic.org/docs/configuration/radio/network/) to join your trusted LAN. Use a supported band (typically 2.4 GHz on ESP32). Enabling Wi-Fi disables Bluetooth on that receiver. The desktop app never configures the radio or asks for Wi-Fi credentials.

@@ -110,10 +110,60 @@ def discover(report=None):
                   key=lambda row: (row[2].casefold(), row[0], row[1]))
 
 
-def connect(target):
+class SetupTrace:
+    """Summarise the SDK reader during setup without retaining payloads or keys."""
+
+    def __init__(self, report):
+        self.report = report
+        self.active = True
+        self.frames = self.handled = self.nodes = self.channels = 0
+        self.last = None
+        self.kind = "none"
+        self.completion = "not seen"
+
+    def frame(self, data, expected):
+        from meshtastic.protobuf import mesh_pb2
+
+        self.frames += 1
+        self.last = time.monotonic()
+        # SDK field names are safe to display. Never stringify a whole message.
+        message = mesh_pb2.FromRadio()
+        message.ParseFromString(data)
+        self.kind = next((field.name for field, _ in message.ListFields()
+                          if field.containing_oneof is not None), "unknown")
+        if self.kind in ("config", "moduleConfig", "module_config"):
+            section = getattr(message, self.kind)
+            names = ", ".join(field.name for field, _ in section.ListFields())
+            self.report(f"{self.kind} section: {names or 'empty'}")
+        elif self.kind == "channel":
+            self.channels += 1
+            self.report(f"Channel slot {message.channel.index} received")
+        elif self.kind == "node_info":
+            self.nodes += 1
+            if self.nodes == 1 or self.nodes % 25 == 0:
+                self.report(f"Node records received: {self.nodes}")
+        elif self.kind == "config_complete_id":
+            self.completion = "matched" if message.config_complete_id == expected else "mismatch"
+            self.report(f"Configuration completion ID: {self.completion}")
+        elif self.kind == "rebooted":
+            self.report("Receiver reported reboot")
+
+    def snapshot(self):
+        last = self.last
+        age = "none" if last is None else f"{self.kind} {time.monotonic() - last:.1f}s ago"
+        return (f"Frames={self.frames} • SDK returned={self.handled} • last={age} • "
+                f"channels={self.channels} • node records={self.nodes} • completion={self.completion}")
+
+
+def connect(target, *, trace=None):
     """Open one SDK session to the validated IPv4 destination. Never retry invisibly."""
     from meshtastic.tcp_interface import TCPInterface
 
+    if trace:
+        from importlib.metadata import PackageNotFoundError, version
+
+        with suppress(PackageNotFoundError):
+            trace.report(f"Meshtastic Python SDK {version('meshtastic')}")
     host, port = target.rsplit(":", 1)
     # Resolve once and pass the checked numeric address to the SDK. A second
     # lookup must not be able to redirect the connection to a public address.
@@ -125,14 +175,36 @@ def connect(target):
         # handshake must start a new user-visible session and CSV interval.
         opened = False
 
+        def _handleFromRadio(self, fromRadioBytes):
+            # Observe the same framed bytes the SDK receives. Forward exactly once,
+            # even if a future protobuf layout defeats the diagnostic parser.
+            if trace is None or not trace.active:
+                return super()._handleFromRadio(fromRadioBytes)
+            try:
+                trace.frame(fromRadioBytes, getattr(self, "configId", None))
+            except Exception as exc:
+                trace.kind = "unclassified"
+                trace.report(f"Frame inspection failed ({type(exc).__name__})")
+            try:
+                result = super()._handleFromRadio(fromRadioBytes)
+            except Exception as exc:
+                trace.report(f"SDK handler failed on {trace.kind} ({type(exc).__name__})")
+                raise
+            trace.handled += 1
+            return result
+
         def myConnect(self):
             if self.opened:
+                if trace and trace.active:
+                    trace.report("SDK attempted TCP reconnect during setup")
                 raise ConnectionError("Wi-Fi receiver disconnected")
             self.opened = True
             link = socket.create_connection((self.hostname, self.portNumber), timeout=10)
             # The SDK's reader expects blocking reads. A quiet mesh is healthy.
             link.settimeout(None)
             self.socket = link
+            if trace and trace.active:
+                trace.report("TCP connected • waiting for Meshtastic frames")
             with suppress(OSError):
                 link.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
                 if hasattr(socket, "SIO_KEEPALIVE_VALS"):
