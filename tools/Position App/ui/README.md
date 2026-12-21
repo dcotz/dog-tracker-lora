@@ -18,10 +18,10 @@ For the smaller Radio and Log window, install `python -m pip install -r "tools/P
 1. **USB serial** lists available ports. Use a data cable, close serial monitors and use **Refresh** to compare the list before and after plugging in the board.
 2. **Bluetooth LE** discovers advertising Meshtastic devices. Enable Bluetooth and allow the launching application to use it. Disconnect competing clients and accept the operating system pairing prompt if needed. macOS can display a UUID instead of a MAC address.
 3. For [Wi-Fi (LAN)](#wi-fi-on-a-local-network), click **Refresh** and select a receiver or enter its host and TCP port manually. For USB or BLE, select the endpoint and click **Connect**. Watch the node count and setup messages. The SDK downloads the node directory, which can take a minute for a large mesh. A waiting message alone does not confirm packet reception.
-4. The label combines transport, endpoint and the receiver’s own short name, for example `USB-COM6-SLVR`. The receiver ID is the fallback when available. Choose the active session in **Monitor**, **Log** or **Telemetry**.
+4. The receiver table separates short name, transport, interface, connection, application, node count and packet age. The label in the other tabs combines transport, endpoint and the receiver’s own short name, for example `USB-COM6-SLVR`. The receiver ID is the fallback when available. Choose the active session in **Monitor**, **Log** or **Telemetry**.
 5. Two distinct endpoints of the same transport can run together. Mixed transports are blocked because they can identify the same radio. Stop a consumer before changing its receiver.
 
-Select an idle session row and click **Disconnect selected**. The row disappears after cleanup. Errors remain in diagnostics. If a link drops, check the cable or advertising state, reconnect and restart the affected consumers.
+Select a session row with no running Log or Monitor subscription (Telemetry alone is safe) and click **Disconnect selected**. The row disappears after cleanup. Errors remain in diagnostics. If a link drops, check the cable or advertising state, reconnect and restart the affected consumers.
 
 ## Telemetry
 

@@ -67,7 +67,19 @@ Enable Bluetooth on the computer and make sure the receiver is advertising over 
 
 ### Sessions and health
 
-- A session row shows the transport, endpoint, receiver name or ID, state and known-node count. Known nodes can be offline. Wait for **Connected** before using Monitor, Log or Telemetry. A connecting session can be cancelled with **Disconnect selected**.
+The **Receiver sessions** table has one row per receiver. Hover over a clipped value to read it in full.
+
+| Column | Meaning |
+| --- | --- |
+| Receiver short name | Radio short name, falling back to the node ID or a dash until known. |
+| Communication | USB serial, Bluetooth LE or Wi-Fi. |
+| Interface | Serial port, Bluetooth address or UUID, or LAN host and TCP port. |
+| Connection | Setup progress or connection state. Wait for **Connected** before using the receiver. |
+| Application | Active Log and Monitor subscriptions and the receiver selected in Telemetry, even if its tab is hidden. Idle means no current users. |
+| Nodes | Number of known nodes, including offline ones. |
+| Last RX | Time since any packet arrived. A dash means the session is not ready. |
+
+- Select a row to target **Disconnect selected**. You can also cancel a connecting session.
 - **No packets yet** means the ready session has not delivered a packet. **Last RX** shows seconds since any packet, even when Monitor and Log are stopped. **Quiet** appears after 60 seconds of silence. It does not prove a disconnection or tell you when a particular tracker last reported.
 - Monitor and Log can share one receiver and stop independently. To use different radios, connect distinct endpoints of the same transport and choose one in each tab. Mixed transports are blocked because two addresses could refer to the same physical receiver.
 - Stop Monitor and Log if they are using the receiver you want to disconnect. Telemetry can stay open. Select its row and click **Disconnect selected**. The row disappears after cleanup. Closing the window requests a clean stop and waits for CSV finalisation. Allow shutdown to complete before unplugging the receiver.
