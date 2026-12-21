@@ -24,6 +24,13 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
 
     @Published private(set) var chatSession = UUID()
     @Published private(set) var chats: [ChannelChat] = []
+    @Published var fastConnection = true
+    @Published private(set) var downloadingNodes = false
+    @Published private(set) var directoryStatus: String?
+    private var syncRequest: MeshProtocol.SyncRequest?
+    private var directoryStart: TimeInterval = 0
+    private var directoryCount = 0
+
     @Published private(set) var pendingMessage: UUID?
     // The second packet is bound to the confirmed conversation, never a slot alone.
     private var nextPosition: (chat: UUID, data: Data)?
@@ -53,6 +60,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
               let index = chats.firstIndex(where: { $0.id == id }) else {
             return "Reconnect and choose the channel again."
         }
+        guard !downloadingNodes else { return "Wait for the node download to finish." }
         guard pendingMessage == nil else { return "Wait for the previous write." }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               let data = MeshProtocol.broadcast(text, channel: chats[index].slot, hops: hops),
@@ -297,6 +305,9 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         if writeToken != nil { interruptWrite("Disconnected • delivery unknown") }
         pendingMessage = nil
         connected = false
+        downloadingNodes = false
+        directoryStatus = nil
+        syncRequest = nil
         sessionStart = nil
         acknowledged = false
         synced = false
@@ -385,9 +396,43 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         }
         guard !requested else { return }
         requested = true
-        status = "Synchronising receiver and node names…"
-        peripheral.writeValue(MeshProtocol.request, for: output, type: .withResponse)
+        let request: MeshProtocol.SyncRequest = fastConnection ? .fast : .full
+        syncRequest = request
+        status = fastConnection ? "Synchronising receiver…" : "Synchronising receiver and node names…"
+        peripheral.writeValue(request.data, for: output, type: .withResponse)
         armTimeout(180) { [weak self] in self?.disconnect("Radio sync timed out.") }
+    }
+
+    /// Refresh the directory in this BLE session. The write callback is shared
+    /// with chat, so never overlap this request with an outbound message pair.
+    func downloadNodes() {
+        guard connected, !downloadingNodes, pendingMessage == nil,
+              let active, let output else { return }
+        directoryCount = 0
+        directoryStart = ProcessInfo.processInfo.systemUptime
+        directoryStatus = "Downloading node database…"
+        downloadingNodes = true
+        syncRequest = .nodes
+        acknowledged = false
+        active.writeValue(MeshProtocol.SyncRequest.nodes.data, for: output, type: .withResponse)
+        watchDirectory()
+    }
+
+    private func watchDirectory() {
+        let remaining = 180 - (ProcessInfo.processInfo.systemUptime - directoryStart)
+        armTimeout(max(0, min(30, remaining))) { [weak self] in
+            guard let self, self.downloadingNodes else { return }
+            // A stalled handheld may still be in configuration mode.
+            self.disconnect("Node download timed out. Reconnect with Fast connection.")
+        }
+    }
+
+    private func finishDirectoryIfReady() {
+        // A read already in flight can return the completion before the write response.
+        guard downloadingNodes, acknowledged, syncRequest == nil else { return }
+        timeout?.cancel()
+        directoryStatus = "Download complete • \(directoryCount) node records"
+        downloadingNodes = false
     }
 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic,
@@ -419,6 +464,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         }
         if let error { return disconnect(error.localizedDescription) }
         acknowledged = true
+        finishDirectoryIfReady()
         readNext()
     }
 
@@ -456,18 +502,18 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                 sessionStart = Date()
                 connected = true
                 status = "Connected"
-            } else if !connected {
+            } else if !connected || downloadingNodes {
                 // Some firmware returns an empty read while preparing configuration.
                 // A missed notification must not strand the initial handshake.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
                     guard let self, self.active === peripheral, self.acknowledged,
-                          !self.connected else { return }
+                          (!self.connected || self.downloadingNodes) else { return }
                     self.readNext()
                 }
             }
             return
         }
-        if let event = MeshProtocol.decode(data, localID: localID) {
+        if let event = MeshProtocol.decode(data, localID: localID, directoryOnly: downloadingNodes) {
             switch event {
             case .channel(let slot, let name):
                 chats.removeAll { $0.slot == slot }
@@ -483,6 +529,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                     chats[index].receive(body, sender: sender, packet: packet)
                 }
             case .identity(let id):
+                if downloadingNodes { return disconnect("Receiver restarted setup. Reconnect and try full setup.") }
                 localID = id
                 if tracker == id { tracker = nil }
             case .shortName(let id, let name):
@@ -500,8 +547,25 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                     handheldBattery = (cachedBattery, nil)
                 }
                 handheld = point.map { (point: $0, timestamp: timestamp) }
-            case .complete:
-                synced = true
+            case .directoryNode(let id, let name):
+                if downloadingNodes, syncRequest == .nodes {
+                    if let name {
+                        shortNames[id] = name
+                        if id == localID { receiverName = name }
+                    }
+                    directoryCount += 1
+                    directoryStatus = "Downloading • \(directoryCount) node records"
+                    watchDirectory()
+                }
+            case .complete(let id):
+                if let request = syncRequest, id == request.rawValue {
+                    syncRequest = nil
+                    if request == .nodes {
+                        finishDirectoryIfReady()
+                    } else {
+                        synced = true
+                    }
+                }
             case .reboot:
                 if connected { return disconnect("Receiver restarted. Scan again.") }
             case .battery(let sender, let level):

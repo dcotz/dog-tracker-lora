@@ -52,7 +52,8 @@ private struct Conversation: View {
     var body: some View {
         if let chat = radio.chats.first(where: { $0.id == id }) {
             VStack(spacing: 8) {
-                Text(radio.connected ? "Group broadcast • Delivery unconfirmed" : "Disconnected • History only")
+                Text(radio.downloadingNodes ? "Node download • Sending paused" :
+                     (radio.connected ? "Group broadcast • Delivery unconfirmed" : "Disconnected • History only"))
                     .font(.caption).foregroundColor(radio.connected ? Color.secondary : Color.orange)
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -85,7 +86,7 @@ private struct Conversation: View {
                         Image(systemName: "location.circle").font(.title)
                     }
                     .accessibilityLabel("Position sharing options")
-                    .disabled(!radio.connected || radio.pendingMessage != nil)
+                    .disabled(!radio.connected || radio.downloadingNodes || radio.pendingMessage != nil)
                     TextField("Message channel #\(chat.slot)", text: $draft, axis: .vertical)
                         .lineLimit(1...4).textFieldStyle(.roundedBorder)
                     Button {
@@ -95,7 +96,7 @@ private struct Conversation: View {
                         Image(systemName: "arrow.up.circle.fill").font(.title)
                     }
                     .accessibilityLabel("Send to channel")
-                    .disabled(!radio.connected || radio.pendingMessage != nil ||
+                    .disabled(!radio.connected || radio.downloadingNodes || radio.pendingMessage != nil ||
                               draft.utf8.count > MeshProtocol.textLimit ||
                               draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }.padding(.horizontal)
@@ -190,7 +191,7 @@ private struct SharePreview: View {
                             issue = radio.share(preview, assistance: assistance, to: chat.id)
                             if issue == nil { dismiss() }
                         }
-                        .disabled(preview?.recent != true || !radio.connected ||
+                        .disabled(preview?.recent != true || !radio.connected || radio.downloadingNodes ||
                                   radio.pendingMessage != nil || phase != .active)
                     }
                 } footer: {
