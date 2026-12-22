@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 /// A fresh chat ID keeps drafts session-local. Only the bounded transcript survives.
 struct ChannelChat: Identifiable {
@@ -67,13 +68,22 @@ struct ChannelChat: Identifiable {
 
     mutating func clear() {
         messages.removeAll()
+        pendingSave = false
         storageIssue = file == nil
     }
 
+    private(set) var pendingSave = false
+    mutating func flush() {
+        if pendingSave { save() }
+    }
+
     private mutating func save() {
+        pendingSave = true
+        guard UIApplication.shared.isProtectedDataAvailable else { return }
         guard let file else { storageIssue = true; return }
         do {
             try JSONEncoder().encode(messages).write(to: file, options: [.atomic, .completeFileProtection])
+            pendingSave = false
             storageIssue = false
         } catch {
             storageIssue = true

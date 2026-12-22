@@ -2,7 +2,7 @@ import Foundation
 import CoreBluetooth
 import Combine
 
-/// One foreground BLE session. CoreBluetooth delegates and commands run on main.
+/// One BLE session with optional locked-screen reception. CoreBluetooth delegates and commands run on main.
 final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     struct Device: Identifiable, Codable {
         let id: UUID
@@ -24,6 +24,47 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
 
     // Bind consent and restoration to both the paired peripheral and mesh node.
     // Never infer ownership from an advertised name or a channel slot.
+    // A hike belongs to one verified connection. Never persist or restart it.
+    @Published private(set) var hikeStart: Date?
+    @Published private(set) var hikeNotice: String?
+    var hiking: Bool { hikeStart != nil }
+    var endBackgroundLocation: (() -> Void)?
+    var canStartHike: Bool {
+        connected && !hiking && !gpsBusy && !downloadingNodes && pendingMessage == nil && fetchID == nil
+    }
+
+    func startHike() {
+        guard canStartHike else { return }
+        hikeNotice = nil
+        hikeStart = Date()
+    }
+
+    func stopHike(_ reason: String? = nil) {
+        guard hiking else { return }
+        hikeStart = nil
+        hikeNotice = reason
+        // A BLE loss can wake us without a SwiftUI render pass.
+        endBackgroundLocation?()
+    }
+
+    // Outside a hike, suspend idle FromNum notifications to avoid unnecessary
+    // background wakes. On return explicitly drain packets queued by the radio.
+    private var signalCharacteristic: CBCharacteristic?
+    private var backgrounded = false
+    private var notificationChange = false
+    func setBackgrounded(_ value: Bool) {
+        backgrounded = value
+        guard connected, let active, let signalCharacteristic, !notificationChange else { return }
+        let listen = !backgrounded || hiking || downloadingNodes || pendingMessage != nil || gpsBusy || fetchID != nil
+        guard signalCharacteristic.isNotifying != listen else { return }
+        notificationChange = true
+        active.setNotifyValue(listen, for: signalCharacteristic)
+    }
+
+    func flushChats() {
+        for i in chats.indices where chats[i].pendingSave { chats[i].flush() }
+    }
+
     @Published private(set) var usePhone = false
     @Published private(set) var gpsStatus = "Connect to configure GPS."
     @Published private(set) var gpsBusy = false
@@ -74,7 +115,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
 
     /// Called only after the user confirms a source change for this session.
     func chooseGPS(phone: Bool, session: UUID) {
-        guard session == chatSession, canChangeGPS, let gpsKey, let settings = gpsSettings,
+        guard !hiking, session == chatSession, canChangeGPS, let gpsKey, let settings = gpsSettings,
               let active, let output, let localID else { return }
         let restore = preference == "phoneRestore" || needsRestore
         let writeMode = phone ? settings.mode == 1 : (restore && settings.mode == 0)
@@ -100,7 +141,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         }
     }
 
-    /// The foreground timer only offers fresh samples. LoRa timing belongs to the radio.
+    /// Foreground timer and hiking callbacks share this freshness and rate gate. LoRa timing belongs to the radio.
     func supplyPhoneFix(_ fix: SharedFix?) {
         guard usePhone, canChangeGPS, gpsSettings?.mode != 1, let active, let output, let localID else { return }
         guard let fix, fix.recent else {
@@ -462,6 +503,10 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
 
     /// Keep a historical fix visible on link loss. A new session clears it.
     func disconnect(_ reason: String = "") {
+        stopHike("Hiking ended • Link closed. Reconnect and start again.")
+        flushChats()
+        signalCharacteristic = nil
+        notificationChange = false
         stopScan()
         timeout?.cancel()
         if let peripheral = active {
@@ -563,12 +608,20 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
             return disconnect(error?.localizedDescription ?? "Missing Meshtastic characteristics.")
         }
         status = "Pair if prompted…"
+        signalCharacteristic = signal
         peripheral.setNotifyValue(true, for: signal)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic,
                     error: Error?) {
         guard peripheral === active, characteristic.uuid == GATT.notify else { return }
+        if notificationChange {
+            notificationChange = false
+            if let error { return disconnect(error.localizedDescription) }
+            setBackgrounded(backgrounded)
+            if characteristic.isNotifying && !notificationChange { readNext() }
+            return
+        }
         guard error == nil, characteristic.isNotifying, let output else {
             return disconnect(error?.localizedDescription ?? "Receiver notifications unavailable.")
         }
@@ -584,7 +637,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     /// Refresh the directory in this BLE session. The write callback is shared
     /// with chat, so never overlap this request with an outbound message pair.
     func downloadNodes() {
-        guard connected, !gpsBusy, !downloadingNodes, pendingMessage == nil,
+        guard connected, !hiking, !gpsBusy, !downloadingNodes, pendingMessage == nil,
               let active, let output else { return }
         fetchID = nil
         fetchStatus = nil
@@ -618,6 +671,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic,
                     error: Error?) {
         guard peripheral === active, characteristic.uuid == GATT.send else { return }
+        defer { if backgrounded { setBackgrounded(true) } }
         if gpsBusy {
             gpsToken = nil
             gpsBusy = false
@@ -689,7 +743,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
             // Firmware can replay stored positions after config_complete_id.
             // Wait for the first empty read before allowing positions into the UI.
             if notified { readNext() }
-            else if connected && !downloadingNodes { finishFetch() }
+            else if connected && !downloadingNodes { finishFetch(); setBackgrounded(backgrounded) }
             else if synced && localID != nil && !connected {
                 timeout?.cancel()
                 // iOS may retain an old Bluetooth name after the handheld is renamed.
@@ -700,6 +754,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                 verifySource()
                 connected = true
                 status = "Connected"
+                setBackgrounded(backgrounded)
             } else if !connected || downloadingNodes {
                 // Some firmware returns an empty read while preparing configuration.
                 // A missed notification must not strand the initial handshake.

@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Combine
 
 struct TrackerProfile: Identifiable, Codable {
@@ -141,14 +142,32 @@ final class TrackerProfiles: ObservableObject {
         _ = commit(next)
     }
 
+    // Keep only the latest snapshot while the protected file is inaccessible.
+    // Never change the file's protection level to enable locked-screen reception.
+    private var pendingSave = false
+    func flush() {
+        if pendingSave { _ = commit(snapshot) }
+    }
+
     private func commit(_ next: Snapshot) -> Bool {
         guard let file else { return false }
+        guard UIApplication.shared.isProtectedDataAvailable else {
+            snapshot = next
+            pendingSave = true
+            return true
+        }
         do {
             try JSONEncoder().encode(next).write(to: file, options: [.atomic, .completeFileProtection])
             snapshot = next
+            pendingSave = false
             warning = nil
             return true
         } catch {
+            if !UIApplication.shared.isProtectedDataAvailable {
+                snapshot = next
+                pendingSave = true
+                return true
+            }
             warning = "Could not save profiles or the latest position. Check available storage and unlock the phone."
             return false
         }

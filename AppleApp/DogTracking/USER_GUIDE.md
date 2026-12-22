@@ -1,12 +1,12 @@
 # Dog Tracking for iPhone
-**User manual · Version 1.0.0 · Build 31**  
-iOS 16 or later · Meshtastic handheld receiver · Foreground use
+**User manual · Version 1.1.0 · Build 32**
+iOS 16 or later · Meshtastic handheld receiver · Optional Hiking Mode
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
 
 > **Before following a marker, check its age.** A dot can remain on the map after the handheld disconnects. **Handheld connected** confirms the link to your receiver. Only a new position report refreshes a dog’s location.
 
-[Quick start](#quick-start) · [Equipment and setup](#equipment-and-setup) · [Handheld connection](#handheld-connection) · [My dogs](#my-dogs) · [People and base stations](#people-and-base-stations) · [Map controls](#map-controls) · [Compass](#compass) · [Offline map](#offline-map) · [Status](#status) · [Messages](#messages) · [Position and age](#position-and-age) · [Field checklist](#field-checklist) · [Troubleshooting](#troubleshooting) · [Privacy and storage](#privacy-and-storage)
+[Quick start](#quick-start) · [Hiking Mode](#hiking-mode) · [Equipment and setup](#equipment-and-setup) · [Handheld connection](#handheld-connection) · [My dogs](#my-dogs) · [People and base stations](#people-and-base-stations) · [Map controls](#map-controls) · [Compass](#compass) · [Offline map](#offline-map) · [Status](#status) · [Messages](#messages) · [Position and age](#position-and-age) · [Field checklist](#field-checklist) · [Troubleshooting](#troubleshooting) · [Privacy and storage](#privacy-and-storage)
 
 ## Upgrading to 1.0.0
 
@@ -14,7 +14,17 @@ Use Dog Tracking to see where each dog was last reported, how long ago the repor
 
 Before confirming iPhone GPS, check who can see your radio’s position. A GPS-equipped receiver may reboot and remain without onboard GPS even after the phone disconnects. Tap **Retry** after reboot. The app remembers sharing consent for that receiver and can resume supplying fixes on reconnect.
 
-**Keep the app visible and the screen unlocked.** Locking stops fresh phone updates. The radio may still advertise an older position. Before finishing your walk, switch back to Receiver GPS, reconnect if needed and check for a fresh onboard fix on GPS-equipped hardware. See [GPS source and recovery](#gps-source).
+**Outside Hiking Mode**, locking stops fresh phone updates. The radio may still advertise an older position. Before finishing your walk, switch back to Receiver GPS, reconnect if needed and check for a fresh onboard fix on GPS-equipped hardware. See [GPS source and recovery](#gps-source).
+
+## Hiking Mode
+
+1. Connect your handheld in **Tracking**. Check the receiver name and **GPS source**. Finish any node download or pending send. Choose the source before starting.
+2. With **Receiver GPS**, the phone listens for Bluetooth updates while locked. The hike does not run phone GPS in the background. With **iPhone GPS**, allow location while using the app, wait for a fresh fix outdoors and check who can see your radio’s mesh broadcasts.
+3. Tap **Start Hiking Mode** at the top of Tracking. Check the timer, source and **Hiking** badge on Map. With iPhone GPS, check the Bluetooth write time and ask a second radio to confirm movement before you pocket the phone. iOS can show a location indicator. Battery use increases.
+4. Lock the phone. The app can receive tracker positions, battery reports and channel texts when iOS delivers Bluetooth events. Phone fixes are offered roughly once a minute when fresh location callbacks arrive. Your handheld controls the actual broadcast schedule. Check timestamps after unlocking. There are no background alerts or guarantees of uninterrupted coverage.
+5. Tap **Stop Hiking Mode** in Tracking. This ends locked-screen operation. **It does not turn off ordinary foreground sharing.** To stop feeding phone coordinates, select Receiver GPS and follow the reboot and recovery steps under [GPS source](#gps-source). Pending writes and previously supplied positions may still appear on the mesh.
+
+**If interrupted**, check the link, location access and fix age. A disconnect ends the session. Reconnect, verify the source and start again. A terminated app does not restore a hike. Unlock before force-quitting so protected readings can be saved. Switching sources and downloading nodes require stopping first. Never rely on a hike session for emergency delivery.
 
 ## Quick start
 
@@ -35,7 +45,7 @@ If the app is already installed and your radios are configured, start here.
 |---|---|---|
 | Dog tracker | Sends positions over the Meshtastic mesh | Charge it, enable position reports, note the broadcast interval and record its full node ID. Repeat for each dog. |
 | Handheld receiver | Receives tracker reports and passes them to the phone over Bluetooth Low Energy (BLE) | Enable Bluetooth. Check that the handheld can receive and decode the tracker’s position reports. |
-| iPhone | Displays the positions and optionally supplies your location and direction | Install the app, enable Bluetooth and keep the app in the foreground. |
+| iPhone | Displays the positions and optionally supplies your location and direction | Install the app, enable Bluetooth and start Hiking Mode before locking for a walk. |
 | Mac with Xcode 16.2 | Installs this development build | Follow [Open in Xcode](README.md#open-in-xcode-162) and [Sign and run](README.md#sign-and-run). The Mac is unnecessary during a walk. |
 
 **How the radios work together**
@@ -173,14 +183,14 @@ Connect a handheld, then go to **Tracking → Handheld receiver → GPS source**
 **Before choosing iPhone GPS**, check location permission and your radio’s position channels, precision and broadcast interval. The handheld can distribute your location to others. A reboot can interrupt chat. Do not change position settings with another client during this operation.
 
 1. Select **iPhone GPS** and confirm. If onboard GPS is enabled, the app requests a persistent disable. Wait for reboot and tap **Retry**. The app checks the reported mode before feeding the handheld. If the radio reports no GPS or GPS already off, the app skips the configuration write.
-2. Keep the phone unlocked and the app active. Allow Precise Location. A fresh fix is offered within about five seconds and then about once a minute across tabs. Locked or inactive phones stop supplying fixes. Sharing resumes when active and connected, including a later reconnect. A Bluetooth write time confirms only the transfer to the handheld. Check another node for actual broadcasts.
+2. Keep the phone unlocked and the app active. Allow Precise Location. A fresh fix is offered within about five seconds and then about once a minute across tabs. Start Hiking Mode before locking if you need the phone feed to continue. Sharing resumes when active and connected, including a later reconnect. A Bluetooth write time confirms only the transfer to the handheld. Check another node for actual broadcasts.
 3. Select **Receiver GPS** and confirm to stop phone updates. If this app disabled GPS, wait for reboot, tap **Retry** and allow time for a new outdoor fix. After switching back, the app waits for a valid GPS timestamp newer than the switch. If firmware omits timestamps, the marker can remain unavailable. Use **Restore onboard GPS** if it remains disabled. Hardware that originally reported GPS absent or disabled is left that way. No automatic fallback occurs.
 
 **If the phone disconnects or loses power**, onboard GPS can remain disabled and an old position may remain on the radio or other maps. Switch back before finishing. Reset receivers clears sharing consent without restoring hardware settings. If necessary, use the official Meshtastic client to re-enable GPS on a GPS-equipped handheld. Never enable absent hardware.
 
 **Receiver** uses the handheld’s reported position. Check **Receiver fix** for the GPS timestamp. **Fix time unknown** means the handheld supplied coordinates without a GPS timestamp. They could be cached, fixed or supplied by another device. **Receiver has no reported position** means the phone has no usable coordinates for the handheld. Switch to iPhone if necessary.
 
-**iPhone** uses the phone’s foreground location. A reading such as **iPhone • ±8 m** gives the estimated horizontal uncertainty of the phone’s location. It says nothing about the dog’s GPS accuracy. The app removes an old phone fix after about 30 seconds without a recent sample. It does not switch sources automatically.
+**iPhone** uses the phone’s location while active and during an explicit hike. A reading such as **iPhone • ±8 m** gives the estimated horizontal uncertainty of the phone’s location. It says nothing about the dog’s GPS accuracy. The app removes an old phone fix after about 30 seconds without a recent sample. It does not switch sources automatically.
 
 Compare the chosen source with a known outdoor landmark. Hold the iPhone flat away from magnets and metal to check heading.
 
@@ -319,7 +329,7 @@ Map, Compass and Status show the largest completed unit without rounding up. At 
 - Confirm **Handheld connected**. Wait for a new report from each dog and check the positions against your starting location.
 - Choose your own position source. Confirm the person marker is in the expected place. Tap **Fit map** and check the distance line goes to the intended dog.
 
-**During a walk** keep the app visible and the phone unlocked when you need continuous updates. Check the handheld badge and report ages after any interruption. If a location seems wrong, verify the timestamps, selected dog and position source before acting on it.
+**During a walk** check the Hiking badge before locking. Keep the app visible for ordinary foreground use. Check the handheld badge and report ages after any interruption. If a location seems wrong, verify the timestamps, selected dog and position source before acting on it.
 
 **After a walk** use **Tracking → Disconnect** to release the handheld for another client. Latest positions remain on this phone. The app does not record a route for playback.
 
