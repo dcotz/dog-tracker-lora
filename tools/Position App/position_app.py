@@ -14,6 +14,7 @@ from position_logger.position_logger_hmi import LoggerWindow
 from position_viewer.position_viewer import Viewer
 from radio_monitor.radio_monitor import RadioMonitor
 from ui.desktop import build_label, configure
+from ui.live_map import LiveMap
 from ui.messages import Messages
 from ui.radio_tab import RadioTab
 from ui.telemetry import Telemetry
@@ -37,10 +38,12 @@ class PositionApp(QWidget):
         self.telemetry = Telemetry()
         self.messages = Messages()
         self.radio = RadioTab(self.logger, self.monitor, self.telemetry, self.messages)
+        self.live_map = LiveMap(self.radio.manager)
         self.tabs.addTab(self.radio, "Radio")
         self.tabs.addTab(self.monitor, "Monitor")
         self.tabs.addTab(self.messages, "Messages")
         self.tabs.addTab(self.logger, "Log")
+        self.tabs.addTab(self.live_map, "Map")
         self.tabs.addTab(self.telemetry, "Telemetry")
         # Keep Review last as new live tools are added.
         self.tabs.addTab(self.viewer, "Review")
@@ -84,3 +87,4 @@ if __name__ == "__main__":
     finally:
         window.logger.map_view.shutdown()
         window.viewer.map_view.shutdown()
+        window.live_map.map_view.shutdown()
