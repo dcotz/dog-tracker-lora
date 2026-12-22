@@ -150,6 +150,8 @@ final class PhoneLocation: NSObject, ObservableObject, CLLocationManagerDelegate
         guard requested, let sample = locations.last, sample.horizontalAccuracy >= 0,
               CLLocationCoordinate2DIsValid(sample.coordinate),
               abs(sample.timestamp.timeIntervalSinceNow) < 30 else { return }
+        // A delayed callback must not move the navigation origin backwards.
+        if let previous = fix, sample.timestamp < previous.timestamp { return }
         fix = sample
         if manager.allowsBackgroundLocationUpdates, let point = SharedFix(sample) {
             hikingFix?(point)

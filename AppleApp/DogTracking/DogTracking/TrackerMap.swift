@@ -62,9 +62,18 @@ struct TrackerMap: View {
                         (radio.receiverName == nil ? "Handheld offline" : "Handheld connecting…"),
                       systemImage: radio.connected ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right")
                     .font(.caption2.bold())
-                if radio.hiking {
-                    Label(usePhone ? "Hiking • iPhone GPS" : "Hiking • Receiver GPS", systemImage: "figure.hiking")
-                        .font(.caption.bold())
+                TimelineView(.periodic(from: .now, by: 1)) { tick in
+                    VStack(alignment: .leading, spacing: 2) {
+                        if radio.hiking {
+                            let health = HikingHealth(radio: radio, phoneFix: phone.fix?.timestamp, now: tick.date)
+                            Label(health.title + (usePhone ? " • iPhone GPS" : " • Receiver GPS"), systemImage: health.degraded ? "exclamationmark.triangle" : "figure.hiking")
+                                .font(.caption.bold()).foregroundColor(health.degraded ? .orange : .primary)
+                        }
+                        if !usePhone, radio.handheld != nil,
+                           let warning = ReportTiming.originWarning(radio.handheld?.timestamp, at: tick.date) {
+                            Text(warning).foregroundColor(.orange)
+                        }
+                    }
                 }
                 if maps.enabled { Text("Offline map • Grey outside saved area").bold() }
                 Text(usePhone ? reference.detail : "Receiver • " + reference.detail)
@@ -191,7 +200,10 @@ struct TrackerMap: View {
                     let age = ElapsedAge.label(seconds)
                     VStack(spacing: 2) {
                         Text(name).bold().lineLimit(1)
-                        Text("\(age) ago" + (seconds >= 90 ? " • Stale" : ""))
+                        Text("\(age) ago")
+                        if let warning = target.warning(at: tick.date) {
+                            Text(warning).foregroundColor(.orange)
+                        }
                         if !state.isEmpty { Text(state) }
                     }
                     .font(.caption).monospacedDigit().foregroundColor(.white)

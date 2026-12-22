@@ -13,6 +13,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         let sender: UInt32
         let point: TrackerPosition
         let received: Date
+        var timing: ReportTiming? // Missing on pre-1.2 saved positions.
     }
 
     private enum GATT {
@@ -72,6 +73,8 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     private var gpsSettings: MeshProtocol.GPSSettings?
     private var gpsToken: UUID?
     private var changingMode = false
+    // Keep the last acknowledgement even when the rate limiter resets after fix loss.
+    @Published private(set) var lastSuccessfulSupply: Date?
     private var lastSupply: Date?
     private var lastPositionWrite: Date?
     private var gpsKey: String? {
@@ -92,6 +95,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
 
     private func verifySource() {
         lastSupply = nil
+        lastSuccessfulSupply = nil
         usePhone = false
         guard supportedGPS, let settings = gpsSettings, let gpsKey else {
             gpsStatus = gpsSettings?.fixed == true ? "Fixed position active. GPS switching unavailable." :
@@ -327,12 +331,14 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     @Published private(set) var senders: [UInt32] = []
     @Published private(set) var tracker: UInt32?
     // The profile store filters this live stream by saved ID. Detail state stays selected-only.
-    let batteries = PassthroughSubject<(sender: UInt32, level: UInt32, received: Date), Never>()
+    let batteries = PassthroughSubject<(sender: UInt32, level: UInt32, received: Date, timing: ReportTiming), Never>()
     @Published private(set) var sessionStart: Date?
+    // Check saved reports too, including after a reconnect or profile switch.
+    var savedTiming: ((UInt32) -> ReportTiming?)?
     let positions = PassthroughSubject<Reading, Never>()
     @Published private(set) var reading: Reading?
     @Published private(set) var noFix = false
-    @Published private(set) var handheldBattery: (level: UInt32, received: Date?)?
+    @Published private(set) var handheldBattery: (level: UInt32, received: Date?, timing: ReportTiming?)?
     @Published private(set) var handheld: (point: TrackerPosition, timestamp: Date?)?
     @Published private(set) var localID: UInt32?
 
@@ -523,6 +529,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         pendingMessage = nil
         firmware = ""
         lastPositionWrite = nil
+        lastSuccessfulSupply = nil
         gpsSettings = nil
         gpsToken = nil
         gpsBusy = false
@@ -685,6 +692,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                 disconnect("Phone position write failed. Retry.")
             } else {
                 lastSupply = Date()
+                lastSuccessfulSupply = lastSupply
                 lastPositionWrite = lastSupply
                 gpsStatus = "Phone fix written over Bluetooth • " + Date().formatted(date: .omitted, time: .standard)
             }
@@ -813,11 +821,11 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                 }
             case .handheldInfo(let name, let level):
                 if let name { receiverName = name }
-                if let level, handheldBattery?.received == nil { handheldBattery = (level, nil) }
+                if let level, handheldBattery?.received == nil { handheldBattery = (level, nil, nil) }
             case .handheld(let point, let timestamp, let external, let cachedBattery, let name):
                 if let name { receiverName = name }
                 if let cachedBattery, handheldBattery?.received == nil {
-                    handheldBattery = (cachedBattery, nil)
+                    handheldBattery = (cachedBattery, nil, nil)
                 }
                 // Do not show a cached external phone fix as a new onboard fix.
                 if !external && !usePhone {
@@ -826,6 +834,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                         guard point != nil, let timestamp, timestamp > cutoff, timestamp <= Date().addingTimeInterval(30) else { break }
                         UserDefaults.standard.removeObject(forKey: key + ".cutoff")
                     }
+                    if let timestamp, let previous = handheld?.timestamp, timestamp < previous { break }
                     handheld = point.map { (point: $0, timestamp: timestamp) }
                 }
             case .directoryNode(let id, let name):
@@ -849,21 +858,26 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                 }
             case .reboot:
                 if connected { return disconnect("Receiver restarted. Scan again.") }
-            case .battery(let sender, let level):
+            case .battery(let sender, let level, let timing):
                 // Never route the handheld through the saved-dog stream. Startup
                 // telemetry may be replayed, so it cannot establish a receipt age.
                 if sender == localID {
-                    handheldBattery = (level, connected ? Date() : nil)
+                    if !timing.precedes(handheldBattery?.timing) {
+                        handheldBattery = (level, connected ? Date() : nil, timing)
+                    }
                 } else if connected {
-                    batteries.send((sender, level, Date()))
+                    batteries.send((sender, level, Date(), timing))
                 }
-            case .position(let sender, let point):
+            case .position(let sender, let point, let timing):
                 // Exclude startup backlog and the receiver itself.
                 if connected && sender != localID {
                     if !senders.contains(sender) { senders.append(sender) }
+                    // Reject regressions before updating either the selected marker or the archive.
+                    let current = reading?.sender == sender ? reading?.timing : nil
+                    if timing.precedes(current) || timing.precedes(savedTiming?(sender)) { break }
                     if sender == tracker { noFix = point == nil }
                     if let point {
-                        let report = Reading(sender: sender, point: point, received: Date())
+                        let report = Reading(sender: sender, point: point, received: Date(), timing: timing)
                         if sender == tracker { reading = report }
                         positions.send(report)
                     }

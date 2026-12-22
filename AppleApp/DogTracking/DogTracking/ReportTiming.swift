@@ -1,0 +1,90 @@
+import Foundation
+
+/// Source is Position.timestamp or Telemetry.time. Neither is the phone receipt
+/// date, which remains separate for compatibility with existing saved profiles.
+struct ReportTiming: Codable {
+    let source: Date?
+    let radio: Date?
+
+    init(source: UInt32?, radio: UInt32?, now: Date = Date()) {
+        self.radio = Self.valid(radio, now: now)
+        self.source = Self.valid(source, now: now)
+    }
+
+    // Reject unset clocks, pre-Meshtastic dates and excessive forward skew.
+    static func valid(_ seconds: UInt32?, now: Date = Date()) -> Date? {
+        guard let seconds, seconds >= 1_577_836_800,
+              Double(seconds) <= now.timeIntervalSince1970 + 30 else { return nil }
+        return Date(timeIntervalSince1970: Double(seconds))
+    }
+
+    /// Compare like clocks only. An unchanged fix may arrive in a new report.
+    func precedes(_ other: ReportTiming?) -> Bool {
+        if let source, let previous = other?.source, source != previous { return source < previous }
+        if let radio, let previous = other?.radio { return radio < previous }
+        return false
+    }
+
+    static let staleAfter: TimeInterval = 90
+
+    static func age(_ date: Date?, at now: Date) -> String {
+        guard let date else { return "Unknown" }
+        return ElapsedAge.label(max(0, Int(now.timeIntervalSince(date)))) + " ago"
+    }
+
+    static func originWarning(_ date: Date?, at now: Date) -> String? {
+        guard let date else { return "Receiver fix time unknown" }
+        return now.timeIntervalSince(date) >= staleAfter ? "Stale receiver fix" : nil
+    }
+
+    func details(at now: Date, label: String) -> String {
+        "\(label) \(Self.age(source, at: now)) • Radio RX \(Self.age(radio, at: now))"
+    }
+}
+
+extension MeshReceiver.Reading {
+    /// A recent import must never hide a known old sample or a delayed radio packet.
+    func warning(at now: Date) -> String? {
+        if let fix = timing?.source, now.timeIntervalSince(fix) >= ReportTiming.staleAfter {
+            return "Stale GPS fix"
+        }
+        if let rx = timing?.radio, now.timeIntervalSince(rx) >= ReportTiming.staleAfter {
+            return "Stale radio report"
+        }
+        if now.timeIntervalSince(received) >= ReportTiming.staleAfter { return "Stale report" }
+        return timing?.source == nil ? "Fix time unknown" : nil
+    }
+}
+
+/// Computed on display, even if the GPS callback stream has gone silent.
+/// A Bluetooth acknowledgement confirms only the write to the handheld.
+struct HikingHealth {
+    let title: String
+    let detail: String
+    let degraded: Bool
+
+    init(radio: MeshReceiver, phoneFix: Date?, now: Date) {
+        guard radio.connected, let start = radio.hikeStart else {
+            title = radio.connected ? "Inactive" : "Disconnected"
+            detail = ""
+            degraded = false
+            return
+        }
+        if radio.usePhone {
+            let fixOld = phoneFix.map { abs(now.timeIntervalSince($0)) >= 30 } ?? true
+            let write = radio.lastSuccessfulSupply
+            let overdue = now.timeIntervalSince(write ?? start) >= ReportTiming.staleAfter
+            degraded = fixOld || overdue
+            let feed = write == nil ? "waiting for first write" : ReportTiming.age(write, at: now)
+            let fix = fixOld ? "No recent iPhone fix" : "iPhone fix " + ReportTiming.age(phoneFix, at: now)
+            detail = fix + " • Bluetooth write " + feed + (overdue ? " (overdue)" : "")
+        } else {
+            let date = radio.handheld?.timestamp
+            let warning = ReportTiming.originWarning(date, at: now)
+            degraded = warning != nil
+            detail = radio.handheld == nil ? "No receiver position" :
+                (warning ?? "Receiver fix") + (date == nil ? "" : " • " + ReportTiming.age(date, at: now))
+        }
+        title = degraded ? "Hiking degraded" : "Hiking active"
+    }
+}

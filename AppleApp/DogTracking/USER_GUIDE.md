@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 1.1.0 · Build 38**
+**User manual · Version 1.2.0 · Build 39**
 iOS 16 or later · Meshtastic handheld receiver · Optional Hiking Mode
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
@@ -23,6 +23,19 @@ Before confirming iPhone GPS, check who can see your radio’s position. A GPS-e
 3. Tap **Start Hiking Mode** at the top of Tracking. Check the timer, source and **Hiking** badge on Map. With iPhone GPS, check the Bluetooth write time and ask a second radio to confirm movement before you pocket the phone. iOS can show a location indicator. Battery use increases.
 4. Lock the phone. The app can receive tracker positions, battery reports and channel texts when iOS delivers Bluetooth events. Phone fixes are offered roughly once a minute when fresh location callbacks arrive. Your handheld controls the actual broadcast schedule. Check timestamps after unlocking. Coverage can be interrupted.
 5. Tap **Stop Hiking Mode** in Tracking. This ends locked-screen operation. **It does not turn off ordinary foreground sharing.** To stop feeding phone coordinates, select Receiver GPS and follow the reboot and recovery steps under [GPS source](#gps-source). Pending writes and previously supplied positions may still appear on the mesh.
+
+### Hiking health
+
+Look at Map for a quick check. Open **Tracking → Hiking Mode** for the reason and elapsed time. The timer continues while degraded.
+
+| Display | What to do |
+|---|---|
+| Hiking active | Check the selected GPS source. With iPhone GPS, wait for the first Bluetooth write before relying on the feed. |
+| Hiking degraded · Receiver GPS | The handheld has no position, no usable fix time, or its fix is at least 90 seconds old. Check sky view and GPS settings. A fixed station or a device that omits timestamps can stay degraded. |
+| Hiking degraded · iPhone GPS | The phone lacks a usable fix under 30 seconds old, or 90 seconds have elapsed since the last successful automatic Bluetooth write (since Start if none). Check the phone fix and the Bluetooth write age separately. |
+| Inactive or disconnected | Start explicitly. After link loss, reconnect and start a new hike. |
+
+A degraded hike can recover automatically while connected. A quiet mesh alone does not trigger a warning. The Bluetooth time confirms the handheld acknowledged a write. Ask another radio to confirm the position reached the mesh.
 
 ### Before you pocket the phone
 
@@ -221,7 +234,7 @@ Compare the chosen source with a known outdoor landmark. Hold the iPhone flat aw
 
 The arrow matches the profile’s map colour. Switching profiles or editing the colour updates the arrow immediately.
 
-**Check the age before following the arrow.** Orange status text indicates a saved, disconnected, no-fix or stale reading. A report becomes stale after 90 seconds. With iPhone as your source you can still use a saved target after losing Bluetooth. With Receiver selected the app waits for a connected handheld with a position.
+**Check the age before following the arrow.** Orange status text indicates a saved, disconnected, no-fix or stale reading. Check both **Origin** and **Target** warnings. You can still see a direction and distance to a last-known point when either fix is old or undated. With iPhone as your source you can still use a saved target after losing Bluetooth. With Receiver selected the app waits for a connected handheld with a position.
 
 The phone needs foreground location for true north even in Receiver mode. The receiver remains the origin for distance and direction. If heading is missing, old or uncertain, the arrow disappears. You can still read the true bearing with two distinct positions. At effectively the same point there is no useful direction. Allow for GPS error, especially over short distances.
 
@@ -314,13 +327,21 @@ To erase saved chats for **all handhelds** on this phone, tap the trash icon in 
 
 Open **Status** to check the receipt time and age for each saved profile. Open **Map** to see where each report placed the marker.
 
-**Age starts when this iPhone receives a usable report.** A delayed or relayed message can contain older GPS data. A new report at identical coordinates still resets the age. Restarting the app or switching dogs preserves the original receipt time.
+**The main age measures time since the iPhone received the accepted report.** Status separates the clocks for each saved node.
+
+| Label | What it measures |
+|---|---|
+| Phone RX | When the app processed the report. This can be much later than the fix. |
+| Radio RX | When the handheld reports receiving the packet, if available. |
+| GPS fix or Sample | When the tracker obtained the coordinates or dated its battery report. These are independent. |
+
+For example, **Phone RX 5s ago** and **GPS fix 8min ago** mean the point is already stale. A repeated position can refresh Phone RX while the GPS fix remains old. An older report is ignored when comparable timestamps establish that it predates the retained sample. If the clocks cannot be compared, the app uses arrival order. Missing or invalid times, including those absent in older saved data, stay unknown. Switching profiles or restarting preserves saved receipt times.
 
 | Time since receipt | Display | Interpretation |
 |---|---|---|
 | 45 seconds | **45s ago** | Whole seconds below one minute. |
 | 60–89 seconds | **1min ago** | Completed minutes only. |
-| 90–119 seconds | **1min ago · Stale** | The warning starts at 90 seconds even though the number stays the same. |
+| 90–119 seconds | **1min ago** plus a stale warning | Older fix or radio timestamps can trigger the warning sooner. |
 | 12 minutes | **12min ago** | Hours begin at 60 minutes. |
 | 10 hours | **10hrs ago** | One hour reads **1hr**. |
 | 3 days | **3d ago** | A day is 24 hours. |
@@ -336,7 +357,7 @@ Map, Compass and Status show the largest completed unit without rounding up. At 
 | **Never received** | This profile has no saved position yet. |
 | **Saved** | A stored reading. Map also uses **Saved** for profiles outside the current selection, even if they just updated. Check the age. |
 | **No fix** | The selected tracker sent a position message without usable coordinates. The earlier valid point, if any, keeps its original age. |
-| **Stale** | At least 90 seconds have passed since the last usable report. A longer broadcast interval can cause this during normal operation. |
+| **Stale** | The GPS fix, radio reception or phone receipt is at least 90 seconds old. A longer broadcast interval can cause this during normal operation. |
 | **Disconnected** | New reports cannot arrive over the current link. Previously saved markers can remain visible. |
 
 ## Field checklist

@@ -81,11 +81,13 @@ struct TrackingView: View {
             if phase == .active { radio.supplyPhoneFix(phone.fix.flatMap(SharedFix.init)) }
         }
         .onReceive(radio.batteries) { sample in
-            profiles.recordBattery(sender: sample.sender, level: sample.level, received: sample.received)
+            profiles.recordBattery(sender: sample.sender, level: sample.level,
+                                   received: sample.received, timing: sample.timing)
         }
         .onAppear {
             alerts.refresh()
             openAlert()
+            radio.savedTiming = { [weak profiles] id in profiles?.profile(for: id)?.last?.timing }
             radio.alertSenderLabel = { [weak profiles] node, shortName in
                 profiles?.chatLabel(for: node, shortName: shortName)
             }
@@ -120,10 +122,17 @@ struct TrackingView: View {
     private var hikingSection: some View {
         Section {
             if let start = radio.hikeStart {
-                HStack {
-                    Label("Hiking active", systemImage: "figure.hiking").bold()
-                    Spacer()
-                    Text(start, style: .timer).monospacedDigit().multilineTextAlignment(.trailing)
+                TimelineView(.periodic(from: .now, by: 1)) { tick in
+                    let health = HikingHealth(radio: radio, phoneFix: phone.fix?.timestamp, now: tick.date)
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack {
+                            Label(health.title, systemImage: health.degraded ? "exclamationmark.triangle" : "figure.hiking")
+                                .bold().foregroundColor(health.degraded ? .orange : .primary)
+                            Spacer()
+                            Text(start, style: .timer).monospacedDigit().multilineTextAlignment(.trailing)
+                        }
+                        Text(health.detail).font(.caption).monospacedDigit()
+                    }
                 }
                 Text((radio.receiverName ?? "Handheld") + (usePhone ? " • iPhone GPS" : " • Receiver GPS"))
                 if usePhone {
@@ -135,7 +144,11 @@ struct TrackingView: View {
                     updateLocation()
                 }
             } else {
-                if let notice = radio.hikeNotice { Text(notice).foregroundColor(.orange) }
+                if let notice = radio.hikeNotice {
+                    Text(notice).foregroundColor(.orange)
+                } else {
+                    Text(radio.connected ? "Inactive" : "Disconnected").foregroundColor(.secondary)
+                }
                 Button {
                     guard phase == .active, radio.canStartHike else { return }
                     if usePhone {

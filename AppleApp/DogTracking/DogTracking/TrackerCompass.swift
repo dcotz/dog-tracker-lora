@@ -65,9 +65,15 @@ struct TrackerCompass: View {
             let age = max(0, Int(now.timeIntervalSince(reading.received)))
             let state = !radio.connected ? "Disconnected · Last known" :
                 radio.noFix ? "No fix · Last known" : live == nil ? "Saved" : "Received"
-            let caution = !radio.connected || radio.noFix || live == nil || age >= 90
-            Text("\(state) \(ElapsedAge.label(age)) ago" + (age >= 90 ? " · Stale" : ""))
+            let warning = reading.warning(at: now)
+            let caution = !radio.connected || radio.noFix || live == nil || warning != nil
+            Text("\(state) \(ElapsedAge.label(age)) ago")
                 .font(.headline).foregroundColor(caution ? .orange : .primary)
+            if let warning { Text("Target • " + warning).foregroundColor(.orange) }
+            if !reference.usePhone, radio.handheld != nil,
+               let warning = ReportTiming.originWarning(radio.handheld?.timestamp, at: now) {
+                Text("Origin • " + warning).foregroundColor(.orange)
+            }
             if let origin = reference.point {
                 let target = reading.point
                 let bearing = Self.bearing(from: origin.coordinate, to: target.coordinate)
