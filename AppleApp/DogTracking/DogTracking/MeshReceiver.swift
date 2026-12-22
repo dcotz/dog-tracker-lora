@@ -230,6 +230,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         guard pendingMessage == nil else { return }
         do {
             try ChannelChat.eraseHistory()
+            HikingAlerts.shared.clear()
             for index in chats.indices { chats[index].clear() }
             eraseFailed = false
         } catch {
@@ -789,6 +790,11 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                     let added = chats[index].receive(body, sender: sender, packet: packet,
                                                      received: received, duringSetup: !connected)
                     if added && fetchID != nil { fetchedTexts += 1 }
+                    // Only alert after the transcript accepts a new remote broadcast.
+                    if added && connected && hiking && backgrounded && fetchID == nil {
+                        HikingAlerts.shared.post(chat: chats[index],
+                            sender: shortName(for: sender) ?? TrackerProfile.label(sender), text: body)
+                    }
                 }
             case .identity(let id):
                 if downloadingNodes { return disconnect("Receiver restarted setup. Reconnect and try full setup.") }

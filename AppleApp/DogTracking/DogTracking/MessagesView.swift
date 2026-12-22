@@ -3,10 +3,11 @@ import SwiftUI
 struct MessagesView: View {
     @ObservedObject var radio: MeshReceiver
 
+    @Binding var path: [UUID]
     @State private var confirmingErase = false
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 Section {
                     Label(radio.connected ? (radio.receiverName ?? "Connected") : radio.status,

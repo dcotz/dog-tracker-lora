@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 1.1.0 · Build 32**
+**User manual · Version 1.1.0 · Build 33**
 iOS 16 or later · Meshtastic handheld receiver · Optional Hiking Mode
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
@@ -21,8 +21,17 @@ Before confirming iPhone GPS, check who can see your radio’s position. A GPS-e
 1. Connect your handheld in **Tracking**. Check the receiver name and **GPS source**. Finish any node download or pending send. Choose the source before starting.
 2. With **Receiver GPS**, the phone listens for Bluetooth updates while locked. The hike does not run phone GPS in the background. With **iPhone GPS**, allow location while using the app, wait for a fresh fix outdoors and check who can see your radio’s mesh broadcasts.
 3. Tap **Start Hiking Mode** at the top of Tracking. Check the timer, source and **Hiking** badge on Map. With iPhone GPS, check the Bluetooth write time and ask a second radio to confirm movement before you pocket the phone. iOS can show a location indicator. Battery use increases.
-4. Lock the phone. The app can receive tracker positions, battery reports and channel texts when iOS delivers Bluetooth events. Phone fixes are offered roughly once a minute when fresh location callbacks arrive. Your handheld controls the actual broadcast schedule. Check timestamps after unlocking. There are no background alerts or guarantees of uninterrupted coverage.
+4. Lock the phone. The app can receive tracker positions, battery reports and channel texts when iOS delivers Bluetooth events. Phone fixes are offered roughly once a minute when fresh location callbacks arrive. Your handheld controls the actual broadcast schedule. Check timestamps after unlocking. Coverage can be interrupted.
 5. Tap **Stop Hiking Mode** in Tracking. This ends locked-screen operation. **It does not turn off ordinary foreground sharing.** To stop feeding phone coordinates, select Receiver GPS and follow the reboot and recovery steps under [GPS source](#gps-source). Pending writes and previously supplied positions may still appear on the mesh.
+
+### Hiking message alerts
+
+In **Tracking → Hiking Mode**, turn on **Hiking message alerts** and allow notifications. The switch starts off and remembers your choice. Start a hike with either GPS source. Lock the phone and have another hiker send a test text on your agreed channel. No internet connection is needed.
+
+- New incoming channel texts received in the background can show the sender, channel and a preview. Tap the alert to open Messages and reply in the matching chat. If disconnected, reconnect to the same handheld. Check the channel before sending.
+- Foreground use, setup history, manual fetch, outgoing messages, positions and telemetry stay quiet. Stopping a hike stops new alerts. A delayed radio text can still arrive late.
+- In **Settings → Notifications → Dog Tracking**, enable Lock Screen and Sounds. Choose **Show Previews → When Unlocked** to protect private messages and shared coordinates. Notification Centre can retain previews. Clearing all chat history removes the app’s alerts too.
+- Focus, silent mode, haptic settings and scheduled delivery can silence or delay alerts. A lost link, app termination or missed Bluetooth event can prevent them entirely. Always agree on a backup plan.
 
 **If interrupted**, check the link, location access and fix age. A disconnect ends the session. Reconnect, verify the source and start again. A terminated app does not restore a hike. Unlock before force-quitting so protected readings can be saved. Switching sources and downloading nodes require stopping first. Never rely on a hike session for emergency delivery.
 
@@ -258,7 +267,7 @@ A distance can be available without a height difference. Both fixes must include
 
 ## Messages
 
-**Agree on a channel, a meeting point and a fallback plan before leaving.** A radio message may be delayed or lost. Keep the app open in the foreground. This feature does not provide emergency dispatch or background alerts.
+**Agree on a channel, a meeting point and a fallback plan before leaving.** A radio message may be delayed or lost. For optional locked-screen alerts, see [Hiking message alerts](#hiking-message-alerts). This feature does not provide emergency dispatch.
 
 1. Connect the handheld in **Tracking**. Open **Messages**, the fifth tab. Each enabled channel has its own conversation. The number is the slot on your handheld. An unnamed channel shows **Primary** or **Secondary**. If the list is empty, check the handheld configuration and reconnect.
 2. Check that everyone has compatible radio and channel settings. Confirm the intended channel before sharing anything sensitive. Everyone with access to that channel may read a broadcast. Matching names alone do not guarantee that two radios can communicate.
@@ -276,7 +285,7 @@ Leave the handheld powered and in radio range. When you return, open the app and
 
 - **Catch-up** means the phone imported the message during connection setup. It can be old.
 - **Radio receipt** uses the handheld’s reported reception time. Its clock can be wrong. **Phone import time** means the radio timestamp was missing or implausible. It tells you when the app read the message. Outgoing times show the send attempt.
-- The handheld has limited space. Messages can be lost when the queue fills, another client reads them or the radio restarts. There are no background alerts. Never rely on catch-up for urgent communication.
+- The handheld has limited space. Messages can be lost when the queue fills, another client reads them or the radio restarts. Never rely on catch-up for urgent communication.
 
 The iPhone keeps the last 100 messages per receiver and channel, including unread state and any locations shared in text. After disconnecting, you can still read the current chats. After relaunch, reconnect to the same handheld with the same channel settings to restore them. A changed channel configuration can open a fresh conversation. A repeated sender and packet ID is ignored while retained. Messages without an ID may repeat.
 

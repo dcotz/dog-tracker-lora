@@ -9,6 +9,8 @@ struct TrackingView: View {
     @StateObject private var phone = PhoneLocation()
     @Environment(\.scenePhase) private var phase
     private enum Tab: Hashable { case map, compass, tracking, status, messages }
+    @ObservedObject private var alerts = HikingAlerts.shared
+    @State private var chatPath: [UUID] = []
     @State private var tab = Tab.map
     private var usePhone: Bool { radio.usePhone }
     @State private var requestedPhone = false
@@ -45,7 +47,7 @@ struct TrackingView: View {
             TrackerStatus(radio: radio, profiles: profiles, reference: reference)
                 .tag(Tab.status)
                 .tabItem { Label("Status", systemImage: "list.bullet.rectangle") }
-            MessagesView(radio: radio)
+            MessagesView(radio: radio, path: $chatPath)
                 .environmentObject(phone)
                 .tag(Tab.messages)
                 .tabItem { Label("Messages", systemImage: "bubble.left.and.bubble.right") }
@@ -55,10 +57,17 @@ struct TrackingView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
             flushReadings()
         }
-        .onChange(of: radio.connected) { _ in updateLocation() }
+        .onChange(of: alerts.destination) { _ in openAlert() }
+        .onChange(of: radio.connected) { connected in
+            if connected { openAlert() } else { chatPath = [] }
+            updateLocation()
+        }
         .onChange(of: tab) { _ in updateLocation() }
         .onChange(of: phase) { state in
-            if state == .active { flushReadings() }
+            if state == .active {
+                alerts.refresh()
+                flushReadings()
+            }
             updateLocation()
         }
         .onChange(of: usePhone) { _ in updateLocation() }
@@ -74,6 +83,8 @@ struct TrackingView: View {
             profiles.recordBattery(sender: sample.sender, level: sample.level, received: sample.received)
         }
         .onAppear {
+            alerts.refresh()
+            openAlert()
             radio.endBackgroundLocation = { [weak phone] in
                 phone?.setActive(false, compass: false)
             }
@@ -91,6 +102,15 @@ struct TrackingView: View {
         .onReceive(radio.positions) { reading in
             profiles.record(reading)
         }
+    }
+
+    private func openAlert() {
+        guard let key = alerts.destination else { return }
+        tab = .messages
+        // Cold launch may still be reconnecting. Never route by slot alone.
+        guard radio.connected else { return }
+        alerts.destination = nil
+        chatPath = radio.chats.first(where: { $0.historyKey == key }).map { [$0.id] } ?? []
     }
 
     private var hikingSection: some View {
@@ -124,6 +144,16 @@ struct TrackingView: View {
                 }
                 .disabled(!radio.canStartHike || (usePhone && phone.fix == nil))
             }
+            Toggle("Hiking message alerts", isOn: Binding(
+                get: { alerts.enabled }, set: alerts.setEnabled
+            ))
+            .disabled(alerts.requesting)
+            if alerts.blocked {
+                Link("Allow notifications in Settings", destination: URL(string: UIApplication.openSettingsURLString)!)
+            }
+            if let issue = alerts.issue { Text(issue).foregroundColor(.orange) }
+            Text("When locked or in the background during a hike, show sender, channel and text using your iOS preview settings.")
+                .font(.caption).foregroundColor(.secondary)
         } header: {
             Text("Hiking Mode")
         } footer: {
