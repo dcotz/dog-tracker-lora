@@ -192,6 +192,14 @@ Screen-lock behaviour and a field walk still need device verification. Hiking Mo
 
 [Client API](https://meshtastic.org/docs/development/device/client-api/) · [BLE UUIDs](https://github.com/meshtastic/firmware/blob/4a8598314d4abc541f21f5481d331ce0dbeedd4f/src/BluetoothCommon.h) · [Handshake constants](https://github.com/meshtastic/firmware/blob/4a8598314d4abc541f21f5481d331ce0dbeedd4f/src/mesh/PhoneAPI.h) · [Firmware sync and replay](https://github.com/meshtastic/firmware/blob/4a8598314d4abc541f21f5481d331ce0dbeedd4f/src/mesh/PhoneAPI.cpp) · [Packet definitions](https://github.com/meshtastic/protobufs/blob/43c8ac7b11aca842fb0d350f9959bbad46a22393/meshtastic/mesh.proto) · [Port numbers](https://github.com/meshtastic/protobufs/blob/43c8ac7b11aca842fb0d350f9959bbad46a22393/meshtastic/portnums.proto)
 
+## Build 38 field reference
+
+[Build 38 source](https://github.com/dcotz/dog-tracker-lora/tree/e6e6691036da63963558465e688aac31bb183543/AppleApp/DogTracking) · [Walk checklist](USER_GUIDE.md#before-you-pocket-the-phone)
+
+Davide observed incoming channel notifications both while locked and with another app in front during this development cycle. He also confirmed the saved-name behaviour in build 38. The app requests alert and sound permissions only. Unread counts belong to the Messages tab and channel rows. Keep the directory download manual.
+
+For a repeatable comparison, start with Fast connection and no directory download. Compare a saved sender, an unsaved sender with a known short name and an ID-only sender. Rename the saved profile and check retained chat labels. With either GPS source, compare the processing time in Tracking against the lock interval, then open the matching conversation. Verify silence for foreground use, history imports, manual fetch and after Stop. With phone GPS, confirm movement independently on another radio. A radio transmitting telemetry alone cannot establish that phone fixes continued.
+
 ## Locked-screen operation
 
 **Hiking message alerts** are optional. DogTrackingApp registers the local UserNotifications delegate at launch. MeshReceiver submits an immediate alert only for a newly accepted remote channel text during a connected, backgrounded hike, outside manual fetch. Existing packet-ID deduplication applies within retained history. Missing IDs or delayed packets can still produce repeats or late alerts. The decision uses UIApplication state at receipt, with scene background or protected data unavailable as supporting evidence during inactive transitions. Tracking shows the latest decision and local processing time in memory. A successful submission does not confirm presentation. No push entitlement, polling or extra GPS use is required.

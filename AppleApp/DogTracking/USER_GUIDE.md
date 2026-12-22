@@ -24,6 +24,13 @@ Before confirming iPhone GPS, check who can see your radio’s position. A GPS-e
 4. Lock the phone. The app can receive tracker positions, battery reports and channel texts when iOS delivers Bluetooth events. Phone fixes are offered roughly once a minute when fresh location callbacks arrive. Your handheld controls the actual broadcast schedule. Check timestamps after unlocking. Coverage can be interrupted.
 5. Tap **Stop Hiking Mode** in Tracking. This ends locked-screen operation. **It does not turn off ordinary foreground sharing.** To stop feeding phone coordinates, select Receiver GPS and follow the reboot and recovery steps under [GPS source](#gps-source). Pending writes and previously supplied positions may still appear on the mesh.
 
+### Before you pocket the phone
+
+- **Check the handheld.** Confirm its name and the source in Tracking. With Receiver GPS, check its own fix. With iPhone GPS, verify a changing location on a second radio. The phone’s roughly one-minute update to the handheld and the handheld’s mesh broadcasts run independently.
+- **Check the group.** Save the node IDs for your dogs, people and stations. Check their report ages in Status. A directory download is optional and stays manual. Stop the hike first if you need to refresh names.
+- **Check the channel.** With a partner, agree on a fallback plan. Enable alerts, start the hike and lock the phone. Ask for an ordinary test text. Tap the alert and verify the channel before replying. Repeat with the phone unlocked and another app visible.
+- **Check again after a disconnect.** Reconnect, verify GPS and start Hiking Mode again. A Bluetooth connection alone does not restart a hike.
+
 ### Hiking message alerts
 
 In **Tracking → Hiking Mode**, turn on **Hiking message alerts** and allow notifications. The switch starts off and remembers your choice. Start a hike with either GPS source. Lock the phone and have another hiker send a test text on your agreed channel. No internet connection is needed.
@@ -31,6 +38,7 @@ In **Tracking → Hiking Mode**, turn on **Hiking message alerts** and allow not
 - New incoming channel texts received in the background can show the sender, channel and a preview. Saved profile names and IDs can appear on the lock screen. Tap the alert to open Messages and reply in the matching chat. If disconnected, reconnect to the same handheld. Check the channel before sending.
 - Foreground use, setup history, manual fetch, outgoing messages, positions and telemetry stay quiet. Stopping a hike stops new alerts. A delayed radio text can still arrive late.
 - In **Settings → Notifications → Dog Tracking**, enable Lock Screen and Sounds. Choose **Show Previews → When Unlocked** to protect private messages and shared coordinates. Notification Centre can retain previews. Clearing all chat history removes the app’s alerts too.
+- While Dog Tracking is in the foreground, check **Messages** for unread counts. There is no Home Screen count. Dismissing a banner leaves the chat unread until you open it. Start-up history and manual fetches stay silent.
 - If an alert is missing, open **Tracking → Hiking Mode** and check **Last hiking text**. This shows the phone’s local processing time for the latest new incoming channel text during a hike. **Skipped outside background** can mean the app only processed it on unlock. **Accepted by iOS** confirms submission only. Check Notification Centre and your alert settings. For **Failed**, note the error code. The line resets on app restart or clearing chat history.
 - Focus, silent mode, haptic settings and scheduled delivery can silence or delay alerts. A lost link, app termination or missed Bluetooth event can prevent them entirely. Always agree on a backup plan.
 

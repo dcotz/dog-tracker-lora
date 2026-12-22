@@ -18,6 +18,8 @@ The app opens on Map with last reported positions for dogs, hiking companions an
 
 For installation, follow [Open in Xcode 16.2](AppleApp/DogTracking/README.md#open-in-xcode-162) and [Sign and run](AppleApp/DogTracking/README.md#sign-and-run). Use a physical iPhone running iOS 16 or later. The [device checklist](AppleApp/DogTracking/README.md#physical-acceptance-checklist) covers reconnection, multiple dogs and map behaviour.
 
+For a walk, follow the [pre-departure checks](AppleApp/DogTracking/USER_GUIDE.md#before-you-pocket-the-phone). Hiking alerts work with either GPS source. Unread counts stay inside Messages. The phone icon has no unread counter.
+
 ## Position app
 
 **[Position App 1.8.0 user guide](tools/Position%20App/USER_GUIDE.md)** · [Connection diagnostics](tools/Position%20App/USER_GUIDE.md#connection-diagnostics) · [First recording over Wi-Fi](tools/Position%20App/USER_GUIDE.md#first-recording-over-wi-fi) · [Troubleshooting](tools/Position%20App/USER_GUIDE.md#troubleshooting)
