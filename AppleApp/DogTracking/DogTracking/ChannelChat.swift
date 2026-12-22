@@ -13,6 +13,8 @@ struct ChannelChat: Identifiable {
         var unread = false
         var duringSetup = false
         var radioTime = false
+        // Optional so transcripts from before icon badges still decode.
+        var hikingAlert: Bool?
     }
 
     let id = UUID()
@@ -22,6 +24,14 @@ struct ChannelChat: Identifiable {
     var title: String { "#\(slot) · \(name)" }
     private(set) var messages: [Message] = []
     var unread: Int { messages.filter(\.unread).count }
+    var unreadAlerts: Int { messages.filter { $0.unread && $0.hikingAlert == true }.count }
+
+    mutating func flagLatestAlert() {
+        guard let last = messages.indices.last, messages[last].unread else { return }
+        messages[last].hikingAlert = true
+        save()
+    }
+
     private(set) var storageIssue = false
     private var file: URL?
 
