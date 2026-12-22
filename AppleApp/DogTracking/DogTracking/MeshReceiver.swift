@@ -22,12 +22,122 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         static let notify = CBUUID(string: "ED9DA18C-A800-4F66-A670-AA7547E34453")
     }
 
+    // Bind consent and restoration to both the paired peripheral and mesh node.
+    // Never infer ownership from an advertised name or a channel slot.
+    @Published private(set) var usePhone = false
+    @Published private(set) var gpsStatus = "Connect to configure GPS."
+    @Published private(set) var gpsBusy = false
+    private var firmware = ""
+    private var gpsSettings: MeshProtocol.GPSSettings?
+    private var gpsToken: UUID?
+    private var changingMode = false
+    private var lastSupply: Date?
+    private var lastPositionWrite: Date?
+    private var gpsKey: String? {
+        guard let active, let localID, localID != 0, localID != UInt32.max else { return nil }
+        return "gps.\(active.identifier.uuidString).\(localID)"
+    }
+    private var preference: String {
+        guard let gpsKey else { return "" }
+        return UserDefaults.standard.string(forKey: gpsKey) ?? ""
+    }
+    private var supportedGPS: Bool {
+        firmware == "2.7.26.54e0d8d" && gpsSettings?.fixed == false && gpsKey != nil
+    }
+    var canChangeGPS: Bool {
+        connected && supportedGPS && !gpsBusy && pendingMessage == nil && !downloadingNodes
+    }
+    var needsRestore: Bool { preference == "restore" && gpsSettings?.mode == 0 }
+
+    private func verifySource() {
+        lastSupply = nil
+        usePhone = false
+        guard supportedGPS, let settings = gpsSettings, let gpsKey else {
+            gpsStatus = gpsSettings?.fixed == true ? "Fixed position active. GPS switching unavailable." :
+                "GPS switching requires verified position settings and firmware 2.7.26.54e0d8d."
+            return
+        }
+        if settings.mode == 1 {
+            gpsStatus = preference.hasPrefix("phone") ?
+                "Onboard GPS still enabled. Phone sharing paused. Select iPhone to retry." :
+                "Onboard GPS enabled."
+            UserDefaults.standard.removeObject(forKey: gpsKey)
+        } else if needsRestore {
+            gpsStatus = "Onboard GPS still disabled. Retry restoring it."
+        } else if preference.hasPrefix("phone") {
+            usePhone = true
+            gpsStatus = "iPhone sharing on • Waiting for a fresh fix."
+        } else {
+            gpsStatus = settings.mode == 2 ? "Receiver reports no onboard GPS." : "Onboard GPS was already disabled."
+        }
+    }
+
+    /// Called only after the user confirms a source change for this session.
+    func chooseGPS(phone: Bool, session: UUID) {
+        guard session == chatSession, canChangeGPS, let gpsKey, let settings = gpsSettings,
+              let active, let output, let localID else { return }
+        let restore = preference == "phoneRestore" || needsRestore
+        let writeMode = phone ? settings.mode == 1 : (restore && settings.mode == 0)
+        if writeMode {
+            guard let data = settings.change(enabled: !phone, receiver: localID),
+                  data.count <= active.maximumWriteValueLength(for: .withResponse) else {
+                gpsStatus = "Cannot safely write GPS configuration."
+                return
+            }
+            // Store intent before a possible reboot. Never send phone fixes until
+            // a new handshake confirms that the internal GPS is off.
+            if !phone { UserDefaults.standard.set(Date(), forKey: gpsKey + ".cutoff") }
+            UserDefaults.standard.set(phone ? "phoneRestore" : "restore", forKey: gpsKey)
+            usePhone = false
+            handheld = nil
+            gpsStatus = "Changing GPS mode. Reconnect to verify."
+            writeGPS(data, changing: true, peripheral: active, output: output)
+        } else {
+            if !phone { UserDefaults.standard.set(Date(), forKey: gpsKey + ".cutoff") }
+            UserDefaults.standard.set(phone ? (restore ? "phoneRestore" : "phone") : "", forKey: gpsKey)
+            handheld = nil
+            verifySource()
+        }
+    }
+
+    /// The foreground timer only offers fresh samples. LoRa timing belongs to the radio.
+    func supplyPhoneFix(_ fix: SharedFix?) {
+        guard usePhone, canChangeGPS, gpsSettings?.mode != 1, let active, let output, let localID else { return }
+        guard let fix, fix.recent else {
+            lastSupply = nil
+            gpsStatus = "Sharing paused • Waiting for a fresh iPhone fix."
+            return
+        }
+        // Firmware throttles all client POSITION_APP packets on the same port.
+        if let lastPositionWrite, Date().timeIntervalSince(lastPositionWrite) < 11 { return }
+        if let lastSupply, Date().timeIntervalSince(lastSupply) < 60 { return }
+        guard let data = MeshProtocol.supply(fix, receiver: localID),
+              data.count <= active.maximumWriteValueLength(for: .withResponse) else {
+            gpsStatus = "Cannot write phone position."
+            return
+        }
+        writeGPS(data, changing: false, peripheral: active, output: output)
+    }
+
+    private func writeGPS(_ data: Data, changing: Bool, peripheral: CBPeripheral, output: CBCharacteristic) {
+        let token = UUID()
+        gpsToken = token
+        gpsBusy = true
+        changingMode = changing
+        peripheral.writeValue(data, for: output, type: .withResponse)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            guard let self, self.gpsToken == token else { return }
+            // A late callback must never complete an unrelated chat write.
+            self.disconnect("GPS write timed out. Retry to verify the receiver.")
+        }
+    }
+
     @Published private(set) var fetchStatus: String?
     @Published private(set) var fetchID: UUID?
     private var fetchedTexts = 0
 
     var canFetchMessages: Bool {
-        connected && !downloadingNodes && pendingMessage == nil && fetchID == nil
+        connected && !gpsBusy && !downloadingNodes && pendingMessage == nil && fetchID == nil
     }
 
     /// Check the handheld's shared FromRadio queue once. Join an active drain
@@ -99,6 +209,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     }
 
     func share(_ fix: SharedFix, assistance: Bool, to id: UUID) -> String? {
+        guard fix.fromPhone == usePhone else { return "Source changed. Reopen the preview." }
         guard fix.recent else { return "Fix expired. Refresh your position." }
         return submit(fix.message(assistance: assistance), fix: fix, to: id)
     }
@@ -108,6 +219,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
               let index = chats.firstIndex(where: { $0.id == id }) else {
             return "Reconnect and choose the channel again."
         }
+        guard !gpsBusy else { return "GPS update in progress. Try again shortly." }
         guard !downloadingNodes else { return "Wait for the node download to finish." }
         guard pendingMessage == nil else { return "Wait for the previous write." }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -116,6 +228,9 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
             return "Enter a shorter, non-empty message."
         }
         if let fix {
+            if let lastPositionWrite, Date().timeIntervalSince(lastPositionWrite) < 11 {
+                return "Receiver position rate limit. Retry in a few seconds or send ordinary text now."
+            }
             let position = MeshProtocol.position(fix, channel: chats[index].slot, hops: hops)
             guard position.count <= active.maximumWriteValueLength(for: .withResponse) else {
                 return "Bluetooth cannot write the position packet."
@@ -251,6 +366,11 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         launchAttemptPending = false
         storageWarning = nil
         savedReceiver = nil
+        usePhone = false
+        for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("gps.") && !key.hasSuffix(".cutoff") {
+            let saved = UserDefaults.standard.string(forKey: key)
+            UserDefaults.standard.set(saved == "phoneRestore" || saved == "restore" ? "restore" : "", forKey: key)
+        }
         chatSession = UUID()
         chats.removeAll()
         disconnect("Receiver reset. Scan for receivers.")
@@ -321,6 +441,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
 
     private func beginConnection(_ peripheral: CBPeripheral, name: String, reconnecting: Bool) {
         stopScan()
+        usePhone = false
         chatSession = UUID()
         chats.removeAll()
         hops = 3
@@ -352,6 +473,13 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         output = nil
         if writeToken != nil { interruptWrite("Disconnected • delivery unknown") }
         pendingMessage = nil
+        firmware = ""
+        lastPositionWrite = nil
+        gpsSettings = nil
+        gpsToken = nil
+        gpsBusy = false
+        gpsStatus = changingMode ? "Reconnect after reboot to verify GPS mode." : "Disconnected • GPS feed stopped."
+        changingMode = false
         fetchID = nil
         fetchStatus = nil
         connected = false
@@ -456,7 +584,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     /// Refresh the directory in this BLE session. The write callback is shared
     /// with chat, so never overlap this request with an outbound message pair.
     func downloadNodes() {
-        guard connected, !downloadingNodes, pendingMessage == nil,
+        guard connected, !gpsBusy, !downloadingNodes, pendingMessage == nil,
               let active, let output else { return }
         fetchID = nil
         fetchStatus = nil
@@ -490,6 +618,21 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic,
                     error: Error?) {
         guard peripheral === active, characteristic.uuid == GATT.send else { return }
+        if gpsBusy {
+            gpsToken = nil
+            gpsBusy = false
+            if changingMode {
+                disconnect(error == nil ? "GPS change requested. Wait for reboot and tap Retry." :
+                    "GPS change unconfirmed. Retry to check mode.")
+            } else if error != nil {
+                disconnect("Phone position write failed. Retry.")
+            } else {
+                lastSupply = Date()
+                lastPositionWrite = lastSupply
+                gpsStatus = "Phone fix written over Bluetooth • " + Date().formatted(date: .omitted, time: .standard)
+            }
+            return
+        }
         if pendingMessage != nil {
             defer { if writeToken == nil { pendingMessage = nil } }
             // Ignore late completion after timeout. Never send delayed coordinates.
@@ -505,6 +648,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                 // Attempt the native report even if the text write failed.
                 textResult = "Text \(result)"
                 updateDelivery("Text \(result) • Sending position…")
+                lastPositionWrite = Date()
                 write(next.data, using: peripheral, output: output)
             } else if let textResult {
                 updateDelivery("\(textResult) • Position \(result)")
@@ -553,6 +697,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                 // A BLE link alone does not establish a usable Meshtastic session.
                 remember(peripheral)
                 sessionStart = Date()
+                verifySource()
                 connected = true
                 status = "Connected"
             } else if !connected || downloadingNodes {
@@ -568,6 +713,10 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         }
         if let event = MeshProtocol.decode(data, localID: localID, directoryOnly: downloadingNodes) {
             switch event {
+            case .firmware(let version):
+                if !connected { firmware = version }
+            case .gpsSettings(let settings):
+                if !connected { gpsSettings = settings }
             case .channel(let slot, let name, let fingerprint):
                 chats.removeAll { $0.slot == slot }
                 if let name, let localID {
@@ -588,6 +737,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                 }
             case .identity(let id):
                 if downloadingNodes { return disconnect("Receiver restarted setup. Reconnect and try full setup.") }
+                guard !connected, localID == nil || localID == id else { return disconnect("Receiver identity changed. Reconnect.") }
                 localID = id
                 if tracker == id { tracker = nil }
             case .shortName(let id, let name):
@@ -599,12 +749,20 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
             case .handheldInfo(let name, let level):
                 if let name { receiverName = name }
                 if let level, handheldBattery?.received == nil { handheldBattery = (level, nil) }
-            case .handheld(let point, let timestamp, let cachedBattery, let name):
+            case .handheld(let point, let timestamp, let external, let cachedBattery, let name):
                 if let name { receiverName = name }
                 if let cachedBattery, handheldBattery?.received == nil {
                     handheldBattery = (cachedBattery, nil)
                 }
-                handheld = point.map { (point: $0, timestamp: timestamp) }
+                // Do not show a cached external phone fix as a new onboard fix.
+                if !external && !usePhone {
+                    // A reboot may replay a stored position without its source flag.
+                    if let key = gpsKey, let cutoff = UserDefaults.standard.object(forKey: key + ".cutoff") as? Date {
+                        guard point != nil, let timestamp, timestamp > cutoff, timestamp <= Date().addingTimeInterval(30) else { break }
+                        UserDefaults.standard.removeObject(forKey: key + ".cutoff")
+                    }
+                    handheld = point.map { (point: $0, timestamp: timestamp) }
+                }
             case .directoryNode(let id, let name):
                 if downloadingNodes, syncRequest == .nodes {
                     if let name {

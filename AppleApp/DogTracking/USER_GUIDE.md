@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 0.15.1 · Build 29**  
+**User manual · Version 0.16.0 · Build 30**  
 iOS 16 or later · Meshtastic handheld receiver · Foreground use
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
@@ -17,7 +17,7 @@ If the app is already installed and your radios are configured, start here.
 3. Tap **Tracking → Scan for receivers**. Choose the radio you carry. Pair if prompted and wait for **Connected**.
 4. Under **My dogs**, tap **Add dog**. Enter the dog’s name and pick a colour. Choose a position sender or enter the tracker’s node ID. Tap **Save**.
 5. Keep the app visible. Wait for the next valid report. Check the marker on **Map** and the receipt time in **Status**.
-6. Return to **Map**. Tap the middle button on the right to switch from the handheld to the iPhone for your own location. Allow location access if prompted. Tap the bottom button to fit the markers.
+6. Under **Tracking → Handheld receiver**, review [GPS source](#gps-source) before changing it. Return to Map to check the marker, source and fix time.
 
 **First successful setup** — You should see your dog’s name, coloured dot and report age. With your own position available, you should also see a person symbol and a distance. A second valid report resets the age even if the dot stays still.
 
@@ -40,12 +40,12 @@ Berry’s tracker ───┘
 
 Connect the phone to the handheld. Add each tracker by its **mesh node ID**. The app uses one handheld at a time and can show dogs, people and base stations together.
 
-Use your usual Meshtastic client to configure radios before opening Dog Tracking. Check region, modem preset and compatible channel settings, including channel keys and position sharing. On some ESP32 receivers, enabling Wi-Fi disables Bluetooth. Disconnect other clients from the handheld after setup. Dog Tracking does not write radio settings or request channel keys.
+Use your usual Meshtastic client to configure radios before opening Dog Tracking. Check region, modem preset and compatible channel settings, including channel keys and position sharing. On some ESP32 receivers, enabling Wi-Fi disables Bluetooth. Disconnect other clients from the handheld after setup. Changing GPS source can write the handheld’s GPS mode. Check which channels allow positions and who can see them before enabling iPhone GPS.
 
 ### Permissions
 
 - **Bluetooth** is required for new radio reports. If denied, open **Settings → Privacy & Security → Bluetooth** and enable Dog Tracking.
-- **Location** is optional. Choose the iPhone source on Map or open a share preview in Messages, then allow access **While Using the App**. For better precision enable **Precise Location** under **Settings → Privacy & Security → Location Services → Dog Tracking**. You can still see dog reports without granting phone location.
+- **Location** is optional. Choose iPhone GPS in Tracking or open Compass, then allow access **While Using the App**. For better precision enable **Precise Location** under **Settings → Privacy & Security → Location Services → Dog Tracking**. You can still see dog reports without granting phone location.
 - Apple Maps imagery may need mobile data or Wi-Fi. The Bluetooth link does not require internet access. Download a local map before you leave coverage.
 
 ## Handheld connection
@@ -139,15 +139,14 @@ A station without GPS can appear if its radio broadcasts a configured fixed posi
 
 Map opens first and restores the last saved positions before the handheld connects. A profile without a valid position has no marker yet. Drag to pan and pinch to zoom. Tap a coloured icon to select that profile without changing zoom. The dotted line and distance follow your selection when your own position is available. If icons overlap, zoom in or select the exact row in Tracking.
 
-### Three buttons on the right
+### Two buttons on the right
 
 | Button | Symbol | Tap to |
 |---|---|---|
 | Top · Map style | Map or globe | Switch between **Standard** streets and **Hybrid** satellite imagery with road and place labels. No API key is required. |
-| Middle · My position | Antenna or phone | Switch between **Receiver** and **iPhone**. The symbol represents the current source. |
 | Bottom · Fit map | Viewfinder | Frame all visible markers and your position. The button is dimmed when there are no points to frame. |
 
-The initial choices are **Standard** and **Receiver** unless you have enabled the saved offline map. Changing your source affects the person symbol and distance. It does not change the radio connection or a dog’s coordinates.
+Choose the source in **Tracking → Handheld receiver**. Map and Compass display that choice. The map style starts on Standard unless a saved offline area is enabled.
 
 ### What the symbols mean
 
@@ -159,18 +158,28 @@ The initial choices are **Standard** and **Receiver** unless you have enabled th
 | Distance label | Rounded metres below 1 km, such as **345 m**. From 1 km, kilometres with two decimal places, such as **1.25 km**. The label moves aside when markers are close. |
 | Translucent blue cone | The direction the top of the iPhone screen faces. The cone can turn while you stand still. It appears only in iPhone mode with a position and usable compass heading. |
 
-### Which position source should I choose?
+### GPS source
+
+Connect a handheld, then go to **Tracking → Handheld receiver → GPS source**. This one choice applies to Map, Compass, Status and deliberate position shares. Each handheld starts with Receiver GPS. The app remembers iPhone sharing for that Bluetooth device and mesh ID. Switching requires firmware **2.7.26.54e0d8d**, readable settings and fixed position off.
+
+**Before choosing iPhone GPS**, check location permission and your radio’s position channels, precision and broadcast interval. The handheld can distribute your location to others. A reboot can interrupt chat. Do not change position settings with another client during this operation.
+
+1. Select **iPhone GPS** and confirm. If onboard GPS is enabled, the app requests a persistent disable. Wait for reboot and tap **Retry**. The app checks the reported mode before feeding the handheld. If the radio reports no GPS or GPS already off, the app skips the configuration write.
+2. Keep the phone unlocked and the app active. Allow Precise Location. A fresh fix is offered within about five seconds and then about once a minute across tabs. Locked or inactive phones stop supplying fixes. Sharing resumes when active and connected, including a later reconnect. A Bluetooth write time confirms only the transfer to the handheld. Check another node for actual broadcasts.
+3. Select **Receiver GPS** and confirm to stop phone updates. If this app disabled GPS, wait for reboot, tap **Retry** and allow time for a new outdoor fix. After switching back, the app waits for a valid GPS timestamp newer than the switch. If firmware omits timestamps, the marker can remain unavailable. Use **Restore onboard GPS** if it remains disabled. Hardware that originally reported GPS absent or disabled is left that way. No automatic fallback occurs.
+
+**If the phone disconnects or loses power**, onboard GPS can remain disabled and an old position may remain on the radio or other maps. Switch back before finishing. Reset receivers clears sharing consent without restoring hardware settings. If necessary, use the official Meshtastic client to re-enable GPS on a GPS-equipped handheld. Never enable absent hardware.
 
 **Receiver** uses the handheld’s reported position. Check **Receiver fix** for the GPS timestamp. **Fix time unknown** means the handheld supplied coordinates without a GPS timestamp. They could be cached, fixed or supplied by another device. **Receiver has no reported position** means the phone has no usable coordinates for the handheld. Switch to iPhone if necessary.
 
 **iPhone** uses the phone’s foreground location. A reading such as **iPhone • ±8 m** gives the estimated horizontal uncertainty of the phone’s location. It says nothing about the dog’s GPS accuracy. The app removes an old phone fix after about 30 seconds without a recent sample. It does not switch sources automatically.
 
-For a practical comparison, stand near a known landmark outside and switch sources. Compare both markers with the landmark and check the receiver time. To orient yourself, hold the phone flat, away from magnets or metal, and turn slowly. The cone uses true north when available and magnetic north otherwise. Compare it with the dotted line to see whether you face the selected profile’s last reported point.
+Compare the chosen source with a known outdoor landmark. Hold the iPhone flat away from magnets and metal to check heading.
 
 ## Compass
 
-1. Open **Compass**, the second tab. At the top, tap **iPhone** or **Receiver** to choose your starting position. Map and Status follow your choice. Changing the source in Map also updates Compass. If you choose Receiver, carry it with you and check the fix time. An old or fixed receiver position can point you in the wrong direction.
-2. Tap the name below the source switch to choose a dog, person or base station. This also selects the profile on Map and in Tracking. A profile hidden in Status stays hidden on Map.
+1. Choose the source in **Tracking → Handheld receiver**, then open **Compass**. In Receiver mode carry the handheld with you and check its fix time. An old or fixed position can give a misleading direction.
+2. Tap the name at the top to choose a dog, person or base station. This also selects the profile on Map and in Tracking. A profile hidden in Status stays hidden on Map.
 3. Allow location access while using the app. Hold the phone flat, away from metal and magnets. Turn until the arrow points to the top of the screen. The arrow points toward the last reported position. It cannot account for later movement, obstacles or safe crossings.
 4. Read the distance and bearing. For example, **NE · 45° true** means northeast measured clockwise from true north. The bearing stays steady as you turn in place. Positive height means above the chosen origin. Incompatible or missing heights show **Unavailable**.
 
@@ -194,7 +203,7 @@ The phone needs foreground location for true north even in Receiver mode. The re
 
 ### During a walk
 
-The downloaded area stays available when you close and reopen the app. The handheld still supplies remote positions over Bluetooth. The source selector, compass, distance line, report ages and Status work independently of the map download. **Handheld offline** means the radio is disconnected. **Offline map** means you are using local map data. They are separate indicators.
+The downloaded area stays available when you close and reopen the app. The handheld still supplies remote positions over Bluetooth. The selected source, compass, distance line, report ages and Status work independently of the map download. **Handheld offline** means the radio is disconnected. **Offline map** means you are using local map data. They are separate indicators.
 
 Tap **Fit map** to find all visible markers. If a marker moves beyond the saved boundary it can still update over Bluetooth, but the background there stays grey. Tap the lower-left checkmark and **Show saved area** to return to the downloaded region. The top-right network button returns to online maps.
 
@@ -216,7 +225,7 @@ The **handheld receiver** stays at the top while you scroll, even with no profil
 
 With iPhone selected and both positions available, **From iPhone** shows the distance to the handheld and its height relative to the phone. This measurement is omitted when the handheld itself is the reference.
 
-**Reference** shows **iPhone** or **Receiver**. To change it, use the switch at the top of Compass or the middle button on the right of Map. All rows use the new source. The iPhone keeps its location fix between Map and Status. The heading sensor runs on Compass and in Map’s iPhone mode. If the chosen source has no coordinates, both measurements are unavailable. For the handheld, check the last fix time or the unknown-time warning.
+**Reference** shows **iPhone** or **Receiver**. To change it, use Tracking → Handheld receiver → GPS source. All rows use the new source. The iPhone keeps its location fix between Map and Status. The heading sensor runs on Compass and in Map’s iPhone mode. If the chosen source has no coordinates, both measurements are unavailable. For the handheld, check the last fix time or the unknown-time warning.
 
 | Reading | How to interpret it |
 |---|---|
@@ -261,7 +270,7 @@ To erase saved chats for **all handhelds** on this phone, tap the trash icon in 
 
 1. Open **Messages**, select the intended channel and tap the location arrow beside the text box.
 2. Choose **Share my position** for a routine update or **Request assistance** to include “I need assistance. Please reply.”
-3. Allow location access while using the app. Check the channel, message, coordinates, UTC fix time, estimated accuracy and age. This always uses the iPhone, even when Map uses Receiver. Tap **Refresh position** for a newer sample. A preview expires at 30 seconds. If the accuracy looks poor, move to open sky if safe.
+3. Check the channel, source, message, coordinates, UTC fix time, age and available accuracy. Both packets use the configured source. Receiver GPS needs a timestamped fix less than 30 seconds old. Tap **Refresh position** for the latest available sample. If the radio recently received a position, wait a few seconds for the rate limit or send ordinary text.
 4. Tap the send button to confirm or **Cancel** to leave without sending. The app requests two broadcasts on the selected channel. First comes text with coordinates and a Google Maps link. Then a native position lets compatible clients update the handheld’s marker. It may replace the receiver’s own reported location. Firmware can reroute or block the native packet. The text can still arrive. Reading coordinates works offline, but opening the link may require internet.
 5. Check each Bluetooth result in the conversation. Either packet may be lost. If the link drops or the text write times out, the second packet may never leave the phone. There is no automatic retry. Seek a reply and use your backup plan if help is needed.
 
@@ -326,6 +335,6 @@ Map, Compass and Status show the largest completed unit without rounding up. At 
 
 Profile categories, names, colours, tracker IDs, last valid coordinates and available heights, latest reported battery, separate receipt times and the selected profile are saved locally. The app separately remembers the last successfully synced handheld’s name and iOS Bluetooth identifier. The app uses protected files excluded from backup. Deleting the app removes this local data.
 
-Downloading an area sends the map bounds to Overpass and saves that area locally, excluded from backup. The request contains no dog names, node IDs or marker coordinates. The bounds can reveal where you plan to walk. Confirmed shares send your iPhone coordinates to the handheld. The text is kept in local message history and recipients may retain or forward it. The app does not save a GPS trail or synchronise profiles to the cloud. Apple Maps may use the network for imagery. Keep screenshots containing coordinates or device identifiers private.
+Downloading an area sends the map bounds to Overpass and saves that area locally, excluded from backup. The request contains no dog names, node IDs or marker coordinates. The bounds can reveal where you plan to walk. iPhone GPS supplies coordinates automatically while active. Confirmed chat shares additionally send the selected coordinates in plain text within the channel. The text is kept in local message history and recipients may retain or forward it. The app does not save a GPS trail or synchronise profiles to the cloud. Apple Maps may use the network for imagery. Keep screenshots containing coordinates or device identifiers private.
 
 **Need installation help?** See the [iPhone setup and technical guide](README.md). When reporting a problem, include the app version and build, iPhone and iOS version, receiver firmware, exact status text and the last action you took. Omit PINs, channel keys and private coordinates.

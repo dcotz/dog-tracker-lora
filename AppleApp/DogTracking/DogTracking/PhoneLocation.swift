@@ -8,7 +8,8 @@ struct SharedFix {
     let latitude: Int32
     let longitude: Int32
     let timestamp: Date
-    let accuracy: Double
+    let accuracy: Double?
+    let fromPhone: Bool
 
     init?(_ location: CLLocation) {
         guard CLLocationCoordinate2DIsValid(location.coordinate),
@@ -17,8 +18,20 @@ struct SharedFix {
         latitude = Int32((location.coordinate.latitude * 1e7).rounded())
         longitude = Int32((location.coordinate.longitude * 1e7).rounded())
         timestamp = location.timestamp
+        fromPhone = true
         accuracy = location.horizontalAccuracy
         guard latitude != 0 || longitude != 0 else { return nil }
+    }
+
+    // Receiver timestamps must be actual fix times, never the time we opened the sheet.
+    init?(receiver: TrackerPosition, timestamp: Date?) {
+        guard let timestamp, (1...Double(UInt32.max)).contains(timestamp.timeIntervalSince1970),
+              CLLocationCoordinate2DIsValid(receiver.coordinate) else { return nil }
+        latitude = Int32((receiver.latitude * 1e7).rounded())
+        longitude = Int32((receiver.longitude * 1e7).rounded())
+        self.timestamp = timestamp
+        fromPhone = false
+        accuracy = nil
     }
 
     var recent: Bool { abs(timestamp.timeIntervalSinceNow) < 30 }

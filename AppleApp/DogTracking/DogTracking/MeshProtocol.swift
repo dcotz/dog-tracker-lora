@@ -12,12 +12,14 @@ struct TrackerPosition: Codable {
 /// Meshtastic BLE frames. Keep channel labels and routing metadata, never keys.
 enum MeshProtocol {
     enum Event {
+        case firmware(String)
+        case gpsSettings(GPSSettings)
         case channel(UInt32, String?, String)
         case hopLimit(UInt32)
         case text(UInt32, UInt32, UInt32, String, UInt32?)
         case identity(UInt32)
         case shortName(UInt32, String)
-        case handheld(TrackerPosition?, Date?, cachedBattery: UInt32?, name: String?)
+        case handheld(TrackerPosition?, Date?, external: Bool, cachedBattery: UInt32?, name: String?)
         case handheldInfo(name: String?, battery: UInt32?)
         case battery(UInt32, UInt32)
         case complete(UInt32)
@@ -61,6 +63,12 @@ enum MeshProtocol {
     /// Accept a single FromRadio datagram. Unsupported or malformed input yields nil.
     static func decode(_ data: Data, localID: UInt32?, directoryOnly: Bool = false) -> Event? {
         guard let frame = Fields(data) else { return nil }
+        if let version = frame.message(13)?.bytes[1], let name = String(data: version, encoding: .utf8) {
+            return .firmware(name)
+        }
+        if let bytes = frame.message(5)?.bytes[2], let settings = GPSSettings(bytes) {
+            return .gpsSettings(settings)
+        }
         if let channel = frame.message(10) {
             // Proto3 omits a zero index. Disabled slots have role zero.
             let index = channel.integer(1) ?? 0
@@ -139,8 +147,60 @@ enum MeshProtocol {
         return broadcast(Data(text.utf8), port: 1, channel: channel, hops: hops)
     }
 
+    /// PositionConfig is a whole-section write. Keep every unrelated wire field,
+    /// including unknown fields. Never emit settings from a partial or legacy decode.
+    struct GPSSettings {
+        let mode: UInt32
+        let fixed: Bool
+        private let otherFields: Data
+
+        fileprivate init?(_ bytes: Data) {
+            guard !bytes.isEmpty, let fields = Fields(bytes, trackingMode: true),
+                  (fields.integer(4) ?? 0) == 0 else { return nil }
+            mode = fields.integer(13) ?? 0
+            guard mode <= 2 else { return nil }
+            fixed = (fields.integer(3) ?? 0) != 0
+            var rest = bytes
+            if let range = fields.modeRange { rest.removeSubrange(range) }
+            otherFields = rest
+        }
+
+        func change(enabled: Bool, receiver: UInt32) -> Data? {
+            guard !fixed, mode == (enabled ? 0 : 1) else { return nil }
+            // AdminMessage.set_config (34) → Config.position (2) → gps_mode (13).
+            let config = MeshProtocol.field([0x12], otherFields + Data([0x68, enabled ? 1 : 0]))
+            let admin = MeshProtocol.field([0x92, 0x02], config)
+            guard admin.count <= 233 else { return nil }
+            return MeshProtocol.localPacket(admin, port: 6, receiver: receiver)
+        }
+    }
+
+    private static func field(_ tag: [UInt8], _ body: Data) -> Data {
+        let n = body.count
+        let length: [UInt8] = n < 128 ? [UInt8(n)] : [UInt8(n & 127) | 128, UInt8(n >> 7)]
+        return Data(tag + length) + body
+    }
+
+    // A self-addressed packet enters Router::sendLocal on the handheld. Never
+    // use the channel broadcast destination for automatic fixes or configuration.
+    private static func localPacket(_ body: Data, port: UInt8, receiver: UInt32) -> Data? {
+        guard receiver != 0, receiver != UInt32.max else { return nil }
+        var destination = receiver.littleEndian
+        let address = withUnsafeBytes(of: &destination) { Data($0) }
+        let decoded = Data([0x08, port]) + field([0x12], body)
+        return field([0x0a], Data([0x15]) + address + field([0x22], decoded))
+    }
+
+    static func supply(_ fix: SharedFix, receiver: UInt32) -> Data? {
+        localPacket(positionBody(fix), port: 3, receiver: receiver)
+    }
+
     /// POSITION_APP uses signed ten-millionths of a degree and a UTC fix timestamp.
     static func position(_ fix: SharedFix, channel: UInt32, hops: UInt32) -> Data {
+        broadcast(positionBody(fix), port: 3, channel: channel, hops: hops)
+    }
+
+    private static func positionBody(_ fix: SharedFix) -> Data {
         func fixed(_ tag: UInt8, _ value: UInt32) -> Data {
             var little = value.littleEndian
             return Data([tag]) + withUnsafeBytes(of: &little) { Data($0) }
@@ -149,32 +209,26 @@ enum MeshProtocol {
         body.append(fixed(0x15, UInt32(bitPattern: fix.longitude)))
         let seconds = UInt32(fix.timestamp.timeIntervalSince1970)
         body.append(fixed(0x25, seconds))
-        body.append(contentsOf: [0x28, 3]) // LOC_EXTERNAL
+        // A phone fix is external. Preserve the handheld origin for a manual receiver share.
+        body.append(contentsOf: [0x28, fix.fromPhone ? 3 : 2])
         body.append(fixed(0x3d, seconds))
         body.append(contentsOf: [0xb8, 0x01, 32]) // precision_bits, field 23
-        return broadcast(body, port: 3, channel: channel, hops: hops)
+        return body
     }
 
     private static func broadcast(_ payload: Data, port: UInt8, channel: UInt32, hops: UInt32) -> Data {
-        // All three nested lengths are below 16 KiB, so need at most two bytes.
-        func field(_ tag: UInt8, _ body: Data) -> Data {
-            let count = body.count
-            let length: [UInt8] = count < 128 ? [UInt8(count)]
-                : [UInt8(count & 127) | 128, UInt8(count >> 7)]
-            return Data([tag] + length) + body
-        }
-        let decoded = Data([0x08, port]) + field(0x12, payload)
+        let decoded = Data([0x08, port]) + field([0x12], payload)
         var packet = Data([0x15, 255, 255, 255, 255, 0x18, UInt8(channel)])
-        packet.append(field(0x22, decoded))
+        packet.append(field([0x22], decoded))
         packet.append(contentsOf: [0x48, UInt8(hops)])
-        return field(0x0a, packet)
+        return field([0x0a], packet)
     }
 
     private static func handheldEvent(_ position: Fields?, cachedBattery: UInt32? = nil, name: String? = nil) -> Event {
         // Field 7 is the GPS timestamp. Device clock time alone cannot date a fix.
         let seconds = position?.fixed[7] ?? 0
         let date = seconds == 0 ? nil : Date(timeIntervalSince1970: Double(seconds))
-        return .handheld(coordinates(position), date, cachedBattery: cachedBattery, name: name)
+        return .handheld(coordinates(position), date, external: position?.integer(5) == 3, cachedBattery: cachedBattery, name: name)
     }
 
     private static func coordinates(_ position: Fields?) -> TrackerPosition? {
@@ -226,7 +280,9 @@ private struct Fields {
         return Fields(value)
     }
 
-    init?(_ data: Data) {
+    private(set) var modeRange: Range<Int>?
+
+    init?(_ data: Data, trackingMode: Bool = false) {
         var input = ArraySlice(data)
         func varint() -> UInt64? {
             var value: UInt64 = 0
@@ -238,8 +294,15 @@ private struct Fields {
             return nil
         }
         while !input.isEmpty {
+            let start = data.count - input.count
             guard let tag = varint(), tag >= 8, tag <= UInt64(UInt32.max) else { return nil }
             let field = Int(tag >> 3)
+            if trackingMode && field == 13 {
+                guard tag & 7 == 0, modeRange == nil, let mode = varint(), mode <= 2 else { return nil }
+                numbers[field] = mode
+                modeRange = start..<(data.count - input.count)
+                continue
+            }
             switch tag & 7 {
             case 0:
                 guard let value = varint() else { return nil }
