@@ -75,7 +75,7 @@ struct TrackerCompass: View {
                     .font(.system(size: 50, weight: .bold, design: .rounded))
                     .monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
                 if let bearing {
-                    dial(bearing: bearing, now: now, caution: caution)
+                    dial(bearing: bearing, now: now, arrowColor: profile.tint.color)
                     Text(Self.direction(bearing)).font(.title2.bold()).monospacedDigit()
                 } else {
                     Text("No distinct direction to this point.")
@@ -92,7 +92,7 @@ struct TrackerCompass: View {
     }
 
     @ViewBuilder
-    private func dial(bearing: Double, now: Date, caution: Bool) -> some View {
+    private func dial(bearing: Double, now: Date, arrowColor: Color) -> some View {
         // Never subtract a magnetic heading from a true geographic bearing.
         if let heading, (0..<360).contains(heading.trueHeading),
            (0...30).contains(heading.headingAccuracy),
@@ -109,7 +109,7 @@ struct TrackerCompass: View {
                 }
                 Image(systemName: "location.north.fill")
                     .resizable().scaledToFit().frame(width: 130, height: 154)
-                    .foregroundColor(caution ? .orange : .accentColor)
+                    .foregroundColor(arrowColor)
                     .rotationEffect(.degrees(bearing - facing))
                 Image(systemName: "arrowtriangle.down.fill").offset(y: -122)
             }

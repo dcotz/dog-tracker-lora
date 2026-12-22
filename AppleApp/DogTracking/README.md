@@ -86,7 +86,7 @@ Use the [field guide](USER_GUIDE.md#offline-map) for download and removal. The l
 
 ## Compass
 
-[TrackerCompass](DogTracking/TrackerCompass.swift) shares the selected profile, reference, distance and height formatting with Map and Status. It calculates an initial great-circle bearing from the selected origin to the latest report. Core Location needs foreground location for true north even with a receiver origin. The arrow uses screen orientation and true heading only, with a ten-second sample lifetime and a maximum estimated heading error of 30°. Map keeps its existing magnetic fallback. Switching away from Compass restores the usual foreground sensor policy. No background mode or extra signing capability is needed.
+[TrackerCompass](DogTracking/TrackerCompass.swift) shares the selected profile, reference, distance and height formatting with Map and Status. The arrow reads the selected profile’s map colour on every update, including for stale positions. The age warning stays orange. It calculates an initial great-circle bearing from the selected origin to the latest report. Core Location needs foreground location for true north even with a receiver origin. The arrow uses screen orientation and true heading only, with a ten-second sample lifetime and a maximum estimated heading error of 30°. Map keeps its existing magnetic fallback. Switching away from Compass restores the usual foreground sensor policy. No background mode or extra signing capability is needed.
 
 ## Status
 

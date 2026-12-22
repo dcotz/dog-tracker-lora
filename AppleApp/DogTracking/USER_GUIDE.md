@@ -174,7 +174,9 @@ For a practical comparison, stand near a known landmark outside and switch sourc
 3. Allow location access while using the app. Hold the phone flat, away from metal and magnets. Turn until the arrow points to the top of the screen. The arrow points toward the last reported position. It cannot account for later movement, obstacles or safe crossings.
 4. Read the distance and bearing. For example, **NE · 45° true** means northeast measured clockwise from true north. The bearing stays steady as you turn in place. Positive height means above the chosen origin. Incompatible or missing heights show **Unavailable**.
 
-**Check the age before following the arrow.** Orange indicates a saved, disconnected, no-fix or stale reading. A report becomes stale after 90 seconds. With iPhone as your source you can still use a saved target after losing Bluetooth. With Receiver selected the app waits for a connected handheld with a position.
+The arrow matches the profile’s map colour. Switching profiles or editing the colour updates the arrow immediately.
+
+**Check the age before following the arrow.** Orange status text indicates a saved, disconnected, no-fix or stale reading. A report becomes stale after 90 seconds. With iPhone as your source you can still use a saved target after losing Bluetooth. With Receiver selected the app waits for a connected handheld with a position.
 
 The phone needs foreground location for true north even in Receiver mode. The receiver remains the origin for distance and direction. If heading is missing, old or uncertain, the arrow disappears. You can still read the true bearing with two distinct positions. At effectively the same point there is no useful direction. Allow for GPS error, especially over short distances.
 
