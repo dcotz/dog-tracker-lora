@@ -169,8 +169,8 @@ For a practical comparison, stand near a known landmark outside and switch sourc
 
 ## Compass
 
-1. On **Map**, choose **iPhone** or **Receiver** as your starting position. If you choose Receiver, carry it with you and check the fix time. An old or fixed receiver position can point you in the wrong direction.
-2. Open **Compass**, the second tab. Tap the name at the top to choose a dog, person or base station. This also selects the profile on Map and in Tracking. A profile hidden in Status stays hidden on Map.
+1. Open **Compass**, the second tab. At the top, tap **iPhone** or **Receiver** to choose your starting position. Map and Status follow your choice. Changing the source in Map also updates Compass. If you choose Receiver, carry it with you and check the fix time. An old or fixed receiver position can point you in the wrong direction.
+2. Tap the name below the source switch to choose a dog, person or base station. This also selects the profile on Map and in Tracking. A profile hidden in Status stays hidden on Map.
 3. Allow location access while using the app. Hold the phone flat, away from metal and magnets. Turn until the arrow points to the top of the screen. The arrow points toward the last reported position. It cannot account for later movement, obstacles or safe crossings.
 4. Read the distance and bearing. For example, **NE · 45° true** means northeast measured clockwise from true north. The bearing stays steady as you turn in place. Positive height means above the chosen origin. Incompatible or missing heights show **Unavailable**.
 
@@ -216,7 +216,7 @@ The **handheld receiver** stays at the top while you scroll, even with no profil
 
 With iPhone selected and both positions available, **From iPhone** shows the distance to the handheld and its height relative to the phone. This measurement is omitted when the handheld itself is the reference.
 
-**Reference** shows **iPhone** or **Receiver**. To change it, open Map, tap the middle button on the right and return to Status. All rows use the new source. The iPhone keeps its location fix between Map and Status. The heading sensor runs on Compass and in Map’s iPhone mode. If the chosen source has no coordinates, both measurements are unavailable. For the handheld, check the last fix time or the unknown-time warning.
+**Reference** shows **iPhone** or **Receiver**. To change it, use the switch at the top of Compass or the middle button on the right of Map. All rows use the new source. The iPhone keeps its location fix between Map and Status. The heading sensor runs on Compass and in Map’s iPhone mode. If the chosen source has no coordinates, both measurements are unavailable. For the handheld, check the last fix time or the unknown-time warning.
 
 | Reading | How to interpret it |
 |---|---|

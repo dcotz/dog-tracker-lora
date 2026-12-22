@@ -33,7 +33,7 @@ struct TrackingView: View {
             TrackerMap(radio: radio, profiles: profiles, phone: phone, reference: reference, usePhone: $usePhone)
                 .tag(Tab.map)
                 .tabItem { Label("Map", systemImage: "map") }
-            TrackerCompass(radio: radio, profiles: profiles, phone: phone, reference: reference)
+            TrackerCompass(radio: radio, profiles: profiles, phone: phone, reference: reference, usePhone: $usePhone)
                 .tag(Tab.compass)
                 .tabItem { Label("Compass", systemImage: "location.north.circle") }
             trackerTab.tag(Tab.tracking).tabItem { Label("Tracking", systemImage: "pawprint") }
