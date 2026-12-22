@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 /// A fresh chat ID keeps drafts session-local. Only the bounded transcript survives.
 struct ChannelChat: Identifiable {
@@ -15,6 +16,7 @@ struct ChannelChat: Identifiable {
     }
 
     let id = UUID()
+    let historyKey: String
     let slot: UInt32
     let name: String
     var title: String { "#\(slot) · \(name)" }
@@ -30,6 +32,7 @@ struct ChannelChat: Identifiable {
     }
 
     init(slot: UInt32, name: String, receiver: UInt32, fingerprint: String) {
+        historyKey = "\(receiver)-\(slot)-\(fingerprint)"
         self.slot = slot
         self.name = name
         do {
@@ -38,7 +41,7 @@ struct ChannelChat: Identifiable {
             var values = URLResourceValues()
             values.isExcludedFromBackup = true
             try directory.setResourceValues(values)
-            let url = directory.appendingPathComponent("\(receiver)-\(slot)-\(fingerprint).json")
+            let url = directory.appendingPathComponent(historyKey + ".json")
             do {
                 let saved = try JSONDecoder().decode([Message].self, from: Data(contentsOf: url))
                 messages = Array(saved.suffix(100))
@@ -67,13 +70,22 @@ struct ChannelChat: Identifiable {
 
     mutating func clear() {
         messages.removeAll()
+        pendingSave = false
         storageIssue = file == nil
     }
 
+    private(set) var pendingSave = false
+    mutating func flush() {
+        if pendingSave { save() }
+    }
+
     private mutating func save() {
+        pendingSave = true
+        guard UIApplication.shared.isProtectedDataAvailable else { return }
         guard let file else { storageIssue = true; return }
         do {
             try JSONEncoder().encode(messages).write(to: file, options: [.atomic, .completeFileProtection])
+            pendingSave = false
             storageIssue = false
         } catch {
             storageIssue = true

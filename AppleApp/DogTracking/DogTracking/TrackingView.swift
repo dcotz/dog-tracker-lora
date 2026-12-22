@@ -1,7 +1,7 @@
 import SwiftUI
 import Combine
 
-/// Foreground only. The receiver owns the single launch reconnect attempt.
+/// The user must explicitly start each hike from the foreground. The receiver owns the single launch reconnect attempt.
 struct TrackingView: View {
     @StateObject private var radio = MeshReceiver()
     @StateObject private var profiles = TrackerProfiles()
@@ -9,6 +9,8 @@ struct TrackingView: View {
     @StateObject private var phone = PhoneLocation()
     @Environment(\.scenePhase) private var phase
     private enum Tab: Hashable { case map, compass, tracking, status, messages }
+    @ObservedObject private var alerts = HikingAlerts.shared
+    @State private var chatPath: [UUID] = []
     @State private var tab = Tab.map
     private var usePhone: Bool { radio.usePhone }
     @State private var requestedPhone = false
@@ -16,11 +18,20 @@ struct TrackingView: View {
     @State private var confirmSource = false
     @State private var confirmingReset = false
 
+    private func flushReadings() {
+        profiles.flush()
+        radio.flushChats()
+    }
+
     private func updateLocation() {
         // True north needs a phone fix even when the handheld supplies the origin.
         let needsFix = tab == .compass || (usePhone && (radio.connected || tab == .map || tab == .status))
-        phone.setActive(phase == .active && needsFix, compass: tab == .map || tab == .compass,
-                        continuousHeading: tab == .compass)
+        let backgroundGPS = radio.hiking && radio.connected && usePhone
+        let foreground = phase == .active
+        phone.setActive(backgroundGPS || (foreground && needsFix),
+                        compass: foreground && (tab == .map || tab == .compass),
+                        continuousHeading: foreground && tab == .compass, hiking: backgroundGPS)
+        radio.setBackgrounded(phase == .background)
     }
 
     var body: some View {
@@ -36,17 +47,35 @@ struct TrackingView: View {
             TrackerStatus(radio: radio, profiles: profiles, reference: reference)
                 .tag(Tab.status)
                 .tabItem { Label("Status", systemImage: "list.bullet.rectangle") }
-            MessagesView(radio: radio)
+            MessagesView(radio: radio, path: $chatPath)
+                .environmentObject(profiles)
                 .environmentObject(phone)
                 .tag(Tab.messages)
                 .tabItem { Label("Messages", systemImage: "bubble.left.and.bubble.right") }
                 .badge(radio.chats.reduce(0) { $0 + $1.unread })
         }
-        .onChange(of: radio.connected) { _ in updateLocation() }
+        .onChange(of: radio.hiking) { _ in updateLocation() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
+            flushReadings()
+        }
+        .onChange(of: alerts.destination) { _ in openAlert() }
+        .onChange(of: radio.connected) { connected in
+            if connected { openAlert() } else { chatPath = [] }
+            updateLocation()
+        }
         .onChange(of: tab) { _ in updateLocation() }
-        .onChange(of: phase) { _ in updateLocation() }
+        .onChange(of: phase) { state in
+            if state == .active {
+                alerts.refresh()
+                flushReadings()
+            }
+            updateLocation()
+        }
         .onChange(of: usePhone) { _ in updateLocation() }
-        .onDisappear { phone.setActive(false, compass: false) }
+        .onDisappear {
+            radio.stopHike()
+            phone.setActive(false, compass: false)
+        }
         .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in
             phone.expireOldFix()
             if phase == .active { radio.supplyPhoneFix(phone.fix.flatMap(SharedFix.init)) }
@@ -55,6 +84,21 @@ struct TrackingView: View {
             profiles.recordBattery(sender: sample.sender, level: sample.level, received: sample.received)
         }
         .onAppear {
+            alerts.refresh()
+            openAlert()
+            radio.alertSenderLabel = { [weak profiles] node, shortName in
+                profiles?.chatLabel(for: node, shortName: shortName)
+            }
+            radio.endBackgroundLocation = { [weak phone] in
+                phone?.setActive(false, compass: false)
+            }
+            phone.hikingFix = { [weak radio] fix in
+                guard let radio, radio.hiking else { return }
+                radio.supplyPhoneFix(fix)
+            }
+            phone.hikingFailure = { [weak radio] in
+                radio?.stopHike("Hiking ended • Check location permission and start again.")
+            }
             updateLocation()
             if radio.tracker == nil, let id = profiles.selected { radio.select(id) }
         }
@@ -64,9 +108,77 @@ struct TrackingView: View {
         }
     }
 
+    private func openAlert() {
+        guard let key = alerts.destination else { return }
+        tab = .messages
+        // Cold launch may still be reconnecting. Never route by slot alone.
+        guard radio.connected else { return }
+        alerts.destination = nil
+        chatPath = radio.chats.first(where: { $0.historyKey == key }).map { [$0.id] } ?? []
+    }
+
+    private var hikingSection: some View {
+        Section {
+            if let start = radio.hikeStart {
+                HStack {
+                    Label("Hiking active", systemImage: "figure.hiking").bold()
+                    Spacer()
+                    Text(start, style: .timer).monospacedDigit().multilineTextAlignment(.trailing)
+                }
+                Text((radio.receiverName ?? "Handheld") + (usePhone ? " • iPhone GPS" : " • Receiver GPS"))
+                if usePhone {
+                    Text(phone.status).font(.caption)
+                    Text(radio.gpsStatus).font(.caption)
+                }
+                Button("Stop Hiking Mode", role: .destructive) {
+                    radio.stopHike()
+                    updateLocation()
+                }
+            } else {
+                if let notice = radio.hikeNotice { Text(notice).foregroundColor(.orange) }
+                Button {
+                    guard phase == .active, radio.canStartHike else { return }
+                    if usePhone {
+                        guard let fix = phone.fix.flatMap(SharedFix.init), fix.recent else { return }
+                    }
+                    radio.startHike()
+                    updateLocation()
+                } label: {
+                    Label("Start Hiking Mode", systemImage: "figure.hiking")
+                }
+                .disabled(!radio.canStartHike || (usePhone && phone.fix == nil))
+            }
+            Toggle("Hiking message alerts", isOn: Binding(
+                get: { alerts.enabled }, set: alerts.setEnabled
+            ))
+            .disabled(alerts.requesting)
+            if let decision = alerts.lastDecision {
+                Text("Last hiking text • \(decision)")
+                    .font(.caption).foregroundColor(.secondary)
+            }
+            if alerts.blocked {
+                Link("Allow notifications in Settings", destination: URL(string: UIApplication.openSettingsURLString)!)
+            }
+            if let issue = alerts.issue { Text(issue).foregroundColor(.orange) }
+            Text("When locked or in the background during a hike, show sender, channel and text using your iOS preview settings.")
+                .font(.caption).foregroundColor(.secondary)
+        } header: {
+            Text("Hiking Mode")
+        } footer: {
+            if !radio.connected {
+                Text("Connect a handheld before starting a hike.")
+            } else if usePhone {
+                Text("While locked, keep Bluetooth and iPhone location active for mesh sharing. Stop returns to foreground sharing. Switch to Receiver GPS to stop supplying phone fixes.")
+            } else {
+                Text("While locked, listen for handheld updates over Bluetooth. The hike uses no background phone GPS.")
+            }
+        }
+    }
+
     private var trackerTab: some View {
         NavigationStack {
             List {
+                hikingSection
                 Section("Handheld receiver") {
                     Label(radio.status, systemImage: radio.connected ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right")
                         .foregroundColor(radio.connected ? .green : .secondary)
@@ -86,18 +198,18 @@ struct TrackingView: View {
                             Text("iPhone GPS").tag(true)
                         }
                         .pickerStyle(.segmented)
-                        .disabled(!radio.canChangeGPS)
+                        .disabled(radio.hiking || !radio.canChangeGPS)
                         if radio.needsRestore {
                             Button("Restore onboard GPS") {
                                 requestedPhone = false
                                 sourceSession = radio.chatSession
                                 confirmSource = true
-                            }.disabled(!radio.canChangeGPS)
+                            }.disabled(radio.hiking || !radio.canChangeGPS)
                         }
                         Text(radio.gpsStatus).font(.caption)
                         if usePhone { Text(phone.status).font(.caption) }
                         Button("Download node database") { radio.downloadNodes() }
-                            .disabled(radio.downloadingNodes || radio.pendingMessage != nil || radio.gpsBusy)
+                            .disabled(radio.hiking || radio.downloadingNodes || radio.pendingMessage != nil || radio.gpsBusy)
                         if let progress = radio.directoryStatus {
                             Text(progress).font(.caption).monospacedDigit()
                         }
@@ -164,7 +276,7 @@ struct TrackingView: View {
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text(requestedPhone
-                     ? "While the app is active, this handheld will receive your location and may broadcast it on its configured mesh channels. Sharing resumes on reconnect. Onboard GPS stays disabled even after disconnect. If the radio reboots, tap Retry when ready."
+                     ? "While the app is active or Hiking Mode is running, this handheld will receive your location and may broadcast it on its configured mesh channels. Sharing resumes on reconnect. Onboard GPS stays disabled even after disconnect. If the radio reboots, tap Retry when ready."
                      : "Stop phone updates and restore GPS if this app disabled it. After a reboot, tap Retry. A radio without GPS may have no fix.")
             }
         }

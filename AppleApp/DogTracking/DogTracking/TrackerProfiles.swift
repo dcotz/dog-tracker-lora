@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Combine
 
 struct TrackerProfile: Identifiable, Codable {
@@ -84,6 +85,14 @@ final class TrackerProfiles: ObservableObject {
         items.first { $0.id == node }
     }
 
+    /// Resolve at display time so edits also apply to retained conversations.
+    /// Map visibility has no bearing on the identity of a channel sender.
+    func chatLabel(for node: UInt32, shortName: String?) -> String {
+        let id = TrackerProfile.label(node)
+        guard let name = profile(for: node)?.name ?? shortName, !name.isEmpty else { return id }
+        return "\(name) · \(id)"
+    }
+
     /// Keep a newer fix received while the edit sheet was open. Never move a fix to a new ID.
     func save(_ entry: TrackerProfile, replacing old: UInt32?, live: MeshReceiver.Reading?) -> Bool {
         guard entry.id == old || profile(for: entry.id) == nil else { return false }
@@ -141,14 +150,32 @@ final class TrackerProfiles: ObservableObject {
         _ = commit(next)
     }
 
+    // Keep only the latest snapshot while the protected file is inaccessible.
+    // Never change the file's protection level to enable locked-screen reception.
+    private var pendingSave = false
+    func flush() {
+        if pendingSave { _ = commit(snapshot) }
+    }
+
     private func commit(_ next: Snapshot) -> Bool {
         guard let file else { return false }
+        guard UIApplication.shared.isProtectedDataAvailable else {
+            snapshot = next
+            pendingSave = true
+            return true
+        }
         do {
             try JSONEncoder().encode(next).write(to: file, options: [.atomic, .completeFileProtection])
             snapshot = next
+            pendingSave = false
             warning = nil
             return true
         } catch {
+            if !UIApplication.shared.isProtectedDataAvailable {
+                snapshot = next
+                pendingSave = true
+                return true
+            }
             warning = "Could not save profiles or the latest position. Check available storage and unlock the phone."
             return false
         }

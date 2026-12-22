@@ -62,6 +62,10 @@ struct TrackerMap: View {
                         (radio.receiverName == nil ? "Handheld offline" : "Handheld connecting…"),
                       systemImage: radio.connected ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right")
                     .font(.caption2.bold())
+                if radio.hiking {
+                    Label(usePhone ? "Hiking • iPhone GPS" : "Hiking • Receiver GPS", systemImage: "figure.hiking")
+                        .font(.caption.bold())
+                }
                 if maps.enabled { Text("Offline map • Grey outside saved area").bold() }
                 Text(usePhone ? reference.detail : "Receiver • " + reference.detail)
                 if !pins.contains(where: { $0.target != nil }) {

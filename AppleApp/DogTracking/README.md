@@ -1,10 +1,14 @@
 # Dog Tracking for iPhone
 
-**1.0.0 (build 31)** · Installation and technical guide · iPhone running iOS 16 or later
+**1.1.0 (build 38)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
 
 The iPhone connects to a handheld receiver via Bluetooth LE. The handheld receives position and battery reports over the Meshtastic mesh. The app opens on **Map** with the last saved positions. Open **Tracking** to connect and manage dogs, people and base stations. [Status](USER_GUIDE.md#status) compares all saved profiles with the position source selected in Tracking. The Mac is needed for installation only.
+
+## Hiking Mode
+
+See the [field instructions](USER_GUIDE.md#hiking-mode) and [implementation notes](#locked-screen-operation). Start each session explicitly. Receiver GPS and iPhone GPS have different battery and privacy implications.
 
 ## 1.0.0 milestone
 
@@ -17,12 +21,12 @@ Use a Mac with Xcode 16.2 and the iOS platform installed. The deployment target 
 For a fresh checkout while this PR is open, run in Terminal
 
 ```sh
-git clone --branch codex/iphone-receiver-gps-source https://github.com/dcotz/dog-tracker-lora.git
+git clone --branch codex/iphone-hiking-mode https://github.com/dcotz/dog-tracker-lora.git
 cd dog-tracker-lora
 open AppleApp/DogTracking/DogTracking.xcodeproj
 ```
 
-In an existing clean checkout, run `git fetch origin` and `git switch codex/iphone-receiver-gps-source` and `git pull --ff-only origin codex/iphone-receiver-gps-source`, then use the same `open` command. After merge, use updated `main` instead. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
+In an existing clean checkout, run `git fetch origin` and `git switch codex/iphone-hiking-mode` and `git pull --ff-only origin codex/iphone-hiking-mode`, then use the same `open` command. After merge, use updated `main` instead. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
 
 ## Sign and run
 
@@ -95,11 +99,11 @@ Read the [switching and recovery steps](USER_GUIDE.md#gps-source) before a field
 - A source change uses the position configuration from this connection. The encoder preserves all other wire fields and replaces only gps_mode (13). Never edit settings concurrently. The local ADMIN_APP set_config can reboot the device. Wait for a fresh handshake before supplying a phone fix. Retry manually after reboot. A Bluetooth response alone cannot verify configuration.
 - Sharing consent and the restore flag are keyed by Bluetooth identifier and mesh ID. A reported disabled or absent mode requires no write to start feeding. Only a GPS this app disabled is restored. Clearing receivers cancels consent but preserves any pending hardware restore. If the app is removed while GPS is off, use the official client to recover.
 - A five-second foreground tick checks for a phone sample under 30 seconds old. Offer one about every 60 seconds via POSITION_APP with LOC_EXTERNAL addressed to the local node ID. Router::sendLocal handles it locally. The radio controls subsequent mesh broadcasts and precision. Verify reception separately. Bluetooth writes share one queue with chat and directory operations. Allow 11 seconds between client position writes for the firmware rate limit.
-- No background updates. Compass may request phone location to determine true heading with Receiver selected. This does not start phone sharing.
+- Outside Hiking Mode the phone feed is foreground-only. Compass may request phone location to determine true heading with Receiver selected. This does not start phone sharing.
 
 ## Compass
 
-[TrackerCompass](DogTracking/TrackerCompass.swift) shares the selected profile, reference, distance and height formatting with Map and Status. The Tracking selector controls Compass and Map. Try both settings and check that Map and Status follow each change. The arrow reads the selected profile’s map colour on every update, including for stale positions. The age warning stays orange. It calculates an initial great-circle bearing from the selected origin to the latest report. Core Location needs foreground location for true north even with a receiver origin. The arrow uses screen orientation and true heading only, with a ten-second sample lifetime and a maximum estimated heading error of 30°. Map keeps its existing magnetic fallback. Switching away from Compass restores the usual foreground sensor policy. No background mode or extra signing capability is needed.
+[TrackerCompass](DogTracking/TrackerCompass.swift) shares the selected profile, reference, distance and height formatting with Map and Status. The Tracking selector controls Compass and Map. Try both settings and check that Map and Status follow each change. The arrow reads the selected profile’s map colour on every update, including for stale positions. The age warning stays orange. It calculates an initial great-circle bearing from the selected origin to the latest report. Core Location needs foreground location for true north even with a receiver origin. The arrow uses screen orientation and true heading only, with a ten-second sample lifetime and a maximum estimated heading error of 30°. Map keeps its existing magnetic fallback. Switching away from Compass restores the usual foreground sensor policy. Compass heading is foreground-only.
 
 ## Status
 
@@ -116,6 +120,8 @@ Position field 3 is signed int32 metres above mean sea level. Field 9 is zigzag 
 [Device metrics](https://github.com/meshtastic/protobufs/blob/43c8ac7b11aca842fb0d350f9959bbad46a22393/meshtastic/telemetry.proto) · [Firmware battery](https://github.com/meshtastic/firmware/blob/db5feaffb08dbf57033c4277bf9e130bea38e258/src/modules/Telemetry/DeviceTelemetry.cpp) · [Firmware height selection](https://github.com/meshtastic/firmware/blob/db5feaffb08dbf57033c4277bf9e130bea38e258/src/modules/PositionModule.cpp) · [Apple vertical accuracy](https://developer.apple.com/documentation/corelocation/cllocation/verticalaccuracy) · [MSL](https://developer.apple.com/documentation/corelocation/cllocation/altitude) · [Ellipsoid](https://developer.apple.com/documentation/corelocation/cllocation/ellipsoidalaltitude)
 
 ## Messages
+
+TrackerProfiles.chatLabel resolves incoming sender IDs against all saved profiles, then the handheld short name, then the ID alone. Conversations observe profile edits and resolve stored IDs at display time. TrackingView supplies the same lookup for new hiking notifications. Names stay local to the iPhone. No directory transfer or transcript migration is needed.
 
 Follow [channel messaging](USER_GUIDE.md#messages) after connecting. [MessagesView](DogTracking/MessagesView.swift) lists enabled channels by slot. [ChannelChat](DogTracking/ChannelChat.swift) keeps the last 100 messages and read state per receiver node ID, slot and SHA-256 fingerprint of the reported channel frame. Changes to the encoded settings can start a separate history. Protected JSON files in Application Support/ChannelHistory are excluded from backup. No channel settings or keys are archived. Clear all history removes these files for all receivers. Session and channel UUIDs keep drafts separate across reconnects and slot changes. The existing BLE session serialises text writes after setup. An unanswered write blocks further sends until a response or reconnect, leaving tracking active.
 
@@ -172,7 +178,7 @@ During normal setup the receiver sends its identity and channel list before drai
 
 - On Map, switch between Standard and Hybrid and change source in Tracking. Verify the badge with Bluetooth disconnected, the distance for the selected dog, compass rotation and Fit map with several markers. Check that the age changes to whole minutes at 60 seconds and becomes stale at 90 seconds.
 
-Screen-lock behaviour and a field walk still need device verification. This version requests no background modes and makes no promise of updates while suspended.
+Screen-lock behaviour and a field walk still need device verification. Hiking Mode relies on iOS event delivery and cannot guarantee updates after suspension or termination.
 
 ## Implementation and protocol
 
@@ -186,14 +192,28 @@ Screen-lock behaviour and a field walk still need device verification. This vers
 
 [Client API](https://meshtastic.org/docs/development/device/client-api/) · [BLE UUIDs](https://github.com/meshtastic/firmware/blob/4a8598314d4abc541f21f5481d331ce0dbeedd4f/src/BluetoothCommon.h) · [Handshake constants](https://github.com/meshtastic/firmware/blob/4a8598314d4abc541f21f5481d331ce0dbeedd4f/src/mesh/PhoneAPI.h) · [Firmware sync and replay](https://github.com/meshtastic/firmware/blob/4a8598314d4abc541f21f5481d331ce0dbeedd4f/src/mesh/PhoneAPI.cpp) · [Packet definitions](https://github.com/meshtastic/protobufs/blob/43c8ac7b11aca842fb0d350f9959bbad46a22393/meshtastic/mesh.proto) · [Port numbers](https://github.com/meshtastic/protobufs/blob/43c8ac7b11aca842fb0d350f9959bbad46a22393/meshtastic/portnums.proto)
 
-## Hiking Mode preparation · proposed 1.1.0
+## Build 38 field reference
 
-This is a design and field-check plan. Build 31 remains foreground-only. Keep GPS source selection independent from an explicit, temporary hiking session.
+[Build 38 source](https://github.com/dcotz/dog-tracker-lora/tree/e6e6691036da63963558465e688aac31bb183543/AppleApp/DogTracking) · [Walk checklist](USER_GUIDE.md#before-you-pocket-the-phone)
 
-- **Start and stop.** Start in Tracking while unlocked. Show receiver, selected source, sharing state and an explicit stop action. Preserve the existing sharing preference. Stop ends background work and returns to normal foreground behaviour. Explain that stopping alone does not restore onboard GPS or revoke foreground sharing.
-- **iPhone GPS.** Evaluate foreground-started Core Location updates with background location enabled for the session. Reuse the existing fresh-fix and BLE write checks. Treat the minute interval as a target. A timer alone cannot keep iOS running. Never replay missed fixes or send a burst after reconnect.
-- **Receiver GPS.** Evaluate Bluetooth central background events independently. Avoid running phone GPS for the hike in this mode. Keep heading and map rendering inactive while locked in either mode.
-- **Interruption handling.** Verify receiver identity and reported GPS mode before resuming any feed. Never switch sources automatically. Surface location denial, stale samples, link loss and interrupted sessions on return. Avoid promising continuity after termination or force-quit.
-- **Field comparison.** First record a build 31 baseline. Repeat the same route and duration with each proposed mode, with the phone locked and cellular data off. Use a second node to record actual arrival times and movement. Log phone and handheld battery change per hour, missed intervals and recovery after a deliberate BLE interruption. Check that Stop ends background updates and that GPS restoration still works. Keep real coordinates out of Git.
+Davide observed incoming channel notifications both while locked and with another app in front during this development cycle. He also confirmed the saved-name behaviour in build 38. The app requests alert and sound permissions only. Unread counts belong to the Messages tab and channel rows. Keep the directory download manual.
 
-Review [Apple’s background location guidance](https://developer.apple.com/documentation/corelocation/cllocationmanager/allowsbackgroundlocationupdates) and [Core Bluetooth background processing](https://developer.apple.com/library/archive/documentation/NetworkingInternetWeb/Conceptual/CoreBluetooth_concepts/CoreBluetoothBackgroundProcessingForIOSApps/PerformingTasksWhileYourAppIsInTheBackground.html) before enabling capabilities. Walk recording and GPX export remain separate.
+For a repeatable comparison, start with Fast connection and no directory download. Compare a saved sender, an unsaved sender with a known short name and an ID-only sender. Rename the saved profile and check retained chat labels. With either GPS source, compare the processing time in Tracking against the lock interval, then open the matching conversation. Verify silence for foreground use, history imports, manual fetch and after Stop. With phone GPS, confirm movement independently on another radio. A radio transmitting telemetry alone cannot establish that phone fixes continued.
+
+## Locked-screen operation
+
+**Hiking message alerts** are optional. DogTrackingApp registers the local UserNotifications delegate at launch. MeshReceiver submits an immediate alert only for a newly accepted remote channel text during a connected, backgrounded hike, outside manual fetch. Existing packet-ID deduplication applies within retained history. Missing IDs or delayed packets can still produce repeats or late alerts. The decision uses UIApplication state at receipt, with scene background or protected data unavailable as supporting evidence during inactive transitions. Tracking shows the latest decision and local processing time in memory. A successful submission does not confirm presentation. No push entitlement, polling or extra GPS use is required.
+
+TrackingView resolves taps against the same receiver, channel slot and settings fingerprint used by ChannelChat after connection. A mismatch leaves Messages at the list. Clearing chat history also clears the app’s pending and delivered alerts. Check both GPS modes with the phone locked, tap through to a secondary channel, and repeat with permission denied and after Stop.
+
+The target merges HikingInfo.plist with generated Info.plist settings for location and bluetooth-central. The same When In Use permission applies. There is no Always permission, extra signing team, route recording or GPX export.
+
+- TrackingView coordinates scene activity, session state and the shared PhoneLocation manager. A foreground start with iPhone GPS enables background delivery, a visible location indicator and fitness activity. The foreground timer is not a wake source. Fresh callbacks enter the existing age, source, write and rate gates. No missed fixes are replayed.
+- Receiver GPS keeps BLE only while locked. Heading is suspended for both sources. MeshReceiver keeps one verified link, one read drain and one write path. Normal idle sessions suspend FromNum notifications in the background and drain on return. Disconnect ends a hike. Reconnect and start explicitly.
+- Profiles and chats keep complete file protection. When protected storage is unavailable the latest profile snapshot and bounded chats stay in memory until unlock. Process termination can discard those unsaved changes.
+
+### Field check
+
+Compare the tagged 1.0.0 baseline and build 38 over the same route and duration with cellular data off. Repeat for each source. Use another node to record arrival times and movement, compare phone and handheld battery loss per hour, and record gaps. Lock for at least ten minutes. Check marker ages, telemetry, queued chats and saved state after unlocking. Test Stop, loss of signal, revoked location and relaunch. Verify no background phone feed after Stop. Distinguish an older position repeated by the radio from a new phone fix. Keep actual coordinates out of Git.
+
+See [Apple location delivery](https://developer.apple.com/documentation/corelocation/cllocationmanager/allowsbackgroundlocationupdates) and [Core Bluetooth background processing](https://developer.apple.com/library/archive/documentation/NetworkingInternetWeb/Conceptual/CoreBluetooth_concepts/CoreBluetoothBackgroundProcessingForIOSApps/PerformingTasksWhileYourAppIsInTheBackground.html).

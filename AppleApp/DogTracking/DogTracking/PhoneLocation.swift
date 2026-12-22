@@ -45,9 +45,12 @@ struct SharedFix {
     }
 }
 
-/// Foreground location for Map, Compass, Status and an explicit share preview.
+/// Shared location stream. Only an explicit phone-source hike continues while locked.
 final class PhoneLocation: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
+    // Use Core Location callbacks for locked-screen work. UI timers can be suspended.
+    var hikingFix: ((SharedFix) -> Void)?
+    var hikingFailure: (() -> Void)?
     private var requested = false
     private var wantsCompass = false
     // Separate subjects keep high-rate heading updates out of the parent tab view.
@@ -73,7 +76,14 @@ final class PhoneLocation: NSObject, ObservableObject, CLLocationManagerDelegate
         status = "Waiting for a recent iPhone location"
     }
 
-    func setActive(_ active: Bool, compass: Bool, continuousHeading: Bool = false) {
+    func setActive(_ active: Bool, compass: Bool, continuousHeading: Bool = false, hiking: Bool = false) {
+        let background = active && hiking
+        if manager.allowsBackgroundLocationUpdates != background {
+            manager.activityType = background ? .fitness : .other
+            manager.pausesLocationUpdatesAutomatically = !background
+            manager.showsBackgroundLocationIndicator = background
+            manager.allowsBackgroundLocationUpdates = background
+        }
         manager.headingFilter = continuousHeading ? kCLHeadingFilterNone : 2
         wantsCompass = active && compass
         if requested == active {
@@ -108,6 +118,7 @@ final class PhoneLocation: NSObject, ObservableObject, CLLocationManagerDelegate
             clearHeading()
             manager.stopUpdatingLocation()
             fix = nil
+            if manager.allowsBackgroundLocationUpdates { hikingFailure?() }
             status = "Location unavailable • Check Location Services in Settings"
         }
     }
@@ -140,6 +151,9 @@ final class PhoneLocation: NSObject, ObservableObject, CLLocationManagerDelegate
               CLLocationCoordinate2DIsValid(sample.coordinate),
               abs(sample.timestamp.timeIntervalSinceNow) < 30 else { return }
         fix = sample
+        if manager.allowsBackgroundLocationUpdates, let point = SharedFix(sample) {
+            hikingFix?(point)
+        }
         status = "iPhone • ±\(Int(sample.horizontalAccuracy.rounded(.up))) m"
     }
 
