@@ -1,10 +1,14 @@
 # Dog Tracking for iPhone
 
-**0.16.0 (build 30)** · Installation and technical guide · iPhone running iOS 16 or later
+**1.0.0 (build 31)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
 
 The iPhone connects to a handheld receiver via Bluetooth LE. The handheld receives position and battery reports over the Meshtastic mesh. The app opens on **Map** with the last saved positions. Open **Tracking** to connect and manage dogs, people and base stations. [Status](USER_GUIDE.md#status) compares all saved profiles with the position source selected in Tracking. The Mac is needed for installation only.
+
+## 1.0.0 milestone
+
+The app now manages the connected handheld’s GPS mode and can supply its mesh position. Source selection moved from Map and Compass to Tracking. See the [upgrade notes](USER_GUIDE.md#upgrading-to-100) for consent, reboot and recovery. The 1.0.0 version change preserves the foreground GPS implementation from build 30.
 
 ## Open in Xcode 16.2
 
@@ -181,3 +185,15 @@ Screen-lock behaviour and a field walk still need device verification. This vers
 ### Official references
 
 [Client API](https://meshtastic.org/docs/development/device/client-api/) · [BLE UUIDs](https://github.com/meshtastic/firmware/blob/4a8598314d4abc541f21f5481d331ce0dbeedd4f/src/BluetoothCommon.h) · [Handshake constants](https://github.com/meshtastic/firmware/blob/4a8598314d4abc541f21f5481d331ce0dbeedd4f/src/mesh/PhoneAPI.h) · [Firmware sync and replay](https://github.com/meshtastic/firmware/blob/4a8598314d4abc541f21f5481d331ce0dbeedd4f/src/mesh/PhoneAPI.cpp) · [Packet definitions](https://github.com/meshtastic/protobufs/blob/43c8ac7b11aca842fb0d350f9959bbad46a22393/meshtastic/mesh.proto) · [Port numbers](https://github.com/meshtastic/protobufs/blob/43c8ac7b11aca842fb0d350f9959bbad46a22393/meshtastic/portnums.proto)
+
+## Hiking Mode preparation · proposed 1.1.0
+
+This is a design and field-check plan. Build 31 remains foreground-only. Keep GPS source selection independent from an explicit, temporary hiking session.
+
+- **Start and stop.** Start in Tracking while unlocked. Show receiver, selected source, sharing state and an explicit stop action. Preserve the existing sharing preference. Stop ends background work and returns to normal foreground behaviour. Explain that stopping alone does not restore onboard GPS or revoke foreground sharing.
+- **iPhone GPS.** Evaluate foreground-started Core Location updates with background location enabled for the session. Reuse the existing fresh-fix and BLE write checks. Treat the minute interval as a target. A timer alone cannot keep iOS running. Never replay missed fixes or send a burst after reconnect.
+- **Receiver GPS.** Evaluate Bluetooth central background events independently. Avoid running phone GPS for the hike in this mode. Keep heading and map rendering inactive while locked in either mode.
+- **Interruption handling.** Verify receiver identity and reported GPS mode before resuming any feed. Never switch sources automatically. Surface location denial, stale samples, link loss and interrupted sessions on return. Avoid promising continuity after termination or force-quit.
+- **Field comparison.** First record a build 31 baseline. Repeat the same route and duration with each proposed mode, with the phone locked and cellular data off. Use a second node to record actual arrival times and movement. Log phone and handheld battery change per hour, missed intervals and recovery after a deliberate BLE interruption. Check that Stop ends background updates and that GPS restoration still works. Keep real coordinates out of Git.
+
+Review [Apple’s background location guidance](https://developer.apple.com/documentation/corelocation/cllocationmanager/allowsbackgroundlocationupdates) and [Core Bluetooth background processing](https://developer.apple.com/library/archive/documentation/NetworkingInternetWeb/Conceptual/CoreBluetooth_concepts/CoreBluetoothBackgroundProcessingForIOSApps/PerformingTasksWhileYourAppIsInTheBackground.html) before enabling capabilities. Walk recording and GPX export remain separate.

@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 0.16.0 · Build 30**  
+**User manual · Version 1.0.0 · Build 31**  
 iOS 16 or later · Meshtastic handheld receiver · Foreground use
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
@@ -7,6 +7,14 @@ Use Dog Tracking to see where each dog was last reported, how long ago the repor
 > **Before following a marker, check its age.** A dot can remain on the map after the handheld disconnects. **Handheld connected** confirms the link to your receiver. Only a new position report refreshes a dog’s location.
 
 [Quick start](#quick-start) · [Equipment and setup](#equipment-and-setup) · [Handheld connection](#handheld-connection) · [My dogs](#my-dogs) · [People and base stations](#people-and-base-stations) · [Map controls](#map-controls) · [Compass](#compass) · [Offline map](#offline-map) · [Status](#status) · [Messages](#messages) · [Position and age](#position-and-age) · [Field checklist](#field-checklist) · [Troubleshooting](#troubleshooting) · [Privacy and storage](#privacy-and-storage)
+
+## Upgrading to 1.0.0
+
+**Choosing iPhone GPS can now share your location over the mesh.** The old Map and Compass switches are gone. Use **Tracking → Handheld receiver → GPS source** for all tabs, including manual position shares. New handhelds default to Receiver GPS.
+
+Before confirming iPhone GPS, check who can see your radio’s position. A GPS-equipped receiver may reboot and remain without onboard GPS even after the phone disconnects. Tap **Retry** after reboot. The app remembers sharing consent for that receiver and can resume supplying fixes on reconnect.
+
+**Keep the app visible and the screen unlocked.** Locking stops fresh phone updates. The radio may still advertise an older position. Before finishing your walk, switch back to Receiver GPS, reconnect if needed and check for a fresh onboard fix on GPS-equipped hardware. See [GPS source and recovery](#gps-source).
 
 ## Quick start
 
