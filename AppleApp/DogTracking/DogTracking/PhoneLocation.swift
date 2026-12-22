@@ -32,12 +32,17 @@ struct SharedFix {
     }
 }
 
-/// Foreground location for Map, Status and an explicit share preview.
+/// Foreground location for Map, Compass, Status and an explicit share preview.
 final class PhoneLocation: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private var requested = false
     private var wantsCompass = false
-    // Only the map overlay consumes compass changes. Avoid rebuilding every annotation.
+    // Separate subjects keep high-rate heading updates out of the parent tab view.
+    let compassSample = CurrentValueSubject<CLHeading?, Never>(nil)
+    private func clearHeading() {
+        compassSample.send(nil)
+        heading.send(nil)
+    }
     let heading = CurrentValueSubject<CLLocationDirection?, Never>(nil)
     @Published private(set) var fix: CLLocation?
     @Published private(set) var status = "Waiting for iPhone location"
@@ -55,7 +60,8 @@ final class PhoneLocation: NSObject, ObservableObject, CLLocationManagerDelegate
         status = "Waiting for a recent iPhone location"
     }
 
-    func setActive(_ active: Bool, compass: Bool) {
+    func setActive(_ active: Bool, compass: Bool, continuousHeading: Bool = false) {
+        manager.headingFilter = continuousHeading ? kCLHeadingFilterNone : 2
         wantsCompass = active && compass
         if requested == active {
             updateCompass()
@@ -66,7 +72,7 @@ final class PhoneLocation: NSObject, ObservableObject, CLLocationManagerDelegate
             updateAuthorization()
         } else {
             manager.stopUpdatingHeading()
-            heading.send(nil)
+            clearHeading()
             manager.stopUpdatingLocation()
             fix = nil
         }
@@ -86,7 +92,7 @@ final class PhoneLocation: NSObject, ObservableObject, CLLocationManagerDelegate
             updateCompass()
         default:
             manager.stopUpdatingHeading()
-            heading.send(nil)
+            clearHeading()
             manager.stopUpdatingLocation()
             fix = nil
             status = "Location unavailable • Check Location Services in Settings"
@@ -99,16 +105,17 @@ final class PhoneLocation: NSObject, ObservableObject, CLLocationManagerDelegate
             manager.startUpdatingHeading()
         } else {
             manager.stopUpdatingHeading()
-            heading.send(nil)
+            clearHeading()
         }
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateHeading sample: CLHeading) {
         guard wantsCompass else { return }
         guard sample.headingAccuracy >= 0 else {
-            heading.send(nil)
+            clearHeading()
             return
         }
+        compassSample.send(sample)
         // MapKit uses true north. Magnetic north is the best estimate until a fix is available.
         let degrees = sample.trueHeading >= 0 ? sample.trueHeading : sample.magneticHeading
         heading.send((0..<360).contains(degrees) ? degrees : nil)
@@ -126,7 +133,7 @@ final class PhoneLocation: NSObject, ObservableObject, CLLocationManagerDelegate
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         guard requested else { return }
         if (error as? CLError)?.code == .headingFailure {
-            heading.send(nil)
+            clearHeading()
             return
         }
         fix = nil

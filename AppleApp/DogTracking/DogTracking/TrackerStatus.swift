@@ -14,7 +14,7 @@ extension TrackerPosition {
     }
 }
 
-/// One snapshot for Map and Status. An unavailable source never selects the other one.
+/// One snapshot for Map, Compass and Status. An unavailable source never selects the other one.
 struct PositionReference {
     let usePhone: Bool
     var name: String { usePhone ? "iPhone" : "Receiver" }
@@ -44,6 +44,13 @@ struct PositionReference {
                 detail = "Last receiver position • Fix time unknown"
             }
         }
+    }
+
+    static func height(_ point: TrackerPosition?, from origin: TrackerPosition?) -> String {
+        guard let origin, let metres = point?.difference(from: origin) else { return "Unavailable" }
+        let rounded = metres.rounded()
+        if rounded == 0 { return "0 m" }
+        return String(format: "%+.0f m", rounded) + (rounded > 0 ? " above" : " below")
     }
 
     static func distance(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> String {
@@ -114,7 +121,7 @@ struct TrackerStatus: View {
                 }
                 if reference.usePhone, let phone = reference.point, let receiver = radio.handheld?.point {
                     let distance = PositionReference.distance(phone.coordinate, receiver.coordinate)
-                    Text("From iPhone • \(distance) • Height \(height(receiver, from: phone))")
+                    Text("From iPhone • \(distance) • Height \(PositionReference.height(receiver, from: phone))")
                 }
             }
             Divider()
@@ -137,13 +144,6 @@ struct TrackerStatus: View {
         }
         if position && seconds >= 90 { parts.append("Stale") }
         return parts.joined(separator: " • ")
-    }
-
-    private func height(_ point: TrackerPosition?, from origin: TrackerPosition?) -> String {
-        guard let origin, let metres = point?.difference(from: origin) else { return "Unavailable" }
-        let rounded = metres.rounded()
-        if rounded == 0 { return "0 m" }
-        return String(format: "%+.0f m", rounded) + (rounded > 0 ? " above" : " below")
     }
 
     private func row(_ profile: TrackerProfile, now: Date) -> some View {
@@ -182,7 +182,7 @@ struct TrackerStatus: View {
             } else {
                 LabeledContent("Distance", value: "Unavailable")
             }
-            LabeledContent("Height difference", value: height(reading?.point, from: reference.point))
+            LabeledContent("Height difference", value: PositionReference.height(reading?.point, from: reference.point))
         }
         .font(.subheadline)
         .monospacedDigit()
