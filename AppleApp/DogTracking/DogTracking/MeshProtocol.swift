@@ -21,10 +21,10 @@ enum MeshProtocol {
         case shortName(UInt32, String)
         case handheld(TrackerPosition?, Date?, external: Bool, cachedBattery: UInt32?, name: String?)
         case handheldInfo(name: String?, battery: UInt32?)
-        case battery(UInt32, UInt32)
+        case battery(UInt32, UInt32, ReportTiming)
         case complete(UInt32)
         case directoryNode(UInt32, String?)
-        case position(UInt32, TrackerPosition?)
+        case position(UInt32, TrackerPosition?, ReportTiming)
         case reboot
     }
 
@@ -124,15 +124,16 @@ enum MeshProtocol {
             return nameEvent(sender, user: decoded.message(2))
         }
         if decoded.integer(1) == 67,
-           let level = decoded.message(2)?.message(2)?.integer(1) {
+           let telemetry = decoded.message(2), let level = telemetry.message(2)?.integer(1) {
             // TELEMETRY_APP → device_metrics → optional battery_level. Zero is present.
-            return .battery(sender, level)
+            return .battery(sender, level, ReportTiming(source: telemetry.fixed[1], radio: packet.fixed[7]))
         }
         guard decoded.integer(1) == 3 else { return nil } // POSITION_APP
 
         let position = decoded.message(2)
         if sender == localID { return handheldEvent(position) }
-        return .position(sender, coordinates(position))
+        return .position(sender, coordinates(position),
+                         ReportTiming(source: position?.fixed[7], radio: packet.fixed[7]))
     }
 
     // Leave room for packet overhead on transmit. Accept the full 233 bytes on receive.
@@ -226,8 +227,7 @@ enum MeshProtocol {
 
     private static func handheldEvent(_ position: Fields?, cachedBattery: UInt32? = nil, name: String? = nil) -> Event {
         // Field 7 is the GPS timestamp. Device clock time alone cannot date a fix.
-        let seconds = position?.fixed[7] ?? 0
-        let date = seconds == 0 ? nil : Date(timeIntervalSince1970: Double(seconds))
+        let date = ReportTiming.valid(position?.fixed[7])
         return .handheld(coordinates(position), date, external: position?.integer(5) == 3, cachedBattery: cachedBattery, name: name)
     }
 

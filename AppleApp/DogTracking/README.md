@@ -1,10 +1,30 @@
 # Dog Tracking for iPhone
 
-**1.1.0 (build 38)** · Installation and technical guide · iPhone running iOS 16 or later
+**1.2.0 (build 39)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
 
 The iPhone connects to a handheld receiver via Bluetooth LE. The handheld receives position and battery reports over the Meshtastic mesh. The app opens on **Map** with the last saved positions. Open **Tracking** to connect and manage dogs, people and base stations. [Status](USER_GUIDE.md#status) compares all saved profiles with the position source selected in Tracking. The Mac is needed for installation only.
+
+## Freshness and hiking health
+
+[ReportTiming.swift](DogTracking/ReportTiming.swift) keeps optional source and radio dates alongside the existing phone receipt date. Older protected profiles decode with missing timing. MeshProtocol reads fixed32 Position.timestamp (7), Telemetry.time (1) and MeshPacket.rx_time (7). Position.time (4) is a device clock, not evidence of a GPS fix. Reject clocks before 2020 or over 30 seconds ahead of import. A plausible but wrong clock can still mislead.
+
+Compare like clocks. For a given sender and metric, prefer source chronology when both samples have timestamps. If equal or unavailable, compare the two radio dates where possible. Otherwise accept in arrival order with unknown fields explicit. Check the selected live position and saved profile before publishing. Startup replay remains excluded. A repeated fix can refresh receipt without becoming a new GPS sample. Battery reports have no position timeout.
+
+Tracking and Map evaluate HikingHealth when displayed. No background polling is added. The last successful automatic phone supply is retained separately from the 60-second rate gate. Invalid or missing fixes cannot erase that acknowledgement. The 90-second overdue warning allows 30 seconds beyond the nominal interval. A new hike can use the current connection's last write. A source change or disconnect resets that history. Receiver health depends on its own timestamp and fix, independent of mesh traffic.
+
+### Reading the warnings across platforms
+
+Use the same decision order on Map, Compass and Status. Show **Stale GPS fix** first, then **Stale radio report**, then **Stale report** for phone receipt. Each threshold is inclusive at 90 seconds. If none applies and GPS time is missing, show **Fix time unknown**. For example, a five-second-old phone receipt with an eight-minute-old fix must keep its five-second receipt label and warn immediately. Measure the receiver origin separately. A current origin and a stale target can coexist with a healthy hike.
+
+For Android parity, keep these decisions independent of screen redraws and the operating system’s background scheduling. Compare the same input times and source selection on both platforms. The first automatic phone write has a 90-second grace period if this connection has no previous success. Manual position shares do not reset the automatic feed clock.
+
+### Build 39 device checks
+
+- Upgrade a build 38 profile, relaunch and verify retained dates and unknown fields. Compare Status with Map and Compass for a recent import of an old fix, an unchanged fix, a missing timestamp and an out-of-order report. Check that battery updates remain independent.
+- Let a receiver fix reach 90 seconds. Confirm navigation warnings and recovery on the next current fix. Check an undated receiver and a quiet mesh separately.
+- With iPhone GPS, compare automatic Bluetooth write age and fix age. Confirm degradation on fix loss or an overdue write and recovery on fresh data. Lock and unlock, then stop and disconnect. Confirm no automatic restart. Use another node to check actual mesh reception.
 
 ## Hiking Mode
 
@@ -57,7 +77,7 @@ Profiles contain sensitive location information. They are stored in a protected 
 3. Accept the iOS pairing prompt if shown. Use the PIN shown or configured on the receiver. Wait for **Connected** and check the handheld mesh ID. A manual connection has up to 45 seconds, service discovery and pairing another 45 seconds, and radio synchronisation up to 180 seconds. Large node directories take longer to load. Cancel or scan again to retry.
 4. Select a saved dog under **My dogs**. For a new dog, use **Add dog** to type its ID or choose a live position sender by short name and full ID. Check the ID if names match. Only senders heard after sync appear. Save the profile and wait for its next report.
 5. Keep the app visible. Check the marker on **Map** and the receipt time and age in **Status**. A new report at the same location still refreshes the age.
-6. A position becomes **Stale** at 90 seconds without a usable update. This fixed threshold is a first bench setting. Longer configured broadcast intervals can cross it normally. Age starts at iPhone receipt and cannot establish GPS fix age, transmission time or direct radio range. Mesh relays and buffered packets can add delay.
+6. A position becomes stale when the fix, radio reception or phone receipt reaches 90 seconds. This fixed threshold is a first bench setting. Longer configured broadcast intervals can cross it normally. Age starts at iPhone receipt and cannot establish GPS fix age, transmission time or direct radio range. Mesh relays and buffered packets can add delay.
 7. **Disconnect** ends the session. A prior fix stays labelled as historical and continues ageing. Tap **Retry** or scan again to reconnect. The app clears the live reading when connecting and retains the selected profile’s last saved fix. The receiver cannot track itself.
 
 ## Fast connection and node downloads
@@ -76,7 +96,7 @@ Use **Cancel** during setup or **Disconnect** when connected to choose another r
 
 The app starts on **Map**, with **Compass** second and **Tracking** third. The compact upper-left badge shows whether the handheld is offline, connecting or connected, even with iPhone location selected. Two buttons on the right control map style and Fit map. The source is shown in the badge.
 
-1. Map restores each visible profile with a valid last position, even before Bluetooth connects. Each dot uses the saved colour. New valid reports update the matching profile, including profiles outside the current selection. The age above the dot measures time since iPhone receipt. Check that the age resets when another report arrives while Map stays open. Map, Status and Compass show compact ages. At 90 seconds the position label still reads **1min ago** and gains **Stale**. Saved, disconnected and no-fix labels identify historical reports.
+1. Map restores each visible profile with a valid last position, even before Bluetooth connects. Each dot uses the saved colour. New valid reports update the matching profile, including profiles outside the current selection. The age above the dot measures time since iPhone receipt. Check that the age resets when another report arrives while Map stays open. Map, Status and Compass show compact ages. At 90 seconds the receipt label still reads **1min ago**. A separate warning may appear earlier if the underlying fix or radio reception is older. Saved, disconnected and no-fix labels identify historical reports.
 2. **Receiver GPS** is the default for a new handheld. Change source only under Tracking → Handheld receiver. Check that your marker has no visible text in either mode. In Receiver mode the person symbol uses the handheld’s own reported coordinates, which may be cached, fixed or supplied by another device. Compare the displayed GPS time with the current time. If the receiver omits the timestamp, freshness is unknown. If it provides no usable position or disconnects, the symbol disappears.
 3. When prompted, allow location while using the app. Enable Precise Location for the best available estimate. Check the accuracy estimate in metres. Denying permission should leave the dog visible. Restore access in **Settings → Privacy & Security → Location Services → Dog Tracking**. Switching sources never silently substitutes the other source.
 4. Tap the top map or globe button to switch between **Standard** for streets and **Hybrid** for Apple Maps satellite imagery with road and place labels. No API key is required. Check that switching views keeps the same zoom, selected source and dog age. Imagery coverage and detail vary by location.
@@ -192,7 +212,7 @@ Screen-lock behaviour and a field walk still need device verification. Hiking Mo
 
 [Client API](https://meshtastic.org/docs/development/device/client-api/) · [BLE UUIDs](https://github.com/meshtastic/firmware/blob/4a8598314d4abc541f21f5481d331ce0dbeedd4f/src/BluetoothCommon.h) · [Handshake constants](https://github.com/meshtastic/firmware/blob/4a8598314d4abc541f21f5481d331ce0dbeedd4f/src/mesh/PhoneAPI.h) · [Firmware sync and replay](https://github.com/meshtastic/firmware/blob/4a8598314d4abc541f21f5481d331ce0dbeedd4f/src/mesh/PhoneAPI.cpp) · [Packet definitions](https://github.com/meshtastic/protobufs/blob/43c8ac7b11aca842fb0d350f9959bbad46a22393/meshtastic/mesh.proto) · [Port numbers](https://github.com/meshtastic/protobufs/blob/43c8ac7b11aca842fb0d350f9959bbad46a22393/meshtastic/portnums.proto)
 
-## Build 38 field reference
+## Previous field reference · Build 38
 
 [Build 38 source](https://github.com/dcotz/dog-tracker-lora/tree/e6e6691036da63963558465e688aac31bb183543/AppleApp/DogTracking) · [Walk checklist](USER_GUIDE.md#before-you-pocket-the-phone)
 
@@ -214,6 +234,6 @@ The target merges HikingInfo.plist with generated Info.plist settings for locati
 
 ### Field check
 
-Compare the tagged 1.0.0 baseline and build 38 over the same route and duration with cellular data off. Repeat for each source. Use another node to record arrival times and movement, compare phone and handheld battery loss per hour, and record gaps. Lock for at least ten minutes. Check marker ages, telemetry, queued chats and saved state after unlocking. Test Stop, loss of signal, revoked location and relaunch. Verify no background phone feed after Stop. Distinguish an older position repeated by the radio from a new phone fix. Keep actual coordinates out of Git.
+Compare the tagged 1.0.0 baseline and build 39 over the same route and duration with cellular data off. Repeat for each source. Use another node to record arrival times and movement, compare phone and handheld battery loss per hour, and record gaps. Lock for at least ten minutes. Check marker ages, telemetry, queued chats and saved state after unlocking. Test Stop, loss of signal, revoked location and relaunch. Verify no background phone feed after Stop. Distinguish an older position repeated by the radio from a new phone fix. Keep actual coordinates out of Git.
 
 See [Apple location delivery](https://developer.apple.com/documentation/corelocation/cllocationmanager/allowsbackgroundlocationupdates) and [Core Bluetooth background processing](https://developer.apple.com/library/archive/documentation/NetworkingInternetWeb/Conceptual/CoreBluetooth_concepts/CoreBluetoothBackgroundProcessingForIOSApps/PerformingTasksWhileYourAppIsInTheBackground.html).

@@ -24,6 +24,7 @@ struct TrackerProfile: Identifiable, Codable {
     struct Battery: Codable {
         let level: UInt32
         let received: Date
+        var timing: ReportTiming?
     }
     var battery: Battery?
 
@@ -135,10 +136,11 @@ final class TrackerProfiles: ObservableObject {
     }
 
     /// Telemetry never changes a position timestamp or the selected profile.
-    func recordBattery(sender: UInt32, level: UInt32, received: Date) {
-        guard let index = items.firstIndex(where: { $0.id == sender }) else { return }
+    func recordBattery(sender: UInt32, level: UInt32, received: Date, timing: ReportTiming) {
+        guard let index = items.firstIndex(where: { $0.id == sender }),
+              !timing.precedes(items[index].battery?.timing) else { return }
         var next = snapshot
-        next.items[index].battery = .init(level: level, received: received)
+        next.items[index].battery = .init(level: level, received: received, timing: timing)
         _ = commit(next)
     }
 

@@ -79,7 +79,7 @@ struct TrackerStatus: View {
                         }
                     }
                 } footer: {
-                    Text("Distances and heights use the last reported points. Battery and position arrive separately. Change the reference on Map.")
+                    Text("Distances and heights use the last reported points. Battery and position arrive separately. Change GPS source in Tracking.")
                 }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
@@ -98,7 +98,7 @@ struct TrackerStatus: View {
 
     private func receiverBattery(now: Date) -> String {
         guard let sample = radio.handheldBattery else { return "Unavailable" }
-        let time = sample.received.map { age($0, now: now, position: false) } ?? "Cached • age unknown"
+        let time = sample.received.map { age($0, now: now) } ?? "Cached • age unknown"
         return "\(batteryLabel(sample.level)) • \(time)"
     }
 
@@ -114,10 +114,16 @@ struct TrackerStatus: View {
             Text(radio.status).foregroundColor(radio.connected ? .green : .secondary)
             if radio.connected {
                 LabeledContent("Last battery", value: receiverBattery(now: now))
+                if let timing = radio.handheldBattery?.timing {
+                    Text(timing.details(at: now, label: "Battery sample")).foregroundColor(.secondary)
+                }
                 if let timestamp = radio.handheld?.timestamp {
                     LabeledContent("Last GPS fix", value: timestamp.formatted(date: .abbreviated, time: .standard))
                 } else {
                     LabeledContent("Last GPS fix", value: radio.handheld == nil ? "Unavailable" : "Time unknown")
+                }
+                if radio.handheld != nil, let warning = ReportTiming.originWarning(radio.handheld?.timestamp, at: now) {
+                    Text(warning).foregroundColor(.orange)
                 }
                 if reference.usePhone, let phone = reference.point, let receiver = radio.handheld?.point {
                     let distance = PositionReference.distance(phone.coordinate, receiver.coordinate)
@@ -135,14 +141,13 @@ struct TrackerStatus: View {
         .background(.regularMaterial)
     }
 
-    private func age(_ date: Date, now: Date, position: Bool) -> String {
+    private func age(_ date: Date, now: Date) -> String {
         let seconds = max(0, Int(now.timeIntervalSince(date)))
         var parts = [ElapsedAge.label(seconds) + " ago"]
         // A fresh Bluetooth session cannot make an older saved sample current.
         if radio.sessionStart.map({ date < $0 }) ?? true {
             parts.append("Saved")
         }
-        if position && seconds >= 90 { parts.append("Stale") }
         return parts.joined(separator: " • ")
     }
 
@@ -164,13 +169,20 @@ struct TrackerStatus: View {
             .accessibilityLabel("Show \(profile.name) on Map")
             if let battery = profile.battery {
                 LabeledContent("Last battery", value: batteryLabel(battery.level))
-                Text(age(battery.received, now: now, position: false)).foregroundColor(.secondary)
+                Text("Phone RX " + age(battery.received, now: now)).foregroundColor(.secondary)
+                Text(battery.timing?.details(at: now, label: "Sample") ?? "Sample and radio times unknown")
+                    .font(.caption).foregroundColor(.secondary)
             } else {
                 LabeledContent("Last battery", value: "Unavailable")
             }
             if let reading {
                 LabeledContent("Last position", value: reading.received.formatted(date: .abbreviated, time: .standard))
-                Text(age(reading.received, now: now, position: true)).foregroundColor(.secondary)
+                Text("Phone RX " + age(reading.received, now: now)).foregroundColor(.secondary)
+                Text(reading.timing?.details(at: now, label: "GPS fix") ?? "GPS and radio times unknown")
+                    .font(.caption).foregroundColor(.secondary)
+                if let warning = reading.warning(at: now) {
+                    Text(warning).foregroundColor(.orange)
+                }
             } else {
                 LabeledContent("Last position", value: "Never received")
             }

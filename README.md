@@ -6,7 +6,9 @@
 
 [Fast connection](AppleApp/DogTracking/USER_GUIDE.md#fast-connection-and-node-downloads) skips the remote directory by default. In **Tracking → Handheld receiver**, tap **Download node database** to load names on demand.
 
-**1.1.0 (build 38) · Hiking Mode**
+**1.2.0 (build 39) · Position freshness and Hiking Mode health**
+
+[Status](AppleApp/DogTracking/USER_GUIDE.md#position-and-age) separates iPhone receipt, handheld reception and GPS or battery sample times. Map and Compass warn about old or undated fixes. [Hiking health](AppleApp/DogTracking/USER_GUIDE.md#hiking-health) shows when the selected source or Bluetooth feed needs attention. A Bluetooth write cannot confirm reception on another radio. Even during a healthy hike, [check the origin and target warnings](AppleApp/DogTracking/USER_GUIDE.md#is-it-safe-to-follow-the-arrow) before following the compass.
 
 The iPhone can now supply the handheld’s mesh location and change its onboard GPS mode. Read the [upgrade notes](AppleApp/DogTracking/USER_GUIDE.md#upgrading-to-100) before switching sources. Start [Hiking Mode](AppleApp/DogTracking/USER_GUIDE.md#hiking-mode) in Tracking to request Bluetooth reception while locked. With iPhone GPS selected, the phone also continues supplying fresh fixes for mesh sharing. Stop returns to normal foreground behaviour. A lost link ends the hike. Enable [Hiking message alerts](AppleApp/DogTracking/USER_GUIDE.md#hiking-message-alerts) in Tracking for optional local channel notifications while locked. Tap an alert to open Messages. Delivery is best effort. Check **Last hiking text** in Tracking for the latest alert decision.
 
