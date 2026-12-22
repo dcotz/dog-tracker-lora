@@ -20,7 +20,7 @@ Before confirming iPhone GPS, check who can see your radio’s position. A GPS-e
 
 1. Connect your handheld in **Tracking**. Check the receiver name and **GPS source**. Finish any node download or pending send. Choose the source before starting.
 2. With **Receiver GPS**, the phone listens for Bluetooth updates while locked. The hike does not run phone GPS in the background. With **iPhone GPS**, allow location while using the app, wait for a fresh fix outdoors and check who can see your radio’s mesh broadcasts.
-3. Tap **Start Hiking Mode** at the top of Tracking. Check the timer, source and **Hiking** badge on Map. With iPhone GPS, check the Bluetooth write time and ask a second radio to confirm movement before you pocket the phone. iOS can show a location indicator. Battery use increases.
+3. Tap **Start Hiking Mode** at the top of Tracking. Check the timer, source and **Hiking active** or **Hiking degraded** indicator on Map. With iPhone GPS, check the Bluetooth write time and ask a second radio to confirm movement before you pocket the phone. iOS can show a location indicator. Battery use increases.
 4. Lock the phone. The app can receive tracker positions, battery reports and channel texts when iOS delivers Bluetooth events. Phone fixes are offered roughly once a minute when fresh location callbacks arrive. Your handheld controls the actual broadcast schedule. Check timestamps after unlocking. Coverage can be interrupted.
 5. Tap **Stop Hiking Mode** in Tracking. This ends locked-screen operation. **It does not turn off ordinary foreground sharing.** To stop feeding phone coordinates, select Receiver GPS and follow the reboot and recovery steps under [GPS source](#gps-source). Pending writes and previously supplied positions may still appear on the mesh.
 
@@ -36,6 +36,17 @@ Look at Map for a quick check. Open **Tracking → Hiking Mode** for the reason 
 | Inactive or disconnected | Start explicitly. After link loss, reconnect and start a new hike. |
 
 A degraded hike can recover automatically while connected. A quiet mesh alone does not trigger a warning. The Bluetooth time confirms the handheld acknowledged a write. Ask another radio to confirm the position reached the mesh.
+
+### Is it safe to follow the arrow?
+
+**Hiking active** describes your own GPS and phone feed. A dog’s position can still be old. Before following the arrow, check **Compass** for warnings about **Origin** (your starting point) and **Target** (the selected dog, person or station).
+
+- **Stale GPS fix** means the coordinates were measured at least 90 seconds ago, even if they just arrived.
+- **Stale radio report** means the handheld received the packet at least 90 seconds ago.
+- **Stale report** means the iPhone received the last usable report at least 90 seconds ago.
+- **Fix time unknown** means the coordinates are available but their measurement time cannot be verified.
+
+If several clocks are old, the app shows the first applicable warning in that order. Open **Status** to compare the times. If your origin is stale, wait for a fresh handheld fix. If the target is stale, treat the marker as the last reported location.
 
 ### Before you pocket the phone
 
@@ -368,7 +379,7 @@ Map, Compass and Status show the largest completed unit without rounding up. At 
 - Confirm **Handheld connected**. Wait for a new report from each dog and check the positions against your starting location.
 - Choose your own position source. Confirm the person marker is in the expected place. Tap **Fit map** and check the distance line goes to the intended dog.
 
-**During a walk** check the Hiking badge before locking. Keep the app visible for ordinary foreground use. Check the handheld badge and report ages after any interruption. If a location seems wrong, verify the timestamps, selected dog and position source before acting on it.
+**During a walk** check Hiking health before locking and the selected target’s age before following the arrow. Keep the app visible for ordinary foreground use. Check the handheld badge and report ages after any interruption. If a location seems wrong, verify the timestamps, selected dog and position source before acting on it.
 
 **After a walk** use **Tracking → Disconnect** to release the handheld for another client. Latest positions remain on this phone. The app does not record a route for playback.
 

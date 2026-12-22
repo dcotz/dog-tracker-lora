@@ -14,6 +14,12 @@ Compare like clocks. For a given sender and metric, prefer source chronology whe
 
 Tracking and Map evaluate HikingHealth when displayed. No background polling is added. The last successful automatic phone supply is retained separately from the 60-second rate gate. Invalid or missing fixes cannot erase that acknowledgement. The 90-second overdue warning allows 30 seconds beyond the nominal interval. A new hike can use the current connection's last write. A source change or disconnect resets that history. Receiver health depends on its own timestamp and fix, independent of mesh traffic.
 
+### Reading the warnings across platforms
+
+Use the same decision order on Map, Compass and Status. Show **Stale GPS fix** first, then **Stale radio report**, then **Stale report** for phone receipt. Each threshold is inclusive at 90 seconds. If none applies and GPS time is missing, show **Fix time unknown**. For example, a five-second-old phone receipt with an eight-minute-old fix must keep its five-second receipt label and warn immediately. Measure the receiver origin separately. A current origin and a stale target can coexist with a healthy hike.
+
+For Android parity, keep these decisions independent of screen redraws and the operating system’s background scheduling. Compare the same input times and source selection on both platforms. The first automatic phone write has a 90-second grace period if this connection has no previous success. Manual position shares do not reset the automatic feed clock.
+
 ### Build 39 device checks
 
 - Upgrade a build 38 profile, relaunch and verify retained dates and unknown fields. Compare Status with Map and Compass for a recent import of an old fix, an unchanged fix, a missing timestamp and an out-of-order report. Check that battery updates remain independent.
