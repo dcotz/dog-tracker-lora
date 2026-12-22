@@ -191,7 +191,7 @@ struct TrackerMap: View {
             .overlay(alignment: .bottom) {
                 TimelineView(.periodic(from: .now, by: 1)) { tick in
                     let seconds = max(0, Int(tick.date.timeIntervalSince(target.received)))
-                    let age = PositionAge.label(seconds)
+                    let age = ElapsedAge.label(seconds)
                     VStack(spacing: 2) {
                         Text(name).bold().lineLimit(1)
                         Text("\(age) ago" + (seconds >= 90 ? " • Stale" : ""))

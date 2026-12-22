@@ -137,7 +137,7 @@ struct TrackerStatus: View {
 
     private func age(_ date: Date, now: Date, position: Bool) -> String {
         let seconds = max(0, Int(now.timeIntervalSince(date)))
-        var parts = [PositionAge.label(seconds) + " ago"]
+        var parts = [ElapsedAge.label(seconds) + " ago"]
         // A fresh Bluetooth session cannot make an older saved sample current.
         if radio.sessionStart.map({ date < $0 }) ?? true {
             parts.append("Saved")

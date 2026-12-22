@@ -1,6 +1,6 @@
 # Dog Tracking for iPhone
 
-**0.15.0 (build 28)** · Installation and technical guide · iPhone running iOS 16 or later
+**0.15.1 (build 29)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
 
@@ -68,7 +68,7 @@ Use **Cancel** during setup or **Disconnect** when connected to choose another r
 
 The app starts on **Map**, with **Compass** second and **Tracking** third. The compact upper-left badge shows whether the handheld is offline, connecting or connected, even with iPhone location selected. Three small buttons on the right show the current map style, the current position source and the viewfinder for **Fit map**, from top to bottom.
 
-1. Map restores each visible profile with a valid last position, even before Bluetooth connects. Each dot uses the saved colour. New valid reports update the matching profile, including profiles outside the current selection. The age above the dot measures time since iPhone receipt. Check that the age resets when another report arrives while Map stays open. Status and Map show seconds up to 59 s, then completed minutes only (60–119 s displays as 1 min). After 90 seconds it shows **Stale**. Saved, disconnected and no-fix labels identify historical reports.
+1. Map restores each visible profile with a valid last position, even before Bluetooth connects. Each dot uses the saved colour. New valid reports update the matching profile, including profiles outside the current selection. The age above the dot measures time since iPhone receipt. Check that the age resets when another report arrives while Map stays open. Map, Status and Compass show compact ages. At 90 seconds the position label still reads **1min ago** and gains **Stale**. Saved, disconnected and no-fix labels identify historical reports.
 2. **Receiver** is the default for **My position**. Switch to **iPhone** and back to **Receiver**. Check that your marker has no visible text in either mode. In Receiver mode the person symbol uses the handheld’s own reported coordinates, which may be cached, fixed or supplied by another device. Compare the displayed GPS time with the current time. If the receiver omits the timestamp, freshness is unknown. If it provides no usable position or disconnects, the symbol disappears.
 3. Tap the middle antenna button to switch to **iPhone**. Tap the phone icon to return to the receiver. When prompted, allow location while using the app. Enable Precise Location for the best available estimate. Check the accuracy estimate in metres. Denying permission should leave the dog visible. Restore access in **Settings → Privacy & Security → Location Services → Dog Tracking**. Switching sources never silently substitutes the other source.
 4. Tap the top map or globe button to switch between **Standard** for streets and **Hybrid** for Apple Maps satellite imagery with road and place labels. No API key is required. Check that switching views keeps the same zoom, selected source and dog age. Imagery coverage and detail vary by location.
@@ -89,6 +89,8 @@ Use the [field guide](USER_GUIDE.md#offline-map) for download and removal. The l
 [TrackerCompass](DogTracking/TrackerCompass.swift) shares the selected profile, reference, distance and height formatting with Map and Status. The iPhone/Receiver selector at the top of Compass binds to the same source as Map. Try both settings and check that Map and Status follow each change. The arrow reads the selected profile’s map colour on every update, including for stale positions. The age warning stays orange. It calculates an initial great-circle bearing from the selected origin to the latest report. Core Location needs foreground location for true north even with a receiver origin. The arrow uses screen orientation and true heading only, with a ten-second sample lifetime and a maximum estimated heading error of 30°. Map keeps its existing magnetic fallback. Switching away from Compass restores the usual foreground sensor policy. No background mode or extra signing capability is needed.
 
 ## Status
+
+[ElapsedAge](DogTracking/ElapsedAge.swift) formats whole seconds without UI or radio dependencies. Position, battery and location-sharing preview labels use the largest completed unit (60 seconds, 60 minutes, 24 hours, 7 days or 30 days). Longer spans stay in 30-day months. The views handle missing values, independent report timestamps, warning thresholds and preview expiry before formatting.
 
 Each saved profile has a **Show on Map** switch. The optional `hiddenOnMap` field defaults to visible for existing profiles. TrackerMap filters pins before building annotations, fitting the view or drawing the selected distance guide. Hidden profiles still receive updates and remain selectable in Tracking. The handheld reference stays separate.
 

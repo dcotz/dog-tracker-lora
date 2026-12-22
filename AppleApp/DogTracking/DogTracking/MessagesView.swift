@@ -201,7 +201,7 @@ private struct SharePreview: View {
                         Text(verbatim: fix.message(assistance: assistance))
                         TimelineView(.periodic(from: .now, by: 1)) { tick in
                             let age = max(0, Int(tick.date.timeIntervalSince(fix.timestamp)))
-                            Text("±\(Int(fix.accuracy.rounded(.up))) m • \(age) s ago")
+                            Text("±\(Int(fix.accuracy.rounded(.up))) m • \(ElapsedAge.label(age)) ago")
                             if !fix.recent {
                                 Text("Fix expired. Refresh before sending.").foregroundColor(.orange)
                             }
