@@ -114,7 +114,7 @@ private struct Conversation: View {
                         Image(systemName: "location.circle").font(.title)
                     }
                     .accessibilityLabel("Position sharing options")
-                    .disabled(!radio.connected || radio.downloadingNodes || radio.pendingMessage != nil)
+                    .disabled(!radio.connected || radio.gpsBusy || radio.downloadingNodes || radio.pendingMessage != nil)
                     TextField("Message channel #\(chat.slot)", text: $draft, axis: .vertical)
                         .lineLimit(1...4).textFieldStyle(.roundedBorder)
                     Button {
@@ -124,7 +124,7 @@ private struct Conversation: View {
                         Image(systemName: "arrow.up.circle.fill").font(.title)
                     }
                     .accessibilityLabel("Send to channel")
-                    .disabled(!radio.connected || radio.downloadingNodes || radio.pendingMessage != nil ||
+                    .disabled(!radio.connected || radio.gpsBusy || radio.downloadingNodes || radio.pendingMessage != nil ||
                               draft.utf8.count > MeshProtocol.textLimit ||
                               draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }.padding(.horizontal)
@@ -175,12 +175,12 @@ private enum ShareAction: String, Identifiable {
     var id: String { rawValue }
 }
 
-/// Request iPhone location only while the preview is open, independently of Map.
+/// Freeze one sample from the configured source for both confirmed packets.
 private struct SharePreview: View {
     @ObservedObject var radio: MeshReceiver
     let chat: ChannelChat
     let action: ShareAction
-    @StateObject private var phone = PhoneLocation()
+    @EnvironmentObject private var phone: PhoneLocation
     @State private var preview: SharedFix?
     @State private var issue: String?
     @Environment(\.dismiss) private var dismiss
@@ -193,24 +193,25 @@ private struct SharePreview: View {
             Form {
                 Section("Broadcast to") {
                     Text(chat.title).font(.headline)
-                    Text("Everyone on this channel may see your precise iPhone coordinates in the text, even if position sharing is restricted. Firmware may redirect or block the native position.")
+                    Text("Everyone on this channel may see your precise coordinates in the text, even if position sharing is restricted. Firmware may redirect or block the native position.")
                     Text("This may replace the handheld’s position on other maps. No emergency services are contacted.")
                 }
-                Section("iPhone location") {
+                Section(radio.usePhone ? "iPhone location" : "Receiver location") {
                     if let fix = preview {
                         Text(verbatim: fix.message(assistance: assistance))
                         TimelineView(.periodic(from: .now, by: 1)) { tick in
                             let age = max(0, Int(tick.date.timeIntervalSince(fix.timestamp)))
-                            Text("±\(Int(fix.accuracy.rounded(.up))) m • \(ElapsedAge.label(age)) ago")
+                            if let accuracy = fix.accuracy { Text("±\(Int(accuracy.rounded(.up))) m") }
+                            Text("\(ElapsedAge.label(age)) ago")
                             if !fix.recent {
                                 Text("Fix expired. Refresh before sending.").foregroundColor(.orange)
                             }
                         }
                     } else {
-                        Text(phone.status)
+                        Text(radio.usePhone ? phone.status : "Waiting for a receiver position with a GPS timestamp.")
                     }
                     Button("Refresh position") {
-                        preview = phone.fix.flatMap(SharedFix.init).flatMap { $0.recent ? $0 : nil }
+                        preview = currentFix
                         issue = nil
                     }
                 }
@@ -223,7 +224,7 @@ private struct SharePreview: View {
                             issue = radio.share(preview, assistance: assistance, to: chat.id)
                             if issue == nil { dismiss() }
                         }
-                        .disabled(preview?.recent != true || !radio.connected || radio.downloadingNodes ||
+                        .disabled(preview?.recent != true || !radio.connected || radio.gpsBusy || radio.downloadingNodes ||
                                   radio.pendingMessage != nil || phase != .active)
                     }
                 } footer: {
@@ -236,15 +237,22 @@ private struct SharePreview: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
         }
-        .onAppear { phone.setActive(phase == .active, compass: false) }
-        .onDisappear { phone.setActive(false, compass: false) }
-        .onChange(of: phase) { state in
-            if state != .active { preview = nil }
-            phone.setActive(state == .active, compass: false)
+        .onAppear { preview = currentFix }
+        .onChange(of: phase) { state in preview = state == .active ? currentFix : nil }
+        .onChange(of: radio.usePhone) { _ in preview = currentFix }
+        .onReceive(radio.$handheld) { sample in
+            guard phase == .active, !radio.usePhone, preview == nil, let sample else { return }
+            preview = SharedFix(receiver: sample.point, timestamp: sample.timestamp)
         }
         .onReceive(phone.$fix) { sample in
-            guard let sample else { preview = nil; return }
-            if preview == nil { preview = SharedFix(sample) }
+            guard phase == .active, radio.usePhone, preview == nil, let sample else { return }
+            preview = SharedFix(sample)
         }
+    }
+
+    private var currentFix: SharedFix? {
+        if radio.usePhone { return phone.fix.flatMap(SharedFix.init) }
+        guard let sample = radio.handheld else { return nil }
+        return SharedFix(receiver: sample.point, timestamp: sample.timestamp)
     }
 }

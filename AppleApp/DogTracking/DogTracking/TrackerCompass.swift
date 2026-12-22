@@ -8,19 +8,12 @@ struct TrackerCompass: View {
     @ObservedObject var profiles: TrackerProfiles
     let phone: PhoneLocation
     let reference: PositionReference
-    @Binding var usePhone: Bool
     @State private var heading: CLHeading?
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    Picker("Position source", selection: $usePhone) {
-                        Text("iPhone").tag(true)
-                        Text("Receiver").tag(false)
-                    }
-                    .pickerStyle(.segmented)
-
                     Menu {
                         ForEach(profiles.items) { profile in
                             Button {

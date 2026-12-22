@@ -9,7 +9,7 @@ struct TrackerMap: View {
     @ObservedObject var profiles: TrackerProfiles
     let phone: PhoneLocation
     let reference: PositionReference
-    @Binding var usePhone: Bool
+    let usePhone: Bool
     @StateObject private var maps = OfflineMaps()
     @State private var choosingArea = false
     @State private var selection = MKMapRect.null
@@ -63,7 +63,7 @@ struct TrackerMap: View {
                       systemImage: radio.connected ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right")
                     .font(.caption2.bold())
                 if maps.enabled { Text("Offline map • Grey outside saved area").bold() }
-                if usePhone || radio.connected { Text(reference.detail) }
+                Text(usePhone ? reference.detail : "Receiver • " + reference.detail)
                 if !pins.contains(where: { $0.target != nil }) {
                     if profiles.items.isEmpty {
                         Text("Add a profile in Tracking")
@@ -95,13 +95,6 @@ struct TrackerMap: View {
                     .accessibilityValue(hybrid ? "Hybrid" : "Standard")
                     .accessibilityHint("Switch between street and satellite imagery")
                 }
-
-                mapButton(usePhone ? "iphone" : "antenna.radiowaves.left.and.right",
-                          label: "My position") {
-                    usePhone.toggle()
-                }
-                .accessibilityValue(usePhone ? "iPhone" : "Receiver")
-                .accessibilityHint("Switch between receiver and iPhone location")
 
                 mapButton("viewfinder", label: "Fit map", action: fit)
                     .disabled(pins.isEmpty)
