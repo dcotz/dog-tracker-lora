@@ -1,4 +1,4 @@
-# Radio, Messages and Telemetry controls
+# Radio, Messages, Map and Telemetry controls
 
 [radio_tab.py](radio_tab.py) provides receiver controls for [the combined app](../position_app.py) and the [standalone logger](../position_logger/position_logger_hmi.py). It is an embedded Qt frontend with no direct launch command. The [radio package](../../radio/README.md) owns all SDK connections.
 
@@ -28,6 +28,12 @@ Select a session row with no running Log or Monitor subscription (Messages and T
 ## Messages
 
 [Messages](messages.py) is a combined-app widget using the setup above. [Choose a receiver and channel](../USER_GUIDE.md#messages) before sending. RadioTab offers ready sessions and releases the Messages subscription before disconnect and window close. The widget polls a bounded FIFO and a send future without waiting on Qt. It keeps drafts and up to 500 plain-text rows per slot on the selected receiver. Only decoded text addressed to broadcast is eligible. Absent channel means slot zero.
+
+## Map
+
+[LiveMap](live_map.py) runs inside the combined launcher with the existing Qt WebEngine and Folium dependencies. Connect receivers in Radio and open Map. Click a row to pan to the node or use Fit all. See the [user guide](../USER_GUIDE.md#map).
+
+Every 500 ms the widget samples ready sessions via position_senders(), readings() and directory(). It keeps one timestamped point per canonical sender ID for this app run. Rapid arrivals can coalesce. It creates no subscriptions, CSV files or extra radio traffic. StationMap loads the shared map on first visible use with data, replays current points after page load and moves dots by ID. The launcher shuts down its loopback server on exit.
 
 ## Telemetry
 

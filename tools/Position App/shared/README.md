@@ -15,11 +15,13 @@ For a smaller installation, follow the [logger](../position_logger/README.md) or
 
 | File | Used by | Dependencies and responsibility |
 | --- | --- | --- |
-| [position_map.py](position_map.py) | Log and Review | PySide6 with Qt WebEngine, Folium and keyring. Hosts an interactive Leaflet map with numbered fixes, paths, receiver pin, distances and imagery. |
+| [position_map.py](position_map.py) | Log, Map and Review | PySide6 with Qt WebEngine, Folium and keyring. Hosts an interactive Leaflet map with numbered fixes, paths, receiver pin, distances and imagery. |
 | [node_picker.py](node_picker.py) | Log, Monitor and Telemetry | PySide6. Provides an editable, case-insensitive search by part of a name or ID. |
 | [packet_format.py](packet_format.py) | Log and Monitor | Python standard library, the radio coordinate helper and Meshtastic port definitions for numeric application IDs. Converts an event to safe plain text. |
 
 ## Map integration
+
+The [Map tab](../ui/live_map.py) subclasses PositionMap for named, movable dots. It reuses the tile server, Labels and Hybrid controls. It keeps sender IDs separate from numbered capture rows and disables receiver placement, distance and track controls.
 
 Construct `PositionMap` on the GUI thread with a Qt toolbar layout. The map adds its own checkboxes. Keep its parent window alive while browser callbacks run.
 

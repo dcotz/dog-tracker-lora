@@ -1,10 +1,10 @@
 # Position App user guide
 
-**Version 1.8.0 · Windows and macOS**
+**Version 1.9.0 · Windows and macOS**
 
 Use the desktop app to watch Meshtastic traffic, compare battery and GPS readings, save a separate CSV for each tracker and review position and timing data. The **receiver** is the radio connected to your computer. A **tracker** is the node whose positions you want to record. The tracker can stay wireless.
 
-[Install](#install-and-launch) · [Radio](#radio) · [Fast connection](#fast-connection-and-node-downloads) · [Diagnostics](#connection-diagnostics) · [Wi-Fi](#wi-fi-lan) · [Multiple receivers](#using-multiple-receivers) · [Monitor](#monitor) · [Messages](#messages) · [Log](#log) · [Maps](#maps-and-distance) · [Telemetry](#telemetry) · [Review](#review) · [Troubleshooting](#troubleshooting)
+[Install](#install-and-launch) · [Radio](#radio) · [Fast connection](#fast-connection-and-node-downloads) · [Diagnostics](#connection-diagnostics) · [Wi-Fi](#wi-fi-lan) · [Multiple receivers](#using-multiple-receivers) · [Monitor](#monitor) · [Messages](#messages) · [Log](#log) · [Log and Review maps](#maps-and-distance) · [Map](#map) · [Telemetry](#telemetry) · [Review](#review) · [Troubleshooting](#troubleshooting)
 
 ## Choose the right view
 
@@ -13,6 +13,7 @@ Use the desktop app to watch Meshtastic traffic, compare battery and GPS reading
 | Is the computer connected to the radio? | **Radio → Connection**. **Last RX** includes traffic from the receiver itself. |
 | How do I text the group? | Choose a receiver and channel in **Messages**. |
 | Is my tracker sending positions? | Start **Monitor**, select the tracker’s full ID under **Sender** and choose **Position**. This shows packets delivered to this receiver while Monitor runs. |
+| Where are the nodes heard by all my receivers? | **Map** shows their latest reported positions together. |
 | How old is the last usable location? | **Telemetry → GPS position**. Compare **Last received** with **Last fix**. |
 | Are positions reaching my file? | **Log → Unique positions saved**. Check the chosen receiver and tracker IDs. |
 | Where did a long gap end? | In **Review**, click the gap chart dot. The table selects the reception that ended the interval. |
@@ -209,6 +210,15 @@ Log shows the live map when coordinates become available. Review maps a CSV auto
 Street maps need no API key. For Hybrid, create a browser key in [MapTiler Cloud](https://cloud.maptiler.com/account/keys/), tick **Hybrid** and paste the key when prompted. Cancel to stay on Street. The app uses Windows Credential Manager or macOS Keychain when available. See [imagery settings](position_viewer/README.md#hybrid-checkbox) for storage issues and environment configuration.
 
 Map backgrounds need internet access even when the receiver is on a local network. Tile requests reveal the viewed area to the provider. A missing background does not prevent CSV recording or table review.
+
+## Map
+
+1. Connect one or more receivers in **Radio** over USB, Bluetooth LE or Wi-Fi. Open **Map** between Log and Telemetry. No sender selection, Monitor or recording is needed.
+2. Wait for a valid live position. Each node gets one dot and one row on the right. **Last received (local)** is the computer's receipt time, independent of GPS fix time. The latest arrival across all receivers wins. A stationary report updates the time. A move replaces the old point.
+3. Click a row to centre the map. Hover over the name in the table for the node ID. If the short name is unknown the ID appears instead. You can use **Download node database** in Radio to fill in names. Different nodes with the same name remain separate, though dots at the same coordinates overlap.
+4. **Fit all** frames all known nodes. The view also fits when a new sender appears. Movement preserves your zoom. **Labels** hides or shows names. **Hybrid** uses the same MapTiler key as the other maps. Internet access is needed for the map. The table works without it.
+
+**Check the time before relying on a dot.** Invalid fixes and cached directory entries do not refresh it. Last-known points remain after disconnect until you close the app. Map creates no recordings. Use Log to save a track.
 
 ## Telemetry
 

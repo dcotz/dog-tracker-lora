@@ -1,6 +1,6 @@
 # Position App
 
-**[Open the user guide](USER_GUIDE.md)** for setup, all six tabs, maps and troubleshooting. To connect over Wi-Fi, choose **Radio → Wi-Fi (LAN) → Refresh**, select a result and click **Connect**. For manual entry, [find the IP on the receiver display](USER_GUIDE.md#wi-fi-lan) and use **Radio → Wi-Fi (LAN)** with TCP port **4403**.
+**[Open the user guide](USER_GUIDE.md)** for setup, all seven tabs, maps and troubleshooting. To connect over Wi-Fi, choose **Radio → Wi-Fi (LAN) → Refresh**, select a result and click **Connect**. For manual entry, [find the IP on the receiver display](USER_GUIDE.md#wi-fi-lan) and use **Radio → Wi-Fi (LAN)** with TCP port **4403**.
 
 [Back to the repository](../../README.md) · [Combined launcher](position_app.py)
 
@@ -32,7 +32,7 @@ Use the same interpreter as above with these paths. In an activated environment 
 
 | Goal | Command from the repository root | Needs a radio |
 | --- | --- | --- |
-| Radio, Monitor, Messages, Log, Telemetry and Review | `python "tools/Position App/position_app.py"` | Only for live work |
+| Radio, Monitor, Messages, Log, Map, Telemetry and Review | `python "tools/Position App/position_app.py"` | Only for live work |
 | Radio and Log only | `python "tools/Position App/position_logger/position_logger_hmi.py"` | To record |
 | CLI options | `python "tools/Position App/position_logger/position_logger.py" --help` | Only to record |
 | Open saved recordings | `python "tools/Position App/position_viewer/position_viewer.py"` | No |
@@ -48,6 +48,7 @@ Use [Connection diagnostics](USER_GUIDE.md#connection-diagnostics) to distinguis
 | [position_app.py](position_app.py) | Creates the Qt window, tab order, recording menu and Review handoff | Main launcher |
 | [radio/](../radio/README.md) | Endpoint identity, USB, BLE and Wi-Fi TCP adapters, SDK worker, subscriptions and shutdown | Internal backend used by desktop and CLI |
 | [ui/](ui/README.md) | Radio tab, discovery controls, receiver selection and close coordination | Embedded in both desktop recording apps |
+| [ui/live_map.py](ui/live_map.py) | Latest position per sender across all ready sessions, labelled markers and local receipt times |
 | [ui/telemetry.py](ui/telemetry.py) | Pinned receiver and watched nodes with battery/power icons, separate battery age and grouped GPS coordinates, altitude and times | Telemetry, immediately before Review |
 | [ui/messages.py](ui/README.md#messages) | Channel selector, per-channel console and text composer | Messages tab in the main app |
 | [radio_monitor/](radio_monitor/README.md) | Packet console, history, sender and type filters | Monitor tab in the main app |
@@ -82,6 +83,8 @@ Both desktop logging windows support [independent rows](USER_GUIDE.md#log) on on
 These earlier startup observations predate Wi-Fi discovery. Use the current requirements files for installation. Two fresh Linux environments used CPython 3.12.16, Meshtastic 2.7.11, Bleak 3.1.0, PyPubSub 4.0.7, pyserial 3.5 and protobuf 7.37.0. The [Qt-free environment](../radio/README.md#qt-free-install) displayed CLI help. The full install added PySide6 6.12.1, folium 0.20.0, keyring 25.7.0 and Matplotlib 3.11.2. The combined window stayed open offscreen for seven seconds with software rendering and cloud device-access warnings. These are installation and startup observations only. Dependency ranges remain in requirements files. Windows, macOS, map rendering and radio operation require separate checks.
 
 ## Smoke checklist
+
+- Open Map with two connected receivers. Check that one sender heard by both produces one dot and row, a repeated coordinate advances the time, and a move leaves no old dot. Check Fit all, row centring and last-known data after disconnect.
 
 - Connect a receiver and open [Telemetry](USER_GUIDE.md#telemetry) without starting a capture. Confirm a directory-only node changes from regular to bold after sending telemetry. Add a quiet node and an unlisted ID, then click **Add all** twice. Verify that only remote telemetry senders from this session are appended and no rows repeat. Check independent ages, remove one and switch or disconnect the receiver. Confirm no previous session values remain. Repeat during Monitor and Log.
 
