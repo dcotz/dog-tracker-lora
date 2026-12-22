@@ -48,6 +48,7 @@ struct TrackingView: View {
                 .tag(Tab.status)
                 .tabItem { Label("Status", systemImage: "list.bullet.rectangle") }
             MessagesView(radio: radio, path: $chatPath)
+                .environmentObject(profiles)
                 .environmentObject(phone)
                 .tag(Tab.messages)
                 .tabItem { Label("Messages", systemImage: "bubble.left.and.bubble.right") }
@@ -85,6 +86,9 @@ struct TrackingView: View {
         .onAppear {
             alerts.refresh()
             openAlert()
+            radio.alertSenderLabel = { [weak profiles] node, shortName in
+                profiles?.chatLabel(for: node, shortName: shortName)
+            }
             radio.endBackgroundLocation = { [weak phone] in
                 phone?.setActive(false, compass: false)
             }

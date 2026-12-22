@@ -1,6 +1,6 @@
 # Dog Tracking for iPhone
 
-**1.1.0 (build 37)** · Installation and technical guide · iPhone running iOS 16 or later
+**1.1.0 (build 38)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
 
@@ -121,6 +121,8 @@ Position field 3 is signed int32 metres above mean sea level. Field 9 is zigzag 
 
 ## Messages
 
+TrackerProfiles.chatLabel resolves incoming sender IDs against all saved profiles, then the handheld short name, then the ID alone. Conversations observe profile edits and resolve stored IDs at display time. TrackingView supplies the same lookup for new hiking notifications. Names stay local to the iPhone. No directory transfer or transcript migration is needed.
+
 Follow [channel messaging](USER_GUIDE.md#messages) after connecting. [MessagesView](DogTracking/MessagesView.swift) lists enabled channels by slot. [ChannelChat](DogTracking/ChannelChat.swift) keeps the last 100 messages and read state per receiver node ID, slot and SHA-256 fingerprint of the reported channel frame. Changes to the encoded settings can start a separate history. Protected JSON files in Application Support/ChannelHistory are excluded from backup. No channel settings or keys are archived. Clear all history removes these files for all receivers. Session and channel UUIDs keep drafts separate across reconnects and slot changes. The existing BLE session serialises text writes after setup. An unanswered write blocks further sends until a response or reconnect, leaving tracking active.
 
 [Position sharing](USER_GUIDE.md#share-your-position-or-request-assistance) uses the chosen source and requires a GPS timestamp less than 30 seconds old. Both packets use the same frozen fix and requested channel. The text goes first. A Bluetooth completion, including an explicit write failure, lets the native write proceed. A timeout, disconnect or channel change stops the pending second write. Firmware can block or redirect native coordinates. See [PhoneAPI](https://github.com/meshtastic/firmware/blob/master/src/mesh/PhoneAPI.cpp) and [Position](https://github.com/meshtastic/protobufs/blob/master/meshtastic/mesh.proto).
@@ -204,6 +206,6 @@ The target merges HikingInfo.plist with generated Info.plist settings for locati
 
 ### Field check
 
-Compare the tagged 1.0.0 baseline and build 37 over the same route and duration with cellular data off. Repeat for each source. Use another node to record arrival times and movement, compare phone and handheld battery loss per hour, and record gaps. Lock for at least ten minutes. Check marker ages, telemetry, queued chats and saved state after unlocking. Test Stop, loss of signal, revoked location and relaunch. Verify no background phone feed after Stop. Distinguish an older position repeated by the radio from a new phone fix. Keep actual coordinates out of Git.
+Compare the tagged 1.0.0 baseline and build 38 over the same route and duration with cellular data off. Repeat for each source. Use another node to record arrival times and movement, compare phone and handheld battery loss per hour, and record gaps. Lock for at least ten minutes. Check marker ages, telemetry, queued chats and saved state after unlocking. Test Stop, loss of signal, revoked location and relaunch. Verify no background phone feed after Stop. Distinguish an older position repeated by the radio from a new phone fix. Keep actual coordinates out of Git.
 
 See [Apple location delivery](https://developer.apple.com/documentation/corelocation/cllocationmanager/allowsbackgroundlocationupdates) and [Core Bluetooth background processing](https://developer.apple.com/library/archive/documentation/NetworkingInternetWeb/Conceptual/CoreBluetooth_concepts/CoreBluetoothBackgroundProcessingForIOSApps/PerformingTasksWhileYourAppIsInTheBackground.html).

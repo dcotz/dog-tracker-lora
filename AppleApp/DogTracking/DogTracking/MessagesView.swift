@@ -70,6 +70,7 @@ struct MessagesView: View {
 }
 
 private struct Conversation: View {
+    @EnvironmentObject private var profiles: TrackerProfiles
     @ObservedObject var radio: MeshReceiver
     let id: UUID
     @State private var sharing: ShareAction?
@@ -148,10 +149,9 @@ private struct Conversation: View {
 
     private func bubble(_ message: ChannelChat.Message) -> some View {
         let mine = message.delivery != nil
-        let sender = TrackerProfile.label(message.sender)
-        let name = radio.shortName(for: message.sender)
+        let sender = profiles.chatLabel(for: message.sender, shortName: radio.shortName(for: message.sender))
         return VStack(alignment: .leading, spacing: 4) {
-            Text(mine ? "You" : (name.map { "\($0) · \(sender)" } ?? sender))
+            Text(mine ? "You" : sender)
                 .font(.caption.bold())
             Text(verbatim: message.text).textSelection(.enabled)
             VStack(alignment: .leading, spacing: 2) {

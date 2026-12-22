@@ -85,6 +85,14 @@ final class TrackerProfiles: ObservableObject {
         items.first { $0.id == node }
     }
 
+    /// Resolve at display time so edits also apply to retained conversations.
+    /// Map visibility has no bearing on the identity of a channel sender.
+    func chatLabel(for node: UInt32, shortName: String?) -> String {
+        let id = TrackerProfile.label(node)
+        guard let name = profile(for: node)?.name ?? shortName, !name.isEmpty else { return id }
+        return "\(name) · \(id)"
+    }
+
     /// Keep a newer fix received while the edit sheet was open. Never move a fix to a new ID.
     func save(_ entry: TrackerProfile, replacing old: UInt32?, live: MeshReceiver.Reading?) -> Bool {
         guard entry.id == old || profile(for: entry.id) == nil else { return false }

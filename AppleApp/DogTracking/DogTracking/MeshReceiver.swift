@@ -342,6 +342,8 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     var receiverIdentifier: String? { active.map { String($0.identifier.uuidString.prefix(8)) } }
     private var launchAttemptPending = true
 
+    // The app supplies local profile labels without sending them over BLE.
+    var alertSenderLabel: ((UInt32, String?) -> String?)?
     private var shortNames: [UInt32: String] = [:]
 
     /// Short names can collide or change. Only the numeric ID selects a tracker.
@@ -793,7 +795,8 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                     // Only alert after the transcript accepts a new remote broadcast.
                     if added && connected && hiking {
                         HikingAlerts.shared.received(chat: chats[index],
-                            sender: shortName(for: sender) ?? TrackerProfile.label(sender), text: body,
+                            sender: alertSenderLabel?(sender, shortName(for: sender))
+                                ?? shortName(for: sender) ?? TrackerProfile.label(sender), text: body,
                             fetching: fetchID != nil, backgrounded: backgrounded)
                     }
                 }
