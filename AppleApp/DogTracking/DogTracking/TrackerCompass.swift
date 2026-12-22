@@ -73,7 +73,7 @@ struct TrackerCompass: View {
             let state = !radio.connected ? "Disconnected · Last known" :
                 radio.noFix ? "No fix · Last known" : live == nil ? "Saved" : "Received"
             let caution = !radio.connected || radio.noFix || live == nil || age >= 90
-            Text("\(state) \(PositionAge.label(age)) ago" + (age >= 90 ? " · Stale" : ""))
+            Text("\(state) \(ElapsedAge.label(age)) ago" + (age >= 90 ? " · Stale" : ""))
                 .font(.headline).foregroundColor(caution ? .orange : .primary)
             if let origin = reference.point {
                 let target = reading.point

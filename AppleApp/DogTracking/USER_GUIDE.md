@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 0.15.0 · Build 28**  
+**User manual · Version 0.15.1 · Build 29**  
 iOS 16 or later · Meshtastic handheld receiver · Foreground use
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
@@ -273,10 +273,16 @@ Open **Status** to check the receipt time and age for each saved profile. Open *
 
 | Time since receipt | Display | Interpretation |
 |---|---|---|
-| 45 seconds | **45 s ago** | Seconds are shown below one minute. |
-| 60–89 seconds | **1 min ago** | Only completed minutes are shown. |
-| 90–119 seconds | **1 min ago · Stale** | The warning starts at exactly 90 seconds, before the next whole minute. |
-| 125 seconds | **2 min ago · Stale** | The last valid point stays visible. |
+| 45 seconds | **45s ago** | Whole seconds below one minute. |
+| 60–89 seconds | **1min ago** | Completed minutes only. |
+| 90–119 seconds | **1min ago · Stale** | The warning starts at 90 seconds even though the number stays the same. |
+| 12 minutes | **12min ago** | Hours begin at 60 minutes. |
+| 10 hours | **10hrs ago** | One hour reads **1hr**. |
+| 3 days | **3d ago** | A day is 24 hours. |
+| 2 weeks | **2wk ago** | A week is seven days. |
+| 90 days | **3mo ago** | Each month is 30 days. Longer ages stay in months. |
+
+Map, Compass and Status show the largest completed unit without rounding up. At 29 days you see **4wk**, then **1mo** at 30 days. The longer examples show the age alone. Positions still carry the stale warning. Battery reports have their own clock and do not trigger the position warning. A missing timestamp stays unknown.
 
 ### Status reference
 

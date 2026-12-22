@@ -1,13 +1,6 @@
 import SwiftUI
 import Combine
 
-/// All tabs use elapsed whole units since receipt, independently of the stale threshold.
-enum PositionAge {
-    static func label(_ seconds: Int) -> String {
-        seconds < 60 ? "\(seconds) s" : "\(seconds / 60) min"
-    }
-}
-
 /// Foreground only. The receiver owns the single launch reconnect attempt.
 struct TrackingView: View {
     @StateObject private var radio = MeshReceiver()
