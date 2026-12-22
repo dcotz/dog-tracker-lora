@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 1.1.0 · Build 33**
+**User manual · Version 1.1.0 · Build 34**
 iOS 16 or later · Meshtastic handheld receiver · Optional Hiking Mode
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
@@ -31,6 +31,7 @@ In **Tracking → Hiking Mode**, turn on **Hiking message alerts** and allow not
 - New incoming channel texts received in the background can show the sender, channel and a preview. Tap the alert to open Messages and reply in the matching chat. If disconnected, reconnect to the same handheld. Check the channel before sending.
 - Foreground use, setup history, manual fetch, outgoing messages, positions and telemetry stay quiet. Stopping a hike stops new alerts. A delayed radio text can still arrive late.
 - In **Settings → Notifications → Dog Tracking**, enable Lock Screen and Sounds. Choose **Show Previews → When Unlocked** to protect private messages and shared coordinates. Notification Centre can retain previews. Clearing all chat history removes the app’s alerts too.
+- If an alert is missing, open **Tracking → Hiking Mode** and check **Last hiking text**. This shows the phone’s local processing time for the latest new incoming channel text during a hike. **Skipped outside background** can mean the app only processed it on unlock. **Accepted by iOS** confirms submission only. Check Notification Centre and your alert settings. For **Failed**, note the error code. The line resets on app restart or clearing chat history.
 - Focus, silent mode, haptic settings and scheduled delivery can silence or delay alerts. A lost link, app termination or missed Bluetooth event can prevent them entirely. Always agree on a backup plan.
 
 **If interrupted**, check the link, location access and fix age. A disconnect ends the session. Reconnect, verify the source and start again. A terminated app does not restore a hike. Unlock before force-quitting so protected readings can be saved. Switching sources and downloading nodes require stopping first. Never rely on a hike session for emergency delivery.

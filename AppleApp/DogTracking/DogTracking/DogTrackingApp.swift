@@ -25,6 +25,9 @@ final class HikingAlerts: NSObject, ObservableObject, UNUserNotificationCenterDe
     @Published private(set) var issue: String?
     @Published var destination: String?
 
+    @Published private(set) var lastDecision: String?
+    private var latestRequest: String?
+
     func refresh() {
         center.getNotificationSettings { settings in
             DispatchQueue.main.async {
@@ -52,17 +55,46 @@ final class HikingAlerts: NSObject, ObservableObject, UNUserNotificationCenterDe
         UserDefaults.standard.set(value, forKey: "hikingMessageAlerts")
     }
 
-    func post(chat: ChannelChat, sender: String, text: String) {
-        guard enabled, !blocked else { return }
+    /// Called on the BLE main queue. Use the app state at receipt, since a
+    /// SwiftUI scene update may still be pending during a background wake.
+    func received(chat: ChannelChat, sender: String, text: String,
+                  fetching: Bool, backgrounded: Bool) {
+        let time = Date().formatted(date: .omitted, time: .standard)
+        let state = UIApplication.shared.applicationState
+        let phase: String
+        switch state {
+        case .active: phase = "foreground"
+        case .background: phase = "background"
+        default: phase = "inactive"
+        }
+        let prefix = "\(time) • \(phase) • "
+        latestRequest = nil
+        guard enabled else { lastDecision = prefix + "Alerts off"; return }
+        guard !blocked else { lastDecision = prefix + "Permission denied"; return }
+        guard !fetching else { lastDecision = prefix + "Manual fetch"; return }
+        guard state == .background || (state == .inactive &&
+            (backgrounded || !UIApplication.shared.isProtectedDataAvailable)) else {
+            lastDecision = prefix + "Skipped outside background"
+            return
+        }
         let content = UNMutableNotificationContent()
         content.title = "\(sender) · \(chat.title)"
         content.body = String(text.prefix(180))
         content.sound = .default
         content.threadIdentifier = chat.historyKey
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+        latestRequest = request.identifier
+        lastDecision = prefix + "Submitting to iOS"
         center.add(request) { error in
-            if error != nil {
-                DispatchQueue.main.async { self.issue = "Message alert failed. Check Messages." }
+            DispatchQueue.main.async {
+                // A late completion must not replace a newer text's decision.
+                guard self.latestRequest == request.identifier else { return }
+                if let error {
+                    let failure = error as NSError
+                    self.lastDecision = prefix + "Failed (\(failure.domain) \(failure.code))"
+                } else {
+                    self.lastDecision = prefix + "Accepted by iOS"
+                }
             }
         }
     }
@@ -70,6 +102,8 @@ final class HikingAlerts: NSObject, ObservableObject, UNUserNotificationCenterDe
     func clear() {
         center.removeAllPendingNotificationRequests()
         center.removeAllDeliveredNotifications()
+        latestRequest = nil
+        lastDecision = nil
         destination = nil
     }
 

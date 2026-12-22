@@ -148,6 +148,10 @@ struct TrackingView: View {
                 get: { alerts.enabled }, set: alerts.setEnabled
             ))
             .disabled(alerts.requesting)
+            if let decision = alerts.lastDecision {
+                Text("Last hiking text • \(decision)")
+                    .font(.caption).foregroundColor(.secondary)
+            }
             if alerts.blocked {
                 Link("Allow notifications in Settings", destination: URL(string: UIApplication.openSettingsURLString)!)
             }

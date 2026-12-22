@@ -791,9 +791,10 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                                                      received: received, duringSetup: !connected)
                     if added && fetchID != nil { fetchedTexts += 1 }
                     // Only alert after the transcript accepts a new remote broadcast.
-                    if added && connected && hiking && backgrounded && fetchID == nil {
-                        HikingAlerts.shared.post(chat: chats[index],
-                            sender: shortName(for: sender) ?? TrackerProfile.label(sender), text: body)
+                    if added && connected && hiking {
+                        HikingAlerts.shared.received(chat: chats[index],
+                            sender: shortName(for: sender) ?? TrackerProfile.label(sender), text: body,
+                            fetching: fetchID != nil, backgrounded: backgrounded)
                     }
                 }
             case .identity(let id):
