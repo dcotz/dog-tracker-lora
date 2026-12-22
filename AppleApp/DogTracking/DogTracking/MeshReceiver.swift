@@ -238,13 +238,9 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         }
     }
 
-    private var unreadAlerts: Int { chats.reduce(0) { $0 + $1.unreadAlerts } }
-
     func markRead(_ id: UUID) {
         if let index = chats.firstIndex(where: { $0.id == id }), chats[index].unread > 0 {
-            let hadAlerts = chats[index].unreadAlerts > 0
             chats[index].markRead()
-            if hadAlerts { HikingAlerts.shared.updateBadge(unreadAlerts) }
         }
     }
 
@@ -285,9 +281,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         }
         let message = ChannelChat.Message(sender: localID, packet: 0, text: text,
                                           delivery: "Sending to handheld…")
-        let before = chats[index].unreadAlerts
         chats[index].append(message)
-        if before != chats[index].unreadAlerts { HikingAlerts.shared.updateBadge(unreadAlerts) }
         pendingMessage = message.id
         write(data, using: active, output: output)
         return nil
@@ -760,8 +754,6 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                 sessionStart = Date()
                 verifySource()
                 connected = true
-                // Restore only after the handheld's complete channel list is available.
-                HikingAlerts.shared.updateBadge(unreadAlerts)
                 status = "Connected"
                 setBackgrounded(backgrounded)
             } else if !connected || downloadingNodes {
@@ -795,21 +787,14 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                 // this backlog. Positions still wait for the first empty read.
                 if let localID, sender != localID,
                    let index = chats.firstIndex(where: { $0.slot == slot }) {
-                    let before = chats[index].unreadAlerts
                     let added = chats[index].receive(body, sender: sender, packet: packet,
                                                      received: received, duringSetup: !connected)
                     if added && fetchID != nil { fetchedTexts += 1 }
                     // Only alert after the transcript accepts a new remote broadcast.
-                    if added && connected && hiking && HikingAlerts.shared.received(
-                        chat: chats[index], sender: shortName(for: sender) ?? TrackerProfile.label(sender),
-                        text: body, fetching: fetchID != nil, backgrounded: backgrounded,
-                        badge: unreadAlerts + 1
-                    ) {
-                        chats[index].flagLatestAlert()
-                        HikingAlerts.shared.updateBadge(unreadAlerts)
-                    } else if connected && before != chats[index].unreadAlerts {
-                        // An ordinary message can evict an unread alert from bounded history.
-                        HikingAlerts.shared.updateBadge(unreadAlerts)
+                    if added && connected && hiking {
+                        HikingAlerts.shared.received(chat: chats[index],
+                            sender: shortName(for: sender) ?? TrackerProfile.label(sender), text: body,
+                            fetching: fetchID != nil, backgrounded: backgrounded)
                     }
                 }
             case .identity(let id):

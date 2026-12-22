@@ -1,6 +1,6 @@
 # Dog Tracking for iPhone
 
-**1.1.0 (build 36)** · Installation and technical guide · iPhone running iOS 16 or later
+**1.1.0 (build 37)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
 
@@ -192,8 +192,6 @@ Screen-lock behaviour and a field walk still need device verification. Hiking Mo
 
 ## Locked-screen operation
 
-The Home Screen icon counts retained unread channel texts submitted for hiking alerts on the current handheld. ChannelChat stores an optional flag alongside read state, so older archives remain readable. Each alert includes an absolute count. After flagging the message, MeshReceiver also submits the retained unread count directly via setBadgeCount. Tracking reports only the latest write result. Acceptance does not establish icon visibility. Reading a chat, evicting a flagged message, completing a connection or clearing history reconciles the icon via iOS 16 setBadgeCount. Disconnect alone leaves the count intact. The count reflects submissions even if iOS suppresses presentation. Verify two channels, opening just one, reconnect and Clear all history.
-
 **Hiking message alerts** are optional. DogTrackingApp registers the local UserNotifications delegate at launch. MeshReceiver submits an immediate alert only for a newly accepted remote channel text during a connected, backgrounded hike, outside manual fetch. Existing packet-ID deduplication applies within retained history. Missing IDs or delayed packets can still produce repeats or late alerts. The decision uses UIApplication state at receipt, with scene background or protected data unavailable as supporting evidence during inactive transitions. Tracking shows the latest decision and local processing time in memory. A successful submission does not confirm presentation. No push entitlement, polling or extra GPS use is required.
 
 TrackingView resolves taps against the same receiver, channel slot and settings fingerprint used by ChannelChat after connection. A mismatch leaves Messages at the list. Clearing chat history also clears the app’s pending and delivered alerts. Check both GPS modes with the phone locked, tap through to a secondary channel, and repeat with permission denied and after Stop.
@@ -206,6 +204,6 @@ The target merges HikingInfo.plist with generated Info.plist settings for locati
 
 ### Field check
 
-Compare the tagged 1.0.0 baseline and build 36 over the same route and duration with cellular data off. Repeat for each source. Use another node to record arrival times and movement, compare phone and handheld battery loss per hour, and record gaps. Lock for at least ten minutes. Check marker ages, telemetry, queued chats and saved state after unlocking. Test Stop, loss of signal, revoked location and relaunch. Verify no background phone feed after Stop. Distinguish an older position repeated by the radio from a new phone fix. Keep actual coordinates out of Git.
+Compare the tagged 1.0.0 baseline and build 37 over the same route and duration with cellular data off. Repeat for each source. Use another node to record arrival times and movement, compare phone and handheld battery loss per hour, and record gaps. Lock for at least ten minutes. Check marker ages, telemetry, queued chats and saved state after unlocking. Test Stop, loss of signal, revoked location and relaunch. Verify no background phone feed after Stop. Distinguish an older position repeated by the radio from a new phone fix. Keep actual coordinates out of Git.
 
 See [Apple location delivery](https://developer.apple.com/documentation/corelocation/cllocationmanager/allowsbackgroundlocationupdates) and [Core Bluetooth background processing](https://developer.apple.com/library/archive/documentation/NetworkingInternetWeb/Conceptual/CoreBluetooth_concepts/CoreBluetoothBackgroundProcessingForIOSApps/PerformingTasksWhileYourAppIsInTheBackground.html).

@@ -152,14 +152,8 @@ struct TrackingView: View {
                 Text("Last hiking text • \(decision)")
                     .font(.caption).foregroundColor(.secondary)
             }
-            if alerts.enabled, let status = alerts.badgeStatus {
-                Text(status).font(.caption).foregroundColor(.secondary)
-            }
             if alerts.blocked {
                 Link("Allow notifications in Settings", destination: URL(string: UIApplication.openSettingsURLString)!)
-            }
-            if alerts.enabled && !alerts.blocked && alerts.badgesDisabled {
-                Link("Enable Badges in Settings → Notifications", destination: URL(string: UIApplication.openSettingsURLString)!)
             }
             if let issue = alerts.issue { Text(issue).foregroundColor(.orange) }
             Text("When locked or in the background during a hike, show sender, channel and text using your iOS preview settings.")

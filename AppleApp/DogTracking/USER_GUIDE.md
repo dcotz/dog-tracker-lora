@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 1.1.0 · Build 36**
+**User manual · Version 1.1.0 · Build 37**
 iOS 16 or later · Meshtastic handheld receiver · Optional Hiking Mode
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
@@ -30,9 +30,7 @@ In **Tracking → Hiking Mode**, turn on **Hiking message alerts** and allow not
 
 - New incoming channel texts received in the background can show the sender, channel and a preview. Tap the alert to open Messages and reply in the matching chat. If disconnected, reconnect to the same handheld. Check the channel before sending.
 - Foreground use, setup history, manual fetch, outgoing messages, positions and telemetry stay quiet. Stopping a hike stops new alerts. A delayed radio text can still arrive late.
-- In **Settings → Notifications → Dog Tracking**, enable Lock Screen, Sounds and **Badges**. If upgrading from an earlier build, check Badges even if alerts already work. Choose **Show Previews → When Unlocked** to protect private messages and shared coordinates. Notification Centre can retain previews. Clearing all chat history removes the app’s alerts too.
-- The red **Home Screen badge** counts unread hiking alerts for the current handheld. Dismissing a banner or stopping the hike keeps the reminder. Open a conversation to clear its share. The badge disappears when none remain. Connecting another handheld switches to its retained count. Messages inside the app counts all unread texts, including those received without an alert.
-- If the icon stays blank, leave the app on Tracking, lock the phone and receive one new channel text. Return to the Home Screen without tapping the banner. Check **Tracking → App badge** for the requested count and iOS response. Zero clears the badge. If iOS accepted a positive count, check **Badges** in Notifications and whether the active Focus hides notification badges. Reading the chat before checking clears its count.
+- In **Settings → Notifications → Dog Tracking**, enable Lock Screen and Sounds. Choose **Show Previews → When Unlocked** to protect private messages and shared coordinates. Notification Centre can retain previews. Clearing all chat history removes the app’s alerts too.
 - If an alert is missing, open **Tracking → Hiking Mode** and check **Last hiking text**. This shows the phone’s local processing time for the latest new incoming channel text during a hike. **Skipped outside background** can mean the app only processed it on unlock. **Accepted by iOS** confirms submission only. Check Notification Centre and your alert settings. For **Failed**, note the error code. The line resets on app restart or clearing chat history.
 - Focus, silent mode, haptic settings and scheduled delivery can silence or delay alerts. A lost link, app termination or missed Bluetooth event can prevent them entirely. Always agree on a backup plan.
 
