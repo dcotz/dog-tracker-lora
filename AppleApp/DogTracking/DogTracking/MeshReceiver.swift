@@ -806,6 +806,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                         badge: unreadAlerts + 1
                     ) {
                         chats[index].flagLatestAlert()
+                        HikingAlerts.shared.updateBadge(unreadAlerts)
                     } else if connected && before != chats[index].unreadAlerts {
                         // An ordinary message can evict an unread alert from bounded history.
                         HikingAlerts.shared.updateBadge(unreadAlerts)

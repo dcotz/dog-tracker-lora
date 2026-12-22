@@ -152,6 +152,9 @@ struct TrackingView: View {
                 Text("Last hiking text • \(decision)")
                     .font(.caption).foregroundColor(.secondary)
             }
+            if alerts.enabled, let status = alerts.badgeStatus {
+                Text(status).font(.caption).foregroundColor(.secondary)
+            }
             if alerts.blocked {
                 Link("Allow notifications in Settings", destination: URL(string: UIApplication.openSettingsURLString)!)
             }

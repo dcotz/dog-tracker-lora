@@ -26,6 +26,8 @@ final class HikingAlerts: NSObject, ObservableObject, UNUserNotificationCenterDe
     @Published private(set) var issue: String?
     @Published var destination: String?
 
+    @Published private(set) var badgeStatus: String?
+    private var badgeRequest = UUID()
     @Published private(set) var lastDecision: String?
     private var latestRequest: String?
 
@@ -59,9 +61,22 @@ final class HikingAlerts: NSObject, ObservableObject, UNUserNotificationCenterDe
 
     /// iOS 16+ can clear the icon without clearing other channels' alerts.
     func updateBadge(_ count: Int) {
+        // Set an absolute count even when iOS also has an alert to present.
+        // A read can race the submission callback. Only report the latest write.
+        let token = UUID()
+        badgeRequest = token
+        let prefix = "App badge • \(count) • "
+        badgeStatus = prefix + "Submitting"
         center.setBadgeCount(count) { error in
-            if error != nil {
-                DispatchQueue.main.async { self.refresh() }
+            DispatchQueue.main.async {
+                guard self.badgeRequest == token else { return }
+                if let error {
+                    let failure = error as NSError
+                    self.badgeStatus = prefix + "Failed (\(failure.domain) \(failure.code))"
+                    self.refresh()
+                } else {
+                    self.badgeStatus = prefix + "Accepted by iOS"
+                }
             }
         }
     }
