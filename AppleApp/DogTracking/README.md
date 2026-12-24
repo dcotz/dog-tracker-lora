@@ -129,7 +129,7 @@ Read the [switching and recovery steps](USER_GUIDE.md#gps-source) before a field
 
 [ElapsedAge](DogTracking/ElapsedAge.swift) formats whole seconds without UI or radio dependencies. Position, battery and location-sharing preview labels use the largest completed unit (60 seconds, 60 minutes, 24 hours, 7 days or 30 days). Longer spans stay in 30-day months. The views handle missing values, independent report timestamps, warning thresholds and preview expiry before formatting.
 
-Each saved profile has a **Show on Map** switch. The optional `hiddenOnMap` field defaults to visible for existing profiles. TrackerMap filters pins before building annotations, fitting the view or drawing the selected distance guide. Hidden profiles still receive updates and remain selectable in Tracking. The handheld reference stays separate.
+Each saved profile has a **Show on Map** switch. The optional `hiddenOnMap` field defaults to visible for existing profiles. TrackerMap filters pins before building annotations, fitting the view or drawing the selected distance guide. TrackerStatus uses the same visibility flag to collapse battery, position, warnings, distance and height while keeping the profile header and switch visible. Hidden profiles still receive updates and remain selectable in Tracking. The handheld reference stays separate.
 
 [TrackingView](DogTracking/TrackingView.swift) owns the tab selection and location manager. MeshReceiver owns source selection. [TrackerStatus](DogTracking/TrackerStatus.swift) shares the reference and horizontal distance calculation with Map. The selected reference is never substituted. A cached receiver position can be used with its original time or an unknown-time warning.
 
@@ -157,7 +157,7 @@ During normal setup the receiver sends its identity and channel list before drai
 
 - Outdoors, select a distant known landmark tracker and compare Compass with Map and Status for each reference. Turn 90° and check the arrow compensates while the bearing stays fixed. Check portrait and landscape, a hidden profile, an old report, a missing height and a disconnected handheld. Deny phone location to check the missing-heading state with a valid receiver origin.
 
-- Select Berry with a distant fix and keep Tiffany visible. Hide Berry in Status. Check that the marker and line disappear, Fit map excludes Berry and Status still updates. Relaunch and show Berry again. Check the latest fix, selection and line with a valid reference. Repeat with all profiles hidden and on a saved offline map.
+- Select Berry with a distant fix and keep Tiffany visible. Hide Berry in Status. Check that the marker and line disappear, Fit map excludes Berry and Status collapses to the profile header and switch. Receive another report while hidden. Relaunch and show Berry again. Check the latest fix, selection and line with a valid reference. Repeat with all profiles hidden and on a saved offline map.
 
 - Tap **Fetch Messages** while connected. Check the result and time. Repeat on an empty queue and verify no duplicate or unread increase. Confirm live tracking continues and the button disables on disconnect.
 

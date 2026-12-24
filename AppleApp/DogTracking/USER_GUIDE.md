@@ -288,7 +288,7 @@ Tap **Fit map** to find all visible markers. If a marker moves beyond the saved 
 
 **Choose who appears on Map.** Find Berry in **Status** and turn off **Show on Map** when she stays home. Her marker and distance line disappear. Automatic framing and **Fit map** ignore her position. The switch works for dogs, people and base stations, and your iPhone remembers it between walks.
 
-Hidden profiles still receive reports and show details in Status. Hiding Berry leaves the current selection unchanged. Tap Tiffany on Map to see her distance line. To bring Berry back, turn her switch on again. Her latest available position appears, even if it is old. Check its age. On a saved offline map, tap **Fit map** to reframe the visible points.
+Hidden profiles still receive reports. Status keeps the icon, name, node ID and switch visible. Turn **Show on Map** back on to see the latest battery, position, warnings, distance and height again. Hiding Berry leaves the current selection unchanged. Tap Tiffany on Map to see her distance line. To bring Berry back, turn her switch on again. Her latest available position appears, even if it is old. Check its age. On a saved offline map, tap **Fit map** to reframe the visible points.
 
 Open **Status**, the fourth tab, to compare all saved profiles, even before their first report. A coloured paw, walker or antenna identifies each category alongside the name and node ID.
 
