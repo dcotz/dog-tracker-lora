@@ -124,3 +124,17 @@ The title shows the app version and, when available, the checkout revision. If W
 ### Local Wi-Fi receiver
 
 If you installed the app before Wi-Fi discovery was added, rerun the [dependency installation](#set-up-the-position-logger-and-viewer) for `zeroconf`. In Position App 1.8.0, choose **Radio → Wi-Fi (LAN) → Refresh**, select a discovered Meshtastic receiver and click **Connect**. Check **Connection diagnostics** for Wi-Fi refresh timings and advertised endpoints. After Connect, the same console reports SDK setup progress and configuration completion. USB serial, Bluetooth LE and Wi-Fi all start with [Fast connection](tools/Position%20App/USER_GUIDE.md#fast-connection-and-node-downloads) enabled. To fetch saved node names later, stop Monitor and Log on that receiver, select its row and click **Download node database**. If discovery is unavailable, use manual entry. After enabling Wi-Fi, cycle through the receiver’s display screens to find its assigned IP address. If your firmware has no Wi-Fi screen, check the router’s DHCP list. In **Radio → Wi-Fi (LAN)** enter that address, leave TCP at **4403** and click **Connect**. This normally disables BLE on that node. Use a trusted LAN only. Never forward TCP 4403 to the internet. See the [configuration and bench checklist](tools/Position%20App/ui/README.md#wi-fi-on-a-local-network). No extra Python packages are required.
+
+## Automatic branch cleanup
+
+GitHub deletes merged PR branches when **Automatically delete head branches** is enabled in the repository settings. To enable local cleanup, run this once from the root of each clone.
+
+```sh
+./scripts/setup-git.sh
+```
+
+The installer copies the [hooks](.githooks/) into the clone's Git hooks directory and enables `remote.origin.prune`. Switching branches cannot change the installed scripts. To update them, review any differences, move the old copies aside and rerun the installer.
+
+After merging a PR, run `git switch main` and `git pull --ff-only`. Fetching prunes stale references to branches on origin. Switching to main or completing a merge or fast-forward on main runs [local cleanup](.githooks/cleanup-branches.sh). A fetch alone does not delete local branches.
+
+Cleanup uses `git branch -d` only for branches merged into `origin/main` whose same-name upstream on origin is missing. It skips main and branches checked out in any worktree. Squash and rebase merges can leave local branches for manual review.
