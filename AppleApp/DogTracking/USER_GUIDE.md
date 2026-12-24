@@ -4,7 +4,7 @@ iOS 16 or later · Meshtastic handheld receiver · Optional Hiking Mode
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
 
-> **Before following a marker, check its age.** A dot can remain on the map after the handheld disconnects. **Handheld connected** confirms the link to your receiver. Only a new position report refreshes a dog’s location.
+> **Before following a marker, check its age.** A marker can remain on the map after the handheld disconnects. **Handheld connected** confirms the link to your receiver. Only a new position report refreshes a dog’s location.
 
 [Quick start](#quick-start) · [Hiking Mode](#hiking-mode) · [Equipment and setup](#equipment-and-setup) · [Handheld connection](#handheld-connection) · [My dogs](#my-dogs) · [People and base stations](#people-and-base-stations) · [Map controls](#map-controls) · [Compass](#compass) · [Offline map](#offline-map) · [Status](#status) · [Messages](#messages) · [Position and age](#position-and-age) · [Field checklist](#field-checklist) · [Troubleshooting](#troubleshooting) · [Privacy and storage](#privacy-and-storage)
 
@@ -90,7 +90,7 @@ If the app is already installed and your radios are configured, start here.
 5. Keep the app visible. Wait for the next valid report. Check the marker on **Map** and the receipt time in **Status**.
 6. Under **Tracking → Handheld receiver**, review [GPS source](#gps-source) before changing it. Return to Map to check the marker, source and fix time.
 
-**First successful setup** — You should see your dog’s name, coloured dot and report age. With your own position available, you should also see a person symbol and a distance. A second valid report resets the age even if the dot stays still.
+**First successful setup** — You should see your dog’s name, coloured paw marker and report age. With your own position available, you should also see a person symbol and a distance. A second valid report resets the age even if the marker stays still.
 
 ## Equipment and setup
 
@@ -176,7 +176,7 @@ Go to **Tracking → My dogs**. Each profile links a local dog name and display 
 | Dog name | Tiffany | Your name for the dog. It can differ from the radio name. |
 | Meshtastic short name | TIFF | A label supplied by the mesh. Names may be duplicated or shown as **Unknown**. |
 | Meshtastic node ID | `!1234abcd` | Eight hexadecimal digits, with an optional leading `!`. Use the tracker’s ID. |
-| Display colour | Purple | Colour of the paw in Tracking and the dot on Map. |
+| Display colour | Purple | Colour of the paw in Tracking and the circle behind the white paw on Map. |
 
 *The examples are illustrative. Use the identifiers on your own radios.*
 
@@ -201,7 +201,7 @@ In **Tracking**, scroll below **My dogs**. Ask companions before saving their sh
 
 1. Choose **People → Add person** for a hiking companion or **Base stations → Add base station** for a fixed radio.
 2. Enter a local name and choose a colour. Use **Choose a position sender** or enter the full mesh node ID. Each ID can appear only once across all sections. Your connected handheld already has its own marker.
-3. Tap **Save**. Check **Status** for the new row. Wait for the next valid position, then tap **Fit map**. A walker marks a person and an antenna marks a station. Dogs keep their coloured dots. Your own marker has no text label.
+3. Tap **Save**. Check **Status** for the new row. Wait for the next valid position, then tap **Fit map**. A walker marks a person and an antenna marks a station. A paw marks a dog. Each symbol appears in white inside the profile’s coloured circle. Your own marker has no text label.
 4. Tap a dog, walker or antenna icon on Map or any saved row in Tracking to move the distance line to that profile. All other markers keep updating. Use **Edit** to rename or remove a profile.
 
 A station without GPS can appear if its radio broadcasts a configured fixed position. A node that only relays messages can remain in Status without a map marker. Meshtastic handles relaying according to the radios’ settings. Adding a profile neither enables forwarding nor confirms which nodes carried a packet.
@@ -223,7 +223,9 @@ Choose the source in **Tracking → Handheld receiver**. Map and Compass display
 
 | Symbol | How to read it |
 |---|---|
-| Coloured dot | A dog’s latest valid reported location. The label shows its name, age and any position warning. |
+| Paw in a coloured circle | A dog’s latest valid reported location. The label shows its name, age and any position warning. |
+| Walker in a coloured circle | A tracked person’s last reported position. |
+| Antenna in a coloured circle | A base station’s last reported position. |
 | Person in a dark circle | Your position from the selected source. VoiceOver identifies the source. The marker disappears if the selected source is unavailable. |
 | Thin dotted line | Straight-line separation between your position and the selected profile. It can use an old reading. It gives no information about paths, obstacles or safe crossings. |
 | Distance label | Rounded metres below 1 km, such as **345 m**. From 1 km, kilometres with two decimal places, such as **1.25 km**. The label moves aside when markers are close. |
@@ -403,8 +405,8 @@ Map, Compass and Status show the largest completed unit without rounding up. At 
 | Pairing, service or sync timeout | Keep the handheld nearby. Confirm the selected device is a Meshtastic receiver and accept the pairing prompt. Cancel and retry. If the receiver restarted, scan again. |
 | **Choose a position sender** is disabled | Wait for a position packet after sync. A known node in the receiver directory alone will not appear. Alternatively enter its ID manually. |
 | **Save** is disabled | Enter a name and a valid unique tracker ID. Check for a duplicate profile, a missing leading zero or the connected handheld’s own ID. |
-| Connected but no dog dot | Verify the dog’s full ID, outdoor GPS fix and broadcast interval. Check that the handheld actually receives and decodes that tracker’s position channel. The app cannot decrypt encrypted payloads itself. |
-| A dot stops moving | Check the age. If it resets, new reports may contain the same coordinates. If it rises, check radio range, power and reporting interval. A gap alone cannot identify where delivery stopped. |
+| Connected but no dog marker | Verify the dog’s full ID, outdoor GPS fix and broadcast interval. Check that the handheld actually receives and decodes that tracker’s position channel. The app cannot decrypt encrypted payloads itself. |
+| A marker stops moving | Check the age. If it resets, new reports may contain the same coordinates. If it rises, check radio range, power and reporting interval. A gap alone cannot identify where delivery stopped. |
 | Missing distance | Check **Show on Map** in Status. Tap a profile icon or select a profile in **Tracking**. Check that both you and the selected node have coordinates and tap **Fit map**. At the same point there may be no visible line length. |
 | Missing person or cone | Check the source. For iPhone, check location permission and go outdoors. Move away from magnetic interference. Receiver mode has no cone. |
 | Map imagery is blank | Check the network and try Standard. Check receipt time and distance in **Status** while imagery loads. |
