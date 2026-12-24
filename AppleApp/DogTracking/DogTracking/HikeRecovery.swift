@@ -1,0 +1,63 @@
+import Foundation
+import Combine
+
+/// In-memory consent for one hike. Never restore GPS sharing from the log.
+struct HikeRecovery {
+    let device: UUID
+    let node: UInt32
+    let phone: Bool
+    let mode: UInt32?
+    let fixed: Bool?
+    let firmware: String
+    let since = Date()
+    var attempts = 0
+}
+
+/// Main-queue breadcrumbs survive suspension and relaunch. Only use fixed event
+/// descriptions and numeric error codes, never BLE payloads or device names.
+final class HikeHistory: ObservableObject {
+    @Published private(set) var lines: [String] = []
+    @Published private(set) var failed = false
+    private var file: URL?
+
+    init() {
+        do {
+            var directory = try FileManager.default.url(for: .applicationSupportDirectory,
+                in: .userDomainMask, appropriateFor: nil, create: true)
+                .appendingPathComponent("HikeDiagnostics", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try directory.setResourceValues(values)
+            let url = directory.appendingPathComponent("events.txt")
+            file = url
+            if FileManager.default.fileExists(atPath: url.path) {
+                lines = try String(contentsOf: url, encoding: .utf8).split(separator: "\n").prefix(80).map(String.init)
+            }
+        } catch {
+            failed = true
+            file = nil
+        }
+        note("App session started")
+    }
+
+    func note(_ event: String) {
+        lines.insert(Date().ISO8601Format() + "  " + event, at: 0)
+        lines = Array(lines.prefix(80))
+        save()
+    }
+
+    func clear() {
+        lines.removeAll()
+        save()
+    }
+
+    private func save() {
+        guard let file else { return }
+        do {
+            try Data(lines.joined(separator: "\n").utf8).write(to: file,
+                options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            failed = false
+        } catch { failed = true }
+    }
+}

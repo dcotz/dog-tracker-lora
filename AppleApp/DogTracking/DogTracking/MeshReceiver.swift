@@ -25,7 +25,13 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
 
     // Bind consent and restoration to both the paired peripheral and mesh node.
     // Never infer ownership from an advertised name or a channel slot.
-    // A hike belongs to one verified connection. Never persist or restart it.
+    // A hike may recover only within this process and for this verified radio.
+    let history = HikeHistory()
+    @Published private(set) var recovery: HikeRecovery?
+    private var retryWork: DispatchWorkItem?
+    private var cancelling: CBPeripheral?
+    private var retainedChats: [String: ChannelChat] = [:]
+    private var epoch = UUID()
     @Published private(set) var hikeStart: Date?
     @Published private(set) var hikeNotice: String?
     var hiking: Bool { hikeStart != nil }
@@ -37,15 +43,24 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     func startHike() {
         guard canStartHike else { return }
         hikeNotice = nil
+        HikingAlerts.shared.cancelInterruption()
+        history.note(usePhone ? "Hike started • iPhone GPS" : "Hike started • receiver GPS")
         hikeStart = Date()
     }
 
     func stopHike(_ reason: String? = nil) {
         guard hiking else { return }
+        let interrupted = recovery != nil
+        recovery = nil
+        retryWork?.cancel()
+        retryWork = nil
+        HikingAlerts.shared.cancelInterruption()
+        history.note("Hike stopped")
         hikeStart = nil
         hikeNotice = reason
         // A BLE loss can wake us without a SwiftUI render pass.
         endBackgroundLocation?()
+        if interrupted { disconnect("", recoverable: false) }
     }
 
     // Outside a hike, suspend idle FromNum notifications to avoid unnecessary
@@ -64,6 +79,10 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
 
     func flushChats() {
         for i in chats.indices where chats[i].pendingSave { chats[i].flush() }
+        for key in Array(retainedChats.keys) {
+            retainedChats[key]?.flush()
+            if retainedChats[key]?.pendingSave == false { retainedChats.removeValue(forKey: key) }
+        }
     }
 
     @Published private(set) var usePhone = false
@@ -173,6 +192,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
             guard let self, self.gpsToken == token else { return }
             // A late callback must never complete an unrelated chat write.
+            self.history.note("GPS write timed out")
             self.disconnect("GPS write timed out. Retry to verify the receiver.")
         }
     }
@@ -234,6 +254,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         guard pendingMessage == nil else { return }
         do {
             try ChannelChat.eraseHistory()
+            retainedChats.removeAll()
             HikingAlerts.shared.clear()
             for index in chats.indices { chats[index].clear() }
             eraseFailed = false
@@ -423,12 +444,12 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         }
         chatSession = UUID()
         chats.removeAll()
-        disconnect("Receiver reset. Scan for receivers.")
+        disconnect("Receiver reset. Scan for receivers.", recoverable: false)
     }
 
     /// Attempt only the saved Bluetooth ID. Names can be shared by nearby radios.
     func retryReceiver() {
-        guard central.state == .poweredOn, active == nil, !scanning, let savedReceiver else { return }
+        guard recovery == nil, central.state == .poweredOn, active == nil, !scanning, let savedReceiver else { return }
         guard let peripheral = central.retrievePeripherals(withIdentifiers: [savedReceiver.id]).first else {
             status = "Disconnected • Saved receiver unknown to iOS. Scan for receivers."
             return
@@ -439,6 +460,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         bluetoothReady = central.state == .poweredOn
         if bluetoothReady {
+            if recovery != nil { resumeLink(); return }
             guard active == nil, !scanning else { return }
             status = "Disconnected"
             // Consume this once, even if the user later cancels or toggles Bluetooth.
@@ -455,10 +477,15 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         case .poweredOff: reason = "Turn on Bluetooth."
         default: reason = "Waiting for Bluetooth."
         }
-        disconnect(reason)
+        if hiking { history.note("Bluetooth state " + String(central.state.rawValue)) }
+        let unavailable = central.state == .unauthorized || central.state == .unsupported
+        let interrupted = unavailable && hiking
+        disconnect(reason, recoverable: !unavailable)
+        if interrupted { HikingAlerts.shared.interruption(after: 1) }
     }
 
     func scan() {
+        guard recovery == nil else { return }
         guard central.state == .poweredOn, active == nil else { return }
         found.removeAll()
         devices.removeAll()
@@ -485,13 +512,14 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     }
 
     func connect(_ device: Device) {
+        guard recovery == nil else { return }
         guard active == nil, let peripheral = found[device.id] else { return }
         beginConnection(peripheral, name: device.name, reconnecting: false)
     }
 
     private func beginConnection(_ peripheral: CBPeripheral, name: String, reconnecting: Bool) {
         stopScan()
-        usePhone = false
+        if recovery == nil { usePhone = false }
         chatSession = UUID()
         chats.removeAll()
         hops = 3
@@ -504,6 +532,9 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         status = reconnecting ? "Reconnecting…" : "Connecting…"
         peripheral.delegate = self
         central.connect(peripheral)
+        // Let Core Bluetooth wait for range even when iOS suspends the app.
+        // Discovery and sync still have deadlines once the link is established.
+        if recovery != nil { return }
         // Limit the wait for an out-of-range saved radio. Pairing gets its own deadline.
         armTimeout(reconnecting ? 15 : 45) { [weak self] in
             self?.disconnect("Connection timed out. Retry or scan for receivers.")
@@ -511,8 +542,24 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     }
 
     /// Keep a historical fix visible on link loss. A new session clears it.
-    func disconnect(_ reason: String = "") {
-        stopHike("Hiking ended • Link closed. Reconnect and start again.")
+    func disconnect(_ reason: String = "", recoverable: Bool = true) {
+        let resume = hiking && recoverable && !reason.isEmpty
+        if resume, recovery == nil, let active, let localID, connected {
+            recovery = HikeRecovery(device: active.identifier, node: localID, phone: usePhone,
+                                    mode: gpsSettings?.mode, fixed: gpsSettings?.fixed, firmware: firmware)
+            history.note("Link interrupted • recovery started")
+            HikingAlerts.shared.interruption(after: 60)
+        }
+        let retry = resume && recovery != nil && (recovery?.attempts ?? 0) < 4
+        if !retry {
+            let failed = hiking && recoverable && !reason.isEmpty
+            recovery = nil
+            stopHike(reason.isEmpty ? nil : "Hiking ended • Check the link and start again.")
+            if failed { HikingAlerts.shared.interruption(after: 1) }
+        }
+        retryWork?.cancel()
+        retryWork = nil
+        epoch = UUID()
         flushChats()
         signalCharacteristic = nil
         notificationChange = false
@@ -521,12 +568,33 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         if let peripheral = active {
             active = nil
             peripheral.delegate = nil
-            central.cancelPeripheralConnection(peripheral)
+            if retry && central.state == .poweredOn && peripheral.state != .disconnected {
+                cancelling = peripheral
+                // Never overlap two sessions if iOS fails to acknowledge teardown.
+                let token = epoch
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+                    guard let self, self.epoch == token, self.cancelling != nil else { return }
+                    self.history.note("Bluetooth cancellation timed out")
+                    self.disconnect("Bluetooth cancellation timed out. Check the handheld.", recoverable: false)
+                    HikingAlerts.shared.interruption(after: 1)
+                }
+            }
+            if central.state == .poweredOn && peripheral.state != .disconnected {
+                central.cancelPeripheralConnection(peripheral)
+            }
         }
+        if !retry || central.state != .poweredOn { cancelling = nil }
         input = nil
         output = nil
         if writeToken != nil { interruptWrite("Disconnected • delivery unknown") }
         pendingMessage = nil
+        // Protected history files cannot be reopened while locked. Carry the
+        // transcript across attempts, but only into the identical channel.
+        if retry {
+            for chat in chats { retainedChats[chat.historyKey] = chat }
+        } else {
+            retainedChats = retainedChats.filter { $0.value.pendingSave }
+        }
         firmware = ""
         lastPositionWrite = nil
         lastSuccessfulSupply = nil
@@ -556,6 +624,53 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         devices.removeAll()
         found.removeAll()
         status = reason.isEmpty ? "Disconnected" : "Disconnected • \(reason)"
+        if retry {
+            history.note("Recovery waiting • " + failureCategory(reason))
+            resumeLink()
+        }
+    }
+
+    private func failureCategory(_ reason: String) -> String {
+        if reason.contains("timed out") { return "timeout" }
+        if reason.contains("restarted") { return "radio restart" }
+        if reason.contains("position write") { return "phone position write" }
+        return "Bluetooth or setup interrupted"
+    }
+
+    /// Keep a single pending request. Never scan for a different radio or
+    /// start another write before cancellation of the previous link completes.
+    private func resumeLink() {
+        guard let recovery, hiking, active == nil, retryWork == nil,
+              cancelling == nil, central.state == .poweredOn else { return }
+        let token = epoch
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.epoch == token, self.recovery != nil else { return }
+            self.retryWork = nil
+            guard self.central.state == .poweredOn, self.active == nil else { return }
+            guard let device = self.central.retrievePeripherals(withIdentifiers: [recovery.device]).first else {
+                self.rejectRecovery()
+                return
+            }
+            self.recovery?.attempts += 1
+            self.history.note("Reconnect attempt " + String(recovery.attempts + 1))
+            self.beginConnection(device, name: self.savedReceiver?.name ?? "Handheld", reconnecting: true)
+        }
+        retryWork = work
+        if recovery.attempts == 0 { work.perform() }
+        else { DispatchQueue.main.asyncAfter(deadline: .now() + Double(recovery.attempts * 3), execute: work) }
+    }
+
+    private func rejectRecovery() {
+        history.note("Reconnect rejected • identity or GPS verification")
+        disconnect("Cannot verify the original handheld and GPS settings. Check Tracking.", recoverable: false)
+        HikingAlerts.shared.interruption(after: 1)
+    }
+
+    private func finishedCancellation(_ peripheral: CBPeripheral) -> Bool {
+        guard peripheral === cancelling else { return false }
+        cancelling = nil
+        resumeLink()
+        return true
     }
 
     func clearSelection() {
@@ -588,13 +703,17 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral,
                         error: Error?) {
+        if finishedCancellation(peripheral) { return }
         guard peripheral === active else { return }
+        if hiking { history.note("Connection failed. BLE code " + String((error as NSError?)?.code ?? 0)) }
         disconnect(error?.localizedDescription ?? "Connection failed.")
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral,
                         error: Error?) {
+        if finishedCancellation(peripheral) { return }
         guard peripheral === active else { return }
+        if hiking { history.note("Receiver link lost. BLE code " + String((error as NSError?)?.code ?? 0)) }
         disconnect(error?.localizedDescription ?? "Receiver link lost.")
     }
 
@@ -624,7 +743,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic,
                     error: Error?) {
-        guard peripheral === active, characteristic.uuid == GATT.notify else { return }
+        guard peripheral === active, characteristic === signalCharacteristic else { return }
         if notificationChange {
             notificationChange = false
             if let error { return disconnect(error.localizedDescription) }
@@ -680,7 +799,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic,
                     error: Error?) {
-        guard peripheral === active, characteristic.uuid == GATT.send else { return }
+        guard peripheral === active, characteristic === output else { return }
         defer { if backgrounded { setBackgrounded(true) } }
         if gpsBusy {
             gpsToken = nil
@@ -689,6 +808,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                 disconnect(error == nil ? "GPS change requested. Wait for reboot and tap Retry." :
                     "GPS change unconfirmed. Retry to check mode.")
             } else if error != nil {
+                history.note("Phone GPS write failed • BLE code " + String((error as NSError?)?.code ?? 0))
                 disconnect("Phone position write failed. Retry.")
             } else {
                 lastSupply = Date()
@@ -739,15 +859,14 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic,
                     error: Error?) {
-        guard peripheral === active else { return }
+        guard peripheral === active, characteristic === input || characteristic === signalCharacteristic else { return }
         if let error { return disconnect(error.localizedDescription) }
-        if characteristic.uuid == GATT.notify {
+        if characteristic === signalCharacteristic {
             guard acknowledged else { return }
             notified = true
             readNext()
             return
         }
-        guard characteristic.uuid == GATT.read else { return }
         readingFrame = false
         guard let data = characteristic.value, !data.isEmpty else {
             // A notification racing this empty read must trigger another drain.
@@ -760,17 +879,32 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                 // iOS may retain an old Bluetooth name after the handheld is renamed.
                 if let id = localID, let name = shortNames[id] { receiverName = name }
                 // A BLE link alone does not establish a usable Meshtastic session.
-                remember(peripheral)
+                if let original = recovery {
+                    guard peripheral.identifier == original.device, localID == original.node,
+                          !firmware.isEmpty, firmware == original.firmware, let settings = gpsSettings,
+                          settings.mode == original.mode, settings.fixed == original.fixed,
+                          !original.phone || (supportedGPS && settings.mode != 1 && preference.hasPrefix("phone"))
+                    else { return rejectRecovery() }
+                    verifySource()
+                    guard usePhone == original.phone else { return rejectRecovery() }
+                    recovery = nil
+                    retainedChats = retainedChats.filter { $0.value.pendingSave }
+                    HikingAlerts.shared.cancelInterruption()
+                    history.note("Hike resumed • radio and GPS verified")
+                } else {
+                    remember(peripheral)
+                    verifySource()
+                }
                 sessionStart = Date()
-                verifySource()
                 connected = true
                 status = "Connected"
                 setBackgrounded(backgrounded)
             } else if !connected || downloadingNodes {
                 // Some firmware returns an empty read while preparing configuration.
                 // A missed notification must not strand the initial handshake.
+                let token = epoch
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                    guard let self, self.active === peripheral, self.acknowledged,
+                    guard let self, self.epoch == token, self.active === peripheral, self.acknowledged,
                           (!self.connected || self.downloadingNodes) else { return }
                     self.readNext()
                 }
@@ -786,8 +920,9 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
             case .channel(let slot, let name, let fingerprint):
                 chats.removeAll { $0.slot == slot }
                 if let name, let localID {
-                    chats.append(ChannelChat(slot: slot, name: name, receiver: localID,
-                                             fingerprint: fingerprint))
+                    let key = "\(localID)-\(slot)-\(fingerprint)"
+                    chats.append(retainedChats.removeValue(forKey: key) ??
+                        ChannelChat(slot: slot, name: name, receiver: localID, fingerprint: fingerprint))
                     chats.sort { $0.slot < $1.slot }
                 }
             case .hopLimit(let value):
@@ -809,6 +944,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                     }
                 }
             case .identity(let id):
+                if let recovery, id != recovery.node { return rejectRecovery() }
                 if downloadingNodes { return disconnect("Receiver restarted setup. Reconnect and try full setup.") }
                 guard !connected, localID == nil || localID == id else { return disconnect("Receiver identity changed. Reconnect.") }
                 localID = id

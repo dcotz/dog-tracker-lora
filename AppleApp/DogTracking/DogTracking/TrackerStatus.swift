@@ -167,34 +167,36 @@ struct TrackerStatus: View {
             ))
             .toggleStyle(.switch)
             .accessibilityLabel("Show \(profile.name) on Map")
-            if let battery = profile.battery {
-                LabeledContent("Last battery", value: batteryLabel(battery.level))
-                Text("Phone RX " + age(battery.received, now: now)).foregroundColor(.secondary)
-                Text(battery.timing?.details(at: now, label: "Sample") ?? "Sample and radio times unknown")
-                    .font(.caption).foregroundColor(.secondary)
-            } else {
-                LabeledContent("Last battery", value: "Unavailable")
-            }
-            if let reading {
-                LabeledContent("Last position", value: reading.received.formatted(date: .abbreviated, time: .standard))
-                Text("Phone RX " + age(reading.received, now: now)).foregroundColor(.secondary)
-                Text(reading.timing?.details(at: now, label: "GPS fix") ?? "GPS and radio times unknown")
-                    .font(.caption).foregroundColor(.secondary)
-                if let warning = reading.warning(at: now) {
-                    Text(warning).foregroundColor(.orange)
+            if profile.shownOnMap {
+                if let battery = profile.battery {
+                    LabeledContent("Last battery", value: batteryLabel(battery.level))
+                    Text("Phone RX " + age(battery.received, now: now)).foregroundColor(.secondary)
+                    Text(battery.timing?.details(at: now, label: "Sample") ?? "Sample and radio times unknown")
+                        .font(.caption).foregroundColor(.secondary)
+                } else {
+                    LabeledContent("Last battery", value: "Unavailable")
                 }
-            } else {
-                LabeledContent("Last position", value: "Never received")
+                if let reading {
+                    LabeledContent("Last position", value: reading.received.formatted(date: .abbreviated, time: .standard))
+                    Text("Phone RX " + age(reading.received, now: now)).foregroundColor(.secondary)
+                    Text(reading.timing?.details(at: now, label: "GPS fix") ?? "GPS and radio times unknown")
+                        .font(.caption).foregroundColor(.secondary)
+                    if let warning = reading.warning(at: now) {
+                        Text(warning).foregroundColor(.orange)
+                    }
+                } else {
+                    LabeledContent("Last position", value: "Never received")
+                }
+                if radio.tracker == profile.id && radio.noFix {
+                    Text("No fix in latest report").foregroundColor(.orange)
+                }
+                if let origin = reference.point, let reading {
+                    LabeledContent("Distance", value: PositionReference.distance(origin.coordinate, reading.point.coordinate))
+                } else {
+                    LabeledContent("Distance", value: "Unavailable")
+                }
+                LabeledContent("Height difference", value: PositionReference.height(reading?.point, from: reference.point))
             }
-            if radio.tracker == profile.id && radio.noFix {
-                Text("No fix in latest report").foregroundColor(.orange)
-            }
-            if let origin = reference.point, let reading {
-                LabeledContent("Distance", value: PositionReference.distance(origin.coordinate, reading.point.coordinate))
-            } else {
-                LabeledContent("Distance", value: "Unavailable")
-            }
-            LabeledContent("Height difference", value: PositionReference.height(reading?.point, from: reference.point))
         }
         .font(.subheadline)
         .monospacedDigit()

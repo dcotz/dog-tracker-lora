@@ -51,6 +51,7 @@ final class HikingAlerts: NSObject, ObservableObject, UNUserNotificationCenterDe
     }
 
     private func save(_ value: Bool) {
+        if !value { cancelInterruption() }
         enabled = value
         UserDefaults.standard.set(value, forKey: "hikingMessageAlerts")
     }
@@ -99,9 +100,37 @@ final class HikingAlerts: NSObject, ObservableObject, UNUserNotificationCenterDe
         }
     }
 
+    private let outageID = "hike.link.interrupted"
+    @Published var openTracking = false
+
+    // Schedule once at link loss so delivery does not require a running timer.
+    func interruption(after delay: TimeInterval) {
+        guard enabled, !blocked else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "Check your hiking connection"
+        content.body = "The handheld link was interrupted. Open Tracking to check GPS sharing and reception."
+        content.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)
+        center.add(UNNotificationRequest(identifier: outageID, content: content, trigger: trigger)) { error in
+            if error != nil {
+                DispatchQueue.main.async { self.issue = "Could not schedule the connection warning." }
+            }
+        }
+    }
+
+    func cancelInterruption() {
+        center.removePendingNotificationRequests(withIdentifiers: [outageID])
+        center.removeDeliveredNotifications(withIdentifiers: [outageID])
+    }
+
     func clear() {
-        center.removeAllPendingNotificationRequests()
-        center.removeAllDeliveredNotifications()
+        let keep = outageID
+        center.getPendingNotificationRequests { items in
+            self.center.removePendingNotificationRequests(withIdentifiers: items.map { $0.identifier }.filter { $0 != keep })
+        }
+        center.getDeliveredNotifications { items in
+            self.center.removeDeliveredNotifications(withIdentifiers: items.map { $0.request.identifier }.filter { $0 != keep })
+        }
         latestRequest = nil
         lastDecision = nil
         destination = nil
@@ -113,7 +142,12 @@ final class HikingAlerts: NSObject, ObservableObject, UNUserNotificationCenterDe
         let key = response.notification.request.content.threadIdentifier
         DispatchQueue.main.async {
             if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
-                self.destination = key
+                if response.notification.request.identifier == self.outageID {
+                    self.destination = nil
+                    self.openTracking = true
+                } else {
+                    self.destination = key
+                }
             }
             completionHandler()
         }

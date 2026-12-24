@@ -182,15 +182,13 @@ struct TrackerMap: View {
         let state = !radio.connected ? "Disconnected" :
             target.sender != radio.tracker ? "Saved" : radio.noFix ? "No fix" : radio.reading == nil ? "Saved" : ""
         let kind = profile?.kind ?? .dog
-        let diameter: CGFloat = kind == .dog ? 19 : 25
+        let diameter: CGFloat = 25
         return Circle().fill(profile?.tint.color ?? .orange)
             .frame(width: diameter, height: diameter)
             .overlay {
-                if kind != .dog {
-                    Image(systemName: kind.symbol)
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundColor(.white)
-                }
+                Image(systemName: kind.symbol)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(.white)
             }
             .overlay(Circle().stroke(.white, lineWidth: 2))
             .shadow(radius: 2)

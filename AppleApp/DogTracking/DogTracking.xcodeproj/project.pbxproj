@@ -14,6 +14,7 @@
 		B00000000000000000000006 /* TrackingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000005 /* TrackingView.swift */; };
 		EA1000000000000000000006 /* ElapsedAge.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA1000000000000000000005 /* ElapsedAge.swift */; };
 		EB2000000000000000000006 /* ReportTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB2000000000000000000005 /* ReportTiming.swift */; };
+		EC3000000000000000000006 /* HikeRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC3000000000000000000005 /* HikeRecovery.swift */; };
 		C00000000000000000000002 /* TrackerProfiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000001 /* TrackerProfiles.swift */; };
 		C00000000000000000000004 /* ProfileControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000003 /* ProfileControls.swift */; };
 		D00000000000000000000002 /* PhoneLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000001 /* PhoneLocation.swift */; };
@@ -35,6 +36,7 @@
 		B00000000000000000000005 /* TrackingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackingView.swift; sourceTree = "<group>"; };
 		EA1000000000000000000005 /* ElapsedAge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElapsedAge.swift; sourceTree = "<group>"; };
 		EB2000000000000000000005 /* ReportTiming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportTiming.swift; sourceTree = "<group>"; };
+		EC3000000000000000000005 /* HikeRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HikeRecovery.swift; sourceTree = "<group>"; };
 		C00000000000000000000001 /* TrackerProfiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackerProfiles.swift; sourceTree = "<group>"; };
 		C00000000000000000000003 /* ProfileControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileControls.swift; sourceTree = "<group>"; };
 		D00000000000000000000001 /* PhoneLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLocation.swift; sourceTree = "<group>"; };
@@ -91,6 +93,7 @@
 				B00000000000000000000005 /* TrackingView.swift */,
 				EA1000000000000000000005 /* ElapsedAge.swift */,
 				EB2000000000000000000005 /* ReportTiming.swift */,
+				EC3000000000000000000005 /* HikeRecovery.swift */,
 				B00000000000000000000003 /* MeshReceiver.swift */,
 				B00000000000000000000001 /* MeshProtocol.swift */,
 				A00000000000000000000018 /* Assets.xcassets */,
@@ -181,6 +184,7 @@
 				B00000000000000000000006 /* TrackingView.swift in Sources */,
 				EA1000000000000000000006 /* ElapsedAge.swift in Sources */,
 				EB2000000000000000000006 /* ReportTiming.swift in Sources */,
+				EC3000000000000000000006 /* HikeRecovery.swift in Sources */,
 				B00000000000000000000004 /* MeshReceiver.swift in Sources */,
 				B00000000000000000000002 /* MeshProtocol.swift in Sources */,
 			);
@@ -219,7 +223,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 39;
+				CURRENT_PROJECT_VERSION = 40;
 				DEVELOPMENT_TEAM = Q964ZK8R64;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = HikingInfo.plist;
@@ -228,7 +232,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Dog Tracking";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 1.2.0;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dcotz.DogTracking;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -243,7 +247,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 39;
+				CURRENT_PROJECT_VERSION = 40;
 				DEVELOPMENT_TEAM = Q964ZK8R64;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = HikingInfo.plist;
@@ -252,7 +256,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Dog Tracking";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 1.2.0;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dcotz.DogTracking;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
