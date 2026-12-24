@@ -1,6 +1,6 @@
 # Dog Tracking for iPhone
 
-**1.2.0 (build 39)** · Installation and technical guide · iPhone running iOS 16 or later
+**1.3.0 (build 40)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
 
@@ -90,7 +90,7 @@ After the first successful sync, the app remembers the handheld name and its iOS
 
 On a fresh launch, once Bluetooth is ready, the app tries that identifier once. It waits up to 15 seconds for the Bluetooth link before offering **Retry** and **Scan for receivers**. If iOS no longer recognises the identifier, scan to select the radio again. Matching names alone never trigger a connection.
 
-Use **Cancel** during setup or **Disconnect** when connected to choose another radio. Neither action forgets the preference. **Tracking → Handheld receiver → Reset receivers…** asks for confirmation, removes only `last-receiver.json`, cancels the launch retry and ends discovery or the active link. A removal error leaves the session intact. The next successful sync saves a new choice. See [Reset receivers](USER_GUIDE.md#reset-receivers) for iOS naming limits. Returning from the background, switching tabs or losing the link does not start another automatic attempt.
+Use **Cancel** during setup or **Disconnect** when connected to choose another radio. Neither action forgets the preference. **Tracking → Handheld receiver → Reset receivers…** asks for confirmation, removes only `last-receiver.json`, cancels the launch retry and ends discovery or the active link. A removal error leaves the session intact. The next successful sync saves a new choice. See [Reset receivers](USER_GUIDE.md#reset-receivers) for iOS naming limits. Outside Hiking Mode, returning from the background, switching tabs or losing the link does not start another automatic attempt.
 
 ## Map
 
@@ -222,18 +222,26 @@ For a repeatable comparison, start with Fast connection and no directory downloa
 
 ## Locked-screen operation
 
-**Hiking message alerts** are optional. DogTrackingApp registers the local UserNotifications delegate at launch. MeshReceiver submits an immediate alert only for a newly accepted remote channel text during a connected, backgrounded hike, outside manual fetch. Existing packet-ID deduplication applies within retained history. Missing IDs or delayed packets can still produce repeats or late alerts. The decision uses UIApplication state at receipt, with scene background or protected data unavailable as supporting evidence during inactive transitions. Tracking shows the latest decision and local processing time in memory. A successful submission does not confirm presentation. No push entitlement, polling or extra GPS use is required.
+**Hiking alerts** are optional. DogTrackingApp registers the local UserNotifications delegate at launch. MeshReceiver submits an immediate alert only for a newly accepted remote channel text during a connected, backgrounded hike, outside manual fetch. Existing packet-ID deduplication applies within retained history. Missing IDs or delayed packets can still produce repeats or late alerts. The decision uses UIApplication state at receipt, with scene background or protected data unavailable as supporting evidence during inactive transitions. Tracking shows the latest decision and local processing time in memory. A successful submission does not confirm presentation. No push entitlement, polling or extra GPS use is required.
 
-TrackingView resolves taps against the same receiver, channel slot and settings fingerprint used by ChannelChat after connection. A mismatch leaves Messages at the list. Clearing chat history also clears the app’s pending and delivered alerts. Check both GPS modes with the phone locked, tap through to a secondary channel, and repeat with permission denied and after Stop.
+TrackingView resolves taps against the same receiver, channel slot and settings fingerprint used by ChannelChat after connection. A mismatch leaves Messages at the list. Clearing chat history also clears pending and delivered chat alerts, preserving connection warnings. Check both GPS modes with the phone locked, tap through to a secondary channel, and repeat with permission denied and after Stop.
 
 The target merges HikingInfo.plist with generated Info.plist settings for location and bluetooth-central. The same When In Use permission applies. There is no Always permission, extra signing team, route recording or GPX export.
 
 - TrackingView coordinates scene activity, session state and the shared PhoneLocation manager. A foreground start with iPhone GPS enables background delivery, a visible location indicator and fitness activity. The foreground timer is not a wake source. Fresh callbacks enter the existing age, source, write and rate gates. No missed fixes are replayed.
-- Receiver GPS keeps BLE only while locked. Heading is suspended for both sources. MeshReceiver keeps one verified link, one read drain and one write path. Normal idle sessions suspend FromNum notifications in the background and drain on return. Disconnect ends a hike. Reconnect and start explicitly.
+- Receiver GPS keeps BLE only while locked. Heading is suspended for both sources. MeshReceiver keeps one verified link, one read drain and one write path. Normal idle sessions suspend FromNum notifications in the background and drain on return. Manual Disconnect ends a hike. Unexpected interruptions follow the recovery policy below.
 - Profiles and chats keep complete file protection. When protected storage is unavailable the latest profile snapshot and bounded chats stay in memory until unlock. Process termination can discard those unsaved changes.
+
+### Bluetooth recovery in build 40
+
+MeshReceiver retains the hike start time and a volatile HikeRecovery snapshot across BLE errors and automatic position write failures or timeouts. One Core Bluetooth request can wait for range indefinitely. Failed attempts retry after 3, 6 and 9 seconds when iOS permits execution. Discovery and sync retain their 45 and 180 second deadlines. An outstanding teardown must complete within 10 seconds of app execution. A fresh sync must match the Bluetooth identifier, mesh ID, firmware, GPS mode, fixed flag and selected source. Missing verification data ends the hike. No interrupted messages or position writes are replayed.
+
+HikingAlerts schedules a local warning at interruption for delivery after 60 seconds and cancels it on successful recovery or Stop. HikeHistory saves 80 recent UTC events under Application Support/HikeDiagnostics, excluded from backup and accessible after first unlock. Consent to resume is in memory only. There is no process restoration after termination.
 
 ### Field check
 
-Compare the tagged 1.0.0 baseline and build 39 over the same route and duration with cellular data off. Repeat for each source. Use another node to record arrival times and movement, compare phone and handheld battery loss per hour, and record gaps. Lock for at least ten minutes. Check marker ages, telemetry, queued chats and saved state after unlocking. Test Stop, loss of signal, revoked location and relaunch. Verify no background phone feed after Stop. Distinguish an older position repeated by the radio from a new phone fix. Keep actual coordinates out of Git.
+Compare the tagged 1.0.0 baseline and build 40 over the same route and duration with cellular data off. Repeat for each source. Use another node to record arrival times and movement, compare phone and handheld battery loss per hour, and record gaps. Lock for at least ten minutes. Check marker ages, telemetry, queued chats and saved state after unlocking. Test Stop, loss of signal, revoked location and relaunch. Verify no background phone feed after Stop. Distinguish an older position repeated by the radio from a new phone fix. Keep actual coordinates out of Git.
+
+For each source, enable alerts and power the handheld off briefly while locked. Restore it and check **Connection history**, fresh reports and chat continuity. Repeat for more than 60 seconds and tap the warning. Stop during recovery and confirm no automatic restart. Check manual Disconnect, app relaunch, unavailable Bluetooth and rejected GPS settings on a controlled bench. Verify a new phone position independently on a second radio.
 
 See [Apple location delivery](https://developer.apple.com/documentation/corelocation/cllocationmanager/allowsbackgroundlocationupdates) and [Core Bluetooth background processing](https://developer.apple.com/library/archive/documentation/NetworkingInternetWeb/Conceptual/CoreBluetooth_concepts/CoreBluetoothBackgroundProcessingForIOSApps/PerformingTasksWhileYourAppIsInTheBackground.html).

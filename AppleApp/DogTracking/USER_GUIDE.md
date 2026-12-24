@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 1.2.0 · Build 39**
+**User manual · Version 1.3.0 · Build 40**
 iOS 16 or later · Meshtastic handheld receiver · Optional Hiking Mode
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
@@ -33,7 +33,8 @@ Look at Map for a quick check. Open **Tracking → Hiking Mode** for the reason 
 | Hiking active | Check the selected GPS source. With iPhone GPS, wait for the first Bluetooth write before relying on the feed. |
 | Hiking degraded · Receiver GPS | The handheld has no position, no usable fix time, or its fix is at least 90 seconds old. Check sky view and GPS settings. A fixed station or a device that omits timestamps can stay degraded. |
 | Hiking degraded · iPhone GPS | The phone lacks a usable fix under 30 seconds old, or 90 seconds have elapsed since the last successful automatic Bluetooth write (since Start if none). Check the phone fix and the Bluetooth write age separately. |
-| Inactive or disconnected | Start explicitly. After link loss, reconnect and start a new hike. |
+| Hiking • Reconnecting | Keep the same handheld nearby and powered on. Check the elapsed outage and attempt number. |
+| Inactive or disconnected | If recovery has ended, reconnect, verify GPS and start a new hike. |
 
 A degraded hike can recover automatically while connected. A quiet mesh alone does not trigger a warning. The Bluetooth time confirms the handheld acknowledged a write. Ask another radio to confirm the position reached the mesh.
 
@@ -53,11 +54,21 @@ If several clocks are old, the app shows the first applicable warning in that or
 - **Check the handheld.** Confirm its name and the source in Tracking. With Receiver GPS, check its own fix. With iPhone GPS, verify a changing location on a second radio. The phone’s roughly one-minute update to the handheld and the handheld’s mesh broadcasts run independently.
 - **Check the group.** Save the node IDs for your dogs, people and stations. Check their report ages in Status. A directory download is optional and stays manual. Stop the hike first if you need to refresh names.
 - **Check the channel.** With a partner, agree on a fallback plan. Enable alerts, start the hike and lock the phone. Ask for an ordinary test text. Tap the alert and verify the channel before replying. Repeat with the phone unlocked and another app visible.
-- **Check again after a disconnect.** Reconnect, verify GPS and start Hiking Mode again. A Bluetooth connection alone does not restart a hike.
+- **Check again after a disconnect.** Check whether Hiking Mode resumed and verify fresh data. If it ended, reconnect and start a new hike.
 
-### Hiking message alerts
+### Bluetooth recovery
 
-In **Tracking → Hiking Mode**, turn on **Hiking message alerts** and allow notifications. The switch starts off and remembers your choice. Start a hike with either GPS source. Lock the phone and have another hiker send a test text on your agreed channel. No internet connection is needed.
+If the link drops or a phone position write fails during a hike, the timer continues. The app waits for the same handheld and makes up to four connection attempts. A single attempt can wait indefinitely for range. Keep Bluetooth enabled. iOS may delay recovery while locked.
+
+The phone keeps requesting location during an iPhone GPS hike while waiting. No phone fixes reach the disconnected handheld. Receiver GPS mode leaves phone GPS off while locked. After reconnection the app checks the handheld identity, firmware and GPS settings before resuming. Check for fresh reports and a new Bluetooth write when using phone GPS. Interrupted messages are never automatically resent.
+
+Tap **Stop Hiking Mode** to cancel recovery. Manual Disconnect or Cancel also ends the hike. If verification fails, attempts run out or iOS terminates the app, check the source and start again manually. Ordinary foreground sharing can still run when connected.
+
+Open **Tracking → Hiking Mode → Connection history** to see the last 80 events, newest first in UTC. Look for a link loss, attempts and a verified resume. A new app session indicates a launch. The log stays on the phone without coordinates, names, node IDs or message content. Use **Clear connection history** to erase it.
+
+### Hiking alerts
+
+In **Tracking → Hiking Mode**, turn on **Hiking alerts** and allow notifications. The switch defaults to off and keeps your previous Hiking message alerts choice. It now also warns after 60 seconds of interruption or sooner if recovery fails. Tap a connection warning to open Tracking. Recovery or Stop cancels a pending warning. Start a hike with either GPS source. Lock the phone and have another hiker send a test text on your agreed channel. No internet connection is needed.
 
 - New incoming channel texts received in the background can show the sender, channel and a preview. Saved profile names and IDs can appear on the lock screen. Tap the alert to open Messages and reply in the matching chat. If disconnected, reconnect to the same handheld. Check the channel before sending.
 - Foreground use, setup history, manual fetch, outgoing messages, positions and telemetry stay quiet. Stopping a hike stops new alerts. A delayed radio text can still arrive late.
@@ -66,7 +77,7 @@ In **Tracking → Hiking Mode**, turn on **Hiking message alerts** and allow not
 - If an alert is missing, open **Tracking → Hiking Mode** and check **Last hiking text**. This shows the phone’s local processing time for the latest new incoming channel text during a hike. **Skipped outside background** can mean the app only processed it on unlock. **Accepted by iOS** confirms submission only. Check Notification Centre and your alert settings. For **Failed**, note the error code. The line resets on app restart or clearing chat history.
 - Focus, silent mode, haptic settings and scheduled delivery can silence or delay alerts. A lost link, app termination or missed Bluetooth event can prevent them entirely. Always agree on a backup plan.
 
-**If interrupted**, check the link, location access and fix age. A disconnect ends the session. Reconnect, verify the source and start again. A terminated app does not restore a hike. Unlock before force-quitting so protected readings can be saved. Switching sources and downloading nodes require stopping first. Never rely on a hike session for emergency delivery.
+**If interrupted**, check the link, location access and fix age. Check [Bluetooth recovery](#bluetooth-recovery) before restarting. A terminated app does not restore a hike. Unlock before force-quitting so protected readings can be saved. Switching sources and downloading nodes require stopping first. Never rely on a hike session for emergency delivery.
 
 ## Quick start
 
@@ -143,7 +154,7 @@ On a fresh launch, the app tries the last successfully synchronised handheld onc
 - **Retry** attempts the saved Bluetooth identifier again.
 - **Cancel** ends a connection attempt. **Disconnect** ends an established session. Both preserve the saved choice.
 - To switch radios, cancel or disconnect, scan and select another handheld. Only a successful sync replaces the previous choice.
-- After link loss, use **Retry** or scan manually. Switching tabs or returning from the background does not trigger a new attempt.
+- Outside Hiking Mode after link loss, use **Retry** or scan manually. Switching tabs or returning from the background does not trigger a new attempt.
 
 ### Reset receivers
 
@@ -300,7 +311,7 @@ A distance can be available without a height difference. Both fixes must include
 
 ## Messages
 
-**Agree on a channel, a meeting point and a fallback plan before leaving.** A radio message may be delayed or lost. For optional locked-screen alerts, see [Hiking message alerts](#hiking-message-alerts). This feature does not provide emergency dispatch.
+**Agree on a channel, a meeting point and a fallback plan before leaving.** A radio message may be delayed or lost. For optional locked-screen alerts, see [Hiking alerts](#hiking-alerts). This feature does not provide emergency dispatch.
 
 1. Connect the handheld in **Tracking**. Open **Messages**, the fifth tab. Each enabled channel has its own conversation. The number is the slot on your handheld. An unnamed channel shows **Primary** or **Secondary**. If the list is empty, check the handheld configuration and reconnect.
 2. Check that everyone has compatible radio and channel settings. Confirm the intended channel before sharing anything sensitive. Everyone with access to that channel may read a broadcast. Matching names alone do not guarantee that two radios can communicate.

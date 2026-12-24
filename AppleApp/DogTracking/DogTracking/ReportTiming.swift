@@ -64,6 +64,14 @@ struct HikingHealth {
     let degraded: Bool
 
     init(radio: MeshReceiver, phoneFix: Date?, now: Date) {
+        if let recovery = radio.recovery {
+            title = "Hiking • Reconnecting"
+            detail = "Link lost \(ReportTiming.age(recovery.since, at: now)) • " +
+                (!radio.bluetoothReady ? "Waiting for Bluetooth" :
+                    recovery.attempts == 0 ? "Preparing connection" : "Attempt \(recovery.attempts) of 4")
+            degraded = true
+            return
+        }
         guard radio.connected, let start = radio.hikeStart else {
             title = radio.connected ? "Inactive" : "Disconnected"
             detail = ""

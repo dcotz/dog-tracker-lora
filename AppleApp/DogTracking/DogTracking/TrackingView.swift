@@ -26,7 +26,7 @@ struct TrackingView: View {
     private func updateLocation() {
         // True north needs a phone fix even when the handheld supplies the origin.
         let needsFix = tab == .compass || (usePhone && (radio.connected || tab == .map || tab == .status))
-        let backgroundGPS = radio.hiking && radio.connected && usePhone
+        let backgroundGPS = radio.hiking && (radio.connected || radio.recovery != nil) && usePhone
         let foreground = phase == .active
         phone.setActive(backgroundGPS || (foreground && needsFix),
                         compass: foreground && (tab == .map || tab == .compass),
@@ -58,6 +58,7 @@ struct TrackingView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
             flushReadings()
         }
+        .onChange(of: alerts.openTracking) { _ in openAlert() }
         .onChange(of: alerts.destination) { _ in openAlert() }
         .onChange(of: radio.connected) { connected in
             if connected { openAlert() } else { chatPath = [] }
@@ -111,6 +112,11 @@ struct TrackingView: View {
     }
 
     private func openAlert() {
+        if alerts.openTracking {
+            alerts.openTracking = false
+            tab = .tracking
+            return
+        }
         guard let key = alerts.destination else { return }
         tab = .messages
         // Cold launch may still be reconnecting. Never route by slot alone.
@@ -161,10 +167,16 @@ struct TrackingView: View {
                 }
                 .disabled(!radio.canStartHike || (usePhone && phone.fix == nil))
             }
-            Toggle("Hiking message alerts", isOn: Binding(
+            NavigationLink("Connection history") { HikeHistoryView(history: radio.history) }
+            Toggle("Hiking alerts", isOn: Binding(
                 get: { alerts.enabled }, set: alerts.setEnabled
             ))
             .disabled(alerts.requesting)
+            .onChange(of: alerts.enabled) { enabled in
+                if enabled, let recovery = radio.recovery {
+                    alerts.interruption(after: max(1, 60 + recovery.since.timeIntervalSinceNow))
+                }
+            }
             if let decision = alerts.lastDecision {
                 Text("Last hiking text • \(decision)")
                     .font(.caption).foregroundColor(.secondary)
@@ -173,12 +185,14 @@ struct TrackingView: View {
                 Link("Allow notifications in Settings", destination: URL(string: UIApplication.openSettingsURLString)!)
             }
             if let issue = alerts.issue { Text(issue).foregroundColor(.orange) }
-            Text("When locked or in the background during a hike, show sender, channel and text using your iOS preview settings.")
+            Text("Show background channel texts and warn after 60 seconds without the handheld, or sooner if recovery fails. Check iOS preview settings.")
                 .font(.caption).foregroundColor(.secondary)
         } header: {
             Text("Hiking Mode")
         } footer: {
-            if !radio.connected {
+            if radio.recovery != nil {
+                Text("Waiting for the same handheld. Stop Hiking Mode cancels recovery. No phone fixes are sent while disconnected.")
+            } else if !radio.connected {
                 Text("Connect a handheld before starting a hike.")
             } else if usePhone {
                 Text("While locked, keep Bluetooth and iPhone location active for mesh sharing. Stop returns to foreground sharing. Switch to Receiver GPS to stop supplying phone fixes.")
@@ -196,7 +210,7 @@ struct TrackingView: View {
                     Label(radio.status, systemImage: radio.connected ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right")
                         .foregroundColor(radio.connected ? .green : .secondary)
                     Toggle("Fast connection", isOn: $radio.fastConnection)
-                        .disabled(radio.receiverName != nil)
+                        .disabled(radio.receiverName != nil || radio.recovery != nil)
                     if radio.connected {
                         Text("GPS source").font(.subheadline.bold())
                         Picker("GPS source", selection: Binding(
@@ -244,7 +258,7 @@ struct TrackingView: View {
                         Button(radio.connected ? "Disconnect" : "Cancel", role: .destructive) {
                             radio.disconnect()
                         }
-                    } else {
+                    } else if radio.recovery == nil {
                         if let saved = radio.savedReceiver, !radio.scanning {
                             Button("Retry • \(saved.name) · \(saved.id.uuidString.prefix(8))") {
                                 radio.retryReceiver()
@@ -293,5 +307,21 @@ struct TrackingView: View {
                      : "Stop phone updates and restore GPS if this app disabled it. After a reboot, tap Retry. A radio without GPS may have no fix.")
             }
         }
+    }
+}
+
+private struct HikeHistoryView: View {
+    @ObservedObject var history: HikeHistory
+
+    var body: some View {
+        List {
+            Text("Newest first • UTC • Up to 80 events on this iPhone")
+            if history.failed { Text("History storage unavailable").foregroundColor(.orange) }
+            ForEach(Array(history.lines.enumerated()), id: \.offset) { entry in
+                Text(entry.element).font(.caption.monospaced()).textSelection(.enabled)
+            }
+            Button("Clear connection history", role: .destructive) { history.clear() }
+        }
+        .navigationTitle("Connection history")
     }
 }
