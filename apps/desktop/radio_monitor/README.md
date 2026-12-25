@@ -14,7 +14,7 @@ Use the [Windows or macOS setup](../README.md#first-launch) to create a Python 3
 
 ```sh
 python -m pip install -r requirements.txt
-python "apps/desktop/position_app.py"
+python "apps/desktop/mesh_toolkit.py"
 ```
 
 PySide6 provides the widgets and timer. The receiver uses Meshtastic, PyPubSub and pyserial. Python’s standard library supplies the queue interface, regular expressions and bounded history. The [shared package](../shared/README.md) provides the picker and packet formatter. The combined app also loads the map and plotting dependencies.

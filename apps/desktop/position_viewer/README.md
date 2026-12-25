@@ -1,6 +1,6 @@
 # Position CSV viewer
 
-For recording and analysis in one window, use the [combined position app](../../../README.md#position-app) with the repository's root requirements file.
+For recording and analysis in one window, use the [Mesh Toolkit](../../../README.md#mesh-toolkit) with the repository's root requirements file.
 
 ## Purpose
 

@@ -34,7 +34,7 @@ Use the [Windows or macOS setup](../../apps/desktop/README.md#first-launch) to c
 
 ```sh
 python -m pip install -r requirements.txt
-python "apps/desktop/position_app.py"
+python "apps/desktop/mesh_toolkit.py"
 ```
 
 The backend uses `meshtastic` for the official API, `PyPubSub` for receive and connection callbacks, `pyserial` for serial discovery and `zeroconf` for local Wi-Fi service discovery. The SDK installs the BLE library Bleak on supported platforms. Session isolation, queues, clocks and locks come from Python’s standard library. The [logger requirements](../../apps/desktop/position_logger/requirements.txt) also cover the desktop logger. This package has no Qt dependency.

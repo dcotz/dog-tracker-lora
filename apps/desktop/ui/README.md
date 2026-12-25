@@ -1,6 +1,6 @@
 # Radio, Messages, Map and Telemetry controls
 
-[radio_tab.py](radio_tab.py) provides receiver controls for [the combined app](../position_app.py) and the [standalone logger](../position_logger/position_logger_hmi.py). It is an embedded Qt frontend with no direct launch command. The [radio package](../../../libraries/radio/README.md) owns all SDK connections.
+[radio_tab.py](radio_tab.py) provides receiver controls for [the combined app](../mesh_toolkit.py) and the [standalone logger](../position_logger/position_logger_hmi.py). It is an embedded Qt frontend with no direct launch command. The [radio package](../../../libraries/radio/README.md) owns all SDK connections.
 
 ## Install and run
 
@@ -8,7 +8,7 @@ Use the [Windows or macOS setup](../README.md#first-launch) to create a Python 3
 
 ```sh
 python -m pip install -r requirements.txt
-python "apps/desktop/position_app.py"
+python "apps/desktop/mesh_toolkit.py"
 ```
 
 For the smaller Radio and Log window, install `python -m pip install -r "apps/desktop/position_logger/requirements.txt"` and launch `python "apps/desktop/position_logger/position_logger_hmi.py"`. The controls use PySide6. Device access uses Meshtastic, PyPubSub and pyserial through the backend. Wi-Fi discovery uses `zeroconf`, included through the radio requirements. The logger also needs the shared map dependencies.

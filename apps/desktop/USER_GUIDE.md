@@ -1,4 +1,4 @@
-# Position App user guide
+# Mesh Toolkit user guide
 
 **Version 1.9.1 · Windows and macOS**
 
@@ -37,7 +37,7 @@ Install 64-bit [Python](https://www.python.org/downloads/) 3.10 or later with co
 ```powershell
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe "apps/desktop/position_app.py"
+.\.venv\Scripts\python.exe "apps/desktop/mesh_toolkit.py"
 ```
 
 ### macOS Terminal
@@ -45,10 +45,10 @@ py -3 -m venv .venv
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python "apps/desktop/position_app.py"
+.venv/bin/python "apps/desktop/mesh_toolkit.py"
 ```
 
-Create the environment once. Repeat the install command after dependency changes. For everyday use, run only the last line. Alternatively, in VS Code choose **Python: Select Interpreter**, select the project’s `.venv`, open [position_app.py](position_app.py) and click **Run Python File**. Keep the quotes around paths containing spaces.
+Create the environment once. Repeat the install command after dependency changes. For everyday use, run only the last line. Alternatively, in VS Code choose **Python: Select Interpreter**, select the project’s `.venv`, open [mesh_toolkit.py](mesh_toolkit.py) and click **Run Python File**. Keep the quotes around paths containing spaces.
 
 The title shows the app version and, when available, the short Git revision. Include both when reporting a problem. The [entry-point list](README.md#entry-points) also covers the standalone viewer, logger and command line. The CLI supports USB and Bluetooth only.
 
@@ -270,7 +270,7 @@ Click **Open CSV…** and select one tracker file. No radio is required. Review 
 
 | Symptom | Next step |
 | --- | --- |
-| Telemetry tab missing | Launch `apps/desktop/position_app.py` from version 1.3.0 or later. The Telemetry filter in Monitor only selects packet types. |
+| Telemetry tab missing | Launch `apps/desktop/mesh_toolkit.py`. The Telemetry filter in Monitor only selects packet types. |
 | Wi-Fi option missing | Check the title for version 1.1.0 or later and launch the combined app from the intended checkout. |
 | Only one node after connecting | With Fast connection enabled this is expected. Wait for live traffic or [download the node database](#fast-connection-and-node-downloads). |
 | Download button unavailable | Select a connected receiver row in Radio. Wait for an existing download to finish. Stop Monitor and Log on that receiver and let pending messages finish before requesting a download. |

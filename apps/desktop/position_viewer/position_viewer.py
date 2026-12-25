@@ -18,7 +18,7 @@ from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
 
 
-# The standalone viewer needs the same Position App import root as the launcher.
+# The standalone viewer needs the same Mesh Toolkit import root as the launcher.
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 

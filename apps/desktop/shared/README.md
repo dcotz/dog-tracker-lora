@@ -8,7 +8,7 @@ Use the [Windows or macOS setup](../README.md#first-launch) to create a Python 3
 
 ```sh
 python -m pip install -r requirements.txt
-python "apps/desktop/position_app.py"
+python "apps/desktop/mesh_toolkit.py"
 ```
 
 For a smaller installation, follow the [logger](../position_logger/README.md) or [viewer](../position_viewer/README.md) guide. Keep this folder beside both tools. The standalone viewer imports only the map and does not require the Meshtastic SDK.

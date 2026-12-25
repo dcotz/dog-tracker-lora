@@ -1,11 +1,13 @@
 # Updating an existing checkout
 
+The desktop Position App is now **Mesh Toolkit**. If you tried the earlier layout on this branch, replace `apps/desktop/position_app.py` with `apps/desktop/mesh_toolkit.py`. Existing preferences still use the same internal settings key.
+
 Update shortcuts, VS Code launch configurations and Xcode recent projects to the new locations. Run commands from the repository root. Keep your existing virtual environment if compatible. To refresh dependencies, use the [desktop install command](README.md). The app settings, keyring identifiers, iOS bundle identifier and signing configuration are unchanged.
 
 | Purpose | Previous path | Current path |
 |---|---|---|
 | iPhone | `AppleApp/DogTracking/DogTracking.xcodeproj` | [apps/ios/DogTracking.xcodeproj](../apps/ios/DogTracking.xcodeproj) |
-| Desktop | `tools/Position App/position_app.py` | [apps/desktop/position_app.py](../apps/desktop/position_app.py) |
+| Desktop | `tools/Position App/position_app.py` | [apps/desktop/mesh_toolkit.py](../apps/desktop/mesh_toolkit.py) |
 | CLI | `tools/Position App/position_logger/position_logger.py` | [apps/desktop/position_logger/position_logger.py](../apps/desktop/position_logger/position_logger.py) |
 | Logger window | `tools/Position App/position_logger/position_logger_hmi.py` | [apps/desktop/position_logger/position_logger_hmi.py](../apps/desktop/position_logger/position_logger_hmi.py) |
 | Viewer | `tools/Position App/position_viewer/position_viewer.py` | [apps/desktop/position_viewer/position_viewer.py](../apps/desktop/position_viewer/position_viewer.py) |

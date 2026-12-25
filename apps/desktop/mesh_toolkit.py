@@ -20,12 +20,12 @@ from ui.radio_tab import RadioTab
 from ui.telemetry import Telemetry
 
 
-class PositionApp(QWidget):
+class MeshToolkit(QWidget):
     """Keep the live receiver session independent of the file being reviewed."""
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f"Dog tracker • Positions • {build_label()}")
+        self.setWindowTitle(f"Mesh Toolkit • {build_label()}")
         self.resize(1360, 820)
         self.recording = None
         self.recording_menu = QMenu(self)
@@ -79,8 +79,9 @@ class PositionApp(QWidget):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    app.setApplicationDisplayName("Mesh Toolkit")
     configure(app)
-    window = PositionApp()
+    window = MeshToolkit()
     window.show()
     try:
         sys.exit(app.exec())

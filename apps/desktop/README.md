@@ -1,8 +1,8 @@
-# Position App
+# Mesh Toolkit
 
 **[Open the user guide](USER_GUIDE.md)** for setup, all seven tabs, maps and troubleshooting. To connect over Wi-Fi, choose **Radio → Wi-Fi (LAN) → Refresh**, select a result and click **Connect**. For manual entry, [find the IP on the receiver display](USER_GUIDE.md#wi-fi-lan) and use **Radio → Wi-Fi (LAN)** with TCP port **4403**.
 
-[Back to the repository](../../README.md) · [Combined launcher](position_app.py)
+[Back to the repository](../../README.md) · [Combined launcher](mesh_toolkit.py)
 
 Use the combined desktop app for live monitoring, channel messages, telemetry, logging and reviewing recordings. See [which view to use](USER_GUIDE.md#choose-the-right-view) and [how to distinguish receiver reports from tracker traffic](USER_GUIDE.md#why-the-receiver-sends-extra-telemetry). The CLI, standalone logger window and standalone viewer are also supported. Keep the whole checkout together. A standalone tool has its own entry point but still imports sibling packages.
 
@@ -15,7 +15,7 @@ Use 64-bit Python 3.10 or later with compatible PySide6 wheels. Open the **repos
 ```powershell
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe "apps/desktop/position_app.py"
+.\.venv\Scripts\python.exe "apps/desktop/mesh_toolkit.py"
 ```
 
 ### macOS
@@ -23,7 +23,7 @@ py -3 -m venv .venv
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python "apps/desktop/position_app.py"
+.venv/bin/python "apps/desktop/mesh_toolkit.py"
 ```
 
 ## Entry points
@@ -32,7 +32,7 @@ Use the same interpreter as above with these paths. In an activated environment 
 
 | Goal | Command from the repository root | Needs a radio |
 | --- | --- | --- |
-| Radio, Monitor, Messages, Log, Map, Telemetry and Review | `python "apps/desktop/position_app.py"` | Only for live work |
+| Radio, Monitor, Messages, Log, Map, Telemetry and Review | `python "apps/desktop/mesh_toolkit.py"` | Only for live work |
 | Radio and Log only | `python "apps/desktop/position_logger/position_logger_hmi.py"` | To record |
 | CLI options | `python "apps/desktop/position_logger/position_logger.py" --help` | Only to record |
 | Open saved recordings | `python "apps/desktop/position_viewer/position_viewer.py"` | No |
@@ -45,7 +45,7 @@ Use [Connection diagnostics](USER_GUIDE.md#connection-diagnostics) to distinguis
 
 | Location | Role | Entry point or integration |
 | --- | --- | --- |
-| [position_app.py](position_app.py) | Creates the Qt window, tab order, recording menu and Review handoff | Main launcher |
+| [mesh_toolkit.py](mesh_toolkit.py) | Creates the Qt window, tab order, recording menu and Review handoff | Main launcher |
 | [radio/](../../libraries/radio/README.md) | Endpoint identity, USB, BLE and Wi-Fi TCP adapters, SDK worker, subscriptions and shutdown | Internal backend used by desktop and CLI |
 | [ui/](ui/README.md) | Radio tab, discovery controls, receiver selection and close coordination | Embedded in both desktop recording apps |
 | [ui/live_map.py](ui/live_map.py) | Latest position per sender across all ready sessions, labelled markers and local receipt times |

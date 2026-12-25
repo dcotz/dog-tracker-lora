@@ -7,7 +7,7 @@ See the [migration guide](docs/MIGRATION.md) for old and new paths. Each compone
 | Component | Start here |
 |---|---|
 | iPhone | [Xcode project and signing](apps/ios/README.md) |
-| Desktop | [Position App and standalone commands](apps/desktop/README.md) |
+| Desktop | [Mesh Toolkit and standalone commands](apps/desktop/README.md) |
 | Python library | [Radio without Qt](libraries/radio/README.md) |
 
 Reserved directories document the intended scope of [Android](apps/android/README.md), [web](apps/web/README.md), [tracking service](backend/tracking_service/README.md), [Raspberry Pi deployment](deployment/raspberry_pi/README.md) and [cross-component checks](tests/README.md).
@@ -34,11 +34,11 @@ For installation, follow [Open in Xcode 16.2](apps/ios/README.md#open-in-xcode-1
 
 For a walk, follow the [pre-departure checks](apps/ios/USER_GUIDE.md#before-you-pocket-the-phone). Hiking alerts work with either GPS source. Unread counts stay inside Messages. The phone icon has no unread counter.
 
-## Position app
+## Mesh Toolkit
 
-**[Position App 1.9.1 user guide](apps/desktop/USER_GUIDE.md)** · [Connection diagnostics](apps/desktop/USER_GUIDE.md#connection-diagnostics) · [First recording over Wi-Fi](apps/desktop/USER_GUIDE.md#first-recording-over-wi-fi) · [Troubleshooting](apps/desktop/USER_GUIDE.md#troubleshooting)
+**[Mesh Toolkit 1.9.1 user guide](apps/desktop/USER_GUIDE.md)** · [Connection diagnostics](apps/desktop/USER_GUIDE.md#connection-diagnostics) · [First recording over Wi-Fi](apps/desktop/USER_GUIDE.md#first-recording-over-wi-fi) · [Troubleshooting](apps/desktop/USER_GUIDE.md#troubleshooting)
 
-Open [apps/desktop/position_app.py](apps/desktop/position_app.py) in VS Code with the project's `.venv` interpreter and click **Run Python File**. For a fresh checkout, [install the dependencies](#set-up-the-position-logger-and-viewer) first.
+Open [apps/desktop/mesh_toolkit.py](apps/desktop/mesh_toolkit.py) in VS Code with the project's `.venv` interpreter and click **Run Python File**. For a fresh checkout, [install the dependencies](#set-up-the-position-logger-and-viewer) first.
 
 - **Radio** lists each receiver in a table with its short name, communication type, interface, connection state, active applications, known nodes and last packet age. Choose **USB serial** and a port, [**Bluetooth LE**](apps/desktop/position_logger/README.md#bluetooth-le) and a discovered device, or [**Wi-Fi (LAN)**](apps/desktop/ui/README.md#wi-fi-on-a-local-network) and a discovered receiver or manual host on TCP 4403. Click **Connect** and wait for **Connected**. Sessions use `type-interface-shortName`, for example `USB-COM6-SLVR`. If the receiver has no short name, its ID is used when available. The first ready receiver is offered to **Monitor**, **Messages**, **Log** and **Telemetry**. Each tab has its own receiver selector.
 - [**Messages**](apps/desktop/USER_GUIDE.md#messages) lets you choose a connected receiver and enabled channel, read timestamped group text and broadcast a reply with **Send** or Enter. Submission does not confirm delivery. No chat history is written to disk by the app.
@@ -75,13 +75,13 @@ See [the radio package guide](libraries/radio/README.md) for ownership, packet f
 Windows PowerShell
 
 ```powershell
-.\.venv\Scripts\python.exe ".\apps\desktop\position_app.py"
+.\.venv\Scripts\python.exe ".\apps\desktop\mesh_toolkit.py"
 ```
 
 macOS
 
 ```sh
-.venv/bin/python "apps/desktop/position_app.py"
+.venv/bin/python "apps/desktop/mesh_toolkit.py"
 ```
 
 ## Code and module guides
@@ -127,7 +127,7 @@ The [radio-only setup](libraries/radio/README.md#qt-free-install) also runs the 
 
 New recordings use `apps/desktop/position_logger/data/`. Older recordings remain in `tools/Position App/position_logger/data/` or `tools/position_logger/data/`. All three are ignored by Git. Open either location in Review. There is no automatic migration. An existing CLI output is protected unless you deliberately supply both `--output` and `--overwrite`. Stop waits for eligible packets already in transit before closing the CSVs.
 
-### Resuming the Position App
+### Resuming Mesh Toolkit
 
 The title shows the app version and, when available, the checkout revision. If Wi-Fi was selected at exit, the next launch refreshes local radio discovery automatically. On restart, check the remembered port, BLE device or LAN endpoint and click **Connect**. Log restores tracker IDs for that receiver and remembers timed or manual duration. Check the selection before starting. Startup discovers USB or BLE devices or restores the LAN fields without scanning the network.
 
@@ -135,7 +135,7 @@ The title shows the app version and, when available, the checkout revision. If W
 
 ### Local Wi-Fi receiver
 
-If you installed the app before Wi-Fi discovery was added, rerun the [dependency installation](#set-up-the-position-logger-and-viewer) for `zeroconf`. In Position App 1.8.0, choose **Radio → Wi-Fi (LAN) → Refresh**, select a discovered Meshtastic receiver and click **Connect**. Check **Connection diagnostics** for Wi-Fi refresh timings and advertised endpoints. After Connect, the same console reports SDK setup progress and configuration completion. USB serial, Bluetooth LE and Wi-Fi all start with [Fast connection](apps/desktop/USER_GUIDE.md#fast-connection-and-node-downloads) enabled. To fetch saved node names later, stop Monitor and Log on that receiver, select its row and click **Download node database**. If discovery is unavailable, use manual entry. After enabling Wi-Fi, cycle through the receiver’s display screens to find its assigned IP address. If your firmware has no Wi-Fi screen, check the router’s DHCP list. In **Radio → Wi-Fi (LAN)** enter that address, leave TCP at **4403** and click **Connect**. This normally disables BLE on that node. Use a trusted LAN only. Never forward TCP 4403 to the internet. See the [configuration and bench checklist](apps/desktop/ui/README.md#wi-fi-on-a-local-network). No extra Python packages are required.
+If you installed the app before Wi-Fi discovery was added, rerun the [dependency installation](#set-up-the-position-logger-and-viewer) for `zeroconf`. In Mesh Toolkit, choose **Radio → Wi-Fi (LAN) → Refresh**, select a discovered Meshtastic receiver and click **Connect**. Check **Connection diagnostics** for Wi-Fi refresh timings and advertised endpoints. After Connect, the same console reports SDK setup progress and configuration completion. USB serial, Bluetooth LE and Wi-Fi all start with [Fast connection](apps/desktop/USER_GUIDE.md#fast-connection-and-node-downloads) enabled. To fetch saved node names later, stop Monitor and Log on that receiver, select its row and click **Download node database**. If discovery is unavailable, use manual entry. After enabling Wi-Fi, cycle through the receiver’s display screens to find its assigned IP address. If your firmware has no Wi-Fi screen, check the router’s DHCP list. In **Radio → Wi-Fi (LAN)** enter that address, leave TCP at **4403** and click **Connect**. This normally disables BLE on that node. Use a trusted LAN only. Never forward TCP 4403 to the internet. See the [configuration and bench checklist](apps/desktop/ui/README.md#wi-fi-on-a-local-network). No extra Python packages are required.
 
 ## Automatic branch cleanup
 
