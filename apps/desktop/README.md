@@ -15,7 +15,7 @@ Use 64-bit Python 3.10 or later with compatible PySide6 wheels. Open the **repos
 ```powershell
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe "tools/Position App/position_app.py"
+.\.venv\Scripts\python.exe "apps/desktop/position_app.py"
 ```
 
 ### macOS
@@ -23,7 +23,7 @@ py -3 -m venv .venv
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python "tools/Position App/position_app.py"
+.venv/bin/python "apps/desktop/position_app.py"
 ```
 
 ## Entry points
@@ -32,10 +32,10 @@ Use the same interpreter as above with these paths. In an activated environment 
 
 | Goal | Command from the repository root | Needs a radio |
 | --- | --- | --- |
-| Radio, Monitor, Messages, Log, Map, Telemetry and Review | `python "tools/Position App/position_app.py"` | Only for live work |
-| Radio and Log only | `python "tools/Position App/position_logger/position_logger_hmi.py"` | To record |
-| CLI options | `python "tools/Position App/position_logger/position_logger.py" --help` | Only to record |
-| Open saved recordings | `python "tools/Position App/position_viewer/position_viewer.py"` | No |
+| Radio, Monitor, Messages, Log, Map, Telemetry and Review | `python "apps/desktop/position_app.py"` | Only for live work |
+| Radio and Log only | `python "apps/desktop/position_logger/position_logger_hmi.py"` | To record |
+| CLI options | `python "apps/desktop/position_logger/position_logger.py" --help` | Only to record |
+| Open saved recordings | `python "apps/desktop/position_viewer/position_viewer.py"` | No |
 
 ## Troubleshoot a receiver
 
@@ -46,7 +46,7 @@ Use [Connection diagnostics](USER_GUIDE.md#connection-diagnostics) to distinguis
 | Location | Role | Entry point or integration |
 | --- | --- | --- |
 | [position_app.py](position_app.py) | Creates the Qt window, tab order, recording menu and Review handoff | Main launcher |
-| [radio/](../radio/README.md) | Endpoint identity, USB, BLE and Wi-Fi TCP adapters, SDK worker, subscriptions and shutdown | Internal backend used by desktop and CLI |
+| [radio/](../../libraries/radio/README.md) | Endpoint identity, USB, BLE and Wi-Fi TCP adapters, SDK worker, subscriptions and shutdown | Internal backend used by desktop and CLI |
 | [ui/](ui/README.md) | Radio tab, discovery controls, receiver selection and close coordination | Embedded in both desktop recording apps |
 | [ui/live_map.py](ui/live_map.py) | Latest position per sender across all ready sessions, labelled markers and local receipt times |
 | [ui/telemetry.py](ui/telemetry.py) | Pinned receiver and watched nodes with battery/power icons, separate battery age and grouped GPS coordinates, altitude and times | Telemetry, immediately before Review |
@@ -73,14 +73,14 @@ Both desktop logging windows support [independent rows](USER_GUIDE.md#log) on on
 
 ## Maintenance notes
 
-- The launchers establish `tools/Position App/` for local imports and add `tools/` for live radio access. Keep window creation inside the main guard because multiprocessing imports the entry module in child processes. Keep package initialisers free of device and GUI work.
+- The launchers establish `apps/desktop/` for local imports and add `libraries/` for live radio access. Keep window creation inside the main guard because multiprocessing imports the entry module in child processes. Keep package initialisers free of device and GUI work.
 - When changing a packet field, check the worker snapshot, shared formatter, CSV writer and viewer reader. Older logs may lack optional columns. Keep receive time, GPS time and host interarrival gaps distinct.
-- Keep recordings in the ignored `tools/Position App/position_logger/data/` folder. Never commit location histories, radio credentials or imagery keys. Use simulated IDs and data in examples.
+- Keep recordings in the ignored `apps/desktop/position_logger/data/` folder. Never commit location histories, radio credentials or imagery keys. Use simulated IDs and data in examples.
 - If an import fails, check the VS Code interpreter, run `python -m pip check` inside the environment and confirm the sibling folders are present. For a busy serial port, BLE pairing problem or LAN connection failure, start with the [Radio guide](ui/README.md).
 
 ## Dependency baseline
 
-These earlier startup observations predate Wi-Fi discovery. Use the current requirements files for installation. Two fresh Linux environments used CPython 3.12.16, Meshtastic 2.7.11, Bleak 3.1.0, PyPubSub 4.0.7, pyserial 3.5 and protobuf 7.37.0. The [Qt-free environment](../radio/README.md#qt-free-install) displayed CLI help. The full install added PySide6 6.12.1, folium 0.20.0, keyring 25.7.0 and Matplotlib 3.11.2. The combined window stayed open offscreen for seven seconds with software rendering and cloud device-access warnings. These are installation and startup observations only. Dependency ranges remain in requirements files. Windows, macOS, map rendering and radio operation require separate checks.
+These earlier startup observations predate Wi-Fi discovery. Use the current requirements files for installation. Two fresh Linux environments used CPython 3.12.16, Meshtastic 2.7.11, Bleak 3.1.0, PyPubSub 4.0.7, pyserial 3.5 and protobuf 7.37.0. The [Qt-free environment](../../libraries/radio/README.md#qt-free-install) displayed CLI help. The full install added PySide6 6.12.1, folium 0.20.0, keyring 25.7.0 and Matplotlib 3.11.2. The combined window stayed open offscreen for seven seconds with software rendering and cloud device-access warnings. These are installation and startup observations only. Dependency ranges remain in requirements files. Windows, macOS, map rendering and radio operation require separate checks.
 
 ## Smoke checklist
 

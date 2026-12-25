@@ -20,23 +20,23 @@ Run the commands below from the repository root. Open the repository folder in V
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r "tools/Position App/position_viewer/requirements.txt"
-.\.venv\Scripts\python.exe ".\tools\Position App\position_viewer\position_viewer.py"
+.\.venv\Scripts\python.exe -m pip install -r "apps/desktop/position_viewer/requirements.txt"
+.\.venv\Scripts\python.exe ".\apps\desktop\position_viewer\position_viewer.py"
 ```
 
 ## macOS
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install -r "tools/Position App/position_viewer/requirements.txt"
-.venv/bin/python "tools/Position App/position_viewer/position_viewer.py"
+.venv/bin/python -m pip install -r "apps/desktop/position_viewer/requirements.txt"
+.venv/bin/python "apps/desktop/position_viewer/position_viewer.py"
 ```
 
 For later launches, repeat only the last command.
 
 ## Review a multi-tracker run
 
-The [logger](../position_logger/README.md#record-several-trackers-together) creates one CSV per tracker for USB, Bluetooth and Wi-Fi recordings. Files from the same run share a start timestamp. For example, a simulated run might produce these files in `tools/Position App/position_logger/data/`.
+The [logger](../position_logger/README.md#record-several-trackers-together) creates one CSV per tracker for USB, Bluetooth and Wi-Fi recordings. Files from the same run share a start timestamp. For example, a simulated run might produce these files in `apps/desktop/position_logger/data/`.
 
 ```text
 2026-01-01_10-00-00-123456_BERY_!1234abcd_rawData.csv
@@ -47,7 +47,7 @@ Use **Log → Review recording** in the combined app to pick a tracker from the 
 
 ## Inspect a capture
 
-Click **Open CSV…** and select a file saved by the [position logger](../position_logger/README.md). The picker opens the logger’s `tools/Position App/position_logger/data/` folder when available and remembers custom folders. It falls back to your home folder before the first recording. The viewer reads a local snapshot. Reopen the file to refresh it after more receptions. You can use the viewer without connecting either radio.
+Click **Open CSV…** and select a file saved by the [position logger](../position_logger/README.md). The picker opens the logger’s `apps/desktop/position_logger/data/` folder when available and remembers custom folders. It falls back to your home folder before the first recording. The viewer reads a local snapshot. Reopen the file to refresh it after more receptions. You can use the viewer without connecting either radio.
 
 - The graph plots seconds since the previous reception against the reception number in file order. Point 2 measures the interval from row 1 to row 2. The vertical scale follows the measured intervals in each capture.
 - The summary uses measured intervals only. The first reception has no preceding interval. Blank or NA gaps break the line. A file with fewer than two receptions still shows its raw rows.

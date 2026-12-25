@@ -17,7 +17,7 @@ from pathlib import Path
 # Direct CLI launches and spawned receiver processes need the same package root.
 if not __package__:
     app_dir = Path(__file__).resolve().parents[1]
-    sys.path[:0] = [str(app_dir), str(app_dir.parent)]
+    sys.path[:0] = [str(app_dir), str(app_dir.parents[1] / "libraries")]
 
 from radio.manager import RadioManager
 from radio.worker import coordinate

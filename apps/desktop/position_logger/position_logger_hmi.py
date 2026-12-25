@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 # so the sibling position_logger.py cannot shadow the package of the same name.
 if not __package__:
     app_dir = Path(__file__).resolve().parents[1]
-    sys.path[:0] = [str(app_dir), str(app_dir.parent)]
+    sys.path[:0] = [str(app_dir), str(app_dir.parents[1] / "libraries")]
 
 from position_logger.position_logger import CaptureStop, DATA_DIR, run_logger
 from shared.node_picker import NodePicker

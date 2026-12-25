@@ -1,6 +1,6 @@
 # Position App user guide
 
-**Version 1.9.0 · Windows and macOS**
+**Version 1.9.1 · Windows and macOS**
 
 Use the desktop app to watch Meshtastic traffic, compare battery and GPS readings, save a separate CSV for each tracker and review position and timing data. The **receiver** is the radio connected to your computer. A **tracker** is the node whose positions you want to record. The tracker can stay wireless.
 
@@ -30,14 +30,14 @@ Already installed? Start here. If you have only a CSV, skip directly to [Review]
 
 ## Install and launch
 
-Install 64-bit [Python](https://www.python.org/downloads/) 3.10 or later with compatible PySide6 wheels. Python 3.12 is a useful starting point. Clone or download the [repository](https://github.com/dcotz/dog-tracker-lora) and keep the folders together. Open its root in VS Code, where you see `requirements.txt` and `tools/`. Select **Terminal → New Terminal**.
+Install 64-bit [Python](https://www.python.org/downloads/) 3.10 or later with compatible PySide6 wheels. Python 3.12 is a useful starting point. Clone or download the [repository](https://github.com/dcotz/dog-tracker-lora) and keep the folders together. Open its root in VS Code, where you see `requirements.txt` and `apps/`. Select **Terminal → New Terminal**.
 
 ### Windows PowerShell
 
 ```powershell
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe "tools/Position App/position_app.py"
+.\.venv\Scripts\python.exe "apps/desktop/position_app.py"
 ```
 
 ### macOS Terminal
@@ -45,7 +45,7 @@ py -3 -m venv .venv
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python "tools/Position App/position_app.py"
+.venv/bin/python "apps/desktop/position_app.py"
 ```
 
 Create the environment once. Repeat the install command after dependency changes. For everyday use, run only the last line. Alternatively, in VS Code choose **Python: Select Interpreter**, select the project’s `.venv`, open [position_app.py](position_app.py) and click **Run Python File**. Keep the quotes around paths containing spaces.
@@ -187,10 +187,11 @@ The console shows all incoming positions once while any log runs. Recording trac
 
 | Location relative to the repository | Contents |
 | --- | --- |
-| `tools/Position App/position_logger/data/` | Current automatic recordings |
+| `apps/desktop/position_logger/data/` | Current automatic recordings |
+| `tools/Position App/position_logger/data/` | Previous desktop recordings, left in place |
 | `tools/position_logger/data/` | Older recordings, left in place |
 
-Both folders are ignored by Git. Protect CSVs and screenshots because they can reveal locations and identifiers. Keep credentials and full configuration dumps private.
+All three folders are ignored by Git. Protect CSVs and screenshots because they can reveal locations and identifiers. Keep credentials and full configuration dumps private.
 
 A new packet ID counts even at identical coordinates. Repeated IDs from the same sender, missing or unusable IDs, MQTT arrivals and unselected senders do not create rows. Capture uses the host callback time from the start up to, but excluding, the stop instant or deadline. A receiver failure can lose packets still inside the failed device or process.
 
@@ -269,7 +270,7 @@ Click **Open CSV…** and select one tracker file. No radio is required. Review 
 
 | Symptom | Next step |
 | --- | --- |
-| Telemetry tab missing | Launch `tools/Position App/position_app.py` from version 1.3.0 or later. The Telemetry filter in Monitor only selects packet types. |
+| Telemetry tab missing | Launch `apps/desktop/position_app.py` from version 1.3.0 or later. The Telemetry filter in Monitor only selects packet types. |
 | Wi-Fi option missing | Check the title for version 1.1.0 or later and launch the combined app from the intended checkout. |
 | Only one node after connecting | With Fast connection enabled this is expected. Wait for live traffic or [download the node database](#fast-connection-and-node-downloads). |
 | Download button unavailable | Select a connected receiver row in Radio. Wait for an existing download to finish. Stop Monitor and Log on that receiver and let pending messages finish before requesting a download. |

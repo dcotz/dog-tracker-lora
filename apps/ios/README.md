@@ -38,15 +38,15 @@ The app now manages the connected handheld’s GPS mode and can supply its mesh 
 
 Use a Mac with Xcode 16.2 and the iOS platform installed. The deployment target is iOS 16.0. For a device run use an iPhone running iOS 16 or later that your Xcode installation supports.
 
-For a fresh checkout while this PR is open, run in Terminal
+For a fresh checkout, run in Terminal
 
 ```sh
-git clone --branch codex/iphone-hiking-mode https://github.com/dcotz/dog-tracker-lora.git
+git clone https://github.com/dcotz/dog-tracker-lora.git
 cd dog-tracker-lora
-open AppleApp/DogTracking/DogTracking.xcodeproj
+open apps/ios/DogTracking.xcodeproj
 ```
 
-In an existing clean checkout, run `git fetch origin` and `git switch codex/iphone-hiking-mode` and `git pull --ff-only origin codex/iphone-hiking-mode`, then use the same `open` command. After merge, use updated `main` instead. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
+In an existing checkout with the new layout, run the same `open` command from the repository root. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
 
 ## Sign and run
 

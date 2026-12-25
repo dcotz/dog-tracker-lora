@@ -1,10 +1,10 @@
 # Shared radio sessions
 
-This internal Python package supplies the combined app, the standalone logger HMI and the CLI. It has no standalone window. The [Radio tab](../Position%20App/ui/README.md) provides the desktop controls. The standalone CSV viewer does not use a receiver.
+This internal Python package supplies the combined app, the standalone logger HMI and the CLI. It has no standalone window. The [Radio tab](../../apps/desktop/ui/README.md) provides the desktop controls. The standalone CSV viewer does not use a receiver.
 
 ## Reuse in another application
 
-Install only the backend dependencies with `python -m pip install -r tools/radio/requirements.txt` from the repository root. Make `tools/` importable in your launcher, then use `from radio.manager import RadioManager`. Create one manager per application inside the main guard so spawned workers can import the launcher safely. Share sessions across consumers in that process. Keep presentation, persistence and packet filtering in the consuming app. See [the manager](manager.py) and [session](session.py) for the API and the lifecycle below for cleanup.
+Install only the backend dependencies with `python -m pip install -r libraries/radio/requirements.txt` from the repository root. Make `libraries/` importable in your launcher, then use `from radio.manager import RadioManager`. Create one manager per application inside the main guard so spawned workers can import the launcher safely. Share sessions across consumers in that process. Keep presentation, persistence and packet filtering in the consuming app. See [the manager](manager.py) and [session](session.py) for the API and the lifecycle below for cleanup.
 
 ## Qt-free install
 
@@ -14,32 +14,32 @@ Windows PowerShell
 
 ```powershell
 py -3 -m venv .radio-env
-.\.radio-env\Scripts\python.exe -m pip install -r tools/radio/requirements.txt
-.\.radio-env\Scripts\python.exe "tools/Position App/position_logger/position_logger.py" --help
+.\.radio-env\Scripts\python.exe -m pip install -r libraries/radio/requirements.txt
+.\.radio-env\Scripts\python.exe "apps/desktop/position_logger/position_logger.py" --help
 ```
 
 macOS
 
 ```sh
 python3 -m venv .radio-env
-.radio-env/bin/python -m pip install -r tools/radio/requirements.txt
-.radio-env/bin/python "tools/Position App/position_logger/position_logger.py" --help
+.radio-env/bin/python -m pip install -r libraries/radio/requirements.txt
+.radio-env/bin/python "apps/desktop/position_logger/position_logger.py" --help
 ```
 
-See the [logger guide](../Position%20App/position_logger/README.md) for capture arguments. Keep the checkout intact. For another app use only the backend API below.
+See the [logger guide](../../apps/desktop/position_logger/README.md) for capture arguments. Keep the checkout intact. For another app use only the backend API below.
 
 ## Install and use
 
-Use the [Windows or macOS setup](../Position%20App/README.md#first-launch) to create a Python 3.10+ virtual environment. From the repository root with that environment active, install and launch the combined app.
+Use the [Windows or macOS setup](../../apps/desktop/README.md#first-launch) to create a Python 3.10+ virtual environment. From the repository root with that environment active, install and launch the combined app.
 
 ```sh
 python -m pip install -r requirements.txt
-python "tools/Position App/position_app.py"
+python "apps/desktop/position_app.py"
 ```
 
-The backend uses `meshtastic` for the official API, `PyPubSub` for receive and connection callbacks, `pyserial` for serial discovery and `zeroconf` for local Wi-Fi service discovery. The SDK installs the BLE library Bleak on supported platforms. Session isolation, queues, clocks and locks come from Python’s standard library. The [logger requirements](../Position%20App/position_logger/requirements.txt) also cover the desktop logger. This package has no Qt dependency.
+The backend uses `meshtastic` for the official API, `PyPubSub` for receive and connection callbacks, `pyserial` for serial discovery and `zeroconf` for local Wi-Fi service discovery. The SDK installs the BLE library Bleak on supported platforms. Session isolation, queues, clocks and locks come from Python’s standard library. The [logger requirements](../../apps/desktop/position_logger/requirements.txt) also cover the desktop logger. This package has no Qt dependency.
 
-Use **Radio → Connect** for desktop access. For the CLI run `python "tools/Position App/position_logger/position_logger.py" --help` and choose one receiver with `--port` or `--ble`. Release that receiver in other applications first. A CLI process cannot reuse a session in an already running desktop process.
+Use **Radio → Connect** for desktop access. For the CLI run `python "apps/desktop/position_logger/position_logger.py" --help` and choose one receiver with `--port` or `--ble`. Release that receiver in other applications first. A CLI process cannot reuse a session in an already running desktop process.
 
 ## File layout
 
@@ -52,7 +52,7 @@ Use **Radio → Connect** for desktop access. For the CLI run `python "tools/Pos
 | `worker.py` | Own SDK callbacks in a spawned process, timestamp packets, snapshot selected fields and report nodes, status and link loss. |
 | `readings.py` | Qt-free last battery and GPS samples, valid coordinates and independent receipt times. |
 | `session.py` | Read worker events off the GUI thread, maintain the node directory and dispatch packets to private subscriber queues. |
-| [Radio tab](../Position%20App/ui/radio_tab.py) | Show connections and errors, offer ready sessions to idle tabs and coordinate window close. |
+| [Radio tab](../../apps/desktop/ui/radio_tab.py) | Show connections and errors, offer ready sessions to idle tabs and coordinate window close. |
 
 ## Channel broadcasts
 
@@ -60,7 +60,7 @@ After the session becomes ready, `session.channels()` returns a copy of enabled 
 
 `session.send_text(slot, text)` queues a broadcast of 1–200 UTF-8 bytes and returns a concurrent Future. Invalid text raises ValueError, an unavailable receiver or slot raises ConnectionError and another pending send raises RuntimeError. Poll completion outside the session thread. Success means the SDK call returned, without a delivery guarantee. Failures complete the future with ConnectionError. Never retry automatically. A queued request expires after 15 seconds before SDK submission. An SDK call already in progress cannot be cancelled.
 
-The session thread sends commands on the reverse direction of the process pipe. A worker thread checks the selected slot and calls `sendText` independently of the receive pump. Receive snapshots include destination and PKI metadata for channel filtering. Use a normal subscription and release it before disconnect. [Messages](../Position%20App/ui/README.md#messages) owns its own history and display.
+The session thread sends commands on the reverse direction of the process pipe. A worker thread checks the selected slot and calls `sendText` independently of the receive pump. Receive snapshots include destination and PKI metadata for channel filtering. Use a normal subscription and release it before disconnect. [Messages](../../apps/desktop/ui/README.md#messages) owns its own history and display.
 
 ## Supported API and connection lifecycle
 
@@ -77,19 +77,19 @@ Call `session.readings(["!1234abcd"])` for a dictionary of immutable snapshots b
 
 `session.telemetry_senders()` returns a copy of the remote node IDs seen on the telemetry port since the session became ready. It includes reports without device metrics and excludes encrypted packets, initial directory data and the receiver itself. A new session starts empty. No packet history is stored.
 
-The pump updates one snapshot per node after packet delivery. This API has no history, subscription or teardown and requires no Qt installation. It is intended for latest-value displays such as [Telemetry](../Position%20App/ui/README.md#telemetry). Continue using subscriptions for captures.
+The pump updates one snapshot per node after packet delivery. This API has no history, subscription or teardown and requires no Qt installation. It is intended for latest-value displays such as [Telemetry](../../apps/desktop/ui/README.md#telemetry). Continue using subscriptions for captures.
 
 ## Packet flow
 
 Each SDK process owns one interface. This isolates global PubSub callbacks and allows a stalled Bluetooth, TCP or USB close to be bounded. The worker captures monotonic and UTC time together at callback entry. An ordered pipe carries plain events to the session thread. Status, node and error events update session state directly, outside consumer queues.
 
-`session.subscribe()` returns a new FIFO of `(monotonic_time, utc_time, packet)` events. Treat each packet as read-only. The subscription rejects earlier arrivals still in transit. [Log](../Position%20App/position_logger/position_logger.py) also rejects events before the CSV start time and owns all filtering, counters, duplicate detection, file handles and summaries. Its queue has no display cap, so sustained disk stalls can increase memory use. [Monitor](../Position%20App/radio_monitor/radio_monitor.py) requests a 512-event queue, formats bounded batches and keeps 2,000 display rows. When full it counts dropped display events without waiting. No monitor filter affects another subscriber.
+`session.subscribe()` returns a new FIFO of `(monotonic_time, utc_time, packet)` events. Treat each packet as read-only. The subscription rejects earlier arrivals still in transit. [Log](../../apps/desktop/position_logger/position_logger.py) also rejects events before the CSV start time and owns all filtering, counters, duplicate detection, file handles and summaries. Its queue has no display cap, so sustained disk stalls can increase memory use. [Monitor](../../apps/desktop/radio_monitor/radio_monitor.py) requests a 512-event queue, formats bounded batches and keeps 2,000 display rows. When full it counts dropped display events without waiting. No monitor filter affects another subscriber.
 
 ## Interpreting setup diagnostics
 
 The worker reports elapsed setup time, the requested node download mode and recognised SDK milestones. A ten-second heartbeat continues while the SDK constructor blocks. On Wi-Fi, frame counters sample the reader thread and can differ transiently at completion. Use the session readiness flag for control decisions. Never parse progress strings to decide when to subscribe.
 
-The session keeps the latest 100 pending diagnostic lines in a deque. Desktop consumers drain it into a separate bounded console. Report section names, counts and recognised error descriptions only. Keep SDK payloads, configuration values and channel secrets out of diagnostics. See the [operator guide](../Position%20App/USER_GUIDE.md#connection-diagnostics).
+The session keeps the latest 100 pending diagnostic lines in a deque. Desktop consumers drain it into a separate bounded console. Report section names, counts and recognised error descriptions only. Keep SDK payloads, configuration values and channel secrets out of diagnostics. See the [operator guide](../../apps/desktop/USER_GUIDE.md#connection-diagnostics).
 
 ## Shutdown
 
@@ -147,4 +147,4 @@ Call `manager.connect_wifi(host, port=4403)` with a bare hostname or private IPv
 
 Names are case-normalised. Use one address per physical receiver. Different DNS aliases and raw IP addresses are separate keys. The worker checks the resolved IPv4 address against RFC 1918 and IPv4 link-local ranges and connects to that numeric destination. Use trusted local networks only. No public addresses, IPv6, remote access or port forwarding.
 
-The [official Python API](https://python.meshtastic.org/) exposes [TCPInterface](https://github.com/meshtastic/python/blob/2.7.11/meshtastic/tcp_interface.py). The adapter uses its `hostname` and `portNumber` arguments. The SDK calls `myConnect` at startup and can call it again on EOF. The adapter allows one socket per worker, bounds TCP establishment to ten seconds and requests OS keepalive. Blocking reads allow quiet periods. Failure detection depends on the OS and network. On SDK upgrades recheck this hook and [bench checklist](../Position%20App/ui/README.md#bench-checklist). The overall worker setup deadline and CSV cleanup order are unchanged.
+The [official Python API](https://python.meshtastic.org/) exposes [TCPInterface](https://github.com/meshtastic/python/blob/2.7.11/meshtastic/tcp_interface.py). The adapter uses its `hostname` and `portNumber` arguments. The SDK calls `myConnect` at startup and can call it again on EOF. The adapter allows one socket per worker, bounds TCP establishment to ten seconds and requests OS keepalive. Blocking reads allow quiet periods. Failure detection depends on the OS and network. On SDK upgrades recheck this hook and [bench checklist](../../apps/desktop/ui/README.md#bench-checklist). The overall worker setup deadline and CSV cleanup order are unchanged.

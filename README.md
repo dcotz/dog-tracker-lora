@@ -1,40 +1,52 @@
 # LoRa dog tracker
 
+## Repository layout
+
+See the [migration guide](docs/MIGRATION.md) for old and new paths. Each component owns its build, dependencies, documentation and release version. The root requirements file is a shortcut for desktop installation.
+
+| Component | Start here |
+|---|---|
+| iPhone | [Xcode project and signing](apps/ios/README.md) |
+| Desktop | [Position App and standalone commands](apps/desktop/README.md) |
+| Python library | [Radio without Qt](libraries/radio/README.md) |
+
+Reserved directories document the intended scope of [Android](apps/android/README.md), [web](apps/web/README.md), [tracking service](backend/tracking_service/README.md), [Raspberry Pi deployment](deployment/raspberry_pi/README.md) and [cross-component checks](tests/README.md).
+
 ## Dog Tracking for iPhone
 
-**[User manual](AppleApp/DogTracking/USER_GUIDE.md)** · [Quick start](AppleApp/DogTracking/USER_GUIDE.md#quick-start) · [Map controls](AppleApp/DogTracking/USER_GUIDE.md#map-controls) · [Troubleshooting](AppleApp/DogTracking/USER_GUIDE.md#troubleshooting)
+**[User manual](apps/ios/USER_GUIDE.md)** · [Quick start](apps/ios/USER_GUIDE.md#quick-start) · [Map controls](apps/ios/USER_GUIDE.md#map-controls) · [Troubleshooting](apps/ios/USER_GUIDE.md#troubleshooting)
 
-[Fast connection](AppleApp/DogTracking/USER_GUIDE.md#fast-connection-and-node-downloads) skips the remote directory by default. In **Tracking → Handheld receiver**, tap **Download node database** to load names on demand.
+[Fast connection](apps/ios/USER_GUIDE.md#fast-connection-and-node-downloads) skips the remote directory by default. In **Tracking → Handheld receiver**, tap **Download node database** to load names on demand.
 
 **1.3.0 (build 40) · Hiking Mode Bluetooth recovery**
 
-[Status](AppleApp/DogTracking/USER_GUIDE.md#position-and-age) separates iPhone receipt, handheld reception and GPS or battery sample times. Map and Compass warn about old or undated fixes. [Hiking health](AppleApp/DogTracking/USER_GUIDE.md#hiking-health) shows when the selected source or Bluetooth feed needs attention. A Bluetooth write cannot confirm reception on another radio. Even during a healthy hike, [check the origin and target warnings](AppleApp/DogTracking/USER_GUIDE.md#is-it-safe-to-follow-the-arrow) before following the compass.
+[Status](apps/ios/USER_GUIDE.md#position-and-age) separates iPhone receipt, handheld reception and GPS or battery sample times. Map and Compass warn about old or undated fixes. [Hiking health](apps/ios/USER_GUIDE.md#hiking-health) shows when the selected source or Bluetooth feed needs attention. A Bluetooth write cannot confirm reception on another radio. Even during a healthy hike, [check the origin and target warnings](apps/ios/USER_GUIDE.md#is-it-safe-to-follow-the-arrow) before following the compass.
 
-The iPhone can now supply the handheld’s mesh location and change its onboard GPS mode. Read the [upgrade notes](AppleApp/DogTracking/USER_GUIDE.md#upgrading-to-100) before switching sources. Start [Hiking Mode](AppleApp/DogTracking/USER_GUIDE.md#hiking-mode) in Tracking to request Bluetooth reception while locked. With iPhone GPS selected, the phone also continues supplying fresh fixes for mesh sharing. Stop returns to normal foreground behaviour. During a hike the app tries to recover the same handheld and verifies its GPS settings before resuming. See [Bluetooth recovery](AppleApp/DogTracking/USER_GUIDE.md#bluetooth-recovery). Enable [Hiking alerts](AppleApp/DogTracking/USER_GUIDE.md#hiking-alerts) in Tracking for channel notifications and connection warnings. Tap a text alert for Messages or a connection warning for Tracking. Delivery is best effort. Check **Last hiking text** in Tracking for the latest alert decision.
+The iPhone can now supply the handheld’s mesh location and change its onboard GPS mode. Read the [upgrade notes](apps/ios/USER_GUIDE.md#upgrading-to-100) before switching sources. Start [Hiking Mode](apps/ios/USER_GUIDE.md#hiking-mode) in Tracking to request Bluetooth reception while locked. With iPhone GPS selected, the phone also continues supplying fresh fixes for mesh sharing. Stop returns to normal foreground behaviour. During a hike the app tries to recover the same handheld and verifies its GPS settings before resuming. See [Bluetooth recovery](apps/ios/USER_GUIDE.md#bluetooth-recovery). Enable [Hiking alerts](apps/ios/USER_GUIDE.md#hiking-alerts) in Tracking for channel notifications and connection warnings. Tap a text alert for Messages or a connection warning for Tracking. Delivery is best effort. Check **Last hiking text** in Tracking for the latest alert decision.
 
-The app opens on Map with last reported positions for dogs, hiking companions and base stations and the handheld connection status. Each profile’s coloured circle contains a white paw, walker or antenna. In **Status**, turn off **Show on Map** for any profile to collapse its Status details and exclude it from markers and map framing while continuing to receive reports. Open [Compass](AppleApp/DogTracking/USER_GUIDE.md#compass) for an arrow in the selected profile’s map colour, true bearing, straight-line distance, relative height and report age for the selected profile. Choose [GPS source](AppleApp/DogTracking/USER_GUIDE.md#gps-source) in Tracking for all tabs. On firmware 2.7.26.54e0d8d, confirming iPhone GPS can disable onboard GPS persistently and reboot the handheld. Reconnect to verify. Foreground phone fixes can then be broadcast over the mesh. The unlabelled person marker shows your position. Tap a dog, walker or station icon to select it and see the distance from your position. Use **Tracking** to connect a Meshtastic handheld over Bluetooth LE, [add profiles](AppleApp/DogTracking/USER_GUIDE.md#people-and-base-stations) and select one for the distance line on Map. After renaming a handheld, use [Reset receivers](AppleApp/DogTracking/USER_GUIDE.md#reset-receivers) to forget the saved connection and scan again. Open [Status](AppleApp/DogTracking/USER_GUIDE.md#status) for a pinned handheld summary and every saved profile’s last battery report, position time, distance and relative height using the source chosen in Tracking. Verify live reports before locking the phone. Compact [position and battery ages](AppleApp/DogTracking/USER_GUIDE.md#position-and-age) such as `45s`, `12min` and `10hrs` use each report’s own iPhone receipt time.
+The app opens on Map with last reported positions for dogs, hiking companions and base stations and the handheld connection status. Each profile’s coloured circle contains a white paw, walker or antenna. In **Status**, turn off **Show on Map** for any profile to collapse its Status details and exclude it from markers and map framing while continuing to receive reports. Open [Compass](apps/ios/USER_GUIDE.md#compass) for an arrow in the selected profile’s map colour, true bearing, straight-line distance, relative height and report age for the selected profile. Choose [GPS source](apps/ios/USER_GUIDE.md#gps-source) in Tracking for all tabs. On firmware 2.7.26.54e0d8d, confirming iPhone GPS can disable onboard GPS persistently and reboot the handheld. Reconnect to verify. Foreground phone fixes can then be broadcast over the mesh. The unlabelled person marker shows your position. Tap a dog, walker or station icon to select it and see the distance from your position. Use **Tracking** to connect a Meshtastic handheld over Bluetooth LE, [add profiles](apps/ios/USER_GUIDE.md#people-and-base-stations) and select one for the distance line on Map. After renaming a handheld, use [Reset receivers](apps/ios/USER_GUIDE.md#reset-receivers) to forget the saved connection and scan again. Open [Status](apps/ios/USER_GUIDE.md#status) for a pinned handheld summary and every saved profile’s last battery report, position time, distance and relative height using the source chosen in Tracking. Verify live reports before locking the phone. Compact [position and battery ages](apps/ios/USER_GUIDE.md#position-and-age) such as `45s`, `12min` and `10hrs` use each report’s own iPhone receipt time.
 
-**[Messages](AppleApp/DogTracking/USER_GUIDE.md#messages)** — Open one group chat per enabled channel on the connected handheld. Saved profile names appear beside incoming node IDs without a directory download. Use [Share my position or Request assistance](AppleApp/DogTracking/USER_GUIDE.md#share-your-position-or-request-assistance) to broadcast the selected location as both text and a native Meshtastic position. On reconnect the app imports available queued channel texts and restores up to 100 messages per channel with unread counts. See [message history and privacy](AppleApp/DogTracking/USER_GUIDE.md#message-history-and-privacy). Use **Fetch Messages** at the top left of Messages to check the connected handheld’s queue. Catch-up is best effort. A successful Bluetooth write does not confirm delivery to another hiker. Always arrange a backup plan.
+**[Messages](apps/ios/USER_GUIDE.md#messages)** — Open one group chat per enabled channel on the connected handheld. Saved profile names appear beside incoming node IDs without a directory download. Use [Share my position or Request assistance](apps/ios/USER_GUIDE.md#share-your-position-or-request-assistance) to broadcast the selected location as both text and a native Meshtastic position. On reconnect the app imports available queued channel texts and restores up to 100 messages per channel with unread counts. See [message history and privacy](apps/ios/USER_GUIDE.md#message-history-and-privacy). Use **Fetch Messages** at the top left of Messages to check the connected handheld’s queue. Catch-up is best effort. A successful Bluetooth write does not confirm delivery to another hiker. Always arrange a backup plan.
 
-**[Offline walks](AppleApp/DogTracking/USER_GUIDE.md#offline-map)** — Download the visible area in Dog Tracking before leaving coverage. One local OpenStreetMap road and trail map works alongside Bluetooth and GPS. Standard and Hybrid use Apple Maps online.
+**[Offline walks](apps/ios/USER_GUIDE.md#offline-map)** — Download the visible area in Dog Tracking before leaving coverage. One local OpenStreetMap road and trail map works alongside Bluetooth and GPS. Standard and Hybrid use Apple Maps online.
 
-For installation, follow [Open in Xcode 16.2](AppleApp/DogTracking/README.md#open-in-xcode-162) and [Sign and run](AppleApp/DogTracking/README.md#sign-and-run). Use a physical iPhone running iOS 16 or later. The [device checklist](AppleApp/DogTracking/README.md#physical-acceptance-checklist) covers reconnection, multiple dogs and map behaviour.
+For installation, follow [Open in Xcode 16.2](apps/ios/README.md#open-in-xcode-162) and [Sign and run](apps/ios/README.md#sign-and-run). Use a physical iPhone running iOS 16 or later. The [device checklist](apps/ios/README.md#physical-acceptance-checklist) covers reconnection, multiple dogs and map behaviour.
 
-For a walk, follow the [pre-departure checks](AppleApp/DogTracking/USER_GUIDE.md#before-you-pocket-the-phone). Hiking alerts work with either GPS source. Unread counts stay inside Messages. The phone icon has no unread counter.
+For a walk, follow the [pre-departure checks](apps/ios/USER_GUIDE.md#before-you-pocket-the-phone). Hiking alerts work with either GPS source. Unread counts stay inside Messages. The phone icon has no unread counter.
 
 ## Position app
 
-**[Position App 1.9.0 user guide](tools/Position%20App/USER_GUIDE.md)** · [Connection diagnostics](tools/Position%20App/USER_GUIDE.md#connection-diagnostics) · [First recording over Wi-Fi](tools/Position%20App/USER_GUIDE.md#first-recording-over-wi-fi) · [Troubleshooting](tools/Position%20App/USER_GUIDE.md#troubleshooting)
+**[Position App 1.9.1 user guide](apps/desktop/USER_GUIDE.md)** · [Connection diagnostics](apps/desktop/USER_GUIDE.md#connection-diagnostics) · [First recording over Wi-Fi](apps/desktop/USER_GUIDE.md#first-recording-over-wi-fi) · [Troubleshooting](apps/desktop/USER_GUIDE.md#troubleshooting)
 
-Open [tools/Position App/position_app.py](tools/Position%20App/position_app.py) in VS Code with the project's `.venv` interpreter and click **Run Python File**. For a fresh checkout, [install the dependencies](#set-up-the-position-logger-and-viewer) first.
+Open [apps/desktop/position_app.py](apps/desktop/position_app.py) in VS Code with the project's `.venv` interpreter and click **Run Python File**. For a fresh checkout, [install the dependencies](#set-up-the-position-logger-and-viewer) first.
 
-- **Radio** lists each receiver in a table with its short name, communication type, interface, connection state, active applications, known nodes and last packet age. Choose **USB serial** and a port, [**Bluetooth LE**](tools/Position%20App/position_logger/README.md#bluetooth-le) and a discovered device, or [**Wi-Fi (LAN)**](tools/Position%20App/ui/README.md#wi-fi-on-a-local-network) and a discovered receiver or manual host on TCP 4403. Click **Connect** and wait for **Connected**. Sessions use `type-interface-shortName`, for example `USB-COM6-SLVR`. If the receiver has no short name, its ID is used when available. The first ready receiver is offered to **Monitor**, **Messages**, **Log** and **Telemetry**. Each tab has its own receiver selector.
-- [**Messages**](tools/Position%20App/USER_GUIDE.md#messages) lets you choose a connected receiver and enabled channel, read timestamped group text and broadcast a reply with **Send** or Enter. Submission does not confirm delivery. No chat history is written to disk by the app.
-- **Log** and **Monitor** can run together on that one connection, in either start order. Start or stop each independently. To [record multiple trackers](tools/Position%20App/position_logger/README.md#record-several-trackers-together), click **Add** and **Start** for each tracker, even while others are recording. **Start all** starts idle rows. **Stop all** closes all active files. Each tracker has its own start time, CSV, counters and distance line.
+- **Radio** lists each receiver in a table with its short name, communication type, interface, connection state, active applications, known nodes and last packet age. Choose **USB serial** and a port, [**Bluetooth LE**](apps/desktop/position_logger/README.md#bluetooth-le) and a discovered device, or [**Wi-Fi (LAN)**](apps/desktop/ui/README.md#wi-fi-on-a-local-network) and a discovered receiver or manual host on TCP 4403. Click **Connect** and wait for **Connected**. Sessions use `type-interface-shortName`, for example `USB-COM6-SLVR`. If the receiver has no short name, its ID is used when available. The first ready receiver is offered to **Monitor**, **Messages**, **Log** and **Telemetry**. Each tab has its own receiver selector.
+- [**Messages**](apps/desktop/USER_GUIDE.md#messages) lets you choose a connected receiver and enabled channel, read timestamped group text and broadcast a reply with **Send** or Enter. Submission does not confirm delivery. No chat history is written to disk by the app.
+- **Log** and **Monitor** can run together on that one connection, in either start order. Start or stop each independently. To [record multiple trackers](apps/desktop/position_logger/README.md#record-several-trackers-together), click **Add** and **Start** for each tracker, even while others are recording. **Start all** starts idle rows. **Stop all** closes all active files. Each tracker has its own start time, CSV, counters and distance line.
 - Recording status, progress, time, counters and controls stay on **Log**. Switching tabs leaves capture running. Return to **Log** to stop it.
 - **Log → Review recording** lets you open one tracker CSV from the most recent run. It becomes available when the CSV is ready. Click again to refresh the snapshot while logging or after stopping.
-- **[Map](tools/Position%20App/USER_GUIDE.md#map)** shows one last-known dot per node across all connected receivers. Click a row to centre on its position. No recording is required.
-- **[Telemetry](tools/Position%20App/USER_GUIDE.md#telemetry)** sits immediately before **Review**, the last tab. Choose a connected receiver, then add any remote node by name or ID. **Add all** adds only bold nodes, which sent telemetry during this connection. Compare battery or external power icons and GPS coordinates with altitude, receipt time and fix time. The receiver stays above the list. No recording is required.
+- **[Map](apps/desktop/USER_GUIDE.md#map)** shows one last-known dot per node across all connected receivers. Click a row to centre on its position. No recording is required.
+- **[Telemetry](apps/desktop/USER_GUIDE.md#telemetry)** sits immediately before **Review**, the last tab. Choose a connected receiver, then add any remote node by name or ID. **Add all** adds only bold nodes, which sent telemetry during this connection. Compare battery or external power icons and GPS coordinates with altitude, receipt time and fix time. The receiver stays above the list. No recording is required.
 - **Review → Open CSV…** opens any saved recording, even without a radio connected. Click a map dot or a gap chart dot to select and scroll to its CSV row. Right-click to place a receiver and measure to the selected point, or to the latest valid point when nothing is selected. Switching tabs preserves the open file and the recording session. Closing the window requests a clean stop from any tab.
 
 ### Monitor
@@ -44,7 +56,7 @@ Bold names in the sender dropdown indicate any packet heard on this connection. 
 Use **Monitor** for a live, read-only view of packets delivered by the connected Meshtastic receiver. It does not change radio settings, send mesh messages or write a CSV.
 
 1. Connect on **Radio**. On **Monitor**, check **Connected receiver**. With multiple devices you can choose a different connected receiver for each idle tab.
-2. Click **Start monitor**. The console starts with **All nodes**. Each line shows local callback time, application, sender and available details. The timestamp includes time spent waiting for delivery to the callback. [Receiver-local reports](tools/Position%20App/USER_GUIDE.md#why-the-receiver-sends-extra-telemetry) can appear alongside mesh traffic. The monitor shows only packets the receiver delivers to the Python API.
+2. Click **Start monitor**. The console starts with **All nodes**. Each line shows local callback time, application, sender and available details. The timestamp includes time spent waiting for delivery to the callback. [Receiver-local reports](apps/desktop/USER_GUIDE.md#why-the-receiver-sends-extra-telemetry) can appear alongside mesh traffic. The monitor shows only packets the receiver delivers to the Python API.
 3. Choose **All messages**, **Text message**, **Telemetry**, **Position**, **Encrypted** or another Meshtastic application type to filter retained and incoming packets. This combines with the sender filter. While recording, Log shows all incoming positions in the same format. Selected trackers appear in green. Other senders appear in light grey and do not affect CSVs, counters or map tracks. Search **Sender** by short name or `!nodeid` and select a match. Check the ID beside duplicate names. You can also enter a full ID and press Enter before the first packet. **All nodes** restores the retained history without reconnecting.
 4. **Stop monitor** ends only the display subscription. Recording continues. Starting the monitor again clears its history and filter. Changing tabs keeps both consumers running.
 
@@ -53,33 +65,33 @@ The last 2,000 packets stay in memory. Under heavy load the console reports drop
 ### Disconnecting and switching receivers
 
 - In Log, **Stop** finalises one CSV and **Stop all** finalises all active CSVs. The receiver stays connected on all three transports. To release the radio, stop its consumers, select the session on **Radio** and click **Disconnect selected**. Once cleanup finishes, the session disappears from the list. Connection diagnostics retain the disconnect message and any errors. Closing the app also finalises recording before releasing receivers.
-- Connect distinct receivers over any combination of USB serial, Bluetooth LE and Wi-Fi. Each live tab uses one receiver at a time. Follow the [two-radio walkthrough](tools/Position%20App/USER_GUIDE.md#using-multiple-receivers). The first session to claim a Meshtastic node ID keeps it.
+- Connect distinct receivers over any combination of USB serial, Bluetooth LE and Wi-Fi. Each live tab uses one receiver at a time. Follow the [two-radio walkthrough](apps/desktop/USER_GUIDE.md#using-multiple-receivers). The first session to claim a Meshtastic node ID keeps it.
 - The receiver selector locks while its tab is running. Stop that tab before switching. If a link drops, check the connection diagnostics on **Radio**, reconnect and restart the affected consumers manually. A new recording creates new files.
 
-See [the radio package guide](tools/radio/README.md) for ownership, packet flow and cleanup.
+See [the radio package guide](libraries/radio/README.md) for ownership, packet flow and cleanup.
 
 ### Launch from the repository root
 
 Windows PowerShell
 
 ```powershell
-.\.venv\Scripts\python.exe ".\tools\Position App\position_app.py"
+.\.venv\Scripts\python.exe ".\apps\desktop\position_app.py"
 ```
 
 macOS
 
 ```sh
-.venv/bin/python "tools/Position App/position_app.py"
+.venv/bin/python "apps/desktop/position_app.py"
 ```
 
 ## Code and module guides
 
-Start with the [tools directory guide](tools/README.md) for entry points, dependencies, data flow and the files to edit for each feature. The [Radio backend](tools/radio/README.md) and [Radio tab](tools/Position%20App/ui/README.md) have separate responsibilities. [Monitor](tools/Position%20App/radio_monitor/README.md), [Log](tools/Position%20App/position_logger/README.md) and [Review](tools/Position%20App/position_viewer/README.md) use the [shared components](tools/Position%20App/shared/README.md).
+Start with the [Python tools guide](docs/README.md) for entry points, dependencies, data flow and the files to edit for each feature. The [Radio backend](libraries/radio/README.md) and [Radio tab](apps/desktop/ui/README.md) have separate responsibilities. [Monitor](apps/desktop/radio_monitor/README.md), [Log](apps/desktop/position_logger/README.md) and [Review](apps/desktop/position_viewer/README.md) use the [shared components](apps/desktop/shared/README.md).
 
 ## Standalone tools
 
-- [Position logger](tools/Position%20App/position_logger/README.md) records live Heltec position packets via a LilyGo connected by USB, Bluetooth LE or local Wi-Fi (desktop). Use the [desktop controls](tools/Position%20App/position_logger/README.md#desktop-controls) or the command line.
-- [Position viewer](tools/Position%20App/position_viewer/README.md) displays CSV recordings on a map, graph and table with timing and GPS statistics.
+- [Position logger](apps/desktop/position_logger/README.md) records live Heltec position packets via a LilyGo connected by USB, Bluetooth LE or local Wi-Fi (desktop). Use the [desktop controls](apps/desktop/position_logger/README.md#desktop-controls) or the command line.
+- [Position viewer](apps/desktop/position_viewer/README.md) displays CSV recordings on a map, graph and table with timing and GPS statistics.
 
 Each guide includes installation and run commands for that tool alone.
 
@@ -107,23 +119,23 @@ If you already have this checkout's `.venv`, run only the second line. In an act
 python -m pip install -r requirements.txt
 ```
 
-See the [logger guide](tools/Position%20App/position_logger/README.md) for USB and Bluetooth setup and capture commands and the [viewer guide](tools/Position%20App/position_viewer/README.md) for opening CSVs and setting up optional Hybrid imagery.
+See the [logger guide](apps/desktop/position_logger/README.md) for USB and Bluetooth setup and capture commands and the [viewer guide](apps/desktop/position_viewer/README.md) for opening CSVs and setting up optional Hybrid imagery.
 
 ### Recording safety and headless use
 
-The [radio-only setup](tools/radio/README.md#qt-free-install) also runs the CLI without Qt. For the full app see the [Windows and macOS launch commands](tools/Position%20App/README.md#first-launch) and [smoke checklist](tools/Position%20App/README.md#smoke-checklist).
+The [radio-only setup](libraries/radio/README.md#qt-free-install) also runs the CLI without Qt. For the full app see the [Windows and macOS launch commands](apps/desktop/README.md#first-launch) and [smoke checklist](apps/desktop/README.md#smoke-checklist).
 
-New recordings use `tools/Position App/position_logger/data/`. Older recordings remain in `tools/position_logger/data/`. Both are ignored by Git. Open either location in Review. There is no automatic migration. An existing CLI output is protected unless you deliberately supply both `--output` and `--overwrite`. Stop waits for eligible packets already in transit before closing the CSVs.
+New recordings use `apps/desktop/position_logger/data/`. Older recordings remain in `tools/Position App/position_logger/data/` or `tools/position_logger/data/`. All three are ignored by Git. Open either location in Review. There is no automatic migration. An existing CLI output is protected unless you deliberately supply both `--output` and `--overwrite`. Stop waits for eligible packets already in transit before closing the CSVs.
 
 ### Resuming the Position App
 
 The title shows the app version and, when available, the checkout revision. If Wi-Fi was selected at exit, the next launch refreshes local radio discovery automatically. On restart, check the remembered port, BLE device or LAN endpoint and click **Connect**. Log restores tracker IDs for that receiver and remembers timed or manual duration. Check the selection before starting. Startup discovers USB or BLE devices or restores the LAN fields without scanning the network.
 
-**Radio** shows packet age for each connection. **Quiet** means at least 60 seconds since the last packet on a connected session. **Log → Open Data Folder** opens the current recordings directory. **Clear Diagnostic Console** affects only the visible history in its tab. See [desktop preferences](tools/Position%20App/README.md#desktop-preferences) for storage and fallback behaviour.
+**Radio** shows packet age for each connection. **Quiet** means at least 60 seconds since the last packet on a connected session. **Log → Open Data Folder** opens the current recordings directory. **Clear Diagnostic Console** affects only the visible history in its tab. See [desktop preferences](apps/desktop/README.md#desktop-preferences) for storage and fallback behaviour.
 
 ### Local Wi-Fi receiver
 
-If you installed the app before Wi-Fi discovery was added, rerun the [dependency installation](#set-up-the-position-logger-and-viewer) for `zeroconf`. In Position App 1.8.0, choose **Radio → Wi-Fi (LAN) → Refresh**, select a discovered Meshtastic receiver and click **Connect**. Check **Connection diagnostics** for Wi-Fi refresh timings and advertised endpoints. After Connect, the same console reports SDK setup progress and configuration completion. USB serial, Bluetooth LE and Wi-Fi all start with [Fast connection](tools/Position%20App/USER_GUIDE.md#fast-connection-and-node-downloads) enabled. To fetch saved node names later, stop Monitor and Log on that receiver, select its row and click **Download node database**. If discovery is unavailable, use manual entry. After enabling Wi-Fi, cycle through the receiver’s display screens to find its assigned IP address. If your firmware has no Wi-Fi screen, check the router’s DHCP list. In **Radio → Wi-Fi (LAN)** enter that address, leave TCP at **4403** and click **Connect**. This normally disables BLE on that node. Use a trusted LAN only. Never forward TCP 4403 to the internet. See the [configuration and bench checklist](tools/Position%20App/ui/README.md#wi-fi-on-a-local-network). No extra Python packages are required.
+If you installed the app before Wi-Fi discovery was added, rerun the [dependency installation](#set-up-the-position-logger-and-viewer) for `zeroconf`. In Position App 1.8.0, choose **Radio → Wi-Fi (LAN) → Refresh**, select a discovered Meshtastic receiver and click **Connect**. Check **Connection diagnostics** for Wi-Fi refresh timings and advertised endpoints. After Connect, the same console reports SDK setup progress and configuration completion. USB serial, Bluetooth LE and Wi-Fi all start with [Fast connection](apps/desktop/USER_GUIDE.md#fast-connection-and-node-downloads) enabled. To fetch saved node names later, stop Monitor and Log on that receiver, select its row and click **Download node database**. If discovery is unavailable, use manual entry. After enabling Wi-Fi, cycle through the receiver’s display screens to find its assigned IP address. If your firmware has no Wi-Fi screen, check the router’s DHCP list. In **Radio → Wi-Fi (LAN)** enter that address, leave TCP at **4403** and click **Connect**. This normally disables BLE on that node. Use a trusted LAN only. Never forward TCP 4403 to the internet. See the [configuration and bench checklist](apps/desktop/ui/README.md#wi-fi-on-a-local-network). No extra Python packages are required.
 
 ## Automatic branch cleanup
 
