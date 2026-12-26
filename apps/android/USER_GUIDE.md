@@ -2,6 +2,10 @@
 
 [Installation](README.md) · [Acceptance walkthrough](ACCEPTANCE.md)
 
+## Updating the tablet
+
+Use Android Studio **Run** for normal testing. Keep using the same signing key for updates. If Android rejects an update because the signatures differ, check the [signing guide](README.md#optional-release-signing) before uninstalling. Uninstalling removes local profiles, messages and downloaded maps. It can also leave the handheld’s onboard GPS disabled. Restore it first if the app disabled it.
+
 ## Before the first walk
 
 Open **Tracking → Scan for receivers** with the handheld nearby and other Bluetooth clients disconnected. On Android 8.1 allow location and enable the system Location switch for scanning. Android 12 and later ask for Nearby devices. Select by name and Bluetooth suffix, accept Android pairing and wait for **Connected** plus the correct mesh ID. A BLE address is different from a mesh ID. When a scan fails, check permission in Settings → Apps → Dog Tracking and try again.

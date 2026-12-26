@@ -12,7 +12,9 @@
 
 ## Validation status
 
-The Gradle debug APK assembled on Linux with JDK 17 and cached official dependencies. The cloud environment used a temporary local Maven mirror outside the project. The packaged manifest declares minimum 27, target 35 and the launcher activity. No Android Studio GUI, emulator, tablet, pairing, field GPS, alert, map rendering or locked-screen run is claimed. All 14 scenarios below await physical review. Use a private group and never transmit a false distress request.
+The original preview (`5653627`) assembled on Linux with JDK 17, Gradle 8.9 and a temporary dependency mirror. Its manifest declared minimum 27 and target 35. Commits `842180d` and `7549540` subsequently updated the toolchain and added [optional release signing](README.md#optional-release-signing). The earlier build check does not validate these changes.
+
+Davide reported that the Android application ran on the SM-T580 and generally worked as expected. The precise build revision, signing variant and individual field outcomes were not recorded. All 14 rows remain pending until checked individually. Record the build variant and verify the release certificate separately if distributing an APK. Use a private group and never transmit a false distress request.
 
 | Scenario | Implementation to inspect | Device result |
 |---|---|---|
