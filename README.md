@@ -6,11 +6,12 @@ See the [migration guide](docs/MIGRATION.md) for old and new paths. Each compone
 
 | Component | Start here |
 |---|---|
+| Android 8.1+ | [Android Studio setup](apps/android/README.md) · [User guide](apps/android/USER_GUIDE.md) · [Field checklist](apps/android/ACCEPTANCE.md) |
 | iPhone | [Xcode project and signing](apps/ios/README.md) |
 | Desktop | [Mesh Toolkit and standalone commands](apps/desktop/README.md) |
 | Python library | [Radio without Qt](libraries/radio/README.md) |
 
-Reserved directories document the intended scope of [Android](apps/android/README.md), [web](apps/web/README.md), [tracking service](backend/tracking_service/README.md), [Raspberry Pi deployment](deployment/raspberry_pi/README.md) and [cross-component checks](tests/README.md).
+Reserved directories document the intended scope of [web](apps/web/README.md), [tracking service](backend/tracking_service/README.md), [Raspberry Pi deployment](deployment/raspberry_pi/README.md) and [cross-component checks](tests/README.md).
 
 ## Dog Tracking for iPhone
 
