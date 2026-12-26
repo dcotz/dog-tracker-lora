@@ -1,0 +1,39 @@
+plugins {
+    id 'com.android.application' version '8.13.2'
+    id 'org.jetbrains.kotlin.android' version '2.0.21'
+}
+android {
+    namespace 'com.dcotz.dogtracking'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.dcotz.dogtracking'
+        minSdk 27
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    def signingPath = providers.gradleProperty('dogTrackingSigningFile').orNull ?: System.getenv('DOG_TRACKING_SIGNING_FILE')
+    def signingFile = signingPath ? file(signingPath) : null
+    if (signingFile?.exists()) {
+        def signingProps = new Properties()
+        signingFile.withInputStream { signingProps.load(it) }
+        signingConfigs {
+            release {
+                storeFile file(signingProps.getProperty('storeFile'))
+                storePassword signingProps.getProperty('storePassword')
+                keyAlias signingProps.getProperty('keyAlias')
+                keyPassword signingProps.getProperty('keyPassword')
+            }
+        }
+        buildTypes {
+            release {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+}
