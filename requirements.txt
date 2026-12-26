@@ -1,1 +1,1 @@
--r "tools/Position App/requirements.txt"
+-r apps/desktop/requirements.txt
