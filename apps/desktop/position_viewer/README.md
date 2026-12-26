@@ -14,7 +14,7 @@ The [viewer requirements](requirements.txt) install Matplotlib for plots, PySide
 
 ## Installation and launch
 
-Run the commands below from the repository root. Open the repository folder in VS Code and choose **Terminal → New Terminal**. Use 64-bit Python 3.10 or newer. If you already have the logger's virtual environment in this checkout, skip the first command for your platform.
+Run the commands below from the repository root. Open the repository folder in VS Code and choose **Terminal → New Terminal**. Use 64-bit Python 3.10 or newer. If you already have the platform-specific environment (`.venv` on Windows or `venv` on macOS) in this checkout, skip the first command.
 
 ## Windows PowerShell
 
@@ -27,9 +27,9 @@ py -3 -m venv .venv
 ## macOS
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r "apps/desktop/position_viewer/requirements.txt"
-.venv/bin/python "apps/desktop/position_viewer/position_viewer.py"
+python3 -m venv venv
+venv/bin/python -m pip install -r "apps/desktop/position_viewer/requirements.txt"
+venv/bin/python "apps/desktop/position_viewer/position_viewer.py"
 ```
 
 For later launches, repeat only the last command.

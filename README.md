@@ -38,7 +38,7 @@ For a walk, follow the [pre-departure checks](apps/ios/USER_GUIDE.md#before-you-
 
 **[Mesh Toolkit 1.9.1 user guide](apps/desktop/USER_GUIDE.md)** · [Connection diagnostics](apps/desktop/USER_GUIDE.md#connection-diagnostics) · [First recording over Wi-Fi](apps/desktop/USER_GUIDE.md#first-recording-over-wi-fi) · [Troubleshooting](apps/desktop/USER_GUIDE.md#troubleshooting)
 
-Open [apps/desktop/mesh_toolkit.py](apps/desktop/mesh_toolkit.py) in VS Code with the project's `.venv` interpreter and click **Run Python File**. For a fresh checkout, [install the dependencies](#set-up-the-position-logger-and-viewer) first.
+Open [apps/desktop/mesh_toolkit.py](apps/desktop/mesh_toolkit.py) in VS Code and select the project's virtual-environment interpreter (`.venv` on Windows, `venv` on macOS). For a fresh checkout, [install the dependencies](#set-up-the-position-logger-and-viewer) first. On macOS, launch from the terminal using the command below.
 
 - **Radio** lists each receiver in a table with its short name, communication type, interface, connection state, active applications, known nodes and last packet age. Choose **USB serial** and a port, [**Bluetooth LE**](apps/desktop/position_logger/README.md#bluetooth-le) and a discovered device, or [**Wi-Fi (LAN)**](apps/desktop/ui/README.md#wi-fi-on-a-local-network) and a discovered receiver or manual host on TCP 4403. Click **Connect** and wait for **Connected**. Sessions use `type-interface-shortName`, for example `USB-COM6-SLVR`. If the receiver has no short name, its ID is used when available. The first ready receiver is offered to **Monitor**, **Messages**, **Log** and **Telemetry**. Each tab has its own receiver selector.
 - [**Messages**](apps/desktop/USER_GUIDE.md#messages) lets you choose a connected receiver and enabled channel, read timestamped group text and broadcast a reply with **Send** or Enter. Submission does not confirm delivery. No chat history is written to disk by the app.
@@ -81,7 +81,8 @@ Windows PowerShell
 macOS
 
 ```sh
-.venv/bin/python "apps/desktop/mesh_toolkit.py"
+PYTHONPATH="$(venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')" \
+  venv/bin/python "apps/desktop/mesh_toolkit.py"
 ```
 
 ## Code and module guides
@@ -109,11 +110,11 @@ py -3 -m venv .venv
 ### macOS
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
+python3 -m venv venv
+venv/bin/python -m pip install -r requirements.txt
 ```
 
-If you already have this checkout's `.venv`, run only the second line. In an activated environment the same install command works on either system.
+If you already have this checkout's environment, run only the install command for your platform. On macOS, use a visible directory name such as `venv`: Qt may ignore platform plugins installed inside a hidden dot-directory.
 
 ```sh
 python -m pip install -r requirements.txt

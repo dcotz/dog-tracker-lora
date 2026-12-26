@@ -43,12 +43,13 @@ py -3 -m venv .venv
 ### macOS Terminal
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python "apps/desktop/mesh_toolkit.py"
+python3 -m venv venv
+venv/bin/python -m pip install -r requirements.txt
+PYTHONPATH="$(venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')" \
+  venv/bin/python "apps/desktop/mesh_toolkit.py"
 ```
 
-Create the environment once. Repeat the install command after dependency changes. For everyday use, run only the last line. Alternatively, in VS Code choose **Python: Select Interpreter**, select the project’s `.venv`, open [mesh_toolkit.py](mesh_toolkit.py) and click **Run Python File**. Keep the quotes around paths containing spaces.
+Create the environment once. Repeat the install command after dependency changes. For everyday use, run only the last two lines. On macOS, keep the environment in a visible directory such as `venv`; Qt may skip plugins under hidden dot-directories. The launch command explicitly includes the environment's package directory. In VS Code choose **Python: Select Interpreter** and select the platform environment (`.venv` on Windows, `venv` on macOS). Keep the quotes around paths containing spaces.
 
 The title shows the app version and, when available, the short Git revision. Include both when reporting a problem. The [entry-point list](README.md#entry-points) also covers the standalone viewer, logger and command line. The CLI supports USB and Bluetooth only.
 

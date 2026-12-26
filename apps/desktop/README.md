@@ -8,7 +8,7 @@ Use the combined desktop app for live monitoring, channel messages, telemetry, l
 
 ## First launch
 
-Use 64-bit Python 3.10 or later with compatible PySide6 wheels. Open the **repository root** in VS Code. In **Terminal → New Terminal**, run the block for your platform. If the environment exists, skip its creation. After setup choose **Python: Select Interpreter** and select the interpreter inside `.venv`.
+Use 64-bit Python 3.10 or later with compatible PySide6 wheels. Open the **repository root** in VS Code. In **Terminal → New Terminal**, run the block for your platform. If the platform-specific environment already exists (`.venv` on Windows or `venv` on macOS), skip its creation. After setup choose **Python: Select Interpreter** and select that environment. Use a visible directory name on macOS: Qt may ignore platform plugins installed inside hidden dot-directories. The macOS launch command also sets the environment's package path explicitly.
 
 ### Windows PowerShell
 
@@ -21,9 +21,10 @@ py -3 -m venv .venv
 ### macOS
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python "apps/desktop/mesh_toolkit.py"
+python3 -m venv venv
+venv/bin/python -m pip install -r requirements.txt
+PYTHONPATH="$(venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')" \
+  venv/bin/python "apps/desktop/mesh_toolkit.py"
 ```
 
 ## Entry points

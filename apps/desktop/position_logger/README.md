@@ -28,7 +28,7 @@ Bold entries in **Tracker** have sent a position packet during the current conne
 
 Install the dependencies once using the [macOS](#install-dependencies-on-macos) or [Windows](#install-python-and-dependencies) section below. If you already installed the command-line logger, repeat the pip install command below to install the HMI and map dependencies.
 
-1. Open the repository in VS Code with the Microsoft Python extension. From **Python: Select Interpreter** choose the project's `.venv` interpreter.
+1. Open the repository in VS Code with the Microsoft Python extension. From **Python: Select Interpreter** choose the project's environment (`.venv` on Windows, `venv` on macOS).
 2. Open [position_logger_hmi.py](position_logger_hmi.py) and click **Run Python File** (▶). This opens the logger window.
 3. On **Radio**, choose **USB serial**, [**Bluetooth LE**](#bluetooth-le) or **Wi-Fi (LAN)**, select the receiver or enter its LAN host and port and click **Connect**. For USB, close other serial monitors. If several ports appear, compare the **Refresh** results with the cable unplugged and plugged in.
 4. Wait for **Connected**, then open **Log** and check **Connected receiver**. Under **Tracker**, choose a device by short name and ID (for example, `DOG1 - !1234abcd`). You can also type the ID directly with or without the leading `!`. Choose a duration in minutes (default 20) or check **Run until stopped** for field recording. Click **Start all**.
@@ -128,8 +128,8 @@ Open the repository folder in VS Code. Choose **Terminal → New Terminal** and 
 From the repository root, create a private Python environment once and install the logger dependencies.
 
 ```sh
-python3 -m venv .venv
-source .venv/bin/activate
+python3 -m venv venv
+source venv/bin/activate
 python -m pip install -r "apps/desktop/position_logger/requirements.txt"
 ```
 
@@ -143,11 +143,11 @@ python -c "from meshtastic.serial_interface import SerialInterface; from pubsub 
 python "apps/desktop/position_logger/position_logger.py" --help
 ```
 
-Expect no broken requirements, `Logger imports OK`, and the command options. If an import fails, run `python -m pip --version` and check that its path includes this project's `.venv`. Reactivate the environment and repeat the install command if needed.
+Expect no broken requirements, `Logger imports OK`, and the command options. If an import fails, run `python -m pip --version` and check that its path includes this project's `venv`. Reactivate the environment and repeat the install command if needed.
 
 ## Run the logger on macOS
 
-In each new VS Code terminal, run `source .venv/bin/activate` from the repository root. If using the VS Code Python extension, choose **Python: Select Interpreter** in the Command Palette and select `.venv/bin/python`.
+In each new VS Code terminal, run `source venv/bin/activate` from the repository root. If using the VS Code Python extension, choose **Python: Select Interpreter** in the Command Palette and select `venv/bin/python`.
 
 ```sh
 python -m serial.tools.list_ports -v
