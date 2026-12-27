@@ -30,6 +30,17 @@ The first launch prints a private **Receiver setup code** to the host terminal. 
 
 GET /api/access reports setup and lock state. POST verifies the current secret and optionally replaces it. DELETE locks. Discovery, receiver changes and PUT /api/pin require the additional grant. Pins use the actual Meshtastic ID and persist mode and coordinates in SQLite separately from GPS reports. No fixed-position command is sent.
 
+## Reset a forgotten receiver password
+
+Use a terminal on the backend computer as the account running the service. Anyone with shell access and write permission to this data folder can reset the password. There is no browser reset route. Protect the host account and terminal output.
+
+1. Stop the backend with Ctrl+C. This interrupts collection and clears temporary chat.
+2. From the repository root, using the same Python environment, run `python -m backend.tracking_service --reset-password`. If you normally use `--data-dir`, pass the same folder here and when restarting.
+3. Check the displayed database path. Type **RESET** exactly to confirm. Any other input cancels. Only the receiver administrator record is removed. Profiles, saved readings, pins, receiver selection and the separate LAN token are unaffected.
+4. Restart normally. Use the private setup code printed in the terminal under **Tracking → Home receiver** to choose a new password. Reload the page if necessary.
+
+The launcher holds a SQLite lock on a separate dashboard.lock file while running or resetting. The file can remain after exit. Leave it in place. If the folder is busy, stop the other process first. A missing database is never created by reset.
+
 ## Optional command-line receiver override
 
 Close other clients using the radio. Run discovery once with `python -m backend.tracking_service --discover wifi` (or `usb`, `ble`). Discovery prints available endpoints and exits. Choose **one** launch command and replace the example address with your actual endpoint.

@@ -8,6 +8,8 @@ Use the [server setup](../../backend/tracking_service/README.md) to start the da
 
 On first launch, copy the private setup code from the backend terminal. In **Tracking → Home receiver**, enter it and choose a unique password (10–256 characters). On later visits enter the password and press **Unlock**. To change it while unlocked, enter both the current and new passwords. **Lock settings** immediately revokes this browser’s access. Access also expires after 15 minutes or a server restart. Locking does not disconnect the receiver or prevent viewing, profile edits or messaging. The optional LAN token remains separate. Only administer over a trusted connection.
 
+Forgot your receiver password? On the backend computer, stop the server, run `python -m backend.tracking_service --reset-password` and confirm with **RESET**. Restart and use the new terminal setup code. See [host recovery and custom data folders](../../backend/tracking_service/README.md#reset-a-forgotten-receiver-password). Browser access alone cannot reset it.
+
 ### Connect
 
 Under **Home receiver**, choose Wi-Fi, USB serial or Bluetooth LE. Press **Refresh** to scan from the computer running the service, choose SARN or another device and press **Connect**. Wi-Fi also accepts a manual LAN address and TCP port (normally 4403). Check for **Radio connected**. If the device is unavailable the server retries until you change it or disconnect.
