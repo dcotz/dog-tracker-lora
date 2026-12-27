@@ -1,0 +1,92 @@
+"""Single event-loop owner of the latest report for each registered node."""
+import json
+import math
+import sqlite3
+
+from radio.readings import coordinates, packet_reading
+
+
+def number(value):
+    return value if type(value) in (float, int) and math.isfinite(value) else None
+
+
+def timestamp(raw, now):
+    # Unset device clocks are common. Never stamp those as fresh GPS fixes.
+    if not raw:
+        return None
+    if number(raw) is None or raw > now + 30:
+        raise ValueError("Invalid clock")
+    return raw if raw >= 1577836800 else None
+
+
+def newer(old, report):
+    if not old:
+        return True
+    if report["id"] and report["id"] == old["id"]:
+        return False
+    # Compare like clocks when possible. A queued packet without a fix time
+    # needs a radio timestamp to displace a dated fix.
+    if report["source"] and old["source"]:
+        return report["source"] > old["source"]
+    if not report["source"] and old["source"] and (report["rx"] or 0) <= old["source"]:
+        return False
+    if report["rx"] and old["rx"]:
+        return report["rx"] > old["rx"]
+    if not (report["source"] or report["rx"] or old["source"] or old["rx"]):
+        return report["imported"] > old["imported"]
+    return (report["source"] or report["rx"] or 0) > (old["source"] or old["rx"] or 0)
+
+
+class Store:
+    def __init__(self, path):
+        self.db = sqlite3.connect(path)
+        self.db.execute("CREATE TABLE IF NOT EXISTS profiles (node TEXT PRIMARY KEY, data TEXT NOT NULL)")
+        self.profiles = {node: json.loads(data) for node, data in
+                         self.db.execute("SELECT node, data FROM profiles")}
+
+    def save(self, profile):
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO profiles VALUES (?, ?)",
+                            (profile["node"], json.dumps(profile, allow_nan=False)))
+        self.profiles[profile["node"]] = profile
+
+    def delete(self, node):
+        with self.db:
+            self.db.execute("DELETE FROM profiles WHERE node=?", (node,))
+        self.profiles.pop(node, None)
+
+    def ingest(self, packet, now):
+        """Return True only after committing a valid replacement to disk."""
+        fields = packet_reading(packet)
+        if not fields or fields[0] not in self.profiles:
+            return False
+        node, metrics, pos, telemetry = fields
+        profile = self.profiles[node]
+        report = dict(rx=timestamp(packet.get("rxTime"), now), imported=now,
+                      id=packet.get("id"), rssi=number(packet.get("rxRssi")),
+                      snr=number(packet.get("rxSnr")))
+        if telemetry:
+            key = "battery"
+            level = metrics.get("batteryLevel") if isinstance(metrics, dict) else None
+            if type(level) is not int or level < 0:
+                return False
+            report.update(level=level if level <= 100 else None, powered=level > 100,
+                          source=timestamp(packet["decoded"]["telemetry"].get("time"), now))
+        else:
+            key = "position"
+            if not isinstance(pos, dict) or pos.get("fixQuality") == 0 or pos.get("fixType") in (0, 1):
+                return False
+            if any(isinstance(pos.get(k), bool) for k in ("latitude", "longitude", "latitudeI", "longitudeI")):
+                return False
+            point = coordinates(pos)
+            if not point:
+                return False
+            # Time is the position report clock. Only timestamp identifies a GPS fix.
+            fix = timestamp(pos.get("timestamp"), now)
+            report.update(lat=point[0], lon=point[1], fix=fix,
+                          source=fix or timestamp(pos.get("time"), now),
+                          alt=None if pos.get("fixType") == 2 else number(pos.get("altitude")))
+        if not newer(profile.get(key), report):
+            return False
+        self.save({**profile, key: report})
+        return True

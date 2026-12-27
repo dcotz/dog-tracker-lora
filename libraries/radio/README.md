@@ -1,6 +1,6 @@
 # Shared radio sessions
 
-This internal Python package supplies the combined app, the standalone logger HMI and the CLI. It has no standalone window. The [Radio tab](../../apps/desktop/ui/README.md) provides the desktop controls. The standalone CSV viewer does not use a receiver.
+This internal Python package supplies the combined app, the standalone logger HMI, the CLI and the [web tracking service](../../backend/tracking_service/README.md). It has no standalone window. The [Radio tab](../../apps/desktop/ui/README.md) provides the desktop controls. The standalone CSV viewer does not use a receiver.
 
 ## Reuse in another application
 

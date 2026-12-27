@@ -1,0 +1,260 @@
+"use strict";
+const $ = id => document.getElementById(id);
+let state, socket, tick, sending = false, channelKey, chatKey;
+const map = L.map("canvas").setView([25, 10], 2);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+}).addTo(map);
+const pins = new Map();
+
+// All radio and profile strings are untrusted, including Leaflet tooltips.
+function el(tag, text, cls = "") {
+  const item = document.createElement(tag);
+  item.className = cls;
+  item.textContent = text;
+  return item;
+}
+
+function action(text, handler) {
+  const button = el("button", text);
+  button.onclick = handler;
+  return button;
+}
+
+function tab(name) {
+  document.querySelectorAll("section").forEach(s => s.hidden = s.id !== name);
+  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-current", b.textContent === name));
+  if (name === "Map") map.invalidateSize();
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => tab(b.textContent));
+tab("Map");
+
+function fit() {
+  if (pins.size) map.fitBounds([...pins.values()].map(m => m.getLatLng()), {padding:[40,40], maxZoom:16});
+}
+$("fit").onclick = fit;
+
+function symbol(p, cls) {
+  const badge = el("span", {Dog:"🐾", Person:"●", "Base station":"⌂"}[p.kind], cls);
+  badge.style.backgroundColor = p.color;
+  return badge;
+}
+
+function identity(p, detail) {
+  const box = el("div", "", "identity");
+  const label = el("span", p.name);
+  label.append(el("p", detail));
+  box.append(symbol(p, "dot"), label);
+  return box;
+}
+
+function age(timestamp) {
+  if (!timestamp) return "unknown";
+  const seconds = Math.max(0, Math.floor(state.now + (performance.now()-tick)/1000 - timestamp));
+  for (const [unit, scale] of [["d",86400], ["h",3600], ["min",60], ["s",1]]) {
+    if (seconds >= scale || scale === 1) return Math.floor(seconds/scale) + unit + " ago";
+  }
+}
+
+function freshness(report, limit) {
+  if (!report) return "Not received";
+  const times = [report.source, report.rx].filter(Boolean);
+  if (!times.length) return "Age unknown";
+  return state.now + (performance.now()-tick)/1000 - Math.min(...times) >= limit ? "Stale" : "Recent report";
+}
+
+function positions(profiles) {
+  const hadPins = pins.size;
+  const list = $("nearby");
+  list.replaceChildren();
+  for (const [id, pin] of pins) {
+    if (!state.profiles[id]?.position) {
+      pin.remove();
+      pins.delete(id);
+    }
+  }
+  for (const p of profiles) {
+    const pos = p.position;
+    const button = action("", () => map.setView(pins.get(p.node).getLatLng(), 16));
+    button.disabled = !pos;
+    button.append(identity(p, pos ? freshness(pos,180) + " · Fix " + age(pos.fix) + " · RX " + age(pos.rx) : "Awaiting position"));
+    list.append(button);
+    if (!pos) continue;
+    const point = [pos.lat, pos.lon];
+    let marker = pins.get(p.node);
+    const key = JSON.stringify([p.name,p.color,p.kind]);
+    if (marker?.key !== key) {
+      marker?.remove();
+      const icon = L.divIcon({html:symbol(p,"pin"), className:"", iconSize:[36,36]});
+      marker = L.marker(point, {icon}).addTo(map);
+      marker.bindTooltip(el("b",p.name), {permanent:true, direction:"top", offset:[0,-16]});
+      marker.key = key;
+      pins.set(p.node, marker);
+    }
+    marker.setLatLng(point).setOpacity(freshness(pos,180) === "Recent report" ? 1 : .65);
+  }
+  $("summary").textContent = pins.size + " mapped · " + profiles.length + " registered";
+  if (!profiles.length) {
+    list.append(el("p","Register your dogs, people and base stations to see their latest reports."));
+    const add = action("Register a tracker", () => tab("Tracking"));
+    add.className = "primary";
+    list.append(add);
+  }
+  if (!hadPins && pins.size) fit();
+}
+
+function reports(profiles) {
+  $("reports").replaceChildren();
+  for (const p of profiles) {
+    const card = el("article","");
+    card.append(identity(p,p.kind + " · " + p.node));
+    for (const [title, r, limit] of [["Position",p.position,180],["Battery",p.battery,900]]) {
+      const status = freshness(r,limit);
+      card.append(el("hr",""),el("small",title + " · " + status, status === "Recent report" ? "" : "warn"));
+      if (!r) continue;
+      if (r === p.position) {
+        card.append(el("p",r.lat.toFixed(6) + ", " + r.lon.toFixed(6) + " · " + (r.alt == null ? "Altitude unknown" : r.alt + " m")),
+          el("p","GPS fix " + age(r.fix) + " · Report " + age(r.source)));
+      } else {
+        card.append(el("p",(r.powered ? "External power" : r.level + "%") + " · Telemetry " + age(r.source)));
+      }
+      card.append(el("p","Radio RX " + age(r.rx) + " · Server " + age(r.imported)),
+        el("p","RSSI " + (r.rssi ?? "—") + " dBm · SNR " + (r.snr ?? "—") + " dB"));
+    }
+    $("reports").append(card);
+  }
+}
+
+function edit(profile) {
+  $("profile").reset();
+  for (const key of ["name","kind","node","color"]) if (profile) $(key).value = profile[key];
+  $("node").readOnly = !!profile;
+  $("cancel").hidden = !profile;
+  $("editor").textContent = profile ? "Edit tracker" : "Register a tracker";
+}
+$("cancel").onclick = () => edit();
+$("profile").onsubmit = async event => {
+  event.preventDefault();
+  const data = {name:$("name").value.trim(), node:$("node").value.toLowerCase(), kind:$("kind").value, color:$("color").value};
+  try {
+    await api("/profile?create=" + !$("node").readOnly,"PUT",data);
+    edit();
+  } catch (error) { alert(error.message); }
+};
+
+function registered(profiles) {
+  $("registered").replaceChildren();
+  for (const p of profiles) {
+    const row = el("article","","row");
+    row.append(identity(p,p.kind + " · " + p.node), action("Edit", () => edit(p)), action("Remove",async () => {
+      if (!confirm("Remove " + p.name + " and their latest readings for everyone?")) return;
+      try {
+        await api("/profile/" + p.node,"DELETE");
+        if ($("node").value === p.node) edit();
+      } catch (error) { alert(error.message); }
+    }));
+    $("registered").append(row);
+  }
+}
+
+function chat() {
+  const r = state.receiver;
+  const key = JSON.stringify([r.generation,r.channels]);
+  const menu = $("channel");
+  if (key !== channelKey) {
+    channelKey = key;
+    menu.replaceChildren(new Option("Select a channel",""));
+    for (const [slot,name] of Object.entries(r.channels)) menu.add(new Option(slot + " · " + name,slot));
+    $("text").value = "";
+  }
+  const enabled = socket?.readyState === 1 && r.connected && menu.value !== "";
+  $("send").disabled = $("text").disabled = sending || !enabled;
+  const history = $("history");
+  const messages = state.messages.filter(m => String(m.slot) === menu.value);
+  const next = JSON.stringify([key,menu.value,messages,Object.values(state.profiles).map(p => [p.node,p.name])]);
+  if (next === chatKey) return;
+  chatKey = next;
+  history.replaceChildren();
+  if (!messages.length) history.append(el("p",!r.connected ? "Connect a receiver to use messages." :
+    menu.value ? "No messages this session." : "Choose the broadcast channel above."));
+  for (const m of messages) {
+    const sender = m.sent ? "You · Submitted, delivery unknown" :
+      (state.profiles[m.node]?.name || m.name || "") + " " + m.node;
+    history.append(el("small",new Date(m.at*1000).toLocaleTimeString() + " · " + sender), el("p",m.text));
+  }
+  history.scrollTop = history.scrollHeight;
+}
+$("channel").onchange = () => {
+  $("text").value = "";
+  $("result").textContent = "Submission does not confirm delivery.";
+  chat();
+};
+$("compose").onsubmit = async event => {
+  event.preventDefault();
+  const data = {slot:Number($("channel").value),text:$("text").value,generation:state.receiver.generation};
+  if ($("send").disabled) return;
+  sending = true;
+  chat();
+  $("result").textContent = "Submitting…";
+  try {
+    await api("/messages","POST",data);
+    $("text").value = "";
+    $("result").textContent = "Submitted · Delivery unknown";
+  } catch (error) { $("result").textContent = "Not confirmed · " + error.message; }
+  finally { sending = false; chat(); }
+};
+
+function render(changed = false) {
+  const live = socket?.readyState === 1 && performance.now()-tick < 20000;
+  const r = state.receiver;
+  $("health").className = live && r.connected ? "live" : "";
+  $("health").textContent = !live ? "Server offline · cached" : r.connected ? "Radio connected" : "Radio offline";
+  const description = (r.label || "Receiver") + " · " + (live ? r.status : "Server unreachable") +
+    " · Last packet " + age(r.last) + (r.warning ? " · " + r.warning : "");
+  $("link").textContent = $("endpoint").textContent = description;
+  const profiles = Object.values(state.profiles);
+  positions(profiles);
+  reports(profiles);
+  if (changed) registered(profiles);
+  chat();
+}
+
+async function api(path,method = "GET",body) {
+  const response = await fetch("/api"+path,{method,headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if (response.status === 401 && !$("gate").open) $("gate").showModal();
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(typeof error.detail === "string" ? error.detail : "Check access and input values");
+  }
+  return response.json();
+}
+
+function update(data) {
+  state = data;
+  tick = performance.now();
+  render(true);
+}
+async function connect() {
+  try {
+    update(await api("/state"));
+    socket = new WebSocket("ws://" + location.host + "/live");
+    socket.onmessage = event => update(JSON.parse(event.data));
+    socket.onclose = () => { render(); setTimeout(connect,2500); };
+  } catch {
+    if (!$("gate").open) setTimeout(connect,2500);
+  }
+}
+$("gate").oncancel = event => event.preventDefault();
+$("login").onsubmit = async event => {
+  event.preventDefault();
+  const response = await fetch("/api/login",{method:"POST",body:$("token").value});
+  $("token").value = "";
+  if (response.ok) { $("gate").close(); connect(); }
+  else alert("Check your access token");
+};
+setInterval(() => {
+  if (!state) return;
+  if (performance.now()-tick >= 20000 && socket?.readyState === 1) socket.close();
+  render();
+}, 3000);
+connect();

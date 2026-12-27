@@ -1,0 +1,61 @@
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {margin:0;background:#f4f6f1;color:#19392f;font:15px/1.5 system-ui,sans-serif}
+header, strong, nav, .row, .identity {display:flex;align-items:center;gap:12px}
+header {background:#123a30;color:white;padding:0 3vw;height:72px;justify-content:space-between}
+strong {font-size:20px;letter-spacing:-.7px;white-space:nowrap}
+svg {color:#cef096}
+button,select,input {font:inherit;background:white;color:inherit;border:1px solid #d5dfd9;border-radius:9px;padding:9px 13px;min-width:0}
+button {cursor:pointer;font-weight:600}
+button:disabled {opacity:.55;cursor:default}
+button:hover {background:#eef4eb}
+.primary {background:#17604b;color:white;border:0}
+.primary:hover {background:#144839}
+nav button {background:none;border:0;color:#dfe9e1}
+nav button:hover, nav button[aria-current=true] {background:#cef096;color:#123a30}
+#health {font-size:13px;text-align:right}
+#health:before {content:"";display:inline-block;width:9px;height:9px;background:#ffb975;border-radius:50%;margin-right:7px}
+#health.live:before {background:#b4ed8b}
+section {max-width:980px;margin:auto;padding:2vh 20px 70px}
+#Map {max-width:none;padding:0;display:grid;grid-template-columns:1fr minmax(320px,25%);height:calc(100dvh - 72px)}
+#canvas {background:#dde7e0}
+aside {padding:24px;overflow:auto;background:#fff}
+.row {justify-content:space-between;flex-wrap:wrap;align-items:end}
+h1,h2,p {margin:8px 0}
+h1,h2 {letter-spacing:-.7px}
+h2 {font-size:20px}
+p {color:#50685f;overflow-wrap:anywhere}
+small {font-size:12px;color:#577066;text-transform:uppercase;letter-spacing:1px;font-weight:650}
+article,form,dialog {background:white;border:1px solid #dae2dc;border-radius:16px;margin:16px 0;padding:20px;overflow-wrap:anywhere}
+dialog {margin:auto;padding:0}
+dialog form {border:none;margin:0}
+dialog::backdrop {background:#112e28df}
+label {display:grid;gap:5px;font-weight:600;font-size:14px;flex:1}
+input,select {width:100%;height:44px;font-weight:400}
+input[type=color] {min-width:60px;padding:4px}
+#text,.identity {flex:1}
+.identity {min-width:130px;text-align:left;overflow-wrap:anywhere}
+.identity span {min-width:0}
+.dot,.pin {display:grid;place-items:center;flex:none;border-radius:50%;width:36px;height:36px;color:white;font-size:19px;border:2px solid white;box-shadow:0 1px 5px #163c3438}
+.pin {font-style:normal}
+#nearby button {width:100%;border:0;border-top:1px solid #e6ebe7;border-radius:0;padding:16px 0}
+#nearby .primary {border-radius:8px}
+#nearby p {margin:0;font-size:13px;font-weight:450}
+#reports {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:16px}
+#reports article {margin:0}
+hr {border:none;border-top:1px solid #e4e9e4;margin:16px 0}
+.warn {color:#995013}
+#history {height:43dvh;overflow:auto;white-space:pre-wrap}
+#history p {margin-bottom:20px;color:#19392f}
+#login button {margin-top:16px}
+@media(max-width:800px){
+  header {height:60px}
+  strong {font-size:17px;gap:5px}
+  nav {position:fixed;bottom:0;left:0;right:0;background:#123a30;z-index:1500;justify-content:space-around;gap:0;padding:8px 0}
+  nav button {font-size:14px;padding:10px 7px}
+  #Map {height:calc(100dvh - 118px);grid-template-columns:1fr;grid-template-rows:65% 35%}
+  aside {padding:12px 18px}
+  label {flex-basis:45%;min-width:115px}
+  #health {max-width:45%;line-height:1.2}
+  #history {height:33dvh}
+}

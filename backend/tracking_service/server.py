@@ -1,0 +1,133 @@
+"""Same-origin command API and replaceable live snapshots."""
+import asyncio
+from contextlib import asynccontextmanager, suppress
+import secrets
+import time
+from typing import Literal
+
+from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from . import ROOT
+from .receiver import Receiver
+from .state import Store
+
+
+class Profile(BaseModel):
+    node: str = Field(pattern=r"^![0-9a-f]{8}$")
+    name: str = Field(min_length=1, max_length=40)
+    kind: Literal["Dog", "Person", "Base station"]
+    color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+
+
+class Broadcast(BaseModel):
+    slot: int
+    generation: str
+    text: str = Field(min_length=1, max_length=200)
+
+
+def create_app(path, host, password, connect):
+    store = Store(path)
+    radio = Receiver(store, connect)
+    cookie = secrets.token_hex(32)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        task = asyncio.create_task(radio.run())
+        try:
+            yield
+        finally:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+            store.db.close()
+
+    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+    def allowed(request):
+        return not password or request.cookies.get("dashboard") == cookie
+
+    def local(request):
+        return request.headers.get("host") == host and request.headers.get("origin") == "http://" + host
+
+    @app.middleware("http")
+    async def protect(request: Request, call_next):
+        if request.headers.get("host") != host or (request.method != "GET" and not local(request)):
+            return Response(status_code=403)
+        if request.url.path.startswith("/api/") and request.url.path != "/api/login" and not allowed(request):
+            return Response(status_code=401)
+        response = await call_next(request)
+        response.headers.update({"Cache-Control": "no-store", "X-Frame-Options": "DENY",
+                                 "Referrer-Policy": "strict-origin"})
+        return response
+
+    @app.post("/api/login")
+    async def login(request: Request):
+        if not secrets.compare_digest(await request.body(), password.encode()):
+            raise HTTPException(401, "Incorrect access token")
+        response = Response(status_code=204)
+        response.set_cookie("dashboard", cookie, httponly=True, samesite="strict")
+        return response
+
+    def snapshot():
+        return dict(profiles=store.profiles, receiver=radio.info(), messages=list(radio.messages))
+
+    @app.get("/api/state")
+    async def state():
+        return dict(snapshot(), now=time.time())
+
+    @app.websocket("/live")
+    async def stream(ws: WebSocket):
+        if not local(ws) or not allowed(ws):
+            await ws.close()
+            return
+        await ws.accept()
+        previous = None
+        heartbeat = 0
+        try:
+            while True:
+                # A slow browser may skip revisions but never holds up the radio.
+                data = snapshot()
+                data["profiles"] = store.profiles.copy()
+                if data != previous or time.monotonic() >= heartbeat:
+                    await ws.send_json(dict(data, now=time.time()))
+                    previous = data
+                    heartbeat = time.monotonic() + 10
+                try:
+                    event = await asyncio.wait_for(ws.receive(), timeout=.4)
+                except asyncio.TimeoutError:
+                    continue
+                if event["type"] == "websocket.disconnect":
+                    return
+                # Commands only use REST. This stream is read-only.
+                await ws.close(code=1008)
+                return
+        except (WebSocketDisconnect, OSError):
+            return
+
+    @app.put("/api/profile")
+    async def save(profile: Profile, create: bool = False):
+        if not profile.name.strip() or profile.node in ("!00000000", "!ffffffff"):
+            raise HTTPException(422, "Enter a name and a valid node ID")
+        old = store.profiles.get(profile.node)
+        if create == bool(old):
+            raise HTTPException(409, "Node already registered" if old else "Profile removed")
+        store.save({**(old or {}), **profile.model_dump()})
+
+    @app.delete("/api/profile/{node}")
+    async def remove(node: str):
+        store.delete(node)
+
+    @app.post("/api/messages")
+    async def broadcast(message: Broadcast):
+        try:
+            await radio.send(message.slot, message.text, message.generation)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except (ConnectionError, RuntimeError) as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return {"submitted": True}
+
+    app.mount("/", StaticFiles(directory=ROOT / "apps/web", html=True))
+    return app
