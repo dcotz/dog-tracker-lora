@@ -24,6 +24,12 @@ python3.12 -m venv .web-env
 
 Open http://127.0.0.1:8000 on that computer. Use the exact numeric address printed by the server. Host aliases including localhost are intentionally rejected. For the examples below use the same environment's Python executable in place of `python`, or activate the environment first.
 
+## Receiver administration
+
+The first launch prints a private **Receiver setup code** to the host terminal. Use it under Tracking in the dashboard to set a separate password (10–256 characters). Keep terminal output private. Until configured, restarting generates a new code. SQLite retains a random salt and PBKDF2-SHA256 verifier (600,000 iterations). The server keeps 15-minute grants in memory with HttpOnly SameSite browser cookies. Changing the password invalidates other grants. Lock revokes the current browser grant. Host CLI flags remain available to the operator.
+
+GET /api/access reports setup and lock state. POST verifies the current secret and optionally replaces it. DELETE locks. Discovery, receiver changes and PUT /api/pin require the additional grant. Pins use the actual Meshtastic ID and persist mode and coordinates in SQLite separately from GPS reports. No fixed-position command is sent.
+
 ## Optional command-line receiver override
 
 Close other clients using the radio. Run discovery once with `python -m backend.tracking_service --discover wifi` (or `usb`, `ble`). Discovery prints available endpoints and exits. Choose **one** launch command and replace the example address with your actual endpoint.
@@ -57,11 +63,11 @@ echo "$DOG_TRACKER_TOKEN"
 .web-env/bin/python -m backend.tracking_service --wifi 192.168.1.50 --bind 192.168.1.20
 ```
 
-Visit http://192.168.1.20:8000 from each device and enter that token. Keep it private. All signed-in clients can switch or disconnect the shared receiver, edit profiles and broadcast. The token can also protect loopback. Restart invalidates session cookies. Reload and sign in again. HTTP and WebSocket traffic, including credentials, is **unencrypted**. Only use a trusted network. Never port-forward or expose this service publicly. No third-party hosting, remote VPN or automatic Pi startup is configured.
+Visit http://192.168.1.20:8000 from each device and enter that token. Keep it private. Dashboard users can view all reported nodes, edit profiles and broadcast. Receiver administration requires the separate password. Use a unique password because LAN HTTP also exposes it to network observers. The token can also protect loopback. Restart invalidates session cookies. Reload and sign in again. HTTP and WebSocket traffic, including credentials, is **unencrypted**. Only use a trusted network. Never port-forward or expose this service publicly. No third-party hosting, remote VPN or automatic Pi startup is configured.
 
 ## Architecture and data
 
-- [Launcher](__main__.py) owns endpoint selection and one Uvicorn process. [Receiver](receiver.py) attaches one lossless subscription to the [shared Radio Manager](../../libraries/radio/README.md), consumes FIFO packet snapshots and releases before shutdown. No radio setting writes. Do not run multiple workers against one radio or database.
+- [Launcher](__main__.py) owns endpoint selection and one Uvicorn process. [Receiver](receiver.py) attaches one lossless subscription to the [shared Radio Manager](../../libraries/radio/README.md), consumes FIFO packet snapshots and releases before shutdown. No radio setting writes. The service requests a read-only SDK snapshot on connection and every 60 seconds. getMyNodeInfo() reads the SDK cache, without a mesh request or guarantee of new sensor data. The API check timestamp is independent of packet arrival and GPS time. Unregistered node reports stay in process memory for the selected receiver. Do not run multiple workers against one radio or database.
 - [Store](state.py) validates each registered sender on the event loop. SQLite holds one JSON record per node in `~/.dog-tracking/dashboard.sqlite3` (Windows user home too). Use `--data-dir` to choose another private folder outside the repo. Data is plaintext. Stop before backing up. No track table or stored chat. Removal deletes the current record, without guaranteeing forensic erasure.
 - [HTTP service](server.py) serves [static browser assets](../../apps/web/README.md), GET /api/state, GET /api/discover/{wifi|usb|ble}, PUT /api/receiver (transport, address, port), DELETE /api/receiver, PUT /api/profile?create=true (omit flag for edits), DELETE /api/profile/{node} and POST /api/messages (slot, text, generation). Session access via POST /api/login using a raw token and HttpOnly SameSite cookie when enabled. Mutations and sockets require the exact same origin.
 - Compared to [Atlas's master design](https://chatgpt.com/space/page_f080d6c201b08191a81618dd63ee8de1), this first deployment uses a PC or Mac with one selectable transport rather than fixed Pi/BLE. WebSocket /live replaces SSE by agreement. It sends full snapshots on change plus a 10-second heartbeat. Slow or resumed browsers resynchronise with current state. REST adds channel submission. Local shared access precedes VPN deployment. Browsers have no locked-screen guarantees.

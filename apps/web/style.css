@@ -59,3 +59,8 @@ hr {border:none;border-top:1px solid #e4e9e4;margin:16px 0}
   #health {max-width:45%;line-height:1.2}
   #history {height:33dvh}
 }
+
+#access {padding:0;border:0;margin-bottom:0}
+#accessError {color:#963d20}
+#placement {padding:10px 0}
+#reports article {content-visibility:auto;contain-intrinsic-size:auto 380px}

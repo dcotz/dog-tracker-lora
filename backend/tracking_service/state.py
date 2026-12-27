@@ -41,6 +41,8 @@ class Store:
     def __init__(self, path):
         self.db = sqlite3.connect(path)
         self.db.execute("CREATE TABLE IF NOT EXISTS profiles (node TEXT PRIMARY KEY, data TEXT NOT NULL)")
+        self.observed = {}
+        self.db.execute("CREATE TABLE IF NOT EXISTS pins (node TEXT PRIMARY KEY, mode TEXT, lat REAL, lon REAL)")
         self.profiles = {node: json.loads(data) for node, data in
                          self.db.execute("SELECT node, data FROM profiles")}
 
@@ -55,13 +57,22 @@ class Store:
             self.db.execute("DELETE FROM profiles WHERE node=?", (node,))
         self.profiles.pop(node, None)
 
-    def ingest(self, packet, now):
+    def pin(self, node):
+        row = self.db.execute("SELECT mode, lat, lon FROM pins WHERE node=?", (node,)).fetchone()
+        mode, lat, lon = row or ("auto", None, None)
+        return dict(mode=mode, lat=lat, lon=lon)
+
+    def set_pin(self, node, mode, lat, lon):
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO pins VALUES (?,?,?,?)", (node, mode, lat, lon))
+
+    def ingest(self, packet, now, cached=False):
         """Return True only after committing a valid replacement to disk."""
         fields = packet_reading(packet)
-        if not fields or fields[0] not in self.profiles:
+        if not fields:
             return False
         node, metrics, pos, telemetry = fields
-        profile = self.profiles[node]
+        profile = self.profiles.get(node) or self.observed.get(node, {"node": node})
         report = dict(rx=timestamp(packet.get("rxTime"), now), imported=now,
                       id=packet.get("id"), rssi=number(packet.get("rxRssi")),
                       snr=number(packet.get("rxSnr")))
@@ -86,7 +97,19 @@ class Store:
             report.update(lat=point[0], lon=point[1], fix=fix,
                           source=fix or timestamp(pos.get("time"), now),
                           alt=None if pos.get("fixType") == 2 else number(pos.get("altitude")))
-        if not newer(profile.get(key), report):
+        old = profile.get(key)
+        if cached and old:
+            # Cache reads carry no new packet receipt or telemetry clock.
+            if key == "battery" and (old["level"], old["powered"]) == (report["level"], report["powered"]):
+                return False
+            if key == "position" and not report["source"] and all(
+                    report[k] == old[k] for k in ("lat", "lon", "alt")):
+                return False
+        if not (cached and key == "battery") and not newer(old, report):
             return False
-        self.save({**profile, key: report})
+        updated = {**profile, key: report}
+        if node in self.profiles:
+            self.save(updated)
+        else:
+            self.observed[node] = updated
         return True

@@ -4,6 +4,12 @@ Use the [server setup](../../backend/tracking_service/README.md) to start the da
 
 ## Tracking
 
+### Unlock receiver settings
+
+On first launch, copy the private setup code from the backend terminal. In **Tracking → Home receiver**, enter it and choose a unique password (10–256 characters). On later visits enter the password and press **Unlock**. To change it while unlocked, enter both the current and new passwords. **Lock settings** immediately revokes this browser’s access. Access also expires after 15 minutes or a server restart. Locking does not disconnect the receiver or prevent viewing, profile edits or messaging. The optional LAN token remains separate. Only administer over a trusted connection.
+
+### Connect
+
 Under **Home receiver**, choose Wi-Fi, USB serial or Bluetooth LE. Press **Refresh** to scan from the computer running the service, choose SARN or another device and press **Connect**. Wi-Fi also accepts a manual LAN address and TCP port (normally 4403). Check for **Radio connected**. If the device is unavailable the server retries until you change it or disconnect.
 
 Switching affects everyone and clears session chat. Profiles and their latest readings remain. The server remembers the selected endpoint across restarts without receiver flags. **Disconnect** stops retries and forgets the endpoint. To verify, switch between two radios while watching a second browser, check the channel list changes, restart without flags and finally disconnect.
@@ -12,18 +18,28 @@ Select **Tracking**, enter a display name, the Meshtastic ID (exclamation mark a
 
 ## Map
 
+The home receiver appears alongside registered trackers. After unlocking and connecting, press **Choose point on map** in Tracking, then tap the location and confirm. You can also use **Set receiver on map** or right-click the map when unlocked. This saves one point per receiver ID and selects Manual only. Change **Receiver position** under Tracking at any time.
+
+- **Manual only** keeps the saved point even when GPS reports arrive. Status still shows the onboard reading separately.
+- **Auto** uses a recent GPS report and falls back to the saved point for missing, undated or stale reports. Without a saved point it retains the last known GPS marker if available.
+- **Onboard GPS only** ignores the saved point, showing the latest GPS report or no marker if unavailable.
+
+These settings affect the dashboard only. They never write the radio’s position or broadcast a manual point.
+
 Each registered node with a valid position gets one coloured marker. A new accepted point replaces it. Choose a row to centre on a tracker or **Fit all** to frame the group. The first fix centres automatically. Subsequent reports preserve your zoom. Unheard nodes remain listed. Dimmed markers have stale or undated reports. There is no trail or compass.
 
 [Leaflet 1.9.4](leaflet/LICENSE) is bundled locally with its CSS and JavaScript. Standard tiles come from [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/) with attribution. This small personal dashboard requires no map key. Tile requests reveal the viewed area and browser IP to the provider. Without internet, tiles may be blank while local markers, coordinates and other tabs still work. Do not bulk download tiles.
 
 ## Status
 
+The receiver comes first, followed by registered trackers and other nodes known to this session. Missing readings stay unknown. Unregistered reports are temporary and do not add map markers. **API checked** shows when the service last read the receiver's local Meshtastic API (on connection and every minute). This reads cached values, so it cannot force a new battery sample or GPS fix. A changed cached battery without a report timestamp has unknown age.
+
 The header distinguishes the browser losing its server from the server losing its radio. Cached positions are still visible. Check the last packet age too. A connected, quiet receiver may hear no traffic. Each row shows independent information.
 
 - GPS fix uses the GPS solution timestamp. Report uses that or the position packet time. Radio RX uses the receiving radio's clock. Server shows when the SDK delivered it. Unknown means the timestamp is absent or unusable. Unsynchronised clocks can affect ordering.
 - A report is stale at 3 minutes for positions or 15 minutes for battery using the older available report and radio time. Neither timestamp means age unknown. Server import alone never establishes freshness. These are display thresholds, independent of transmission settings.
 - Invalid coordinates, the zero pair, explicit no-fix, future clocks beyond 30 seconds, duplicate latest IDs and older comparable reports cannot displace good data. Without comparable timestamps, dating is limited. Two entirely undated reports use arrival order. Missing altitude stays unknown. External power above 100 is not a percentage. Other telemetry cannot refresh battery age. RSSI and SNR belong to each accepted packet.
-- Only decoded non-MQTT radio reports update readings. Registration filters positions and battery, not channel chat.
+- Only decoded non-MQTT radio reports update readings. Registration controls permanent readings and tracker markers, not channel chat.
 
 ## Messages
 
@@ -35,6 +51,7 @@ Choose an enabled channel, confirm its name and type up to 200 UTF-8 bytes. **Se
 2. Compare two successive reports with Status. Confirm one moving marker per ID, independent battery updates and honest missing fields. Close all browsers for one update and reopen.
 3. On a suitable private channel exchange a harmless test with a second radio. Confirm both browsers see it and verify actual reception separately.
 4. Interrupt the receiver link. Check offline state and disabled sending, then restore and wait for reconnection. Stop and restart the server with the same data folder. Check profiles, last readings and original ages survive. Check USB and BLE separately with only one active client.
-5. On a disposable test profile check removal propagates. Avoid deleting a real profile to test this.
+5. Set a receiver point, switch through all three sources and restart. Check that a second locked browser cannot switch radios. Compare API check age with GPS and battery ages after a minute.
+6. On a disposable test profile check removal propagates. Avoid deleting a real profile to test this.
 
 For maintainers, [index.html](index.html) contains the four views, [style.css](style.css) handles desktop/mobile layout and [app.js](app.js) renders snapshots and sends commands. No frontend compilation step.

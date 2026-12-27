@@ -1,5 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
+let placing = null, unlocked = false, setup = false;
 let state, socket, tick, sending = false, channelKey, chatKey;
 const map = L.map("canvas").setView([25, 10], 2);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -22,9 +23,11 @@ function action(text, handler) {
 }
 
 function tab(name) {
+  if (name !== "Map") placing = null;
   document.querySelectorAll("section").forEach(s => s.hidden = s.id !== name);
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-current", b.textContent === name));
   if (name === "Map") map.invalidateSize();
+  if (state) render();
 }
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => tab(b.textContent));
 tab("Map");
@@ -68,7 +71,7 @@ function positions(profiles) {
   const list = $("nearby");
   list.replaceChildren();
   for (const [id, pin] of pins) {
-    if (!state.profiles[id]?.position) {
+    if (!profiles.some(p => p.node === id && p.position)) {
       pin.remove();
       pins.delete(id);
     }
@@ -77,7 +80,7 @@ function positions(profiles) {
     const pos = p.position;
     const button = action("", () => map.setView(pins.get(p.node).getLatLng(), 16));
     button.disabled = !pos;
-    button.append(identity(p, pos ? freshness(pos,180) + " · Fix " + age(pos.fix) + " · RX " + age(pos.rx) : "Awaiting position"));
+    button.append(identity(p, pos?.manual ? "Manual receiver position" : pos ? freshness(pos,180) + " · Fix " + age(pos.fix) + " · RX " + age(pos.rx) : "Awaiting position"));
     list.append(button);
     if (!pos) continue;
     const point = [pos.lat, pos.lon];
@@ -91,7 +94,7 @@ function positions(profiles) {
       marker.key = key;
       pins.set(p.node, marker);
     }
-    marker.setLatLng(point).setOpacity(freshness(pos,180) === "Recent report" ? 1 : .65);
+    marker.setLatLng(point).setOpacity(pos.manual || freshness(pos,180) === "Recent report" ? 1 : .65);
   }
   $("summary").textContent = pins.size + " mapped · " + profiles.length + " registered";
   if (!profiles.length) {
@@ -108,8 +111,15 @@ function reports(profiles) {
   for (const p of profiles) {
     const card = el("article","");
     card.append(identity(p,p.kind + " · " + p.node));
+    if (p.receiver) {
+      card.append(el("p","Receiver · API checked " + age(state.receiver.checked)));
+      const pin = state.receiver.pin;
+      if (usePin(p.position)) card.append(el("p","Map uses manual point · " + pin.lat.toFixed(6) + ", " + pin.lon.toFixed(6)));
+      else card.append(el("p","Map source · Onboard GPS"));
+    }
     for (const [title, r, limit] of [["Position",p.position,180],["Battery",p.battery,900]]) {
       const status = freshness(r,limit);
+      if (p.receiver && title === "Position") card.append(el("p","Onboard GPS reading"));
       card.append(el("hr",""),el("small",title + " · " + status, status === "Recent report" ? "" : "warn"));
       if (!r) continue;
       if (r === p.position) {
@@ -124,6 +134,63 @@ function reports(profiles) {
     $("reports").append(card);
   }
 }
+
+async function access() {
+  const grant = await api("/access");
+  unlocked = grant.unlocked;
+  setup = grant.setup;
+  $("lock").hidden = $("receiver").hidden = !unlocked;
+  $("next").required = setup || unlocked;
+  if (!unlocked && !setup) $("next").value = "";
+  $("replacement").hidden = !($("next").required);
+  $("credential").textContent = setup ? "Terminal setup code" : "Receiver password";
+  $("authorize").textContent = setup ? "Set password" : unlocked ? "Change password" : "Unlock";
+  $("instructions").textContent = setup ? "Use the code printed when the backend started. Choose at least 10 characters." :
+    unlocked ? "Unlocked for up to 15 minutes. Enter both passwords to change yours." : "Unlock to change radios or place the receiver.";
+  if (!unlocked) placing = null;
+  render();
+}
+$("access").onsubmit = async event => {
+  event.preventDefault();
+  try {
+    await api("/access","POST",{current:$("current").value,replacement:$("next").required ? $("next").value : null});
+    $("accessError").textContent = "";
+    await access();
+  } catch (error) { $("accessError").textContent = error.message; }
+  finally { $("access").reset(); }
+};
+$("lock").onclick = async () => {
+  await api("/access","DELETE");
+  $("access").reset();
+  await access();
+};
+
+function usePin(position) {
+  const pin = state.receiver.pin;
+  return pin.lat != null && (pin.mode === "manual" ||
+    (pin.mode === "auto" && freshness(position,180) !== "Recent report"));
+}
+async function setSource(mode, lat, lon) {
+  try {
+    await api("/pin","PUT",{node:state.receiver.node,mode,lat,lon});
+  } catch (error) { alert(error.message); render(); }
+}
+$("source").onchange = () => {
+  const pin = state.receiver.pin;
+  setSource($("source").value,pin.lat,pin.lon);
+};
+$("choose").onclick = () => { tab("Map"); placing = state.receiver.node; render(); };
+$("place").onclick = () => { placing = placing ? null : state.receiver.node; render(); };
+function locate(event) {
+  if (!unlocked || !state?.receiver.node) return;
+  const point = event.latlng.wrap();
+  if (!confirm("Save this position for " + state.receiver.node + " and use Manual only?")) return;
+  placing = null;
+  setSource("manual",point.lat,point.lng);
+  render();
+}
+map.on("contextmenu",locate);
+map.on("click",event => { if (placing && placing === state.receiver.node) locate(event); });
 
 // The server owns the radio. A scan only fills this browser's draft.
 let currentTarget, scanning = false;
@@ -285,8 +352,25 @@ function render(changed = false) {
     " · Last packet " + age(r.last) + (r.warning ? " · " + r.warning : "");
   $("link").textContent = $("endpoint").textContent = description;
   const profiles = Object.values(state.profiles);
-  positions(profiles);
-  reports(profiles);
+  if (placing !== r.node) placing = null;
+  $("placement").hidden = $("sourcePanel").hidden = !unlocked || !r.node;
+  $("place").textContent = placing ? "Cancel placement" : "Set receiver on map";
+  $("hint").textContent = placing ? "Tap the receiver location on the map." : "";
+  $("source").value = r.pin.mode;
+  $("savedPin").textContent = r.pin.lat == null ? "No manual point saved" :
+    "Saved point · " + r.pin.lat.toFixed(6) + ", " + r.pin.lon.toFixed(6);
+  const others = Object.values(state.observed).filter(p => p.node !== r.node)
+    .sort((a,b) => Number(!!(b.position || b.battery)) - Number(!!(a.position || a.battery)));
+  const tracked = profiles.filter(p => p.node !== r.node);
+  let local = [];
+  if (r.node) {
+    const receiver = {name:r.label || r.node, color:"#ad331c", ...(state.profiles[r.node] || state.observed[r.node]),
+      node:r.node, receiver:true, kind:"Base station"};
+    if (!state.profiles[r.node]) receiver.name = r.label || r.node;
+    local = [receiver];
+  }
+  positions([...local.map(p => usePin(p.position) ? {...p,position:{...r.pin,manual:true}} : p), ...tracked]);
+  if (!$("Status").hidden) reports([...local,...tracked,...others]);
   if (changed) registered(profiles);
   chat();
 }
@@ -294,6 +378,7 @@ function render(changed = false) {
 async function api(path,method = "GET",body) {
   const response = await fetch("/api"+path,{method,headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   if (response.status === 401 && !$("gate").open) $("gate").showModal();
+  if (response.status === 403 && path !== "/access") access().catch(() => {});
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
     throw new Error(typeof error.detail === "string" ? error.detail : "Check access and input values");
@@ -309,6 +394,7 @@ function update(data) {
 async function connect() {
   try {
     update(await api("/state"));
+    await access();
     socket = new WebSocket("ws://" + location.host + "/live");
     socket.onmessage = event => update(JSON.parse(event.data));
     socket.onclose = () => { render(); setTimeout(connect,2500); };
@@ -329,4 +415,5 @@ setInterval(() => {
   if (performance.now()-tick >= 20000 && socket?.readyState === 1) socket.close();
   render();
 }, 3000);
+setInterval(() => { if (state && unlocked) access().catch(() => {}); }, 10000);
 connect();

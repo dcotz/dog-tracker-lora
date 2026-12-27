@@ -5,12 +5,13 @@ import secrets
 import time
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import ROOT
 from .selection import Endpoint, Transport
+from .access import install_access
 from .receiver import Receiver
 from .state import Store
 
@@ -20,6 +21,13 @@ class Profile(BaseModel):
     name: str = Field(min_length=1, max_length=40)
     kind: Literal["Dog", "Person", "Base station"]
     color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+
+
+class Pin(BaseModel):
+    node: str
+    mode: Literal["auto", "manual", "gps"]
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lon: float | None = Field(default=None, ge=-180, le=180)
 
 
 class Broadcast(BaseModel):
@@ -45,6 +53,8 @@ def create_app(path, host, password, override):
             store.db.close()
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+    admin = [Depends(install_access(app, store.db))]
 
     def allowed(request):
         return not password or request.cookies.get("dashboard") == cookie
@@ -72,7 +82,7 @@ def create_app(path, host, password, override):
         return response
 
     def snapshot():
-        return dict(profiles=store.profiles, receiver=radio.info(), messages=list(radio.messages))
+        return dict(profiles=store.profiles, observed=radio.observations(), receiver=radio.info(), messages=list(radio.messages))
 
     @app.get("/api/state")
     async def state():
@@ -107,18 +117,26 @@ def create_app(path, host, password, override):
         except (WebSocketDisconnect, OSError):
             return
 
-    @app.get("/api/discover/{transport}")
+    @app.put("/api/pin", dependencies=admin)
+    async def pin(data: Pin):
+        if not radio.local_id or radio.local_id != data.node:
+            raise HTTPException(409, "Receiver changed. Choose the point again.")
+        if (data.lat is None) != (data.lon is None) or (data.mode == "manual" and data.lat is None):
+            raise HTTPException(422, "Choose a point on the map first")
+        store.set_pin(data.node, data.mode, data.lat, data.lon)
+
+    @app.get("/api/discover/{transport}", dependencies=admin)
     async def discover(transport: Transport):
         try:
             return await radio.selection.discover(transport)
         except Exception as exc:
             raise HTTPException(503, "Discovery failed. Check host permissions and adapter.") from exc
 
-    @app.put("/api/receiver")
+    @app.put("/api/receiver", dependencies=admin)
     async def select(target: Endpoint):
         return change(target)
 
-    @app.delete("/api/receiver")
+    @app.delete("/api/receiver", dependencies=admin)
     async def disconnect():
         return change(None)
 
@@ -136,10 +154,11 @@ def create_app(path, host, password, override):
         old = store.profiles.get(profile.node)
         if create == bool(old):
             raise HTTPException(409, "Node already registered" if old else "Profile removed")
-        store.save({**(old or {}), **profile.model_dump()})
+        store.save({**(old or store.observed.get(profile.node) or {}), **profile.model_dump()})
 
     @app.delete("/api/profile/{node}")
     async def remove(node: str):
+        store.observed.pop(node, None)
         store.delete(node)
 
     @app.post("/api/messages")

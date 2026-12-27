@@ -269,7 +269,17 @@ def serve(port, transport, pipe, stop, *, skip_nodes=False):
                     # ReceiverSession allows one small outbound request at a time.
                     if pipe.poll(0.25):
                         command = pipe.recv()
-                        if command == "download_nodes":
+                        if command == "sample_local":
+                            # Never forward the full node dictionary or request a mesh broadcast.
+                            info = radio.getMyNodeInfo() or {}
+                            position = info.get("position") or {}
+                            fields = ("latitude", "longitude", "latitudeI", "longitudeI",
+                                      "altitude", "time", "timestamp", "fixType", "fixQuality")
+                            pending.put(("local_sample", (
+                                time.time(), (info.get("deviceMetrics") or {}).get("batteryLevel"),
+                                {key: position[key] for key in fields if key in position},
+                            )))
+                        elif command == "download_nodes":
                             Thread(target=request_nodes, daemon=True).start()
                         else:
                             Thread(target=send_text, args=command, daemon=True).start()

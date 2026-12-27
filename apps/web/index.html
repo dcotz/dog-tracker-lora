@@ -22,13 +22,29 @@
   <section id="Map">
     <div id="canvas"></div>
     <aside><div class="row"><h2>Latest positions</h2><button id="fit">Fit all</button></div>
+      <div id="placement" hidden><button id="place">Set receiver on map</button>
+        <p id="hint"></p></div>
       <p id="summary"></p><div id="nearby"></div>
     </aside>
   </section>
   <section hidden id="Tracking">
     <h1>Tracking</h1>
-    <form id="receiver">
-      <h2>Home receiver</h2><p id="endpoint"></p>
+    <article>
+      <div class="row"><h2>Home receiver</h2><button id="lock" hidden>Lock settings</button></div>
+      <p id="endpoint"></p>
+      <form id="access">
+        <p id="instructions"></p>
+        <div class="row">
+          <label><span id="credential">Receiver password</span>
+            <input id="current" type="password" autocomplete="current-password" maxlength="256" required></label>
+          <label id="replacement">New password<input id="next" type="password" autocomplete="new-password" minlength="10" maxlength="256"></label>
+          <button id="authorize">Unlock</button>
+        </div>
+        <p id="accessError" role="alert"></p>
+      </form>
+    </article>
+    <form id="receiver" hidden>
+      <h2>Connection</h2>
       <div class="row">
         <label>Connection<select id="transport">
           <option value="wifi">Wi-Fi</option><option value="usb">USB serial</option>
@@ -45,6 +61,17 @@
       <button class="primary" id="apply">Connect</button>
       <button type="button" id="disconnect">Disconnect</button>
     </form>
+    <article hidden id="sourcePanel">
+      <label>Receiver position
+        <select id="source">
+          <option value="auto">Auto · GPS with manual fallback</option>
+          <option value="manual">Manual only · Ignore GPS</option>
+          <option value="gps">Onboard GPS only</option>
+        </select>
+      </label>
+      <p id="savedPin"></p>
+      <button id="choose">Choose point on map</button>
+    </article>
     <form id="profile">
       <h2 id="editor">Register a tracker</h2>
       <div class="row">

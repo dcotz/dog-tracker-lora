@@ -77,6 +77,7 @@ class ReceiverSession(Thread):
         self.revision = 0
         self.local_id = None
         self.position = None
+        self.local_sample = None
         self.last_packet_at = None  # Monotonic callback time, independent of subscribers.
         self.progress = 0.0
         self.ready = False
@@ -93,6 +94,12 @@ class ReceiverSession(Thread):
         with self._lock:
             name = self._nodes.get(self.local_id) or self.local_id or "Unknown"
         return f"{self.transport}-{self.port}-{' '.join(name.split())}"
+
+    def sample_local(self):
+        """Schedule a read-only SDK snapshot. local_sample changes on completion."""
+        with self._lock:
+            if self.ready and not self._closing.is_set():
+                self._outgoing.put("sample_local")
 
     def channels(self):
         """Return enabled channel slots and names from the receiver handshake."""
@@ -229,6 +236,8 @@ class ReceiverSession(Thread):
             number, sample = value
             with self._lock:
                 self._readings[f"!{number:08x}"] = sample
+        elif kind == "local_sample":
+            self.local_sample = value
         elif kind == "position":
             self.position = value
             # The SDK can refresh the local position outside packet callbacks.

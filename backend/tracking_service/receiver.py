@@ -24,15 +24,43 @@ class Receiver:
         self.status = "Starting" if self.selection.target else "No receiver configured"
         self.last_rx = None
         self.warning = None
+        self.local_id = self.checked = None
+        self.next_read = 0
 
     def info(self):
         session = self.session
         ready = bool(session and session.ready and self.sub)
         target = self.selection.target
-        return dict(target=target.model_dump() if target else None, switching=self.switching,
+        local = self.local_id
+        return dict(node=local, checked=self.checked, pin=self.store.pin(local),
+                    target=target.model_dump() if target else None, switching=self.switching,
                     label=session.label if session and not self.switching else None, status=self.status,
                     connected=ready, last=self.last_rx, warning=self.warning,
                     generation=self.generation, channels=session.channels() if ready else {})
+
+    def observations(self):
+        names = self.session.directory() if self.session and self.sub else {}
+        heard = self.session.packet_senders() if self.session and self.sub else set()
+        nodes = (heard | names.keys() | self.store.observed.keys()) - self.store.profiles.keys()
+        return {node: dict(self.store.observed.get(node, {}), node=node,
+                           name=names.get(node) or node, kind="Radio", color="#647478")
+                for node in sorted(nodes)}
+
+    def poll_local(self):
+        session = self.session
+        if time.monotonic() >= self.next_read:
+            session.sample_local()
+            self.next_read = time.monotonic() + 60
+        sample = session.local_sample
+        if not sample or sample[0] == self.checked:
+            return
+        self.checked, level, position = sample
+        for data in (dict(portnum=3, position=position),
+                     dict(portnum=67, telemetry=dict(deviceMetrics=dict(batteryLevel=level)))):
+            try:
+                self.store.ingest(dict(fromId=self.local_id, decoded=data), self.checked, cached=True)
+            except (TypeError, ValueError, OverflowError):
+                continue
 
     def receive(self, packet, now):
         self.last_rx = now
@@ -92,6 +120,8 @@ class Receiver:
         self.selection.save(target)
         self.release()
         self.manager.shutdown()
+        self.store.observed.clear()
+        self.local_id = self.checked = None
         self.switching = True
         self.generation = self.last_rx = self.warning = None
         self.messages.clear()
@@ -115,13 +145,20 @@ class Receiver:
         session = self.session
         if session.ready and not self.sub:
             self.sub = session.subscribe()
+            if self.local_id != session.local_id:
+                self.store.observed.clear()
+            self.local_id = session.local_id
+            self.checked = None
+            self.next_read = 0
             self.generation = secrets.token_hex(12)
             self.messages.clear()
             self.last_rx = None
             self.status = "Connected"
         if self.sub:
             self.drain()
-            if not session.ready:
+            if session.ready:
+                self.poll_local()
+            else:
                 self.release()
                 self.status = "Disconnecting"
         if not session.is_alive():
