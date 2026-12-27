@@ -9,6 +9,7 @@ import uvicorn
 from radio import wifi
 from radio.manager import RadioManager
 
+from .selection import Endpoint
 from .server import create_app
 
 
@@ -47,15 +48,16 @@ def main():
     except ValueError as exc:
         parser.error(str(exc))
 
-    def connect(manager):
-        if args.wifi:
-            return manager.connect_wifi(args.wifi, args.wifi_port, skip_nodes=True)
-        return manager.connect(args.usb or args.ble, bool(args.ble), skip_nodes=True)
+    override = None
+    if args.wifi or args.usb or args.ble:
+        override = Endpoint(transport="wifi" if args.wifi else "usb" if args.usb else "ble",
+                            address=args.wifi or args.usb or args.ble,
+                            port=args.wifi_port if args.wifi else wifi.DEFAULT_PORT)
 
     args.data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     host = args.bind if args.port == 80 else f"{args.bind}:{args.port}"
     app = create_app(args.data_dir / "dashboard.sqlite3", host, password,
-                     connect if args.wifi or args.usb or args.ble else None)
+                     override)
     uvicorn.run(app, host=args.bind, port=args.port, proxy_headers=False, access_log=False)
 
 

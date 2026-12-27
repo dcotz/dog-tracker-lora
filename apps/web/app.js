@@ -125,6 +125,70 @@ function reports(profiles) {
   }
 }
 
+// The server owns the radio. A scan only fills this browser's draft.
+let currentTarget, scanning = false;
+function configure(target) {
+  const wifi = $("transport").value === "wifi";
+  $("manual").hidden = !wifi;
+  $("address").disabled = $("port").disabled = !wifi;
+  $("address").value = wifi && target ? target.address : "";
+  $("port").value = target?.port || 4403;
+  $("devices").replaceChildren(new Option(wifi ? "Manual address" : "Choose device", ""));
+  if (target && !wifi) $("devices").add(new Option(target.address,target.address,true,true));
+  $("devices").required = !wifi;
+  $("discovery").textContent = "Refresh scans the server computer. Changes apply to everyone.";
+}
+
+$("transport").onchange = () => configure(null);
+$("devices").onchange = () => {
+  if ($("transport").value === "wifi") {
+    const option = $("devices").selectedOptions[0];
+    $("address").value = option.value;
+    $("port").value = option.dataset.port || 4403;
+  }
+};
+for (const field of ["address","port"]) $(field).oninput = () => $("devices").value = "";
+$("scan").onclick = async () => {
+  scanning = true;
+  $("scan").disabled = $("transport").disabled = $("apply").disabled = true;
+  $("discovery").textContent = "Searching for receivers…";
+  const transport = $("transport").value;
+  const before = currentTarget;
+  try {
+    const rows = await api("/discover/" + transport);
+    if (before !== currentTarget) return;
+    $("devices").length = 1;
+    for (const row of rows) {
+      const option = new Option(row.name + " · " + row.address, row.address);
+      if (row.port) option.dataset.port = row.port;
+      $("devices").add(option);
+    }
+    $("discovery").textContent = rows.length ? "Select a receiver and press Connect." : "No receivers found.";
+  } catch (error) { $("discovery").textContent = error.message; }
+  finally {
+    scanning = false;
+    $("scan").disabled = $("transport").disabled = false;
+    render();
+  }
+};
+
+async function changeReceiver(target) {
+  if (state.receiver.target && !confirm("Disconnect the current receiver for everyone? This clears session chat.")) return;
+  try {
+    const receiver = await api("/receiver", target ? "PUT" : "DELETE",target || undefined);
+    state.receiver = receiver;
+    state.messages = [];
+    render();
+  } catch (error) { $("discovery").textContent = error.message; }
+}
+$("receiver").onsubmit = event => {
+  event.preventDefault();
+  const transport = $("transport").value;
+  const address = transport === "wifi" ? $("address").value.trim() : $("devices").value;
+  changeReceiver({transport,address,port:transport === "wifi" ? Number($("port").value) : 4403});
+};
+$("disconnect").onclick = () => changeReceiver(null);
+
 function edit(profile) {
   $("profile").reset();
   for (const key of ["name","kind","node","color"]) if (profile) $(key).value = profile[key];
@@ -209,7 +273,15 @@ function render(changed = false) {
   const r = state.receiver;
   $("health").className = live && r.connected ? "live" : "";
   $("health").textContent = !live ? "Server offline · cached" : r.connected ? "Radio connected" : "Radio offline";
-  const description = (r.label || "Receiver") + " · " + (live ? r.status : "Server unreachable") +
+  if (currentTarget !== JSON.stringify(r.target)) {
+    currentTarget = JSON.stringify(r.target);
+    $("transport").value = r.target?.transport || "wifi";
+    configure(r.target);
+  }
+  $("apply").disabled = scanning || !live || r.switching;
+  $("disconnect").disabled = !live || !r.target || r.switching;
+  const selected = r.target ? r.target.transport.toUpperCase() + " · " + r.target.address : "Receiver";
+  const description = (r.label || selected) + " · " + (live ? r.status : "Server unreachable") +
     " · Last packet " + age(r.last) + (r.warning ? " · " + r.warning : "");
   $("link").textContent = $("endpoint").textContent = description;
   const profiles = Object.values(state.profiles);

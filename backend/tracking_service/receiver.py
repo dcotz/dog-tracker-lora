@@ -5,27 +5,32 @@ import queue
 import secrets
 import time
 
+from .selection import Selection
 from radio.manager import RadioManager
 from radio.readings import packet_sender
 
 
 class Receiver:
-    def __init__(self, store, connect):
+    def __init__(self, store, override):
         self.store = store
-        self.connect = connect
+        self.selection = Selection(store.db, override)
+        self.switching = False
+        self.sending = False
         self.manager = RadioManager()
         self.session = self.sub = None
         self.generation = None
         self.retry_at = 0
         self.messages = deque(maxlen=100)
-        self.status = "Starting" if connect else "No receiver configured"
+        self.status = "Starting" if self.selection.target else "No receiver configured"
         self.last_rx = None
         self.warning = None
 
     def info(self):
         session = self.session
         ready = bool(session and session.ready and self.sub)
-        return dict(label=session.label if session else None, status=self.status,
+        target = self.selection.target
+        return dict(target=target.model_dump() if target else None, switching=self.switching,
+                    label=session.label if session and not self.switching else None, status=self.status,
                     connected=ready, last=self.last_rx, warning=self.warning,
                     generation=self.generation, channels=session.channels() if ready else {})
 
@@ -53,7 +58,13 @@ class Receiver:
         if not self.sub or generation != self.generation:
             raise ConnectionError("Receiver changed")
         # Never retry a broadcast. The SDK may already have submitted it.
-        await asyncio.wrap_future(self.session.send_text(slot, text))
+        if self.sending:
+            raise RuntimeError("Wait for the pending message")
+        self.sending = True
+        try:
+            await asyncio.wrap_future(self.session.send_text(slot, text))
+        finally:
+            self.sending = False
         if generation != self.generation:
             raise ConnectionError("Session changed during submission")
         self.messages.append(dict(at=time.time(), slot=slot, text=text, sent=True))
@@ -74,12 +85,32 @@ class Receiver:
             self.session.unsubscribe(self.sub)
             self.sub = None
 
+    def select(self, target):
+        """Invalidate the old channel generation before starting teardown."""
+        if self.sending or self.switching:
+            raise RuntimeError("Wait for the pending send or receiver change")
+        self.selection.save(target)
+        self.release()
+        self.manager.shutdown()
+        self.switching = True
+        self.generation = self.last_rx = self.warning = None
+        self.messages.clear()
+        self.retry_at = 0
+        self.status = "Switching receiver" if target else "Disconnecting"
+
     def tick(self):
-        if not self.connect or time.monotonic() < self.retry_at:
+        if self.switching:
+            # The worker may still own the serial port or BLE link.
+            if self.session and self.session.is_alive():
+                return
+            self.session = None
+            self.switching = False
+            self.status = "Connecting" if self.selection.target else "No receiver configured"
+        if not self.selection.target or time.monotonic() < self.retry_at:
             return
         if not self.session:
             self.manager.remove_closed()
-            self.session = self.connect(self.manager)
+            self.session = self.selection.target.connect(self.manager)
             self.status = "Connecting"
         session = self.session
         if session.ready and not self.sub:

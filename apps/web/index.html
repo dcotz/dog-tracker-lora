@@ -27,7 +27,24 @@
   </section>
   <section hidden id="Tracking">
     <h1>Tracking</h1>
-    <article><small>Home receiver</small><p id="endpoint"></p></article>
+    <form id="receiver">
+      <h2>Home receiver</h2><p id="endpoint"></p>
+      <div class="row">
+        <label>Connection<select id="transport">
+          <option value="wifi">Wi-Fi</option><option value="usb">USB serial</option>
+          <option value="ble">Bluetooth LE</option>
+        </select></label>
+        <label>Receiver<select id="devices"></select></label>
+        <button type="button" id="scan">Refresh</button>
+      </div>
+      <div class="row" id="manual">
+        <label>Wi-Fi address<input id="address" placeholder="IP or LAN hostname" required></label>
+        <label>TCP port<input id="port" type="number" min="1" max="65535" value="4403" required></label>
+      </div>
+      <p id="discovery" role="status"></p>
+      <button class="primary" id="apply">Connect</button>
+      <button type="button" id="disconnect">Disconnect</button>
+    </form>
     <form id="profile">
       <h2 id="editor">Register a tracker</h2>
       <div class="row">

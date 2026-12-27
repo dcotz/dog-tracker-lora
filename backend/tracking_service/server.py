@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import ROOT
+from .selection import Endpoint, Transport
 from .receiver import Receiver
 from .state import Store
 
@@ -27,9 +28,9 @@ class Broadcast(BaseModel):
     text: str = Field(min_length=1, max_length=200)
 
 
-def create_app(path, host, password, connect):
+def create_app(path, host, password, override):
     store = Store(path)
-    radio = Receiver(store, connect)
+    radio = Receiver(store, override)
     cookie = secrets.token_hex(32)
 
     @asynccontextmanager
@@ -105,6 +106,28 @@ def create_app(path, host, password, connect):
                 return
         except (WebSocketDisconnect, OSError):
             return
+
+    @app.get("/api/discover/{transport}")
+    async def discover(transport: Transport):
+        try:
+            return await radio.selection.discover(transport)
+        except Exception as exc:
+            raise HTTPException(503, "Discovery failed. Check host permissions and adapter.") from exc
+
+    @app.put("/api/receiver")
+    async def select(target: Endpoint):
+        return change(target)
+
+    @app.delete("/api/receiver")
+    async def disconnect():
+        return change(None)
+
+    def change(target):
+        try:
+            radio.select(target)
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return radio.info()
 
     @app.put("/api/profile")
     async def save(profile: Profile, create: bool = False):

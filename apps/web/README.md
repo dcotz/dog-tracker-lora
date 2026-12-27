@@ -4,6 +4,10 @@ Use the [server setup](../../backend/tracking_service/README.md) to start the da
 
 ## Tracking
 
+Under **Home receiver**, choose Wi-Fi, USB serial or Bluetooth LE. Press **Refresh** to scan from the computer running the service, choose SARN or another device and press **Connect**. Wi-Fi also accepts a manual LAN address and TCP port (normally 4403). Check for **Radio connected**. If the device is unavailable the server retries until you change it or disconnect.
+
+Switching affects everyone and clears session chat. Profiles and their latest readings remain. The server remembers the selected endpoint across restarts without receiver flags. **Disconnect** stops retries and forgets the endpoint. To verify, switch between two radios while watching a second browser, check the channel list changes, restart without flags and finally disconnect.
+
 Select **Tracking**, enter a display name, the Meshtastic ID (exclamation mark and eight hexadecimal digits), Dog, Person or Base station and a colour. Save. The node does not need to be online. Edit changes its name, category or colour while retaining readings. Remove deletes that profile and its latest reports for everyone. To change an ID register the correct one separately. Concurrent edits use the last saved values.
 
 ## Map
