@@ -34,7 +34,7 @@ Choose **Receiver position** in the same section. Use **Hybrid** in the top-righ
 
 These settings affect the dashboard only. They never write the radio’s position or broadcast a manual point.
 
-Each registered node with a valid position gets one coloured marker. A new accepted point replaces it. Choose a row to centre on a tracker or **Fit all** to frame the group. The first fix centres automatically. Subsequent reports preserve your zoom. Unheard nodes remain listed. Dimmed markers have stale or undated reports. There is no trail or compass.
+Each registered node with a valid position gets one coloured marker. A paw identifies a dog, a walking person identifies a hiker and an antenna identifies a base station or the home receiver. The same icons appear in the lists. A new accepted point replaces it. Choose a row to centre on a tracker or **Fit all** to frame the group. The first fix centres automatically. Subsequent reports preserve your zoom. Unheard nodes remain listed. Dimmed markers have stale or undated reports. There is no trail or compass.
 
 [Leaflet 1.9.4](leaflet/LICENSE) is bundled locally with its CSS and JavaScript. Standard tiles come from [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/) with attribution. Street view requires no map key. Tile requests reveal the viewed area and browser IP to the provider. Without internet, tiles may be blank while local markers, coordinates and other tabs still work. Do not bulk download tiles.
 

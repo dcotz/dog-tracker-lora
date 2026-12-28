@@ -119,8 +119,25 @@ function fit() {
 }
 $("fit").onclick = fit;
 
+// Use the same walking figure and radio mast in map pins and profile lists.
+const markerPaths = {
+  Person: "M14 4a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 1 1 2.4 0 M5 12l2-3 5-2 3 4 4 1 M12 7l-2 7 5 2 2 5 M10 14l-2 4-4 3",
+  "Base station": "M13 9a1 1 0 1 1-2 0 1 1 0 1 1 2 0 M12 10l-4 11 M12 10l4 11 M9.5 18h5 M8 6q-3 3 0 6 M16 6q3 3 0 6 M5 3q-6 6 0 12 M19 3q6 6 0 12"
+};
+
 function symbol(p, cls) {
-  const badge = el("span", {Dog:"🐾", Person:"●", "Base station":"⌂"}[p.kind], cls);
+  const badge = el("span", p.kind === "Dog" ? "🐾" : "", cls);
+  badge.setAttribute("role","img");
+  badge.setAttribute("aria-label",p.kind);
+  if (markerPaths[p.kind]) {
+    const ns = "http://www.w3.org/2000/svg";
+    const icon = document.createElementNS(ns,"svg");
+    icon.setAttribute("viewBox","0 0 24 24");
+    const path = document.createElementNS(ns,"path");
+    path.setAttribute("d",markerPaths[p.kind]);
+    icon.append(path);
+    badge.append(icon);
+  }
   badge.style.backgroundColor = p.color;
   return badge;
 }

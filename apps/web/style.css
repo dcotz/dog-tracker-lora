@@ -38,6 +38,8 @@ input[type=color] {min-width:60px;padding:4px}
 .identity span {min-width:0}
 .dot,.pin {display:grid;place-items:center;flex:none;border-radius:50%;width:36px;height:36px;color:white;font-size:19px;border:2px solid white;box-shadow:0 1px 5px #163c3438}
 .pin {font-style:normal}
+.pin svg,.dot svg {width:23px;height:23px;fill:none;stroke:white;stroke-width:2.2;
+  stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1px #0006)}
 #nearby button {width:100%;border:0;border-top:1px solid #e6ebe7;border-radius:0;padding:16px 0}
 #nearby .primary {border-radius:8px}
 #nearby p {margin:0;font-size:13px;font-weight:450}
