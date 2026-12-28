@@ -43,6 +43,7 @@ class Store:
         self.db.execute("CREATE TABLE IF NOT EXISTS profiles (node TEXT PRIMARY KEY, data TEXT NOT NULL)")
         self.observed = {}
         self.db.execute("CREATE TABLE IF NOT EXISTS pins (node TEXT PRIMARY KEY, mode TEXT, lat REAL, lon REAL)")
+        self.db.execute("CREATE TABLE IF NOT EXISTS map_labels (node TEXT PRIMARY KEY, label TEXT)")
         self.profiles = {node: json.loads(data) for node, data in
                          self.db.execute("SELECT node, data FROM profiles")}
 
@@ -56,6 +57,17 @@ class Store:
         with self.db:
             self.db.execute("DELETE FROM profiles WHERE node=?", (node,))
         self.profiles.pop(node, None)
+
+    def map_label(self, node):
+        row = self.db.execute("SELECT label FROM map_labels WHERE node=?", (node,)).fetchone()
+        return row[0] if row else ""
+
+    def set_map_label(self, node, label):
+        with self.db:
+            if label:
+                self.db.execute("INSERT OR REPLACE INTO map_labels VALUES (?, ?)", (node, label))
+            else:
+                self.db.execute("DELETE FROM map_labels WHERE node=?", (node,))
 
     def pin(self, node):
         row = self.db.execute("SELECT mode, lat, lon FROM pins WHERE node=?", (node,)).fetchone()

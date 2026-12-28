@@ -35,7 +35,7 @@ def install_access(app, db):
 
     def require(request: Request):
         if not unlocked(request):
-            raise HTTPException(403, "Unlock receiver settings in Tracking")
+            raise HTTPException(403, "Unlock receiver settings in Settings")
 
     @app.get("/api/access")
     async def status(request: Request):

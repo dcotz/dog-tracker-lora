@@ -4,7 +4,7 @@ One foreground Python process collects the latest readings even when every brows
 
 ## First launch
 
-Use Python 3.12 from the repository root. No Qt, Node.js, Pi or separate web server. Start without a receiver flag and use **Tracking → Home receiver** to choose or switch radios. A fresh installation starts disconnected. Subsequent launches restore the saved choice. Stop with Ctrl+C to change server binding.
+Use Python 3.12 from the repository root. No Qt, Node.js, Pi or separate web server. Start without a receiver flag and use **Settings → Home receiver** to choose or switch radios. A fresh installation starts disconnected. Subsequent launches restore the saved choice. Stop with Ctrl+C to change server binding.
 
 Windows PowerShell
 
@@ -26,9 +26,9 @@ Open http://127.0.0.1:8000 on that computer. Use the exact numeric address print
 
 ## Receiver administration
 
-The first launch prints a private **Receiver setup code** to the host terminal. Use it under Tracking in the dashboard to set a separate password (10–256 characters). Keep terminal output private. Until configured, restarting generates a new code. SQLite retains a random salt and PBKDF2-SHA256 verifier (600,000 iterations). The server keeps 15-minute grants in memory with HttpOnly SameSite browser cookies. Changing the password invalidates other grants. Lock revokes the current browser grant. Host CLI flags remain available to the operator.
+The first launch prints a private **Receiver setup code** to the host terminal. Use it under Settings in the dashboard to set a separate password (10–256 characters). Keep terminal output private. Until configured, restarting generates a new code. SQLite retains a random salt and PBKDF2-SHA256 verifier (600,000 iterations). The server keeps 15-minute grants in memory with HttpOnly SameSite browser cookies. Changing the password invalidates other grants. Lock revokes the current browser grant. Host CLI flags remain available to the operator.
 
-GET /api/access reports setup and lock state. POST verifies the current secret and optionally replaces it. DELETE locks. Discovery, receiver changes and PUT /api/pin require the additional grant. Pins use the actual Meshtastic ID and persist mode and coordinates in SQLite separately from GPS reports. No fixed-position command is sent.
+GET /api/access reports setup and lock state. POST verifies the current secret and optionally replaces it. DELETE locks. Discovery, receiver changes PUT /api/map-label and PUT /api/pin require the additional grant. Map labels are stored by node ID in map_labels and shared with connected browsers. Imagery keys stay in the browser. Pins use the actual Meshtastic ID and persist mode and coordinates in SQLite separately from GPS reports. No fixed-position command is sent.
 
 ## Reset a forgotten receiver password
 
@@ -37,7 +37,7 @@ Use a terminal on the backend computer as the account running the service. Anyon
 1. Stop the backend with Ctrl+C. This interrupts collection and clears temporary chat.
 2. From the repository root, using the same Python environment, run `python -m backend.tracking_service --reset-password`. If you normally use `--data-dir`, pass the same folder here and when restarting.
 3. Check the displayed database path. Type **RESET** exactly to confirm. Any other input cancels. Only the receiver administrator record is removed. Profiles, saved readings, pins, receiver selection and the separate LAN token are unaffected.
-4. Restart normally. Use the private setup code printed in the terminal under **Tracking → Home receiver** to choose a new password. Reload the page if necessary.
+4. Restart normally. Use the private setup code printed in the terminal under **Settings → Home receiver** to choose a new password. Reload the page if necessary.
 
 The launcher holds a SQLite lock on a separate dashboard.lock file while running or resetting. The file can remain after exit. Leave it in place. If the folder is busy, stop the other process first. A missing database is never created by reset.
 
@@ -52,7 +52,7 @@ python -m backend.tracking_service --usb /dev/cu.usbmodem1234
 python -m backend.tracking_service --ble AA:BB:CC:DD:EE:FF
 ```
 
-For SARN use its Wi-Fi screen or discovery result. The host and radio must be on the same accessible LAN with Meshtastic TCP enabled (default 4403, override with `--wifi-port`). mDNS may be blocked even when manual addressing works. For USB use a data cable and the correct serial driver. For BLE grant OS Bluetooth access, pair if required and use the exact discovery identifier (often a UUID on Mac). Fast connection skips the remote node database. Only future packet events update profiles. Failed sessions retry after cleanup plus 10 seconds. Tracking and Status show the configured link. Explicit launch flags override the saved selection for that launch. Omit them on future starts to use the browser selection. Disconnect clears the saved choice. The receiver table stores only transport, address and port. USB and BLE selections use host discovery, Wi-Fi accepts manual LAN targets too. The service releases its subscription and waits for worker shutdown before opening a replacement. A pending send blocks switching.
+For SARN use its Wi-Fi screen or discovery result. The host and radio must be on the same accessible LAN with Meshtastic TCP enabled (default 4403, override with `--wifi-port`). mDNS may be blocked even when manual addressing works. For USB use a data cable and the correct serial driver. For BLE grant OS Bluetooth access, pair if required and use the exact discovery identifier (often a UUID on Mac). Fast connection skips the remote node database. Only future packet events update profiles. Failed sessions retry after cleanup plus 10 seconds. Settings and Status show the configured link. Explicit launch flags override the saved selection for that launch. Omit them on future starts to use the browser selection. Disconnect clears the saved choice. The receiver table stores only transport, address and port. USB and BLE selections use host discovery, Wi-Fi accepts manual LAN targets too. The service releases its subscription and waits for worker shutdown before opening a replacement. A pending send blocks switching.
 
 ## Trusted LAN access
 

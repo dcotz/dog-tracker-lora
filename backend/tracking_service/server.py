@@ -23,6 +23,11 @@ class Profile(BaseModel):
     color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
 
 
+class MapLabel(BaseModel):
+    node: str
+    label: str = Field(max_length=40)
+
+
 class Pin(BaseModel):
     node: str
     mode: Literal["auto", "manual", "gps"]
@@ -116,6 +121,12 @@ def create_app(path, host, password, override):
                 return
         except (WebSocketDisconnect, OSError):
             return
+
+    @app.put("/api/map-label", dependencies=admin)
+    async def map_label(data: MapLabel):
+        if not radio.local_id or radio.local_id != data.node:
+            raise HTTPException(409, "Receiver changed. Check the selected radio.")
+        store.set_map_label(data.node, data.label.strip())
 
     @app.put("/api/pin", dependencies=admin)
     async def pin(data: Pin):

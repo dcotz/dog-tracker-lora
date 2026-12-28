@@ -2,11 +2,13 @@
 
 Use the [server setup](../../backend/tracking_service/README.md) to start the dashboard. Open the printed address in a browser. Do not open index.html directly. Every browser uses the same home receiver and shared register.
 
-## Tracking
+## Settings
+
+Open the gear at the top right on desktop or mobile. It contains receiver controls, Hybrid map settings and tracker registration.
 
 ### Unlock receiver settings
 
-On first launch, copy the private setup code from the backend terminal. In **Tracking → Home receiver**, enter it and choose a unique password (10–256 characters). On later visits enter the password and press **Unlock**. To change it while unlocked, enter both the current and new passwords. **Lock settings** immediately revokes this browser’s access. Access also expires after 15 minutes or a server restart. Locking does not disconnect the receiver or prevent viewing, profile edits or messaging. The optional LAN token remains separate. Only administer over a trusted connection.
+On first launch, copy the private setup code from the backend terminal. In **Settings → Home receiver**, enter it and choose a unique password (10–256 characters). On later visits enter the password and press **Unlock**. To change it while unlocked, enter both the current and new passwords. **Lock settings** immediately revokes this browser’s access. Access also expires after 15 minutes or a server restart. Locking does not disconnect the receiver or prevent viewing, profile edits or messaging. The optional LAN token remains separate. Only administer over a trusted connection.
 
 Forgot your receiver password? On the backend computer, stop the server, run `python -m backend.tracking_service --reset-password` and confirm with **RESET**. Restart and use the new terminal setup code. See [host recovery and custom data folders](../../backend/tracking_service/README.md#reset-a-forgotten-receiver-password). Browser access alone cannot reset it.
 
@@ -16,11 +18,15 @@ Under **Home receiver**, choose Wi-Fi, USB serial or Bluetooth LE. Press **Refre
 
 Switching affects everyone and clears session chat. Profiles and their latest readings remain. The server remembers the selected endpoint across restarts without receiver flags. **Disconnect** stops retries and forgets the endpoint. To verify, switch between two radios while watching a second browser, check the channel list changes, restart without flags and finally disconnect.
 
-Select **Tracking**, enter a display name, the Meshtastic ID (exclamation mark and eight hexadecimal digits), Dog, Person or Base station and a colour. Save. The node does not need to be online. Edit changes its name, category or colour while retaining readings. Remove deletes that profile and its latest reports for everyone. To change an ID register the correct one separately. Concurrent edits use the last saved values.
+Open **Settings**, enter a display name, the Meshtastic ID (exclamation mark and eight hexadecimal digits), Dog, Person or Base station and a colour. Save. The node does not need to be online. Edit changes its name, category or colour while retaining readings. Remove deletes that profile and its latest reports for everyone. To change an ID register the correct one separately. Concurrent edits use the last saved values.
 
 ## Map
 
-The home receiver appears alongside registered trackers. After unlocking and connecting, press **Choose point on map** in Tracking, then tap the location and confirm. You can also use **Set receiver on map** or right-click the map when unlocked. This saves one point per receiver ID and selects Manual only. Change **Receiver position** under Tracking at any time.
+Use **Hybrid** in the top-right of the map to show satellite imagery with roads and place names. Enter a [MapTiler browser key](https://cloud.maptiler.com/account/keys/) on first use. Check your plan limits and restrict the key to your dashboard origins. The key stays in this browser's local storage and goes directly to MapTiler with tile requests. Use **Settings → Hybrid map** to replace or forget it. **Street** restores the standard map. Switching preserves markers and zoom. MapTiler receives the viewed area and browser IP. Street is the default on reload.
+
+To rename the receiver on the map, unlock **Settings → Home receiver**, connect and enter a **Receiver map label** (up to 40 characters). Select **Save label**. Save an empty label to restore the default. Each radio has its own label shared across browsers. This changes neither the radio name nor the registered tracker profile.
+
+The home receiver appears alongside registered trackers. After unlocking and connecting, press **Choose point on map** in Settings, then tap the location and confirm. You can also use **Set receiver on map** or right-click the map when unlocked. This saves one point per receiver ID and selects Manual only. Change **Receiver position** under Settings at any time.
 
 - **Manual only** keeps the saved point even when GPS reports arrive. Status still shows the onboard reading separately.
 - **Auto** uses a recent GPS report and falls back to the saved point for missing, undated or stale reports. Without a saved point it retains the last known GPS marker if available.
@@ -30,7 +36,7 @@ These settings affect the dashboard only. They never write the radio’s positio
 
 Each registered node with a valid position gets one coloured marker. A new accepted point replaces it. Choose a row to centre on a tracker or **Fit all** to frame the group. The first fix centres automatically. Subsequent reports preserve your zoom. Unheard nodes remain listed. Dimmed markers have stale or undated reports. There is no trail or compass.
 
-[Leaflet 1.9.4](leaflet/LICENSE) is bundled locally with its CSS and JavaScript. Standard tiles come from [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/) with attribution. This small personal dashboard requires no map key. Tile requests reveal the viewed area and browser IP to the provider. Without internet, tiles may be blank while local markers, coordinates and other tabs still work. Do not bulk download tiles.
+[Leaflet 1.9.4](leaflet/LICENSE) is bundled locally with its CSS and JavaScript. Standard tiles come from [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/) with attribution. Street view requires no map key. Tile requests reveal the viewed area and browser IP to the provider. Without internet, tiles may be blank while local markers, coordinates and other tabs still work. Do not bulk download tiles.
 
 ## Status
 

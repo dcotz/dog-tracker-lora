@@ -74,3 +74,15 @@ hr {border:none;border-top:1px solid #e4e9e4;margin:16px 0}
 .battery span {grid-area:1/1;display:grid;place-items:center;font:bold 15px/1 system-ui}
 .battery .charge {background:#19392f;color:white;border-radius:3px}
 .battery .bolt {font-size:21px}
+
+.tools {display:flex;align-items:center;justify-content:flex-end;gap:8px}
+#settingsButton {color:white;background:transparent;border:0;font:28px/1 system-ui;padding:7px}
+#settingsButton:hover,#settingsButton[aria-current=true] {background:#cef096;color:#123a30}
+#mapLabelForm {border:none;margin:0;padding:0}
+#imagery {max-width:min(440px,94vw)}
+#canvas .leaflet-control button,#canvas button.leaflet-control {color:#123a30;box-shadow:0 1px 5px #112e2840}
+@media(max-width:800px){
+  .tools {gap:2px}
+  .tools #health {max-width:130px;font-size:12px}
+  header {gap:4px}
+}

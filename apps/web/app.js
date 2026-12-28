@@ -3,10 +3,79 @@ const $ = id => document.getElementById(id);
 let placing = null, unlocked = false, setup = false;
 let state, socket, tick, sending = false, channelKey, chatKey;
 const map = L.map("canvas").setView([25, 10], 2);
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+const streets = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 }).addTo(map);
 const pins = new Map();
+const keyName = "dogTracking.maptiler";
+let imageryKey = "", hybrid = null;
+try { imageryKey = localStorage.getItem(keyName) || ""; } catch { /* Private browsing */ }
+
+// Swap only the base layer so zoom, markers and placement tools survive.
+const layers = L.control({position:"topright"});
+const toggle = action("Hybrid", () => {
+  if (hybrid) showStreets();
+  else if (imageryKey) showHybrid();
+  else openKey();
+});
+toggle.setAttribute("aria-pressed","false");
+layers.onAdd = () => {
+  L.DomEvent.disableClickPropagation(toggle);
+  return toggle;
+};
+layers.addTo(map);
+
+function showStreets() {
+  const old = hybrid;
+  hybrid = null;
+  old?.remove();
+  streets.addTo(map);
+  toggle.textContent = "Hybrid";
+  toggle.setAttribute("aria-pressed","false");
+}
+function showHybrid() {
+  if (hybrid) showStreets();
+  const layer = L.tileLayer("https://api.maptiler.com/maps/hybrid-v4/256/{z}/{x}/{y}.png?key=" + encodeURIComponent(imageryKey), {
+    maxZoom:19,
+    attribution:'<a href="https://www.maptiler.com/"><img src="https://api.maptiler.com/resources/logo.svg" height="22" alt="MapTiler"></a> <a href="https://www.maptiler.com/copyright/">© MapTiler</a> <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>'
+  });
+  // Wait until Leaflet finishes the current tile callback before removing a layer.
+  layer.on("load", () => requestAnimationFrame(() => {
+    if (hybrid === layer && !layer.getContainer().querySelector("img.leaflet-tile-loaded")) {
+      showStreets();
+      alert("Hybrid unavailable. Check your connection and MapTiler key in Settings.");
+    }
+  }));
+  streets.remove();
+  hybrid = layer;
+  layer.addTo(map);
+  toggle.textContent = "Street";
+  toggle.setAttribute("aria-pressed","true");
+}
+function openKey() {
+  $("apiKey").value = "";
+  $("forgetKey").hidden = !imageryKey;
+  $("imagery").showModal();
+}
+$("editKey").onclick = openKey;
+$("cancelKey").onclick = () => $("imagery").close();
+$("forgetKey").onclick = () => {
+  imageryKey = "";
+  try { localStorage.removeItem(keyName); } catch { /* Storage unavailable */ }
+  showStreets();
+  $("imagery").close();
+};
+$("keyForm").onsubmit = event => {
+  event.preventDefault();
+  const key = $("apiKey").value.trim();
+  if (!key) return;
+  imageryKey = key;
+  try { localStorage.setItem(keyName,key); } catch { alert("Key available for this page only."); }
+  $("apiKey").value = "";
+  $("imagery").close();
+  tab("Map");
+  showHybrid();
+};
 
 // All radio and profile strings are untrusted, including Leaflet tooltips.
 function el(tag, text, cls = "") {
@@ -26,10 +95,12 @@ function tab(name) {
   if (name !== "Map") placing = null;
   document.querySelectorAll("section").forEach(s => s.hidden = s.id !== name);
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-current", b.textContent === name));
+  $("settingsButton").setAttribute("aria-current",name === "Settings");
   if (name === "Map") map.invalidateSize();
   if (state) render();
 }
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => tab(b.textContent));
+$("settingsButton").onclick = () => tab("Settings");
 tab("Map");
 
 function fit() {
@@ -99,7 +170,7 @@ function positions(profiles) {
   $("summary").textContent = pins.size + " mapped · " + profiles.length + " registered";
   if (!profiles.length) {
     list.append(el("p","Register your dogs, people and base stations to see their latest reports."));
-    const add = action("Register a tracker", () => tab("Tracking"));
+    const add = action("Register a tracker", () => tab("Settings"));
     add.className = "primary";
     list.append(add);
   }
@@ -187,6 +258,15 @@ $("lock").onclick = async () => {
   await api("/access","DELETE");
   $("access").reset();
   await access();
+};
+
+let labelNode, savedLabel;
+$("mapLabelForm").onsubmit = async event => {
+  event.preventDefault();
+  try {
+    await api("/map-label","PUT",{node:labelNode,label:$("mapLabel").value.trim()});
+    $("labelResult").textContent = "Map label saved";
+  } catch (error) { $("labelResult").textContent = error.message; }
 };
 
 function usePin(position) {
@@ -380,6 +460,12 @@ function render(changed = false) {
   $("placement").hidden = $("sourcePanel").hidden = !unlocked || !r.node;
   $("place").textContent = placing ? "Cancel placement" : "Set receiver on map";
   $("hint").textContent = placing ? "Tap the receiver location on the map." : "";
+  if (labelNode !== r.node || savedLabel !== r.mapLabel) {
+    if (labelNode !== r.node) $("labelResult").textContent = "";
+    labelNode = r.node;
+    savedLabel = r.mapLabel;
+    $("mapLabel").value = savedLabel || "";
+  }
   $("source").value = r.pin.mode;
   $("savedPin").textContent = r.pin.lat == null ? "No manual point saved" :
     "Saved point · " + r.pin.lat.toFixed(6) + ", " + r.pin.lon.toFixed(6);
@@ -391,7 +477,9 @@ function render(changed = false) {
     if (!state.profiles[r.node]) receiver.name = r.label || r.node;
     local = [receiver];
   }
-  positions([...local.map(p => usePin(p.position) ? {...p,position:{...r.pin,manual:true}} : p), ...tracked]);
+  const mapped = local.map(p => ({...p, name:r.mapLabel || p.name,
+    position:usePin(p.position) ? {...r.pin,manual:true} : p.position}));
+  positions([...mapped,...tracked]);
   if (!$("Status").hidden) reports([...local,...tracked]);
   if (changed) registered(profiles);
   chat();
