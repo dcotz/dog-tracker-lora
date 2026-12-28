@@ -108,8 +108,11 @@ def advertise(address, port):
 
 def welcome(host, alias):
     """Share only the public viewing URL. Open the numeric address locally."""
-    link = "http://" + (alias or host)
-    print(f"Guest viewing on trusted LAN: {link}\nDirect address: http://{host}")
+    # Phones can reach the server even when the network filters multicast.
+    link = "http://" + host
+    if alias:
+        print(f"Bookmark: http://{alias}")
+    print(f"Scan to open on this LAN: {link}")
     qr = qrcode.QRCode()
     qr.add_data(link)
     # ASCII works even in older Windows consoles. Spaces are the dark modules

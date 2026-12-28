@@ -48,7 +48,11 @@ class Broadcast(BaseModel):
 
 
 def create_app(path, host, password, override, *, alias=None):
-    hosts = {host, alias} if alias else {host}
+    hosts = {host}
+    if alias:
+        # A final DNS root dot prevents search suffix expansion on some clients.
+        name, separator, port = alias.partition(":")
+        hosts.update((alias, name + "." + separator + port))
     store = Store(path)
     radio = Receiver(store, override)
     cookie = secrets.token_hex(32)
