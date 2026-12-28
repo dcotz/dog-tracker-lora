@@ -1,8 +1,10 @@
 """Opt-in sharing on one private IPv4 interface. No wildcard or public bind."""
 import socket
+import subprocess
+import sys
 import threading
 import webbrowser
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from ipaddress import IPv4Address
 
 import ifaddr
@@ -51,24 +53,57 @@ def authority(address, port):
 
 
 @contextmanager
-def advertise(address, port):
-    """Publish the HTTP service and its host A record for the server lifetime."""
-    browser = None
-    alias = None
+def _bonjour(address, port):
+    """Keep macOS's own responder authoritative for direct host queries."""
+    interface = next(adapter.name for adapter in ifaddr.get_adapters()
+                     if any(entry.ip == address for entry in adapter.ips))
+    # Limit both the proxy A record and HTTP advertisement to the selected LAN.
+    # dns-sd holds the registration until it exits. No system name is changed.
+    process = subprocess.Popen([
+        "/usr/bin/dns-sd", "-i", interface, "-P", "Dog Tracker", "_http._tcp",
+        "local.", str(port), NAME + ".", address,
+    ], stdin=subprocess.DEVNULL)
     try:
         try:
+            process.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            yield
+        else:
+            raise RuntimeError("Bonjour registration exited")
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+
+
+@contextmanager
+def advertise(address, port):
+    """Publish the HTTP service and its host A record for the server lifetime."""
+    with ExitStack() as resources:
+        if sys.platform == "darwin":
+            try:
+                resources.enter_context(_bonjour(address, port))
+            except (OSError, RuntimeError, StopIteration) as exc:
+                print(f"Bonjour unavailable ({type(exc).__name__}). Trying zeroconf.")
+            else:
+                yield authority(NAME, port)
+                return
+
+        alias = None
+        try:
             browser = Zeroconf(interfaces=[address], ip_version=IPVersion.V4Only)
+            resources.callback(browser.close)
             service = ServiceInfo("_http._tcp.local.", "Dog Tracker._http._tcp.local.",
                                   addresses=[socket.inet_aton(address)], port=port, server=NAME + ".")
             browser.register_service(service, allow_name_change=False)
             alias = authority(NAME, port)
         except Exception as exc:
-            # A duplicate service or blocked multicast must not prevent IP access.
             print(f"mDNS unavailable ({type(exc).__name__}). Use the numeric address.")
         yield alias
-    finally:
-        if browser:
-            browser.close()
 
 
 def welcome(host, alias):
