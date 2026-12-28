@@ -1,5 +1,9 @@
 # Cross-component verification
 
+## Web dashboard 0.2.0 guest access
+
+On Windows and macOS launch from the repository root with the documented shortcuts. Scan the QR on another device. Compare the hostname and direct IP, then restart after an address change and try the bookmark again. Verify guest viewing, blocked edits and sending, unlocked edits, relocking, and token-restricted launch separately. These LAN checks require a real private network.
+
 ## Web dashboard 0.1.0
 
 This checklist records the scope of [PR #40](https://github.com/dcotz/dog-tracker-lora/pull/40). It is a manual acceptance guide. No automated test suite runs from this directory.

@@ -87,7 +87,7 @@
     <article><h2>Hybrid map</h2>
       <button id="editKey">Manage MapTiler key</button>
     </article>
-    <form id="historyOptions">
+    <form id="historyOptions" hidden>
       <h2>Track history</h2>
       <p>Shared by all browsers. Reducing the limit removes older points.</p>
       <div class="row">
@@ -97,7 +97,7 @@
       </div>
       <p id="historyResult" role="status"></p>
     </form>
-    <form id="profile">
+    <form id="profile" hidden>
       <h2 id="editor">Register a tracker</h2>
       <div class="row">
         <label>Name<input id="name" required maxlength="40" placeholder="Name"></label>
@@ -107,7 +107,7 @@
         <button class="primary">Save</button><button type="button" id="cancel" hidden>Cancel</button>
       </div>
     </form>
-    <div id="registered"></div>
+    <div id="registered" hidden></div>
   </section>
   <section hidden id="Status">
     <h1>Status</h1><article id="link"></article><div id="reports"></div>
@@ -116,7 +116,8 @@
     <h1>Messages</h1>
     <label>Receiver channel<select id="channel"></select></label>
     <article id="history"></article>
-    <form id="compose">
+    <p id="readOnly">Read only · Unlock Settings to send messages.</p>
+    <form id="compose" hidden>
       <div class="row"><input id="text" required maxlength="200" placeholder="Broadcast to this channel" aria-label="Message">
         <button class="primary" id="send">Send</button></div>
       <p id="result" role="status">Submission does not confirm delivery.</p>

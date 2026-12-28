@@ -3,14 +3,16 @@ import argparse
 import ipaddress
 import multiprocessing
 import os
+import socket
 import sqlite3
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, nullcontext, suppress
 from pathlib import Path
 
 import uvicorn
 from radio import wifi
 from radio.manager import RadioManager
 
+from . import lan
 from .selection import Endpoint
 from .server import create_app
 
@@ -66,7 +68,9 @@ def main():
     source.add_argument("--usb", metavar="PORT")
     source.add_argument("--ble", metavar="ADDRESS")
     parser.add_argument("--wifi-port", type=int, default=wifi.DEFAULT_PORT)
-    parser.add_argument("--bind", default="127.0.0.1")
+    parser.add_argument("--bind")
+    parser.add_argument("--trusted-lan", action="store_true",
+                        help="Allow guest viewing on one private network and advertise dogtracker.local")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--data-dir", type=Path, default=Path.home() / ".dog-tracking")
     args = parser.parse_args()
@@ -85,10 +89,13 @@ def main():
 
     password = os.environ.get("DOG_TRACKER_TOKEN", "")
     try:
+        if args.trusted_lan and password:
+            parser.error("Unset DOG_TRACKER_TOKEN for guest viewing or omit --trusted-lan")
+        args.bind = lan.choose_address(args.bind) if args.trusted_lan else (args.bind or "127.0.0.1")
         address = ipaddress.IPv4Address(args.bind)
         if args.bind != "127.0.0.1":
             wifi.require_local(address)
-            if len(password) < 16:
+            if not args.trusted_lan and len(password) < 16:
                 parser.error("Set DOG_TRACKER_TOKEN to at least 16 characters for LAN access")
         if not 1 <= args.port <= 65535:
             parser.error("Invalid port")
@@ -104,12 +111,30 @@ def main():
                             port=args.wifi_port if args.wifi else wifi.DEFAULT_PORT)
 
     args.data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    host = args.bind if args.port == 80 else f"{args.bind}:{args.port}"
+    host = lan.authority(args.bind, args.port)
     with exclusive_host(args.data_dir, parser):
-        app = create_app(path, host, password, override)
-        uvicorn.run(app, host=args.bind, port=args.port, proxy_headers=False, access_log=False)
+        # Bind before advertising so a port conflict never points users at a different server.
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+            try:
+                if os.name == "posix":
+                    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                listener.bind((args.bind, args.port))
+            except OSError as exc:
+                parser.error(f"Cannot use {host}: {exc}")
+            share = lan.advertise(args.bind, args.port) if args.trusted_lan else nullcontext()
+            with share as alias:
+                app = create_app(path, host, password, override, alias=alias)
+                config = uvicorn.Config(app, host=args.bind, port=args.port,
+                                        proxy_headers=False, access_log=False)
+                if args.trusted_lan:
+                    listener.listen()
+                    lan.welcome(host, alias)
+                else:
+                    print(f"Dashboard: http://{host}", flush=True)
+                uvicorn.Server(config).run(sockets=[listener])
 
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()
-    main()
+    with suppress(KeyboardInterrupt):
+        main()

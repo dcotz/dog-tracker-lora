@@ -47,7 +47,8 @@ class Broadcast(BaseModel):
     text: str = Field(min_length=1, max_length=200)
 
 
-def create_app(path, host, password, override):
+def create_app(path, host, password, override, *, alias=None):
+    hosts = {host, alias} if alias else {host}
     store = Store(path)
     radio = Receiver(store, override)
     cookie = secrets.token_hex(32)
@@ -71,11 +72,12 @@ def create_app(path, host, password, override):
         return not password or request.cookies.get("dashboard") == cookie
 
     def local(request):
-        return request.headers.get("host") == host and request.headers.get("origin") == "http://" + host
+        authority = request.headers.get("host")
+        return authority in hosts and request.headers.get("origin") == "http://" + authority
 
     @app.middleware("http")
     async def protect(request: Request, call_next):
-        if request.headers.get("host") != host or (request.method != "GET" and not local(request)):
+        if request.headers.get("host") not in hosts or (request.method != "GET" and not local(request)):
             return Response(status_code=403)
         if request.url.path.startswith("/api/") and request.url.path != "/api/login" and not allowed(request):
             return Response(status_code=401)
@@ -167,17 +169,17 @@ def create_app(path, host, password, override):
             raise HTTPException(409, str(exc)) from exc
         return radio.info()
 
-    @app.put("/api/route-options")
+    @app.put("/api/route-options", dependencies=admin)
     async def route_options(options: RouteOptions):
         store.tracks.configure(options.limit, options.fade)
 
-    @app.post("/api/routes/{node}/{action}")
+    @app.post("/api/routes/{node}/{action}", dependencies=admin)
     async def route_action(node: str, action: Literal["start", "stop", "clear"]):
         if node not in store.profiles and node != radio.local_id:
             raise HTTPException(404, "Node is no longer configured")
         store.tracks.control(node, action)
 
-    @app.put("/api/profile")
+    @app.put("/api/profile", dependencies=admin)
     async def save(profile: Profile, create: bool = False):
         if not profile.name.strip() or profile.node in ("!00000000", "!ffffffff"):
             raise HTTPException(422, "Enter a name and a valid node ID")
@@ -186,12 +188,12 @@ def create_app(path, host, password, override):
             raise HTTPException(409, "Node already registered" if old else "Profile removed")
         store.save({**(old or store.observed.get(profile.node) or {}), **profile.model_dump()})
 
-    @app.delete("/api/profile/{node}")
+    @app.delete("/api/profile/{node}", dependencies=admin)
     async def remove(node: str):
         store.observed.pop(node, None)
         store.delete(node)
 
-    @app.post("/api/messages")
+    @app.post("/api/messages", dependencies=admin)
     async def broadcast(message: Broadcast):
         try:
             await radio.send(message.slot, message.text, message.generation)
