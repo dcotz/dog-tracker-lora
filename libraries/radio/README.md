@@ -1,6 +1,6 @@
 # Shared radio sessions
 
-This internal Python package supplies the combined app, the standalone logger HMI and the CLI. It has no standalone window. The [Radio tab](../../apps/desktop/ui/README.md) provides the desktop controls. The standalone CSV viewer does not use a receiver.
+This internal Python package supplies the combined app, the standalone logger HMI, the CLI and the [web tracking service](../../backend/tracking_service/README.md). It has no standalone window. The [Radio tab](../../apps/desktop/ui/README.md) provides the desktop controls. The standalone CSV viewer does not use a receiver.
 
 ## Reuse in another application
 
@@ -148,3 +148,7 @@ Call `manager.connect_wifi(host, port=4403)` with a bare hostname or private IPv
 Names are case-normalised. Use one address per physical receiver. Different DNS aliases and raw IP addresses are separate keys. The worker checks the resolved IPv4 address against RFC 1918 and IPv4 link-local ranges and connects to that numeric destination. Use trusted local networks only. No public addresses, IPv6, remote access or port forwarding.
 
 The [official Python API](https://python.meshtastic.org/) exposes [TCPInterface](https://github.com/meshtastic/python/blob/2.7.11/meshtastic/tcp_interface.py). The adapter uses its `hostname` and `portNumber` arguments. The SDK calls `myConnect` at startup and can call it again on EOF. The adapter allows one socket per worker, bounds TCP establishment to ten seconds and requests OS keepalive. Blocking reads allow quiet periods. Failure detection depends on the OS and network. On SDK upgrades recheck this hook and [bench checklist](../../apps/desktop/ui/README.md#bench-checklist). The overall worker setup deadline and CSV cleanup order are unchanged.
+
+## Optional local snapshot
+
+A ready session's `sample_local()` schedules a read of the SDK's getMyNodeInfo cache in the existing worker. Read `local_sample` for the latest (Unix check time, battery level or None, position dictionary). It starts as None. No packet is transmitted or injected into subscriptions. The caller chooses the interval. A check time is not a GPS fix or telemetry report time. Only the dashboard schedules these reads.

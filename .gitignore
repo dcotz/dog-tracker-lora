@@ -278,3 +278,6 @@ Thumbs.db
 
 # Optional Qt-free radio environment
 /.radio-env/
+
+# Local dashboard environment
+/.web-env/

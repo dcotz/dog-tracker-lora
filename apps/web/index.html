@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dog Tracking · Field dashboard</title>
+  <link rel="stylesheet" href="leaflet/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="leaflet/leaflet.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <strong><svg viewBox="0 0 32 32" width="31" fill="currentColor" aria-hidden="true">
+      <ellipse cx="5" cy="13" rx="3" ry="4"/><ellipse cx="12" cy="7" rx="3" ry="4"/>
+      <ellipse cx="20" cy="7" rx="3" ry="4"/><ellipse cx="27" cy="13" rx="3" ry="4"/>
+      <path d="M7 22Q16 5 25 22Q29 31 16 27Q3 31 7 22"/>
+    </svg>Dog Tracking</strong>
+    <nav><button>Map</button><button>Status</button><button>Messages</button></nav>
+    <div class="tools"><span id="health" role="status">Starting…</span>
+      <button id="settingsButton" title="Settings" aria-label="Settings">⚙︎</button>
+    </div>
+  </header>
+  <section id="Map">
+    <div id="canvas"></div>
+    <aside><div class="row"><h2>Latest positions</h2><button id="fit">Fit all</button></div>
+      <p id="summary"></p>
+      <div class="measurement"><span id="distance" role="status"></span>
+        <button id="clearDistance" hidden>Clear distance</button></div>
+      <div id="nearby"></div>
+    </aside>
+  </section>
+  <section hidden id="Settings">
+    <h1>Settings</h1>
+    <article>
+      <div class="row"><h2>Home receiver</h2><button id="lock" hidden>Lock settings</button></div>
+      <p id="endpoint"></p>
+      <form id="access">
+        <p id="instructions"></p>
+        <div class="row">
+          <label><span id="credential">Receiver password</span>
+            <input id="current" type="password" autocomplete="current-password" maxlength="256" required></label>
+          <label id="replacement">New password<input id="next" type="password" autocomplete="new-password" minlength="10" maxlength="256"></label>
+          <button id="authorize">Unlock</button>
+        </div>
+        <p id="accessError" role="alert"></p>
+      </form>
+    </article>
+    <form id="receiver" hidden>
+      <h2>Connection</h2>
+      <div class="row">
+        <label>Connection<select id="transport">
+          <option value="wifi">Wi-Fi</option><option value="usb">USB serial</option>
+          <option value="ble">Bluetooth LE</option>
+        </select></label>
+        <label>Receiver<select id="devices"></select></label>
+        <button type="button" id="scan">Refresh</button>
+      </div>
+      <div class="row" id="manual">
+        <label>Wi-Fi address<input id="address" placeholder="IP or LAN hostname" required></label>
+        <label>TCP port<input id="port" type="number" min="1" max="65535" value="4403" required></label>
+      </div>
+      <p id="discovery" role="status"></p>
+      <button class="primary" id="apply">Connect</button>
+      <button type="button" id="disconnect">Disconnect</button>
+    </form>
+    <article hidden id="sourcePanel">
+      <form id="mapLabelForm" class="row">
+        <label>Receiver map label<input id="mapLabel" maxlength="40" placeholder="Use default name"></label>
+        <label>Icon colour<input id="mapColor" type="color" value="#1976d2"></label>
+        <button>Save appearance</button>
+      </form>
+      <p role="status" id="labelResult"></p>
+      <label>Receiver position
+        <select id="source">
+          <option value="auto">Auto · GPS with manual fallback</option>
+          <option value="manual">Manual only · Ignore GPS</option>
+          <option value="gps">Onboard GPS only</option>
+        </select>
+      </label>
+      <p id="savedPin"></p>
+      <div id="pinMap" aria-label="Receiver position preview"></div>
+      <p id="pinHelp"></p>
+      <button id="savePin">Save position settings</button>
+      <p id="pinResult" role="status"></p>
+    </article>
+    <article><h2>Hybrid map</h2>
+      <button id="editKey">Manage MapTiler key</button>
+    </article>
+    <form id="historyOptions">
+      <h2>Track history</h2>
+      <p>Shared by all browsers. Reducing the limit removes older points.</p>
+      <div class="row">
+        <label>Positions per node<input id="historyLimit" type="number" min="1" max="1000" required></label>
+        <label class="fadeChoice"><input id="fadeHistory" type="checkbox"> Fade older points and lines</label>
+        <button>Save history settings</button>
+      </div>
+      <p id="historyResult" role="status"></p>
+    </form>
+    <form id="profile">
+      <h2 id="editor">Register a tracker</h2>
+      <div class="row">
+        <label>Name<input id="name" required maxlength="40" placeholder="Name"></label>
+        <label>Node ID<input id="node" required pattern="![0-9A-Fa-f]{8}" placeholder="!1234abcd"></label>
+        <label>Category<select id="kind"><option>Dog</option><option>Person</option><option>Base station</option></select></label>
+        <label>Colour<input id="color" type="color" value="#d45c31"></label>
+        <button class="primary">Save</button><button type="button" id="cancel" hidden>Cancel</button>
+      </div>
+    </form>
+    <div id="registered"></div>
+  </section>
+  <section hidden id="Status">
+    <h1>Status</h1><article id="link"></article><div id="reports"></div>
+  </section>
+  <section hidden id="Messages">
+    <h1>Messages</h1>
+    <label>Receiver channel<select id="channel"></select></label>
+    <article id="history"></article>
+    <form id="compose">
+      <div class="row"><input id="text" required maxlength="200" placeholder="Broadcast to this channel" aria-label="Message">
+        <button class="primary" id="send">Send</button></div>
+      <p id="result" role="status">Submission does not confirm delivery.</p>
+    </form>
+  </section>
+  <dialog id="imagery">
+    <form id="keyForm">
+      <h2>Hybrid map</h2>
+      <p>Use a MapTiler browser key for satellite images and road labels.</p>
+      <p><a href="https://cloud.maptiler.com/account/keys/" target="_blank" rel="noopener noreferrer">Get a MapTiler key</a></p>
+      <label>MapTiler key<input type="password" id="apiKey" autocomplete="off" required maxlength="200"></label>
+      <p>Saved in this browser only. MapTiler plan limits apply.</p>
+      <div class="row"><button class="primary">Show hybrid</button>
+        <button type="button" id="forgetKey">Forget key</button>
+        <button type="button" id="cancelKey">Cancel</button></div>
+    </form>
+  </dialog>
+  <dialog id="gate"><form id="login"><h2>Dog Tracking</h2>
+    <label>Access token<input id="token" type="password" required></label><button class="primary">Sign in</button>
+  </form></dialog>
+</body>
+</html>
