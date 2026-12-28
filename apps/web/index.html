@@ -24,8 +24,6 @@
   <section id="Map">
     <div id="canvas"></div>
     <aside><div class="row"><h2>Latest positions</h2><button id="fit">Fit all</button></div>
-      <div id="placement" hidden><button id="place">Set receiver on map</button>
-        <p id="hint"></p></div>
       <p id="summary"></p><div id="nearby"></div>
     </aside>
   </section>
@@ -66,7 +64,8 @@
     <article hidden id="sourcePanel">
       <form id="mapLabelForm" class="row">
         <label>Receiver map label<input id="mapLabel" maxlength="40" placeholder="Use default name"></label>
-        <button>Save label</button>
+        <label>Icon colour<input id="mapColor" type="color" value="#1976d2"></label>
+        <button>Save appearance</button>
       </form>
       <p role="status" id="labelResult"></p>
       <label>Receiver position
@@ -77,7 +76,10 @@
         </select>
       </label>
       <p id="savedPin"></p>
-      <button id="choose">Choose point on map</button>
+      <div id="pinMap" aria-label="Receiver position preview"></div>
+      <p id="pinHelp"></p>
+      <button id="savePin">Save position settings</button>
+      <p id="pinResult" role="status"></p>
     </article>
     <article><h2>Hybrid map</h2>
       <button id="editKey">Manage MapTiler key</button>

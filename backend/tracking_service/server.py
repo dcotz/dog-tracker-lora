@@ -24,6 +24,7 @@ class Profile(BaseModel):
 
 
 class MapLabel(BaseModel):
+    color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     node: str
     label: str = Field(max_length=40)
 
@@ -126,7 +127,7 @@ def create_app(path, host, password, override):
     async def map_label(data: MapLabel):
         if not radio.local_id or radio.local_id != data.node:
             raise HTTPException(409, "Receiver changed. Check the selected radio.")
-        store.set_map_label(data.node, data.label.strip())
+        store.set_map_label(data.node, data.label.strip(), data.color)
 
     @app.put("/api/pin", dependencies=admin)
     async def pin(data: Pin):

@@ -21,7 +21,11 @@ def install_access(app, db):
     db.execute("CREATE TABLE IF NOT EXISTS admin (id INTEGER PRIMARY KEY, salt BLOB, digest BLOB)")
     saved = db.execute("SELECT salt, digest FROM admin WHERE id=1").fetchone()
     setup = None
-    if not saved:
+    if saved:
+        print("Receiver configuration is password protected.", flush=True)
+        print("For recovery stop the backend and run python -m backend.tracking_service --reset-password "
+              "with the same data directory.", flush=True)
+    else:
         # A visitor must not be able to claim an unconfigured LAN server.
         setup = secrets.token_urlsafe(12)
         print("Receiver setup code (private):", setup, flush=True)

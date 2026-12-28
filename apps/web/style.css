@@ -62,7 +62,8 @@ hr {border:none;border-top:1px solid #e4e9e4;margin:16px 0}
 
 #access {padding:0;border:0;margin-bottom:0}
 #accessError {color:#963d20}
-#placement {padding:10px 0}
+#pinMap {height:260px;border-radius:10px;background:#dde7e0}
+#pinMap.editable {cursor:crosshair}
 #reports article {content-visibility:auto;contain-intrinsic-size:auto 380px}
 
 .power {display:flex;align-items:center;gap:14px;margin:10px 0}

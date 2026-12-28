@@ -32,7 +32,7 @@ class Receiver:
         ready = bool(session and session.ready and self.sub)
         target = self.selection.target
         local = self.local_id
-        return dict(node=local, mapLabel=self.store.map_label(local), checked=self.checked, pin=self.store.pin(local),
+        return dict(node=local, **self.store.appearance(local), checked=self.checked, pin=self.store.pin(local),
                     target=target.model_dump() if target else None, switching=self.switching,
                     label=session.label if session and not self.switching else None, status=self.status,
                     connected=ready, last=self.last_rx, warning=self.warning,

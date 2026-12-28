@@ -1,9 +1,10 @@
 "use strict";
 const $ = id => document.getElementById(id);
-let placing = null, unlocked = false, setup = false;
+let unlocked = false, setup = false;
 let state, socket, tick, sending = false, channelKey, chatKey;
 const map = L.map("canvas").setView([25, 10], 2);
-const streets = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+const streetURL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const streets = L.tileLayer(streetURL, {
   maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 }).addTo(map);
 const pins = new Map();
@@ -92,7 +93,6 @@ function action(text, handler) {
 }
 
 function tab(name) {
-  if (name !== "Map") placing = null;
   document.querySelectorAll("section").forEach(s => s.hidden = s.id !== name);
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-current", b.textContent === name));
   $("settingsButton").setAttribute("aria-current",name === "Settings");
@@ -242,7 +242,6 @@ async function access() {
   $("authorize").textContent = setup ? "Set password" : unlocked ? "Change password" : "Unlock";
   $("instructions").textContent = setup ? "Use the code printed when the backend started. Choose at least 10 characters." :
     unlocked ? "Unlocked for up to 15 minutes. Enter both passwords to change yours." : "Unlock to change radios or place the receiver.";
-  if (!unlocked) placing = null;
   render();
 }
 $("access").onsubmit = async event => {
@@ -260,12 +259,12 @@ $("lock").onclick = async () => {
   await access();
 };
 
-let labelNode, savedLabel;
+let labelNode, savedLabel, savedColor;
 $("mapLabelForm").onsubmit = async event => {
   event.preventDefault();
   try {
-    await api("/map-label","PUT",{node:labelNode,label:$("mapLabel").value.trim()});
-    $("labelResult").textContent = "Map label saved";
+    await api("/map-label","PUT",{node:labelNode,label:$("mapLabel").value.trim(),color:$("mapColor").value});
+    $("labelResult").textContent = "Appearance saved";
   } catch (error) { $("labelResult").textContent = error.message; }
 };
 
@@ -274,27 +273,70 @@ function usePin(position) {
   return pin.lat != null && (pin.mode === "manual" ||
     (pin.mode === "auto" && freshness(position,180) !== "Recent report"));
 }
-async function setSource(mode, lat, lon) {
-  try {
-    await api("/pin","PUT",{node:state.receiver.node,mode,lat,lon});
-  } catch (error) { alert(error.message); render(); }
+// Keep a draft separate from live GPS and the saved fallback. A periodic
+// snapshot must not move the point while the operator is editing it.
+let editorMap, preview, draft, pinRevision;
+function renderEditor(r, position) {
+  if (!unlocked || !r.node) {
+    pinRevision = null;
+    return;
+  }
+  if ($("Settings").hidden) return;
+  if (!editorMap) {
+    editorMap = L.map("pinMap", {scrollWheelZoom:false});
+    L.tileLayer(streetURL, {maxZoom:19, attribution:streets.options.attribution}).addTo(editorMap);
+    editorMap.on("click", event => {
+      if (!unlocked || !draft || draft.mode === "gps") return;
+      const point = event.latlng.wrap();
+      draft.lat = Math.max(-90,Math.min(90,point.lat));
+      draft.lon = point.lng;
+      $("pinResult").textContent = "Unsaved point";
+      render();
+    });
+  }
+  const revision = JSON.stringify([r.node,r.pin]);
+  const reset = pinRevision !== revision;
+  if (reset) {
+    pinRevision = revision;
+    draft = {...r.pin};
+    $("source").value = draft.mode;
+    $("pinResult").textContent = "";
+  }
+  const gps = draft.mode === "gps";
+  const manual = draft.lat != null && !gps;
+  const point = manual ? draft : position;
+  if (reset) {
+    editorMap.setView(point ? [point.lat,point.lon] : map.getCenter(), point ? 16 : map.getZoom());
+  }
+  editorMap.invalidateSize();
+  $("pinMap").classList.toggle("editable",!gps);
+  $("savedPin").textContent = point ? (manual ? "Manual point" : "Last onboard position") +
+    " · " + point.lat.toFixed(6) + ", " + point.lon.toFixed(6) : "No position available";
+  $("pinHelp").textContent = gps ? "GPS preview only. Your saved manual point is retained." :
+    draft.mode === "auto" ? "Tap to set a fallback for missing or stale GPS." : "Tap to set a fixed position.";
+  $("savePin").disabled = draft.mode === "manual" && !manual;
+  if (preview) preview.remove();
+  preview = point ? L.circleMarker([point.lat,point.lon], {
+    radius:9, weight:2, color:"white",fillColor:$("mapColor").value,fillOpacity:1,interactive:false
+  }).addTo(editorMap) : null;
 }
+$("mapColor").oninput = () => render();
 $("source").onchange = () => {
-  const pin = state.receiver.pin;
-  setSource($("source").value,pin.lat,pin.lon);
-};
-$("choose").onclick = () => { tab("Map"); placing = state.receiver.node; render(); };
-$("place").onclick = () => { placing = placing ? null : state.receiver.node; render(); };
-function locate(event) {
-  if (!unlocked || !state?.receiver.node) return;
-  const point = event.latlng.wrap();
-  if (!confirm("Save this position for " + state.receiver.node + " and use Manual only?")) return;
-  placing = null;
-  setSource("manual",point.lat,point.lng);
+  draft.mode = $("source").value;
+  $("pinResult").textContent = "Unsaved source";
   render();
-}
-map.on("contextmenu",locate);
-map.on("click",event => { if (placing && placing === state.receiver.node) locate(event); });
+  if (preview) editorMap.panTo(preview.getLatLng());
+};
+$("savePin").onclick = async () => {
+  const update = {node:state.receiver.node,...draft};
+  try {
+    await api("/pin","PUT",update);
+    if (update.node !== state.receiver.node) return;
+    state.receiver.pin = {...draft,mode:update.mode,lat:update.lat,lon:update.lon};
+    render();
+    $("pinResult").textContent = "Position settings saved";
+  } catch (error) { $("pinResult").textContent = error.message; }
+};
 
 // The server owns the radio. A scan only fills this browser's draft.
 let currentTarget, scanning = false;
@@ -456,27 +498,24 @@ function render(changed = false) {
     " · Last packet " + age(r.last) + (r.warning ? " · " + r.warning : "");
   $("link").textContent = $("endpoint").textContent = description;
   const profiles = Object.values(state.profiles);
-  if (placing !== r.node) placing = null;
-  $("placement").hidden = $("sourcePanel").hidden = !unlocked || !r.node;
-  $("place").textContent = placing ? "Cancel placement" : "Set receiver on map";
-  $("hint").textContent = placing ? "Tap the receiver location on the map." : "";
-  if (labelNode !== r.node || savedLabel !== r.mapLabel) {
-    if (labelNode !== r.node) $("labelResult").textContent = "";
+  $("sourcePanel").hidden = !unlocked || !r.node;
+  if (labelNode !== r.node || savedLabel !== r.mapLabel || savedColor !== r.mapColor || !unlocked) {
+    if (labelNode !== r.node || !unlocked) $("labelResult").textContent = "";
     labelNode = r.node;
     savedLabel = r.mapLabel;
+    savedColor = r.mapColor;
     $("mapLabel").value = savedLabel || "";
+    $("mapColor").value = savedColor || "#1976d2";
   }
-  $("source").value = r.pin.mode;
-  $("savedPin").textContent = r.pin.lat == null ? "No manual point saved" :
-    "Saved point · " + r.pin.lat.toFixed(6) + ", " + r.pin.lon.toFixed(6);
   const tracked = profiles.filter(p => p.node !== r.node);
   let local = [];
   if (r.node) {
-    const receiver = {name:r.label || r.node, color:"#ad331c", ...(state.profiles[r.node] || state.observed[r.node]),
-      node:r.node, receiver:true, kind:"Base station"};
+    const receiver = {name:r.label || r.node, ...(state.profiles[r.node] || state.observed[r.node]),
+      node:r.node, color:r.mapColor, receiver:true, kind:"Base station"};
     if (!state.profiles[r.node]) receiver.name = r.label || r.node;
     local = [receiver];
   }
+  renderEditor(r,local[0]?.position);
   const mapped = local.map(p => ({...p, name:r.mapLabel || p.name,
     position:usePin(p.position) ? {...r.pin,manual:true} : p.position}));
   positions([...mapped,...tracked]);

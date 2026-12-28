@@ -24,9 +24,9 @@ Open **Settings**, enter a display name, the Meshtastic ID (exclamation mark and
 
 Use **Hybrid** in the top-right of the map to show satellite imagery with roads and place names. Enter a [MapTiler browser key](https://cloud.maptiler.com/account/keys/) on first use. Check your plan limits and restrict the key to your dashboard origins. The key stays in this browser's local storage and goes directly to MapTiler with tile requests. Use **Settings → Hybrid map** to replace or forget it. **Street** restores the standard map. Switching preserves markers and zoom. MapTiler receives the viewed area and browser IP. Street is the default on reload.
 
-To rename the receiver on the map, unlock **Settings → Home receiver**, connect and enter a **Receiver map label** (up to 40 characters). Select **Save label**. Save an empty label to restore the default. Each radio has its own label shared across browsers. This changes neither the radio name nor the registered tracker profile.
+In **Settings → Home receiver**, unlock and connect. Enter a receiver map label (up to 40 characters) and choose an icon colour. Press **Save appearance**. A blank label restores the default name. Each receiver has its own saved colour and label, shared across browsers. Blue is the default.
 
-The home receiver appears alongside registered trackers. After unlocking and connecting, press **Choose point on map** in Settings, then tap the location and confirm. You can also use **Set receiver on map** or right-click the map when unlocked. This saves one point per receiver ID and selects Manual only. Change **Receiver position** under Settings at any time.
+Choose **Receiver position** in the same section. Pan and zoom the small map and tap to preview a point in Auto or Manual. Press **Save position settings** to apply the source and point. Incoming readings do not overwrite the draft. The main Map tab has no placement controls.
 
 - **Manual only** keeps the saved point even when GPS reports arrive. Status still shows the onboard reading separately.
 - **Auto** uses a recent GPS report and falls back to the saved point for missing, undated or stale reports. Without a saved point it retains the last known GPS marker if available.

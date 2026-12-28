@@ -28,7 +28,9 @@ Open http://127.0.0.1:8000 on that computer. Use the exact numeric address print
 
 The first launch prints a private **Receiver setup code** to the host terminal. Use it under Settings in the dashboard to set a separate password (10–256 characters). Keep terminal output private. Until configured, restarting generates a new code. SQLite retains a random salt and PBKDF2-SHA256 verifier (600,000 iterations). The server keeps 15-minute grants in memory with HttpOnly SameSite browser cookies. Changing the password invalidates other grants. Lock revokes the current browser grant. Host CLI flags remain available to the operator.
 
-GET /api/access reports setup and lock state. POST verifies the current secret and optionally replaces it. DELETE locks. Discovery, receiver changes PUT /api/map-label and PUT /api/pin require the additional grant. Map labels are stored by node ID in map_labels and shared with connected browsers. Imagery keys stay in the browser. Pins use the actual Meshtastic ID and persist mode and coordinates in SQLite separately from GPS reports. No fixed-position command is sent.
+GET /api/access reports setup and lock state. POST verifies the current secret and optionally replaces it. DELETE locks. Discovery, receiver changes PUT /api/map-label and PUT /api/pin require the additional grant. Map labels and icon colours are stored by node ID in map_labels and shared with connected browsers. Imagery keys stay in the browser. Pins use the actual Meshtastic ID and persist mode and coordinates in SQLite separately from GPS reports. No fixed-position command is sent.
+
+Once configured, the launcher prints the password protection status and recovery command without revealing the password. Use the unlocked Settings mini-map to save receiver positions.
 
 ## Reset a forgotten receiver password
 

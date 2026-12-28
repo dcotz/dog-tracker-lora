@@ -44,6 +44,9 @@ class Store:
         self.observed = {}
         self.db.execute("CREATE TABLE IF NOT EXISTS pins (node TEXT PRIMARY KEY, mode TEXT, lat REAL, lon REAL)")
         self.db.execute("CREATE TABLE IF NOT EXISTS map_labels (node TEXT PRIMARY KEY, label TEXT)")
+        # Upgrade existing label rows in place without losing their names.
+        if "color" not in {row[1] for row in self.db.execute("PRAGMA table_info(map_labels)")}:
+            self.db.execute("ALTER TABLE map_labels ADD COLUMN color TEXT")
         self.profiles = {node: json.loads(data) for node, data in
                          self.db.execute("SELECT node, data FROM profiles")}
 
@@ -58,16 +61,18 @@ class Store:
             self.db.execute("DELETE FROM profiles WHERE node=?", (node,))
         self.profiles.pop(node, None)
 
-    def map_label(self, node):
-        row = self.db.execute("SELECT label FROM map_labels WHERE node=?", (node,)).fetchone()
-        return row[0] if row else ""
+    def appearance(self, node):
+        row = self.db.execute("SELECT label, color FROM map_labels WHERE node=?", (node,)).fetchone()
+        label, color = row or ("", None)
+        return dict(mapLabel=label, mapColor=color or "#1976d2")
 
-    def set_map_label(self, node, label):
+    def set_map_label(self, node, label, color):
         with self.db:
-            if label:
-                self.db.execute("INSERT OR REPLACE INTO map_labels VALUES (?, ?)", (node, label))
-            else:
-                self.db.execute("DELETE FROM map_labels WHERE node=?", (node,))
+            self.db.execute("""
+                INSERT INTO map_labels(node, label, color) VALUES (?, ?, ?)
+                ON CONFLICT(node) DO UPDATE SET label=excluded.label,
+                    color=COALESCE(excluded.color, map_labels.color)
+            """, (node, label, color))
 
     def pin(self, node):
         row = self.db.execute("SELECT mode, lat, lon FROM pins WHERE node=?", (node,)).fetchone()
