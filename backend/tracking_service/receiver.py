@@ -39,12 +39,11 @@ class Receiver:
                     generation=self.generation, channels=session.channels() if ready else {})
 
     def observations(self):
-        names = self.session.directory() if self.session and self.sub else {}
-        heard = self.session.packet_senders() if self.session and self.sub else set()
-        nodes = (heard | names.keys() | self.store.observed.keys()) - self.store.profiles.keys()
-        return {node: dict(self.store.observed.get(node, {}), node=node,
-                           name=names.get(node) or node, kind="Radio", color="#647478")
-                for node in sorted(nodes)}
+        """Only the configured receiver needs a reading outside registered profiles."""
+        node = self.local_id
+        if not node or node in self.store.profiles or node not in self.store.observed:
+            return {}
+        return {node: self.store.observed[node]}
 
     def poll_local(self):
         session = self.session

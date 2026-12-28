@@ -106,6 +106,26 @@ function positions(profiles) {
   if (!hadPins && pins.size) fit();
 }
 
+function batteryGauge(report) {
+  const powered = report?.powered;
+  const level = report?.level;
+  const text = powered ? "⚡︎" : level == null ? "?" : level + "%";
+  const label = powered ? "External power" : level == null ? "Battery unknown" : "Battery " + text;
+  const gauge = el("span", "", "battery");
+  gauge.setAttribute("role", "img");
+  gauge.setAttribute("aria-label", label);
+  gauge.title = label;
+  gauge.append(el("span", text, powered ? "bolt" : ""));
+  if (!powered && level != null) {
+    // Match Mesh Toolkit by reversing the digits over the filled area only.
+    const fill = el("span", text, "charge");
+    fill.style.clipPath = "inset(0 " + (100 - level) + "% 0 0)";
+    fill.setAttribute("aria-hidden", "true");
+    gauge.append(fill);
+  }
+  return gauge;
+}
+
 function reports(profiles) {
   $("reports").replaceChildren();
   for (const p of profiles) {
@@ -121,12 +141,16 @@ function reports(profiles) {
       const status = freshness(r,limit);
       if (p.receiver && title === "Position") card.append(el("p","Onboard GPS reading"));
       card.append(el("hr",""),el("small",title + " · " + status, status === "Recent report" ? "" : "warn"));
+      if (title === "Battery") {
+        const row = el("div", "", "power");
+        row.append(batteryGauge(r));
+        if (r) row.append(el("p", (r.powered ? "External power · " : "") + "Telemetry " + age(r.source)));
+        card.append(row);
+      }
       if (!r) continue;
       if (r === p.position) {
         card.append(el("p",r.lat.toFixed(6) + ", " + r.lon.toFixed(6) + " · " + (r.alt == null ? "Altitude unknown" : r.alt + " m")),
           el("p","GPS fix " + age(r.fix) + " · Report " + age(r.source)));
-      } else {
-        card.append(el("p",(r.powered ? "External power" : r.level + "%") + " · Telemetry " + age(r.source)));
       }
       card.append(el("p","Radio RX " + age(r.rx) + " · Server " + age(r.imported)),
         el("p","RSSI " + (r.rssi ?? "—") + " dBm · SNR " + (r.snr ?? "—") + " dB"));
@@ -359,8 +383,6 @@ function render(changed = false) {
   $("source").value = r.pin.mode;
   $("savedPin").textContent = r.pin.lat == null ? "No manual point saved" :
     "Saved point · " + r.pin.lat.toFixed(6) + ", " + r.pin.lon.toFixed(6);
-  const others = Object.values(state.observed).filter(p => p.node !== r.node)
-    .sort((a,b) => Number(!!(b.position || b.battery)) - Number(!!(a.position || a.battery)));
   const tracked = profiles.filter(p => p.node !== r.node);
   let local = [];
   if (r.node) {
@@ -370,7 +392,7 @@ function render(changed = false) {
     local = [receiver];
   }
   positions([...local.map(p => usePin(p.position) ? {...p,position:{...r.pin,manual:true}} : p), ...tracked]);
-  if (!$("Status").hidden) reports([...local,...tracked,...others]);
+  if (!$("Status").hidden) reports([...local,...tracked]);
   if (changed) registered(profiles);
   chat();
 }

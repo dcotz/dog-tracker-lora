@@ -64,3 +64,13 @@ hr {border:none;border-top:1px solid #e4e9e4;margin:16px 0}
 #accessError {color:#963d20}
 #placement {padding:10px 0}
 #reports article {content-visibility:auto;contain-intrinsic-size:auto 380px}
+
+.power {display:flex;align-items:center;gap:14px;margin:10px 0}
+.power p {margin:0}
+.battery {position:relative;display:grid;flex:none;width:66px;height:28px;padding:1px;
+  background:white;color:#19392f;border:2px solid currentColor;border-radius:6px}
+.battery::after {content:"";position:absolute;right:-8px;top:6px;width:4px;height:12px;
+  border-radius:2px;background:currentColor}
+.battery span {grid-area:1/1;display:grid;place-items:center;font:bold 15px/1 system-ui}
+.battery .charge {background:#19392f;color:white;border-radius:3px}
+.battery .bolt {font-size:21px}

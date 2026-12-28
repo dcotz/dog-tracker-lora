@@ -34,7 +34,7 @@ Each registered node with a valid position gets one coloured marker. A new accep
 
 ## Status
 
-The receiver comes first, followed by registered trackers and other nodes known to this session. Missing readings stay unknown. Unregistered reports are temporary and do not add map markers. **API checked** shows when the service last read the receiver's local Meshtastic API (on connection and every minute). This reads cached values, so it cannot force a new battery sample or GPS fix. A changed cached battery without a report timestamp has unknown age.
+Status shows the configured receiver first and only registered trackers below it. A receiver registered as a tracker appears once. The battery icon shows the percentage inside the fill, a lightning bolt for external power or a question mark for an unknown reading. An empty battery marked 0% is a real reading. **API checked** shows when the service last read the receiver's local Meshtastic API (on connection and every minute). This reads cached values, so it cannot force a new battery sample or GPS fix. A changed cached battery without a report timestamp has unknown age.
 
 The header distinguishes the browser losing its server from the server losing its radio. Cached positions are still visible. Check the last packet age too. A connected, quiet receiver may hear no traffic. Each row shows independent information.
 
