@@ -9,16 +9,16 @@ See the [migration guide](docs/MIGRATION.md) for old and new paths. Each compone
 | Android 8.1+ | [Android Studio setup](apps/android/README.md#build-and-run) · [Release signing](apps/android/README.md#optional-release-signing) · [User guide](apps/android/USER_GUIDE.md) · [Field checklist](apps/android/ACCEPTANCE.md) |
 | iPhone | [Xcode project and signing](apps/ios/README.md) |
 | Desktop | [Mesh Toolkit and standalone commands](apps/desktop/README.md) |
-| Web dashboard 0.1.0 | [Server setup](backend/tracking_service/README.md) · [Receiver password recovery](backend/tracking_service/README.md#reset-a-forgotten-receiver-password) · [Maps, optional route history and receiver settings](apps/web/README.md) |
+| Web dashboard 0.2.0 | [Server setup](backend/tracking_service/README.md) · [Receiver password recovery](backend/tracking_service/README.md#reset-a-forgotten-receiver-password) · [Maps, optional route history and receiver settings](apps/web/README.md) |
 | Python library | [Radio without Qt](libraries/radio/README.md) |
 
 ## Local web dashboard
 
-Use [Dog Tracking v0.1.0](apps/web/README.md) for a shared home map. Start the [tracking service](backend/tracking_service/README.md#first-launch) on a PC or Mac and open http://127.0.0.1:8000. In **⚙ Settings → Home receiver**, use the terminal setup code to set the receiver password. Select one Wi-Fi, USB or Bluetooth LE radio.
+Use [Dog Tracking v0.2.0](apps/web/README.md) for a shared home map. Start the [tracking service](backend/tracking_service/README.md#first-launch) on a PC or Mac and open http://127.0.0.1:8000. In **⚙ Settings → Home receiver**, use the terminal setup code to set the receiver password. Select one Wi-Fi, USB or Bluetooth LE radio.
 
 The host collects reports while browsers are closed. Map, Status and Messages share the receiver. SQLite retains the latest registered readings. [Track history](apps/web/README.md#track-history) is optional and off by default. Each enabled node keeps up to 100 points at the default setting. Mesh Toolkit’s independent CSV recordings stay separate.
 
-Use [trusted LAN access](backend/tracking_service/README.md#trusted-lan-access) for a second device. Dashboard users share access to saved locations, route controls and channel broadcasts. HTTP is unencrypted. Keep the service private. [Pi deployment and remote access](deployment/raspberry_pi/README.md) remain future work.
+Use [trusted LAN access](backend/tracking_service/README.md#trusted-lan-access) for a second device. After first setup, stop the local server with Ctrl+C. Double-click **Start Dashboard.bat** (Windows) or **Start Dashboard.command** (Mac) for guest viewing. Try http://dogtracker.local:8000 on devices with local name resolution. On Mac the launcher uses Bonjour. The terminal QR uses the current IP for clients that cannot resolve `.local`. Anyone with network access can read locations, saved tracks and messages. Unlock Settings to change shared data or broadcast. HTTP is unencrypted. Keep the service private. [Pi deployment and remote access](deployment/raspberry_pi/README.md) remain future work.
 
 See the [acceptance checklist](tests/README.md) for the distinction between simulated and physical checks.
 

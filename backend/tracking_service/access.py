@@ -1,4 +1,4 @@
-"""Separate, short-lived permission to configure the shared receiver."""
+"""Separate, short-lived permission to change shared state or transmit."""
 import asyncio
 import hashlib
 import secrets
@@ -39,7 +39,7 @@ def install_access(app, db):
 
     def require(request: Request):
         if not unlocked(request):
-            raise HTTPException(403, "Unlock receiver settings in Settings")
+            raise HTTPException(403, "Unlock Settings to make changes")
 
     @app.get("/api/access")
     async def status(request: Request):

@@ -276,6 +276,10 @@ function trackControls(p) {
   const count = route?.points.length || 0;
   const controls = el("div","","trackControls");
   const recording = route?.active;
+  if (!unlocked) {
+    if (recording || count) controls.append(el("span",(recording ? "Tracking · " : "") + count + " points"));
+    return controls;
+  }
   const toggle = action(recording ? "Stop" : "Track", () => trackAction(p,recording ? "stop" : "start"));
   toggle.classList.toggle("recording",!!recording);
   toggle.setAttribute("aria-label",toggle.textContent + " · " + p.name);
@@ -407,6 +411,8 @@ function reports(profiles) {
 async function access() {
   const grant = await api("/access");
   unlocked = grant.unlocked;
+  for (const id of ["historyOptions","profile","registered","compose"]) $(id).hidden = !unlocked;
+  $("readOnly").hidden = unlocked;
   setup = grant.setup;
   $("lock").hidden = $("receiver").hidden = !unlocked;
   $("next").required = setup || unlocked;
@@ -415,7 +421,7 @@ async function access() {
   $("credential").textContent = setup ? "Terminal setup code" : "Receiver password";
   $("authorize").textContent = setup ? "Set password" : unlocked ? "Change password" : "Unlock";
   $("instructions").textContent = setup ? "Use the code printed when the backend started. Choose at least 10 characters." :
-    unlocked ? "Unlocked for up to 15 minutes. Enter both passwords to change yours." : "Unlock to change radios or place the receiver.";
+    unlocked ? "Unlocked for up to 15 minutes. Enter both passwords to change yours." : "Unlock to configure the receiver, manage trackers and routes, or send messages.";
   render();
 }
 $("access").onsubmit = async event => {
@@ -619,7 +625,7 @@ function chat() {
     $("text").value = "";
   }
   const enabled = socket?.readyState === 1 && r.connected && menu.value !== "";
-  $("send").disabled = $("text").disabled = sending || !enabled;
+  $("send").disabled = $("text").disabled = !unlocked || sending || !enabled;
   const history = $("history");
   const messages = state.messages.filter(m => String(m.slot) === menu.value);
   const next = JSON.stringify([key,menu.value,messages,Object.values(state.profiles).map(p => [p.node,p.name])]);

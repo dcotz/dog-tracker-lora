@@ -1,4 +1,4 @@
-# Dog Tracking web dashboard · 0.1.0
+# Dog Tracking web dashboard · 0.2.0
 
 Use the [server setup](../../backend/tracking_service/README.md) to start the dashboard. Open the printed address in a browser. Do not open index.html directly. Every browser uses the same home receiver and shared register. For a second device use the [trusted LAN setup](../../backend/tracking_service/README.md#trusted-lan-access). The address 127.0.0.1 always points to the device running the browser.
 
@@ -10,7 +10,9 @@ Open the gear at the top right on desktop or mobile. It contains receiver contro
 
 ### Unlock receiver settings
 
-On first launch, copy the private setup code from the backend terminal. In **Settings → Home receiver**, enter it and choose a unique password (10–256 characters). On later visits enter the password and press **Unlock**. To change it while unlocked, enter both the current and new passwords. **Lock settings** immediately revokes this browser’s access. Access also expires after 15 minutes or a server restart. Locking does not disconnect the receiver or prevent viewing, profile edits or messaging. The separate dashboard token is required on LAN and optional on loopback. Anyone with dashboard access can read locations and messages, change profiles and tracks, and broadcast to an active channel. Only administer over a trusted connection.
+On first launch, copy the private setup code from the backend terminal. In **Settings → Home receiver**, enter it and choose a unique password (10–256 characters). On later visits enter the password and press **Unlock**. To change it while unlocked, enter both the current and new passwords. **Lock settings** immediately revokes this browser’s access. Access also expires after 15 minutes or a server restart. Locking keeps the receiver and active tracks running. Guests can view the map, measure distances, inspect routes and status, and read channel messages. Unlock to change shared settings, manage profiles, start/stop/clear routes or broadcast. Map view and imagery keys remain browser-local. All launch modes enforce this password for writes.
+
+**Joining at home** · With the guest launcher running, scan the terminal QR for the current IP or bookmark http://dogtracker.local:8000. On Mac, keep the launcher and its Bonjour helper running. Type the full address including `http://` and port `8000`. HTTPS is unsupported. If your device appends a DNS suffix, try http://dogtracker.local.:8000 with the final dot. If your network or browser cannot resolve the name, use the QR. Scan again if the IP changes. For connection or startup errors see [guest access troubleshooting](../../backend/tracking_service/README.md#troubleshooting-guest-access). Some managed devices redirect `.local` lookups. Restart the launcher after a network or IP change. These addresses have separate browser cookies and map keys. A token prompt means the operator selected restricted access. Use only a trusted LAN. HTTP exposes traffic including credentials to network observers.
 
 Forgot your receiver password? On the backend computer, stop the server, run `python -m backend.tracking_service --reset-password` and confirm with **RESET**. Restart and use the new terminal setup code. See [host recovery and custom data folders](../../backend/tracking_service/README.md#reset-a-forgotten-receiver-password). Browser access alone cannot reset it.
 
@@ -49,7 +51,7 @@ Press **Track** next to a node in Latest positions. Each node starts independent
 - **Fit all** includes the saved points. Dots and connecting lines follow the node colour. Fading shows their order, not elapsed time. The measurement tool always uses the latest displayed markers. Lines connect reported points and cannot show the exact path between them.
 - **Settings → Track history** sets a shared retention limit of 1–1,000 positions per node (default 100) and toggles fading. Reducing the limit immediately discards excess points, including stopped tracks.
 
-All dashboard users share these controls and saved locations. Get permission before recording someone’s movements. The server saves each recording state and route locally across restarts. No positions are collected while the server is stopped. A line may span a reception gap or restart. Use Stop before a planned break and Track afterwards to separate segments. An unregistered receiver’s track is hidden while another receiver is selected and returns when that ID reconnects.
+All viewers share saved locations. Only unlocked browsers can change tracks. Get permission before recording someone’s movements. The server saves each recording state and route locally across restarts. No positions are collected while the server is stopped. A line may span a reception gap or restart. Use Stop before a planned break and Track afterwards to separate segments. An unregistered receiver’s track is hidden while another receiver is selected and returns when that ID reconnects.
 
 [Leaflet 1.9.4](leaflet/LICENSE) is bundled locally with its CSS and JavaScript. Standard tiles come from [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/) with attribution. Street view requires no map key. Tile requests reveal the viewed area and browser IP to the provider. Without internet, tiles may be blank while local markers, coordinates and other tabs still work. Do not bulk download tiles.
 
@@ -66,13 +68,13 @@ The header distinguishes the browser losing its server from the server losing it
 
 ## Messages
 
-Choose an enabled channel, confirm its name and type up to 200 UTF-8 bytes. **Send** broadcasts to the channel from the home receiver. Submitted means local SDK submission only. Verify reception on a second radio. If uncertain, check before resending. No automatic retransmission by the dashboard. Incoming channel text uses profile names or known short names and IDs. No direct messages. Up to 100 entries across channels are held in memory and cleared on a new receiver session or server restart.
+Unlock Settings to write. Choose an enabled channel, confirm its name and type up to 200 UTF-8 bytes. **Send** broadcasts to the channel from the home receiver. Submitted means local SDK submission only. Verify reception on a second radio. If uncertain, check before resending. No automatic retransmission by the dashboard. Incoming channel text uses profile names or known short names and IDs. No direct messages. Up to 100 entries across channels are held in memory and cleared on a new receiver session or server restart.
 
 ## Field check
 
 These are manual checks to run with real equipment. See [verification status](../../tests/README.md) for what has been simulated.
 
-1. Launch with SARN over Wi-Fi. Open the same server on a computer and phone using the LAN instructions. Register Berry and Tiffany, then edit a colour on the other device.
+1. Launch with SARN over Wi-Fi. Open the same server on a computer and phone using the LAN instructions. Register Berry and Tiffany, check that the second device is read-only, then unlock it and edit a colour.
 2. Compare two successive reports with Status. Confirm one moving marker per ID, independent battery updates and honest missing fields. Close all browsers for one update and reopen.
 3. On a suitable private channel exchange a harmless test with a second radio. Confirm both browsers see it and verify actual reception separately.
 4. Interrupt the receiver link. Check offline state and disabled sending, then restore and wait for reconnection. Stop and restart the server with the same data folder. Check profiles, last readings and original ages survive. Check USB and BLE separately with only one active client.

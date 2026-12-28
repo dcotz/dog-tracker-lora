@@ -1,5 +1,11 @@
 # Cross-component verification
 
+## Web dashboard 0.2.0 guest access
+
+**Checks so far** · On macOS the dashboard responded through its LAN IP and hostname. A temporary Bonjour name also worked after 125 seconds. The numeric QR payload was checked separately. Some clients have reported intermittent hostname failures despite working IP access. Cross-device reliability remains unconfirmed.
+
+**Manual checks** · On Windows and macOS launch from the repository root with the documented shortcuts. Scan the QR on another device and verify the numeric HTTP address. On that device try both `http://dogtracker.local:8000` and `http://dogtracker.local.:8000`. Record each result separately. Close the phone browser and reopen the bookmark after at least three minutes without browsing for services. Stop with Ctrl+C and check that the Mac’s dashboard Bonjour helper exits. Restart after an address change and try the bookmark again. Verify guest viewing, blocked edits and sending, unlocked edits, relocking, and token-restricted launch separately. These LAN checks require a real private network.
+
 ## Web dashboard 0.1.0
 
 This checklist records the scope of [PR #40](https://github.com/dcotz/dog-tracker-lora/pull/40). It is a manual acceptance guide. No automated test suite runs from this directory.
