@@ -6,7 +6,7 @@ Native Kotlin field preview **0.1.0 (1)**, minimum SDK 27. The reference tablet 
 
 ## Build and run
 
-1. Clone the repository or update a clean checkout. For this preview run `git fetch origin` then `git switch codex/android-field`. After merge use updated main.
+1. Clone the repository or update a clean checkout of `main` with `git pull --ff-only origin main` while on `main`.
 2. In Android Studio Narwhal 3 Feature Drop 2025.1.3 or another version supporting Android Gradle Plugin 8.13, **File → Open** the directory `apps/android` containing settings.gradle. Use Gradle JDK 17 and the included wrapper. Install Android SDK Platform 35, Build Tools 35.0.0 and Platform Tools in SDK Manager. Allow the first sync to download Gradle 8.13, AGP 8.13.2 and Kotlin 2.0.21. Accept SDK licences on your machine.
 3. On the tablet enable Developer options and USB debugging. Connect with a data cable, accept its debugging prompt, choose **app** and the device, then **Run**. The first screen is Map with five labelled tabs. No map key is needed to start. USB is for installation. The app uses Bluetooth LE to talk to the handheld.
 4. From this directory build with `./gradlew :app:assembleDebug` on macOS/Linux or `.\gradlew.bat :app:assembleDebug` in Windows PowerShell. The debug APK appears at `app/build/outputs/apk/debug/app-debug.apk`. Debug signing is local. Keep the same debug key for upgrades that preserve data.

@@ -6,6 +6,10 @@
 
 Use the combined desktop app for live monitoring, channel messages, telemetry, logging and reviewing recordings. See [which view to use](USER_GUIDE.md#choose-the-right-view) and [how to distinguish receiver reports from tracker traffic](USER_GUIDE.md#why-the-receiver-sends-extra-telemetry). The CLI, standalone logger window and standalone viewer are also supported. Keep the whole checkout together. A standalone tool has its own entry point but still imports sibling packages.
 
+## Using the same hardware as the dashboard
+
+The [web service](../../backend/tracking_service/README.md) and Mesh Toolkit import the same [radio library](../../libraries/radio/README.md). Each process owns its own sessions. To use the dashboard receiver in Mesh Toolkit, disconnect it in the dashboard or stop the service first. Closing the browser alone leaves the service connected. Use a second receiver for simultaneous comparison.
+
 ## First launch
 
 Use 64-bit Python 3.10 or later with compatible PySide6 wheels. Open the **repository root** in VS Code. In **Terminal → New Terminal**, run the block for your platform. If the platform-specific environment already exists (`.venv` on Windows or `venv` on macOS), skip its creation. After setup choose **Python: Select Interpreter** and select that environment. Use a visible directory name on macOS: Qt may ignore platform plugins installed inside hidden dot-directories. The macOS launch command also sets the environment's package path explicitly.

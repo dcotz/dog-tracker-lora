@@ -18,6 +18,12 @@ Use the desktop app to watch Meshtastic traffic, compare battery and GPS reading
 | Are positions reaching my file? | **Log → Unique positions saved**. Check the chosen receiver and tracker IDs. |
 | Where did a long gap end? | In **Review**, click the gap chart dot. The table selects the reception that ended the interval. |
 
+## Switching from the web dashboard
+
+If the [dashboard](../web/README.md) uses your receiver, stop its backend with Ctrl+C to keep the saved receiver selection, or unlock **Settings → Home receiver** and disconnect to forget it. A browser tab can close while the backend still holds the radio. Finish any desktop logs before handing the receiver back.
+
+Mesh Toolkit writes local CSV files for review. The dashboard’s Track button controls a separate rolling history in the service database. Stopping or clearing a web track does not change desktop recordings.
+
 ## First recording over Wi-Fi
 
 Already installed? Start here. If you have only a CSV, skip directly to [Review](#review).

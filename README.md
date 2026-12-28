@@ -12,7 +12,15 @@ See the [migration guide](docs/MIGRATION.md) for old and new paths. Each compone
 | Web dashboard 0.1.0 | [Server setup](backend/tracking_service/README.md) · [Receiver password recovery](backend/tracking_service/README.md#reset-a-forgotten-receiver-password) · [Maps, optional route history and receiver settings](apps/web/README.md) |
 | Python library | [Radio without Qt](libraries/radio/README.md) |
 
-Reserved directories document the intended scope of [Raspberry Pi deployment](deployment/raspberry_pi/README.md) and [cross-component checks](tests/README.md).
+## Local web dashboard
+
+Use [Dog Tracking v0.1.0](apps/web/README.md) for a shared home map. Start the [tracking service](backend/tracking_service/README.md#first-launch) on a PC or Mac and open http://127.0.0.1:8000. In **⚙ Settings → Home receiver**, use the terminal setup code to set the receiver password. Select one Wi-Fi, USB or Bluetooth LE radio.
+
+The host collects reports while browsers are closed. Map, Status and Messages share the receiver. SQLite retains the latest registered readings. [Track history](apps/web/README.md#track-history) is optional and off by default. Each enabled node keeps up to 100 points at the default setting. Mesh Toolkit’s independent CSV recordings stay separate.
+
+Use [trusted LAN access](backend/tracking_service/README.md#trusted-lan-access) for a second device. Dashboard users share access to saved locations, route controls and channel broadcasts. HTTP is unencrypted. Keep the service private. [Pi deployment and remote access](deployment/raspberry_pi/README.md) remain future work.
+
+See the [acceptance checklist](tests/README.md) for the distinction between simulated and physical checks.
 
 ## Dog Tracking for iPhone
 

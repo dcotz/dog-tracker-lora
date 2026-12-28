@@ -4,7 +4,11 @@
 - [Mesh Toolkit](../apps/desktop/README.md) contains the desktop launcher, logger, viewer, Monitor, Messages, Map, Telemetry, Radio controls and their shared UI components. See the [Mesh Toolkit user guide](../apps/desktop/USER_GUIDE.md) or [setup and standalone commands](../apps/desktop/README.md#first-launch).
 - [Radio](../libraries/radio/README.md) provides reusable USB, Bluetooth LE and local Wi-Fi discovery and TCP sessions for Python applications. It has its own dependencies and no GUI requirement.
 
-From the repository root with your virtual environment active, run
+## Desktop launch
+
+The root requirements install Mesh Toolkit. For the dashboard use the [separate web environment](../backend/tracking_service/README.md#first-launch). Avoid connecting both applications to the same receiver.
+
+From the repository root with your desktop virtual environment active, run
 
 ```sh
 python -m pip install -r requirements.txt

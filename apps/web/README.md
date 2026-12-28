@@ -1,6 +1,8 @@
 # Dog Tracking web dashboard · 0.1.0
 
-Use the [server setup](../../backend/tracking_service/README.md) to start the dashboard. Open the printed address in a browser. Do not open index.html directly. Every browser uses the same home receiver and shared register.
+Use the [server setup](../../backend/tracking_service/README.md) to start the dashboard. Open the printed address in a browser. Do not open index.html directly. Every browser uses the same home receiver and shared register. For a second device use the [trusted LAN setup](../../backend/tracking_service/README.md#trusted-lan-access). The address 127.0.0.1 always points to the device running the browser.
+
+**First use** · Start the service, open the top-right gear, set the receiver password using the terminal code, then connect a radio. Register your trackers and return to Map. Check Status for the age of each reading before relying on a marker. Choose Track only for nodes whose route you want to retain.
 
 ## Settings
 
@@ -8,7 +10,7 @@ Open the gear at the top right on desktop or mobile. It contains receiver contro
 
 ### Unlock receiver settings
 
-On first launch, copy the private setup code from the backend terminal. In **Settings → Home receiver**, enter it and choose a unique password (10–256 characters). On later visits enter the password and press **Unlock**. To change it while unlocked, enter both the current and new passwords. **Lock settings** immediately revokes this browser’s access. Access also expires after 15 minutes or a server restart. Locking does not disconnect the receiver or prevent viewing, profile edits or messaging. The optional LAN token remains separate. Only administer over a trusted connection.
+On first launch, copy the private setup code from the backend terminal. In **Settings → Home receiver**, enter it and choose a unique password (10–256 characters). On later visits enter the password and press **Unlock**. To change it while unlocked, enter both the current and new passwords. **Lock settings** immediately revokes this browser’s access. Access also expires after 15 minutes or a server restart. Locking does not disconnect the receiver or prevent viewing, profile edits or messaging. The separate dashboard token is required on LAN and optional on loopback. Anyone with dashboard access can read locations and messages, change profiles and tracks, and broadcast to an active channel. Only administer over a trusted connection.
 
 Forgot your receiver password? On the backend computer, stop the server, run `python -m backend.tracking_service --reset-password` and confirm with **RESET**. Restart and use the new terminal setup code. See [host recovery and custom data folders](../../backend/tracking_service/README.md#reset-a-forgotten-receiver-password). Browser access alone cannot reset it.
 
@@ -18,7 +20,7 @@ Under **Home receiver**, choose Wi-Fi, USB serial or Bluetooth LE. Press **Refre
 
 Switching affects everyone and clears session chat. Profiles and their latest readings remain. The server remembers the selected endpoint across restarts without receiver flags. **Disconnect** stops retries and forgets the endpoint. To verify, switch between two radios while watching a second browser, check the channel list changes, restart without flags and finally disconnect.
 
-Open **Settings**, enter a display name, the Meshtastic ID (exclamation mark and eight hexadecimal digits), Dog, Person or Base station and a colour. Save. The node does not need to be online. Edit changes its name, category or colour while retaining readings. Remove deletes that profile and its latest reports for everyone. To change an ID register the correct one separately. Concurrent edits use the last saved values.
+Open **Settings**, enter a display name, the Meshtastic ID (exclamation mark and eight hexadecimal digits), Dog, Person or Base station and a colour. Save. The node does not need to be online. Edit changes its name, category or colour while retaining readings. Remove deletes the profile, its latest reports and its saved route for everyone. To change an ID register the correct one separately. Concurrent edits use the last saved values.
 
 ## Map
 
@@ -40,14 +42,14 @@ Each registered node with a valid position gets one coloured marker. A paw ident
 
 ### Track history
 
-Press **Track** next to a node in Latest positions. Each node starts independently and collects the next accepted position packets, even with no browser open. Tracking starts off. It does not import previous fixes, cached API samples, telemetry or manually placed points. The receiver needs reported positions and a source other than Manual only to collect a route.
+Press **Track** next to a node in Latest positions. Each node starts independently and collects the next accepted position packets, even with no browser open. Tracking starts off. It does not import previous fixes, cached API samples, telemetry or manually placed points. The receiver needs position packets and a source other than Manual only to collect a route. A manually placed marker can be used to measure distance, but moving that marker never records a route point.
 
 - **Stop** freezes that route. The live marker keeps moving. Press **Track** again to begin another segment without drawing a line across the pause.
 - **Clear** beside the node erases its saved route for everyone after confirmation. If recording is active, it continues with the next report. Removing the profile also deletes its route.
 - **Fit all** includes the saved points. Dots and connecting lines follow the node colour. Fading shows their order, not elapsed time. The measurement tool always uses the latest displayed markers. Lines connect reported points and cannot show the exact path between them.
 - **Settings → Track history** sets a shared retention limit of 1–1,000 positions per node (default 100) and toggles fading. Reducing the limit immediately discards excess points, including stopped tracks.
 
-All dashboard users share these controls and saved locations. Get permission before recording someone’s movements. The server saves each recording state and route locally across restarts. No positions are collected while the server is stopped. An unregistered receiver’s track is hidden while another receiver is selected and returns when that ID reconnects.
+All dashboard users share these controls and saved locations. Get permission before recording someone’s movements. The server saves each recording state and route locally across restarts. No positions are collected while the server is stopped. A line may span a reception gap or restart. Use Stop before a planned break and Track afterwards to separate segments. An unregistered receiver’s track is hidden while another receiver is selected and returns when that ID reconnects.
 
 [Leaflet 1.9.4](leaflet/LICENSE) is bundled locally with its CSS and JavaScript. Standard tiles come from [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/) with attribution. Street view requires no map key. Tile requests reveal the viewed area and browser IP to the provider. Without internet, tiles may be blank while local markers, coordinates and other tabs still work. Do not bulk download tiles.
 
@@ -57,10 +59,10 @@ Status shows the configured receiver first and only registered trackers below it
 
 The header distinguishes the browser losing its server from the server losing its radio. Cached positions are still visible. Check the last packet age too. A connected, quiet receiver may hear no traffic. Each row shows independent information.
 
-- GPS fix uses the GPS solution timestamp. Report uses that or the position packet time. Radio RX uses the receiving radio's clock. Server shows when the SDK delivered it. Unknown means the timestamp is absent or unusable. Unsynchronised clocks can affect ordering.
+- GPS fix uses the GPS solution timestamp. Report uses that or the position packet time. Radio RX uses the receiving radio's clock. Server shows when the service received a packet or sampled the local SDK cache. Unknown means the timestamp is absent or unusable. Unsynchronised clocks can affect ordering.
 - A report is stale at 3 minutes for positions or 15 minutes for battery using the older available report and radio time. Neither timestamp means age unknown. Server import alone never establishes freshness. These are display thresholds, independent of transmission settings.
 - Invalid coordinates, the zero pair, explicit no-fix, future clocks beyond 30 seconds, duplicate latest IDs and older comparable reports cannot displace good data. Without comparable timestamps, dating is limited. Two entirely undated reports use arrival order. Missing altitude stays unknown. External power above 100 is not a percentage. Other telemetry cannot refresh battery age. RSSI and SNR belong to each accepted packet.
-- Only decoded non-MQTT radio reports update readings. Registration controls permanent readings and tracker markers, not channel chat.
+- The live packet filter skips encrypted and MQTT-forwarded reports. The receiver’s local API cache is a separate source. Registration controls saved tracker readings and markers. Channel broadcasts can also come from unregistered nodes.
 
 ## Messages
 
@@ -68,11 +70,14 @@ Choose an enabled channel, confirm its name and type up to 200 UTF-8 bytes. **Se
 
 ## Field check
 
+These are manual checks to run with real equipment. See [verification status](../../tests/README.md) for what has been simulated.
+
 1. Launch with SARN over Wi-Fi. Open the same server on a computer and phone using the LAN instructions. Register Berry and Tiffany, then edit a colour on the other device.
 2. Compare two successive reports with Status. Confirm one moving marker per ID, independent battery updates and honest missing fields. Close all browsers for one update and reopen.
 3. On a suitable private channel exchange a harmless test with a second radio. Confirm both browsers see it and verify actual reception separately.
 4. Interrupt the receiver link. Check offline state and disabled sending, then restore and wait for reconnection. Stop and restart the server with the same data folder. Check profiles, last readings and original ages survive. Check USB and BLE separately with only one active client.
 5. Set a receiver point, switch through all three sources and restart. Check that a second locked browser cannot switch radios. Compare API check age with GPS and battery ages after a minute.
-6. On a disposable test profile check removal propagates. Avoid deleting a real profile to test this.
+6. On two disposable profiles, start both tracks and stop one. Check that the other keeps collecting. Select the pair and verify the distance follows the latest markers. Confirm the saved route survives a restart. Clear a test route and verify the other remains. Reducing the history limit affects everyone, so use a separate data folder for destructive checks.
+7. With a valid MapTiler key, check Hybrid on both maps. Confirm that switching layers preserves the draft point and zoom. Remove only disposable profiles.
 
 For maintainers, [index.html](index.html) contains the four views, [style.css](style.css) handles desktop/mobile layout and [app.js](app.js) renders snapshots and sends commands. No frontend compilation step.

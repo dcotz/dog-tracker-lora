@@ -4,7 +4,7 @@ One foreground Python process collects the latest readings even when every brows
 
 ## First launch
 
-Use Python 3.12 from the repository root. No Qt, Node.js, Pi or separate web server. Start without a receiver flag and use **Settings → Home receiver** to choose or switch radios. A fresh installation starts disconnected. Subsequent launches restore the saved choice. Stop with Ctrl+C to change server binding.
+Use a current checkout of main. For a new checkout run `git clone https://github.com/dcotz/dog-tracker-lora.git` and `cd dog-tracker-lora`. Use Python 3.12 from the repository root. No Qt, Node.js, Pi or separate web server. Start without a receiver flag and use **Settings → Home receiver** to choose or switch radios. A fresh installation starts disconnected. Subsequent launches restore the saved choice. Stop with Ctrl+C to change server binding.
 
 Windows PowerShell
 
@@ -28,7 +28,7 @@ Open http://127.0.0.1:8000 on that computer. Use the exact numeric address print
 
 The first launch prints a private **Receiver setup code** to the host terminal. Use it under Settings in the dashboard to set a separate password (10–256 characters). Keep terminal output private. Until configured, restarting generates a new code. SQLite retains a random salt and PBKDF2-SHA256 verifier (600,000 iterations). The server keeps 15-minute grants in memory with HttpOnly SameSite browser cookies. Changing the password invalidates other grants. Lock revokes the current browser grant. Host CLI flags remain available to the operator.
 
-GET /api/access reports setup and lock state. POST verifies the current secret and optionally replaces it. DELETE locks. Discovery, receiver changes PUT /api/map-label and PUT /api/pin require the additional grant. Map labels and icon colours are stored by node ID in map_labels and shared with connected browsers. Imagery keys stay in the browser. Pins use the actual Meshtastic ID and persist mode and coordinates in SQLite separately from GPS reports. No fixed-position command is sent.
+GET /api/access reports setup and lock state. POST verifies the current secret and optionally replaces it. DELETE locks. Discovery, receiver selection and disconnection, PUT /api/map-label and PUT /api/pin require the additional grant. Profile, route and broadcast operations require dashboard access only. Map labels and icon colours are stored by node ID in map_labels and shared with connected browsers. Imagery keys stay in the browser. Pins use the actual Meshtastic ID and persist mode and coordinates in SQLite separately from GPS reports. No fixed-position command is sent.
 
 Once configured, the launcher prints the password protection status and recovery command without revealing the password. Use the unlocked Settings mini-map to save receiver positions.
 
@@ -38,7 +38,7 @@ Use a terminal on the backend computer as the account running the service. Anyon
 
 1. Stop the backend with Ctrl+C. This interrupts collection and clears temporary chat.
 2. From the repository root, using the same Python environment, run `python -m backend.tracking_service --reset-password`. If you normally use `--data-dir`, pass the same folder here and when restarting.
-3. Check the displayed database path. Type **RESET** exactly to confirm. Any other input cancels. Only the receiver administrator record is removed. Profiles, saved readings, pins, receiver selection and the separate LAN token are unaffected.
+3. Check the displayed database path. Type **RESET** exactly to confirm. Any other input cancels. Only the receiver administrator record is removed. Profiles, saved readings, routes and recording flags, pins, appearance, receiver selection and the separate LAN token are unaffected.
 4. Restart normally. Use the private setup code printed in the terminal under **Settings → Home receiver** to choose a new password. Reload the page if necessary.
 
 The launcher holds a SQLite lock on a separate dashboard.lock file while running or resetting. The file can remain after exit. Leave it in place. If the folder is busy, stop the other process first. A missing database is never created by reset.
@@ -54,7 +54,7 @@ python -m backend.tracking_service --usb /dev/cu.usbmodem1234
 python -m backend.tracking_service --ble AA:BB:CC:DD:EE:FF
 ```
 
-For SARN use its Wi-Fi screen or discovery result. The host and radio must be on the same accessible LAN with Meshtastic TCP enabled (default 4403, override with `--wifi-port`). mDNS may be blocked even when manual addressing works. For USB use a data cable and the correct serial driver. For BLE grant OS Bluetooth access, pair if required and use the exact discovery identifier (often a UUID on Mac). Fast connection skips the remote node database. Only future packet events update profiles. Failed sessions retry after cleanup plus 10 seconds. Settings and Status show the configured link. Explicit launch flags override the saved selection for that launch. Omit them on future starts to use the browser selection. Disconnect clears the saved choice. The receiver table stores only transport, address and port. USB and BLE selections use host discovery, Wi-Fi accepts manual LAN targets too. The service releases its subscription and waits for worker shutdown before opening a replacement. A pending send blocks switching.
+For SARN use its Wi-Fi screen or discovery result. The host and radio must be on the same accessible LAN with Meshtastic TCP enabled (default 4403, override with `--wifi-port`). mDNS may be blocked even when manual addressing works. For USB use a data cable and the correct serial driver. For BLE grant OS Bluetooth access, pair if required and use the exact discovery identifier (often a UUID on Mac). Fast connection skips the remote node database. An observed reading can populate a newly registered profile. The local radio also supplies cached readings through the SDK. Only accepted position packets can add route points. Failed sessions retry after cleanup plus 10 seconds. Settings and Status show the configured link. Explicit launch flags override the saved selection for that launch. Omit them on future starts to use the browser selection. Disconnect clears the saved choice. The receiver table stores only transport, address and port. USB and BLE selections use host discovery, Wi-Fi accepts manual LAN targets too. The service releases its subscription and waits for worker shutdown before opening a replacement. A pending send blocks switching.
 
 ## Trusted LAN access
 
@@ -65,7 +65,7 @@ PowerShell
 ```powershell
 $env:DOG_TRACKER_TOKEN = [guid]::NewGuid().ToString("N")
 $env:DOG_TRACKER_TOKEN
-.\.web-env\Scripts\python.exe -m backend.tracking_service --wifi 192.168.1.50 --bind 192.168.1.20
+.\.web-env\Scripts\python.exe -m backend.tracking_service --bind 192.168.1.20
 ```
 
 macOS/Linux
@@ -73,16 +73,18 @@ macOS/Linux
 ```sh
 export DOG_TRACKER_TOKEN="$(openssl rand -hex 24)"
 echo "$DOG_TRACKER_TOKEN"
-.web-env/bin/python -m backend.tracking_service --wifi 192.168.1.50 --bind 192.168.1.20
+.web-env/bin/python -m backend.tracking_service --bind 192.168.1.20
 ```
+
+The token examples generate a new value each time you run them. The host address and token environment variable apply to the server process. Use the same terminal for launch and keep the token out of Git. The browser connects to the computer on port 8000. Only the computer connects to the radio on its own endpoint, typically TCP 4403 for Wi-Fi.
 
 Visit http://192.168.1.20:8000 from each device and enter that token. Keep it private. Dashboard users can view status for the receiver and registered trackers, edit profiles and broadcast. Receiver administration requires the separate password. Use a unique password because LAN HTTP also exposes it to network observers. The token can also protect loopback. Restart invalidates session cookies. Reload and sign in again. HTTP and WebSocket traffic, including credentials, is **unencrypted**. Only use a trusted network. Never port-forward or expose this service publicly. No third-party hosting, remote VPN or automatic Pi startup is configured.
 
 ## Architecture and data
 
 - [Launcher](__main__.py) owns endpoint selection and one Uvicorn process. [Receiver](receiver.py) attaches one lossless subscription to the [shared Radio Manager](../../libraries/radio/README.md), consumes FIFO packet snapshots and releases before shutdown. No radio setting writes. The service requests a read-only SDK snapshot on connection and every 60 seconds. getMyNodeInfo() reads the SDK cache, without a mesh request or guarantee of new sensor data. The API check timestamp is independent of packet arrival and GPS time. Unregistered reports remain in memory for registration. Only registered profiles and the selected receiver contribute readings to browser snapshots. Do not run multiple workers against one radio or database.
-- [Store](state.py) validates each registered sender on the event loop. SQLite holds one JSON record per node in `~/.dog-tracking/dashboard.sqlite3` (Windows user home too). Use `--data-dir` to choose another private folder outside the repo. Data is plaintext. Stop before backing up. The [route store](tracks.py) retains opt-in routes and recording flags by node ID in SQLite. Chat stays in memory. POST /api/routes/{node}/{start|stop|clear} controls each route. PUT /api/route-options sets the shared limit and fade preference. Snapshots include routes for registered trackers and the current receiver. Every dashboard user can read and control these tracks. Protect access to the data folder and network. Profile removal deletes the current record and route, without guaranteeing forensic erasure.
+- [Store](state.py) validates each registered sender on the event loop. SQLite holds one JSON record per node in `~/.dog-tracking/dashboard.sqlite3` (Windows user home too). Use `--data-dir` to choose another private folder outside the repo. Data is plaintext. Stop before backing up. The [route store](tracks.py) retains opt-in routes and recording flags by node ID in SQLite. The global limit defaults to 100 positions per node (1–1,000). Lowering it immediately trims stopped and active routes. Stop keeps existing points. Clear deletes points without changing the recording flag. The active receiver in Manual only mode does not append GPS points. Cached reads never append points. Chat stays in memory. POST /api/routes/{node}/{start|stop|clear} controls each route. PUT /api/route-options sets the shared limit and fade preference. Snapshots include routes for registered trackers and the current receiver. Every dashboard user can read and control these tracks. Protect access to the data folder and network. Profile removal deletes the current record and route, without guaranteeing forensic erasure.
 - [HTTP service](server.py) serves [static browser assets](../../apps/web/README.md), GET /api/state, GET /api/discover/{wifi|usb|ble}, PUT /api/receiver (transport, address, port), DELETE /api/receiver, PUT /api/profile?create=true (omit flag for edits), DELETE /api/profile/{node} and POST /api/messages (slot, text, generation). Session access via POST /api/login using a raw token and HttpOnly SameSite cookie when enabled. Mutations and sockets require the exact same origin.
 - Compared to [Atlas's master design](https://chatgpt.com/space/page_f080d6c201b08191a81618dd63ee8de1), this first deployment uses a PC or Mac with one selectable transport rather than fixed Pi/BLE. WebSocket /live replaces SSE by agreement. It sends full snapshots on change plus a 10-second heartbeat. Slow or resumed browsers resynchronise with current state. REST adds channel submission. Local shared access precedes VPN deployment. Browsers have no locked-screen guarantees.
 
-Known development environment: Linux Python 3.12, Meshtastic 2.7.11, FastAPI 0.169.0, Uvicorn 0.58.0 and websockets 15.0.1. Physical device verification is separate.
+Known development environment: Linux Python 3.12, Meshtastic 2.7.11, FastAPI 0.169.0, Uvicorn 0.58.0 and websockets 15.0.1. See [verification status and physical acceptance](../../tests/README.md).
