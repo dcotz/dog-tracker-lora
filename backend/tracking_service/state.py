@@ -3,6 +3,7 @@ import json
 import math
 import sqlite3
 
+from .tracks import Tracks
 from radio.readings import coordinates, packet_reading
 
 
@@ -40,6 +41,7 @@ def newer(old, report):
 class Store:
     def __init__(self, path):
         self.db = sqlite3.connect(path)
+        self.tracks = Tracks(self.db)
         self.db.execute("CREATE TABLE IF NOT EXISTS profiles (node TEXT PRIMARY KEY, data TEXT NOT NULL)")
         self.observed = {}
         self.db.execute("CREATE TABLE IF NOT EXISTS pins (node TEXT PRIMARY KEY, mode TEXT, lat REAL, lon REAL)")
@@ -50,15 +52,21 @@ class Store:
         self.profiles = {node: json.loads(data) for node, data in
                          self.db.execute("SELECT node, data FROM profiles")}
 
-    def save(self, profile):
+    def save(self, profile, route=None):
         with self.db:
+            if route:
+                self.tracks.write(profile["node"], route)
             self.db.execute("INSERT OR REPLACE INTO profiles VALUES (?, ?)",
                             (profile["node"], json.dumps(profile, allow_nan=False)))
         self.profiles[profile["node"]] = profile
+        if route:
+            self.tracks.routes[profile["node"]] = route
 
     def delete(self, node):
         with self.db:
             self.db.execute("DELETE FROM profiles WHERE node=?", (node,))
+            self.db.execute("DELETE FROM routes WHERE node=?", (node,))
+        self.tracks.routes.pop(node, None)
         self.profiles.pop(node, None)
 
     def appearance(self, node):
@@ -83,7 +91,7 @@ class Store:
         with self.db:
             self.db.execute("INSERT OR REPLACE INTO pins VALUES (?,?,?,?)", (node, mode, lat, lon))
 
-    def ingest(self, packet, now, cached=False):
+    def ingest(self, packet, now, cached=False, receiver=None):
         """Return True only after committing a valid replacement to disk."""
         fields = packet_reading(packet)
         if not fields:
@@ -125,8 +133,17 @@ class Store:
         if not (cached and key == "battery") and not newer(old, report):
             return False
         updated = {**profile, key: report}
+        route = None
+        if key == "position" and not cached and (node in self.profiles or node == receiver):
+            # A fixed receiver pin is a display reference, not a series of fixes.
+            if node != receiver or self.pin(node)["mode"] != "manual":
+                route = self.tracks.append(node, report)
         if node in self.profiles:
-            self.save(updated)
+            self.save(updated, route)
         else:
+            if route:
+                with self.db:
+                    self.tracks.write(node, route)
+                self.tracks.routes[node] = route
             self.observed[node] = updated
         return True

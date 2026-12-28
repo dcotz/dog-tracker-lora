@@ -115,7 +115,11 @@ $("settingsButton").onclick = () => tab("Settings");
 tab("Map");
 
 function fit() {
-  if (pins.size) map.fitBounds([...pins.values()].map(m => m.getLatLng()), {padding:[40,40], maxZoom:16});
+  const points = [...pins.values()].map(m => m.getLatLng());
+  for (const route of Object.values(state?.routes || {})) {
+    for (const [lat,lon] of route.points) points.push([lat,lon]);
+  }
+  if (points.length) map.fitBounds(points, {padding:[40,40], maxZoom:16});
 }
 $("fit").onclick = fit;
 
@@ -220,7 +224,84 @@ function positionLabel() {
 }
 map.on("zoomend", positionLabel);
 
+// Historical points are visual only. Selection and distance use the live pins.
+const trails = new Map();
+const renderer = L.canvas({padding:0.3});
+let historySettings;
+
+function drawTracks(profiles) {
+  const options = state.routeOptions;
+  const settings = JSON.stringify(options);
+  if (settings !== historySettings) {
+    historySettings = settings;
+    $("historyLimit").value = options.limit;
+    $("fadeHistory").checked = options.fade;
+  }
+  for (const [id, trail] of trails) {
+    if (!profiles.some(p => p.node === id) || !state.routes[id]?.points.length) {
+      trail.layer.remove();
+      trails.delete(id);
+    }
+  }
+  for (const p of profiles) {
+    const points = state.routes[p.node]?.points;
+    if (!points?.length) continue;
+    const previous = trails.get(p.node);
+    const key = JSON.stringify([points,p.color,options.fade]);
+    if (previous?.key === key) continue;
+    previous?.layer.remove();
+    const layer = L.layerGroup().addTo(map);
+    trails.set(p.node,{key,layer});
+    let last;
+    points.forEach(([lat,lon,,start],index) => {
+      const point = [lat,lon];
+      const opacity = options.fade ? .15 + .85 * (index+1)/points.length : 1;
+      const style = {renderer,interactive:false,color:p.color,opacity,weight:2};
+      if (last && !start) L.polyline([last,point],style).addTo(layer);
+      L.circleMarker(point,{...style,radius:3,stroke:false,fillOpacity:opacity}).addTo(layer);
+      last = point;
+    });
+  }
+}
+
+async function trackAction(p, command) {
+  if (command === "clear" && !confirm("Clear the saved track for " + p.name + " for everyone? Recording status stays unchanged.")) return;
+  try {
+    await api("/routes/" + p.node + "/" + command,"POST");
+  } catch (error) { alert(error.message); }
+}
+
+function trackControls(p) {
+  const route = state.routes[p.node];
+  const count = route?.points.length || 0;
+  const controls = el("div","","trackControls");
+  const recording = route?.active;
+  const toggle = action(recording ? "Stop" : "Track", () => trackAction(p,recording ? "stop" : "start"));
+  toggle.classList.toggle("recording",!!recording);
+  toggle.setAttribute("aria-label",toggle.textContent + " · " + p.name);
+  controls.append(toggle);
+  if (recording || count) {
+    controls.append(el("span",count + (count === 1 ? " point" : " points")));
+    const clear = action("Clear", () => trackAction(p,"clear"));
+    clear.disabled = !count;
+    clear.setAttribute("aria-label","Clear track · " + p.name);
+    controls.append(clear);
+  }
+  return controls;
+}
+
+$("historyOptions").onsubmit = async event => {
+  event.preventDefault();
+  const limit = Number($("historyLimit").value);
+  if (limit < state.routeOptions.limit && !confirm("Keep only the newest " + limit + " points per node for everyone?")) return;
+  try {
+    await api("/route-options","PUT",{limit,fade:$("fadeHistory").checked});
+    $("historyResult").textContent = "History settings saved";
+  } catch (error) { $("historyResult").textContent = error.message; }
+};
+
 function positions(profiles) {
+  drawTracks(profiles);
   selected = selected.filter(id => profiles.some(p => p.node === id && p.position));
   const hadPins = pins.size;
   const list = $("nearby");
@@ -238,7 +319,9 @@ function positions(profiles) {
     button.setAttribute("aria-pressed",active);
     button.disabled = !pos;
     button.append(identity(p, pos?.manual ? "Manual receiver position" : pos ? freshness(pos,180) + " · Fix " + age(pos.fix) + " · RX " + age(pos.rx) : "Awaiting position"));
-    list.append(button);
+    const row = el("div","","nodeRow");
+    row.append(button,trackControls(p));
+    list.append(row);
     if (!pos) continue;
     const point = [pos.lat, pos.lon];
     let marker = pins.get(p.node);
@@ -515,7 +598,7 @@ function registered(profiles) {
   for (const p of profiles) {
     const row = el("article","","row");
     row.append(identity(p,p.kind + " · " + p.node), action("Edit", () => edit(p)), action("Remove",async () => {
-      if (!confirm("Remove " + p.name + " and their latest readings for everyone?")) return;
+      if (!confirm("Remove " + p.name + " and their readings and saved track for everyone?")) return;
       try {
         await api("/profile/" + p.node,"DELETE");
         if ($("node").value === p.node) edit();

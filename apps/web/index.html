@@ -26,7 +26,7 @@
     <aside><div class="row"><h2>Latest positions</h2><button id="fit">Fit all</button></div>
       <p id="summary"></p>
       <div class="measurement"><span id="distance" role="status"></span>
-        <button id="clearDistance" hidden>Clear</button></div>
+        <button id="clearDistance" hidden>Clear distance</button></div>
       <div id="nearby"></div>
     </aside>
   </section>
@@ -87,6 +87,16 @@
     <article><h2>Hybrid map</h2>
       <button id="editKey">Manage MapTiler key</button>
     </article>
+    <form id="historyOptions">
+      <h2>Track history</h2>
+      <p>Shared by all browsers. Reducing the limit removes older points.</p>
+      <div class="row">
+        <label>Positions per node<input id="historyLimit" type="number" min="1" max="1000" required></label>
+        <label class="fadeChoice"><input id="fadeHistory" type="checkbox"> Fade older points and lines</label>
+        <button>Save history settings</button>
+      </div>
+      <p id="historyResult" role="status"></p>
+    </form>
     <form id="profile">
       <h2 id="editor">Register a tracker</h2>
       <div class="row">

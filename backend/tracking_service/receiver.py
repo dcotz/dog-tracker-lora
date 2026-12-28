@@ -57,7 +57,7 @@ class Receiver:
         for data in (dict(portnum=3, position=position),
                      dict(portnum=67, telemetry=dict(deviceMetrics=dict(batteryLevel=level)))):
             try:
-                self.store.ingest(dict(fromId=self.local_id, decoded=data), self.checked, cached=True)
+                self.store.ingest(dict(fromId=self.local_id, decoded=data), self.checked, cached=True, receiver=self.local_id)
             except (TypeError, ValueError, OverflowError):
                 continue
 
@@ -67,7 +67,7 @@ class Receiver:
         if packet.get("encrypted") or packet.get("viaMqtt"):
             return
         if data.get("portnum") not in ("TEXT_MESSAGE_APP", 1):
-            self.store.ingest(packet, now)
+            self.store.ingest(packet, now, receiver=self.local_id)
             return
         slot = packet.get("channel", 0)
         sender = packet_sender(packet)

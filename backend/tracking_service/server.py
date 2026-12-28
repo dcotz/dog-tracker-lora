@@ -16,6 +16,11 @@ from .receiver import Receiver
 from .state import Store
 
 
+class RouteOptions(BaseModel):
+    limit: int = Field(ge=1, le=1000, strict=True)
+    fade: bool
+
+
 class Profile(BaseModel):
     node: str = Field(pattern=r"^![0-9a-f]{8}$")
     name: str = Field(min_length=1, max_length=40)
@@ -88,7 +93,10 @@ def create_app(path, host, password, override):
         return response
 
     def snapshot():
-        return dict(profiles=store.profiles, observed=radio.observations(), receiver=radio.info(), messages=list(radio.messages))
+        routes = {node: route for node, route in store.tracks.routes.items()
+                  if node in store.profiles or node == radio.local_id}
+        return dict(routes=routes, routeOptions=store.tracks.options,
+                    profiles=store.profiles, observed=radio.observations(), receiver=radio.info(), messages=list(radio.messages))
 
     @app.get("/api/state")
     async def state():
@@ -158,6 +166,16 @@ def create_app(path, host, password, override):
         except (ValueError, RuntimeError) as exc:
             raise HTTPException(409, str(exc)) from exc
         return radio.info()
+
+    @app.put("/api/route-options")
+    async def route_options(options: RouteOptions):
+        store.tracks.configure(options.limit, options.fade)
+
+    @app.post("/api/routes/{node}/{action}")
+    async def route_action(node: str, action: Literal["start", "stop", "clear"]):
+        if node not in store.profiles and node != radio.local_id:
+            raise HTTPException(404, "Node is no longer configured")
+        store.tracks.control(node, action)
 
     @app.put("/api/profile")
     async def save(profile: Profile, create: bool = False):

@@ -36,7 +36,18 @@ These settings affect the dashboard only. They never write the radio’s positio
 
 Each registered node with a valid position gets one coloured marker. A paw identifies a dog, a walking person identifies a hiker and an antenna identifies a base station or the home receiver. The same icons appear in the lists. A new accepted point replaces it. Choose a row to centre on a tracker or **Fit all** to frame the group.
 
-**Measure distance** by selecting two markers or their rows, including the receiver. A dotted line follows their latest displayed positions. The label shows straight-line surface distance in metres below 1 km and kilometres to two decimals from 1 km. Elevation is excluded. “Last known” indicates a stale or undated report. Tap a selected node to deselect it, choose a third to start a new pair, or press **Clear**. Selection stays in this browser tab. The first fix centres automatically. Subsequent reports preserve your zoom. Unheard nodes remain listed. Dimmed markers have stale or undated reports. There is no trail or compass.
+**Measure distance** by selecting two markers or their rows, including the receiver. A dotted line follows their latest displayed positions. The label shows straight-line surface distance in metres below 1 km and kilometres to two decimals from 1 km. Elevation is excluded. “Last known” indicates a stale or undated report. Tap a selected node to deselect it, choose a third to start a new pair, or press **Clear distance**. Selection stays in this browser tab. The first fix centres automatically. Subsequent reports preserve your zoom. Unheard nodes remain listed. Dimmed markers have stale or undated reports. There is no compass.
+
+### Track history
+
+Press **Track** next to a node in Latest positions. Each node starts independently and collects the next accepted position packets, even with no browser open. Tracking starts off. It does not import previous fixes, cached API samples, telemetry or manually placed points. The receiver needs reported positions and a source other than Manual only to collect a route.
+
+- **Stop** freezes that route. The live marker keeps moving. Press **Track** again to begin another segment without drawing a line across the pause.
+- **Clear** beside the node erases its saved route for everyone after confirmation. If recording is active, it continues with the next report. Removing the profile also deletes its route.
+- **Fit all** includes the saved points. Dots and connecting lines follow the node colour. Fading shows their order, not elapsed time. The measurement tool always uses the latest displayed markers. Lines connect reported points and cannot show the exact path between them.
+- **Settings → Track history** sets a shared retention limit of 1–1,000 positions per node (default 100) and toggles fading. Reducing the limit immediately discards excess points, including stopped tracks.
+
+All dashboard users share these controls and saved locations. Get permission before recording someone’s movements. The server saves each recording state and route locally across restarts. No positions are collected while the server is stopped. An unregistered receiver’s track is hidden while another receiver is selected and returns when that ID reconnects.
 
 [Leaflet 1.9.4](leaflet/LICENSE) is bundled locally with its CSS and JavaScript. Standard tiles come from [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/) with attribution. Street view requires no map key. Tile requests reveal the viewed area and browser IP to the provider. Without internet, tiles may be blank while local markers, coordinates and other tabs still work. Do not bulk download tiles.
 

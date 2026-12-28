@@ -9,7 +9,7 @@ See the [migration guide](docs/MIGRATION.md) for old and new paths. Each compone
 | Android 8.1+ | [Android Studio setup](apps/android/README.md#build-and-run) · [Release signing](apps/android/README.md#optional-release-signing) · [User guide](apps/android/USER_GUIDE.md) · [Field checklist](apps/android/ACCEPTANCE.md) |
 | iPhone | [Xcode project and signing](apps/ios/README.md) |
 | Desktop | [Mesh Toolkit and standalone commands](apps/desktop/README.md) |
-| Web dashboard 0.1.0 | [Server setup](backend/tracking_service/README.md) · [Receiver password recovery](backend/tracking_service/README.md#reset-a-forgotten-receiver-password) · [Settings, hybrid maps and receiver appearance](apps/web/README.md) |
+| Web dashboard 0.1.0 | [Server setup](backend/tracking_service/README.md) · [Receiver password recovery](backend/tracking_service/README.md#reset-a-forgotten-receiver-password) · [Maps, optional route history and receiver settings](apps/web/README.md) |
 | Python library | [Radio without Qt](libraries/radio/README.md) |
 
 Reserved directories document the intended scope of [Raspberry Pi deployment](deployment/raspberry_pi/README.md) and [cross-component checks](tests/README.md).
