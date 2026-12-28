@@ -165,7 +165,63 @@ function freshness(report, limit) {
   return state.now + (performance.now()-tick)/1000 - Math.min(...times) >= limit ? "Stale" : "Recent report";
 }
 
+// Keep IDs rather than coordinates so the measurement follows live reports.
+let selected = [];
+const segment = L.polyline([], {interactive:false, color:"#123a30", weight:3, dashArray:"2 7"});
+const halo = L.polyline([], {interactive:false, color:"white", weight:5, opacity:.8});
+const measure = L.tooltip({permanent:true, direction:"center", className:"distance", opacity:1});
+
+function selectNode(id, fromList = false) {
+  if (selected.includes(id)) selected = selected.filter(node => node !== id);
+  else selected = selected.length === 2 ? [id] : [...selected,id];
+  if (selected.length === 2) {
+    const points = selected.map(node => pins.get(node).getLatLng());
+    map.fitBounds(points,{padding:[55,60], maxZoom:19, animate:false});
+  } else if (fromList && selected.includes(id)) {
+    map.setView(pins.get(id).getLatLng(),16);
+  }
+  render();
+}
+
+$("clearDistance").onclick = () => {
+  selected = [];
+  render();
+};
+
+function updateDistance(profiles) {
+  const pair = selected.map(id => profiles.find(p => p.node === id));
+  $("clearDistance").hidden = !pair.length;
+  if (pair.length < 2) {
+    halo.remove();
+    segment.remove();
+    measure.remove();
+    $("distance").textContent = pair.length ? pair[0].name + " · Select a second node" :
+      "Select two nodes to measure distance";
+    return;
+  }
+  const points = selected.map(id => pins.get(id).getLatLng());
+  const metres = map.distance(...points);
+  const label = metres < 1000 ? Math.round(metres) + " m" : (metres / 1000).toFixed(2) + " km";
+  const old = pair.some(p => !p.position.manual && freshness(p.position,180) !== "Recent report");
+  $("distance").textContent = pair.map(p => p.name).join(" ↔ ") + " · " + label +
+    (old ? " · Last known" : "");
+  halo.setLatLngs(points).addTo(map);
+  segment.setLatLngs(points).addTo(map);
+  measure.setLatLng(L.latLngBounds(points).getCenter()).setContent(label).addTo(map);
+}
+
+// Offset the label below nearby or coincident pins to keep both clickable.
+function positionLabel() {
+  if (!map.hasLayer(measure)) return;
+  const [a,b] = segment.getLatLngs().map(point => map.latLngToLayerPoint(point));
+  const centre = a.add(b).divideBy(2);
+  if (a.distanceTo(b) < 120) centre.y = Math.max(a.y,b.y) + 35;
+  measure.setLatLng(map.layerPointToLatLng(centre));
+}
+map.on("zoomend", positionLabel);
+
 function positions(profiles) {
+  selected = selected.filter(id => profiles.some(p => p.node === id && p.position));
   const hadPins = pins.size;
   const list = $("nearby");
   list.replaceChildren();
@@ -177,7 +233,9 @@ function positions(profiles) {
   }
   for (const p of profiles) {
     const pos = p.position;
-    const button = action("", () => map.setView(pins.get(p.node).getLatLng(), 16));
+    const button = action("", () => selectNode(p.node,true));
+    const active = selected.includes(p.node);
+    button.setAttribute("aria-pressed",active);
     button.disabled = !pos;
     button.append(identity(p, pos?.manual ? "Manual receiver position" : pos ? freshness(pos,180) + " · Fix " + age(pos.fix) + " · RX " + age(pos.rx) : "Awaiting position"));
     list.append(button);
@@ -188,11 +246,14 @@ function positions(profiles) {
     if (marker?.key !== key) {
       marker?.remove();
       const icon = L.divIcon({html:symbol(p,"pin"), className:"", iconSize:[36,36]});
-      marker = L.marker(point, {icon}).addTo(map);
+      marker = L.marker(point, {icon, title:p.name}).addTo(map);
+      marker.on("click", () => selectNode(p.node));
       marker.bindTooltip(el("b",p.name), {permanent:true, direction:"top", offset:[0,-16]});
       marker.key = key;
       pins.set(p.node, marker);
     }
+    marker.getElement().classList.toggle("measuring", active);
+    marker.getElement().setAttribute("aria-pressed",active);
     marker.setLatLng(point).setOpacity(pos.manual || freshness(pos,180) === "Recent report" ? 1 : .65);
   }
   $("summary").textContent = pins.size + " mapped · " + profiles.length + " registered";
@@ -203,6 +264,8 @@ function positions(profiles) {
     list.append(add);
   }
   if (!hadPins && pins.size) fit();
+  updateDistance(profiles);
+  positionLabel();
 }
 
 function batteryGauge(report) {

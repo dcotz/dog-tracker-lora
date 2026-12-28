@@ -34,7 +34,9 @@ Choose **Receiver position** in the same section. Use **Hybrid** in the top-righ
 
 These settings affect the dashboard only. They never write the radio’s position or broadcast a manual point.
 
-Each registered node with a valid position gets one coloured marker. A paw identifies a dog, a walking person identifies a hiker and an antenna identifies a base station or the home receiver. The same icons appear in the lists. A new accepted point replaces it. Choose a row to centre on a tracker or **Fit all** to frame the group. The first fix centres automatically. Subsequent reports preserve your zoom. Unheard nodes remain listed. Dimmed markers have stale or undated reports. There is no trail or compass.
+Each registered node with a valid position gets one coloured marker. A paw identifies a dog, a walking person identifies a hiker and an antenna identifies a base station or the home receiver. The same icons appear in the lists. A new accepted point replaces it. Choose a row to centre on a tracker or **Fit all** to frame the group.
+
+**Measure distance** by selecting two markers or their rows, including the receiver. A dotted line follows their latest displayed positions. The label shows straight-line surface distance in metres below 1 km and kilometres to two decimals from 1 km. Elevation is excluded. “Last known” indicates a stale or undated report. Tap a selected node to deselect it, choose a third to start a new pair, or press **Clear**. Selection stays in this browser tab. The first fix centres automatically. Subsequent reports preserve your zoom. Unheard nodes remain listed. Dimmed markers have stale or undated reports. There is no trail or compass.
 
 [Leaflet 1.9.4](leaflet/LICENSE) is bundled locally with its CSS and JavaScript. Standard tiles come from [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/) with attribution. Street view requires no map key. Tile requests reveal the viewed area and browser IP to the provider. Without internet, tiles may be blank while local markers, coordinates and other tabs still work. Do not bulk download tiles.
 
