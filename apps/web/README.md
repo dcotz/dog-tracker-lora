@@ -26,7 +26,7 @@ Use **Hybrid** in the top-right of the map to show satellite imagery with roads 
 
 In **Settings → Home receiver**, unlock and connect. Enter a receiver map label (up to 40 characters) and choose an icon colour. Press **Save appearance**. A blank label restores the default name. Each receiver has its own saved colour and label, shared across browsers. Blue is the default.
 
-Choose **Receiver position** in the same section. Pan and zoom the small map and tap to preview a point in Auto or Manual. Press **Save position settings** to apply the source and point. Incoming readings do not overwrite the draft. The main Map tab has no placement controls.
+Choose **Receiver position** in the same section. Use **Hybrid** in the top-right of the small map for satellite imagery, or **Street** to switch back. Both maps share the browser’s MapTiler key. Changing this view keeps the main map, zoom and unsaved point unchanged. Pan and zoom the small map and tap to preview a point in Auto or Manual. Press **Save position settings** to apply the source and point. Incoming readings do not overwrite the draft. The main Map tab has no placement controls.
 
 - **Manual only** keeps the saved point even when GPS reports arrive. Status still shows the onboard reading separately.
 - **Auto** uses a recent GPS report and falls back to the saved point for missing, undated or stale reports. Without a saved point it retains the last known GPS marker if available.

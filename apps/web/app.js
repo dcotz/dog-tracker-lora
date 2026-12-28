@@ -4,66 +4,75 @@ let unlocked = false, setup = false;
 let state, socket, tick, sending = false, channelKey, chatKey;
 const map = L.map("canvas").setView([25, 10], 2);
 const streetURL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-const streets = L.tileLayer(streetURL, {
-  maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-}).addTo(map);
 const pins = new Map();
 const keyName = "dogTracking.maptiler";
-let imageryKey = "", hybrid = null;
+let imageryKey = "", keyTarget;
 try { imageryKey = localStorage.getItem(keyName) || ""; } catch { /* Private browsing */ }
 
-// Swap only the base layer so zoom, markers and placement tools survive.
-const layers = L.control({position:"topright"});
-const toggle = action("Hybrid", () => {
-  if (hybrid) showStreets();
-  else if (imageryKey) showHybrid();
-  else openKey();
-});
-toggle.setAttribute("aria-pressed","false");
-layers.onAdd = () => {
-  L.DomEvent.disableClickPropagation(toggle);
-  return toggle;
-};
-layers.addTo(map);
-
-function showStreets() {
-  const old = hybrid;
-  hybrid = null;
-  old?.remove();
-  streets.addTo(map);
-  toggle.textContent = "Hybrid";
-  toggle.setAttribute("aria-pressed","false");
-}
-function showHybrid() {
-  if (hybrid) showStreets();
-  const layer = L.tileLayer("https://api.maptiler.com/maps/hybrid-v4/256/{z}/{x}/{y}.png?key=" + encodeURIComponent(imageryKey), {
-    maxZoom:19,
-    attribution:'<a href="https://www.maptiler.com/"><img src="https://api.maptiler.com/resources/logo.svg" height="22" alt="MapTiler"></a> <a href="https://www.maptiler.com/copyright/">© MapTiler</a> <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>'
+// Each map owns its layers and view. Only the browser key is shared.
+function addBaseMaps(target) {
+  const streets = L.tileLayer(streetURL, {
+    maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }).addTo(target);
+  let hybrid = null;
+  const layers = L.control({position:"topright"});
+  const toggle = action("Hybrid", () => {
+    if (hybrid) showStreets();
+    else if (imageryKey) showHybrid();
+    else openKey(control);
   });
-  // Wait until Leaflet finishes the current tile callback before removing a layer.
-  layer.on("load", () => requestAnimationFrame(() => {
-    if (hybrid === layer && !layer.getContainer().querySelector("img.leaflet-tile-loaded")) {
-      showStreets();
-      alert("Hybrid unavailable. Check your connection and MapTiler key in Settings.");
-    }
-  }));
-  streets.remove();
-  hybrid = layer;
-  layer.addTo(map);
-  toggle.textContent = "Street";
-  toggle.setAttribute("aria-pressed","true");
+  toggle.setAttribute("aria-pressed","false");
+  layers.onAdd = () => {
+    L.DomEvent.disableClickPropagation(toggle);
+    return toggle;
+  };
+  const control = {showHybrid, showStreets, active: () => !!hybrid};
+  layers.addTo(target);
+
+  function showStreets() {
+    const old = hybrid;
+    hybrid = null;
+    old?.remove();
+    streets.addTo(target);
+    toggle.textContent = "Hybrid";
+    toggle.setAttribute("aria-pressed","false");
+  }
+  function showHybrid() {
+    if (hybrid) showStreets();
+    const layer = L.tileLayer("https://api.maptiler.com/maps/hybrid-v4/256/{z}/{x}/{y}.png?key=" + encodeURIComponent(imageryKey), {
+      maxZoom:19,
+      attribution:'<a href="https://www.maptiler.com/"><img src="https://api.maptiler.com/resources/logo.svg" height="22" alt="MapTiler"></a> <a href="https://www.maptiler.com/copyright/">© MapTiler</a> <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>'
+    });
+    // Wait until Leaflet finishes the current tile callback before removing a layer.
+    layer.on("load", () => requestAnimationFrame(() => {
+      if (hybrid === layer && !layer.getContainer().querySelector("img.leaflet-tile-loaded")) {
+        showStreets();
+        alert("Hybrid unavailable. Check your connection and MapTiler key in Settings.");
+      }
+    }));
+    streets.remove();
+    hybrid = layer;
+    layer.addTo(target);
+    toggle.textContent = "Street";
+    toggle.setAttribute("aria-pressed","true");
+  }
+  return control;
 }
-function openKey() {
+const mainLayers = addBaseMaps(map);
+let editorLayers;
+function openKey(control) {
+  keyTarget = control;
   $("apiKey").value = "";
   $("forgetKey").hidden = !imageryKey;
   $("imagery").showModal();
 }
-$("editKey").onclick = openKey;
+$("editKey").onclick = () => openKey(mainLayers);
 $("cancelKey").onclick = () => $("imagery").close();
 $("forgetKey").onclick = () => {
   imageryKey = "";
   try { localStorage.removeItem(keyName); } catch { /* Storage unavailable */ }
-  showStreets();
+  mainLayers.showStreets();
+  editorLayers?.showStreets();
   $("imagery").close();
 };
 $("keyForm").onsubmit = event => {
@@ -74,8 +83,10 @@ $("keyForm").onsubmit = event => {
   try { localStorage.setItem(keyName,key); } catch { alert("Key available for this page only."); }
   $("apiKey").value = "";
   $("imagery").close();
-  tab("Map");
-  showHybrid();
+  if (keyTarget === mainLayers) tab("Map");
+  for (const control of [mainLayers, editorLayers]) {
+    if (control && (control === keyTarget || control.active())) control.showHybrid();
+  }
 };
 
 // All radio and profile strings are untrusted, including Leaflet tooltips.
@@ -284,7 +295,7 @@ function renderEditor(r, position) {
   if ($("Settings").hidden) return;
   if (!editorMap) {
     editorMap = L.map("pinMap", {scrollWheelZoom:false});
-    L.tileLayer(streetURL, {maxZoom:19, attribution:streets.options.attribution}).addTo(editorMap);
+    editorLayers = addBaseMaps(editorMap);
     editorMap.on("click", event => {
       if (!unlocked || !draft || draft.mode === "gps") return;
       const point = event.latlng.wrap();
