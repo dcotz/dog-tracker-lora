@@ -4,7 +4,7 @@ One foreground Python process collects the latest readings even when every brows
 
 ## First launch
 
-Use a current checkout of main. For a new checkout run `git clone https://github.com/dcotz/dog-tracker-lora.git` and `cd dog-tracker-lora`. Use Python 3.12 from the repository root. No Qt, Node.js, Pi or separate web server. Start without a receiver flag and use **Settings → Home receiver** to choose or switch radios. A fresh installation starts disconnected. Subsequent launches restore the saved choice. Stop with Ctrl+C to change server binding.
+Use a checkout containing the dashboard launchers. For a new checkout run `git clone https://github.com/dcotz/dog-tracker-lora.git` and `cd dog-tracker-lora`. Use Python 3.12 from the repository root. No Qt, Node.js, Pi or separate web server. Start without a receiver flag and use **Settings → Home receiver** to choose or switch radios. A fresh installation starts disconnected. Subsequent launches restore the saved choice. Stop with Ctrl+C to change server binding.
 
 Windows PowerShell
 
@@ -28,7 +28,7 @@ Open http://127.0.0.1:8000 on that computer. Use the exact numeric address print
 
 The first launch prints a private **Receiver setup code** to the host terminal. Use it under Settings in the dashboard to set a separate password (10–256 characters). Keep terminal output private. Until configured, restarting generates a new code. SQLite retains a random salt and PBKDF2-SHA256 verifier (600,000 iterations). The server keeps 15-minute grants in memory with HttpOnly SameSite browser cookies. Changing the password invalidates other grants. Lock revokes the current browser grant. Host CLI flags remain available to the operator.
 
-GET /api/access reports setup and lock state. POST verifies the current secret and optionally replaces it. DELETE locks. Discovery, receiver selection and disconnection, PUT /api/map-label and PUT /api/pin require the additional grant. Profile, route and broadcast operations require dashboard access only. Map labels and icon colours are stored by node ID in map_labels and shared with connected browsers. Imagery keys stay in the browser. Pins use the actual Meshtastic ID and persist mode and coordinates in SQLite separately from GPS reports. No fixed-position command is sent.
+GET /api/access reports setup and lock state. POST verifies the current secret and optionally replaces it. DELETE locks. Discovery, receiver selection and disconnection, PUT /api/map-label and PUT /api/pin require the additional grant. The same grant is required to create, edit or delete profiles, change route options, start, stop or clear tracks, and send channel messages. The optional viewing token alone cannot authorise these operations. Map labels and icon colours are stored by node ID in map_labels and shared with connected browsers. Imagery keys stay in the browser. Pins use the actual Meshtastic ID and persist mode and coordinates in SQLite separately from GPS reports. No fixed-position command is sent.
 
 Once configured, the launcher prints the password protection status and recovery command without revealing the password. Use the unlocked Settings mini-map to save receiver positions.
 
@@ -66,6 +66,13 @@ For SARN use its Wi-Fi screen or discovery result. The host and radio must be on
 4. Stop with Ctrl+C. Restart after an IP or network change to re-advertise the current address. Run one advertiser per LAN. If multicast or .local resolution fails, use the printed IP. Isolated guests may be unable to reach either address.
 
 The launchers use `python -m backend.tracking_service --trusted-lan` in .web-env. [LAN helper](lan.py) lists private IPv4 addresses with ifaddr, encodes the current numeric HTTP address and port in the QR and advertises the HTTP service on the selected interface. On macOS the system Bonjour helper (`/usr/bin/dns-sd -P`) registers both the hostname and the service for the lifetime of the launcher. Stop with Ctrl+C to release both. This leaves the Mac’s computer name unchanged. If the helper cannot start or exits during startup, the service tries Python zeroconf, also used on Windows. Both dogtracker.local and dogtracker.local. are accepted when advertised, each with its own same-origin checks. Multicast restrictions can still prevent discovery. To specify the adapter append `--bind 192.168.1.20` using your computer's own address. Guest mode refuses a nonempty DOG_TRACKER_TOKEN. Remove it only if you intend guest viewing.
+
+### Troubleshooting guest access
+
+- **Missing qrcode or ifaddr** — Rerun the pip install command in [First launch](#first-launch) with the repository’s `.web-env` Python, then reopen the launcher.
+- **Only 127.0.0.1 works** — Stop the local process with Ctrl+C and use the guest launcher. In LAN mode use the printed LAN address even on the host computer.
+- **IP works but the name fails** — Enter `http://dogtracker.local:8000` including HTTP and the port. HTTPS is unsupported. A successful lookup on the host cannot confirm discovery on another device. Use the numeric QR if the client cannot resolve the name.
+- **Neither address works** — Check the process is running, the selected adapter belongs to your home network and the client can reach the host. Guest Wi-Fi isolation can block connections even on the same network. Avoid changing managed security policies.
 
 ### Token-restricted viewing
 

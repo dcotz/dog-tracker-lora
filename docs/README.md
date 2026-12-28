@@ -1,6 +1,6 @@
 # Python tools
 
-- [Tracking service](../backend/tracking_service/README.md) runs the [web dashboard](../apps/web/README.md) without Qt. Use its own requirements and launch from the repository root with `python -m backend.tracking_service`.
+- [Tracking service](../backend/tracking_service/README.md) runs the [web dashboard](../apps/web/README.md) without Qt. Use its own requirements and launch locally from the repository root with `python -m backend.tracking_service`. For phone access use the [LAN launchers](../backend/tracking_service/README.md#trusted-lan-access).
 - [Mesh Toolkit](../apps/desktop/README.md) contains the desktop launcher, logger, viewer, Monitor, Messages, Map, Telemetry, Radio controls and their shared UI components. See the [Mesh Toolkit user guide](../apps/desktop/USER_GUIDE.md) or [setup and standalone commands](../apps/desktop/README.md#first-launch).
 - [Radio](../libraries/radio/README.md) provides reusable USB, Bluetooth LE and local Wi-Fi discovery and TCP sessions for Python applications. It has its own dependencies and no GUI requirement.
 

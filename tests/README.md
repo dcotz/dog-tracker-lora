@@ -2,7 +2,9 @@
 
 ## Web dashboard 0.2.0 guest access
 
-On Windows and macOS launch from the repository root with the documented shortcuts. Scan the QR on another device and verify the numeric HTTP address. Compare it with dogtracker.local and dogtracker.local. using the same port. Close the phone browser and reopen the bookmark after at least three minutes without browsing for services. Stop with Ctrl+C and check that the Mac’s dashboard Bonjour helper exits. Restart after an address change and try the bookmark again. Verify guest viewing, blocked edits and sending, unlocked edits, relocking, and token-restricted launch separately. These LAN checks require a real private network.
+**Checks so far** · On macOS the dashboard responded through its LAN IP and hostname. A temporary Bonjour name also worked after 125 seconds. The numeric QR payload was checked separately. Some clients have reported intermittent hostname failures despite working IP access. Cross-device reliability remains unconfirmed.
+
+**Manual checks** · On Windows and macOS launch from the repository root with the documented shortcuts. Scan the QR on another device and verify the numeric HTTP address. On that device try both `http://dogtracker.local:8000` and `http://dogtracker.local.:8000`. Record each result separately. Close the phone browser and reopen the bookmark after at least three minutes without browsing for services. Stop with Ctrl+C and check that the Mac’s dashboard Bonjour helper exits. Restart after an address change and try the bookmark again. Verify guest viewing, blocked edits and sending, unlocked edits, relocking, and token-restricted launch separately. These LAN checks require a real private network.
 
 ## Web dashboard 0.1.0
 
