@@ -166,7 +166,7 @@ final class TrackerProfiles: ObservableObject {
 
     private func commit(_ next: Snapshot) -> Bool {
         guard let file else { return false }
-        guard UIApplication.shared.isProtectedDataAvailable else {
+        guard dataAvailable() else {
             snapshot = next
             pendingSave = true
             return true
