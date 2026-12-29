@@ -130,4 +130,4 @@ For Wi-Fi discovery, follow the [LAN guide](ui/README.md#wi-fi-on-a-local-networ
 
 ## Offline regression checks
 
-From the repository root, run `python run_tests.py --desktop` to check console formatting and CSV recording. See the [test guide](../../tests/README.md) for reports and hardware coverage limits.
+From the repository root, run `python run_tests.py --desktop` to check console formatting and CSV recording. The checks include recording during a stalled send and a simulated write error affecting one independent CSV. See the [test guide](../../tests/README.md) for reports and hardware coverage limits.

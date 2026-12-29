@@ -270,4 +270,4 @@ Wi-Fi is available in the desktop Radio tab only. CLI connection arguments remai
 
 ## Offline regression checks
 
-From the repository root, run `python run_tests.py --desktop` to check independent captures, arrival cutoffs, file protection and cleanup on link loss. See the [test guide](../../../tests/README.md) for reports and hardware coverage limits.
+From the repository root, run `python run_tests.py --desktop` to check independent captures, arrival cutoffs, file protection and cleanup on link loss. The checks include recording during a stalled send and a simulated write error affecting one independent CSV. See the [test guide](../../../tests/README.md) for reports and hardware coverage limits.
