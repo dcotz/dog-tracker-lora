@@ -1,0 +1,103 @@
+[
+  {
+    "case": "P07",
+    "steps": [
+      {
+        "name": "missing-battery",
+        "at": 0,
+        "packet": {
+          "from": 536870913,
+          "id": 40,
+          "to": 4294967295,
+          "decoded": {
+            "portnum": "TELEMETRY_APP",
+            "telemetry": {
+              "time": 1700000000,
+              "deviceMetrics": {
+                "voltage": 4.0
+              }
+            }
+          }
+        },
+        "expect": {
+          "node": "!20000001",
+          "accepted": false,
+          "level": null,
+          "powered": null
+        }
+      },
+      {
+        "name": "zero-battery",
+        "at": 1,
+        "packet": {
+          "from": 536870913,
+          "id": 41,
+          "to": 4294967295,
+          "decoded": {
+            "portnum": "TELEMETRY_APP",
+            "telemetry": {
+              "time": 1700000001,
+              "deviceMetrics": {
+                "batteryLevel": 0
+              }
+            }
+          }
+        },
+        "expect": {
+          "node": "!20000001",
+          "accepted": true,
+          "level": 0,
+          "powered": false
+        }
+      },
+      {
+        "name": "full-battery",
+        "at": 2,
+        "packet": {
+          "from": 536870913,
+          "id": 42,
+          "to": 4294967295,
+          "decoded": {
+            "portnum": "TELEMETRY_APP",
+            "telemetry": {
+              "time": 1700000002,
+              "deviceMetrics": {
+                "batteryLevel": 100
+              }
+            }
+          }
+        },
+        "expect": {
+          "node": "!20000001",
+          "accepted": true,
+          "level": 100,
+          "powered": false
+        }
+      },
+      {
+        "name": "external-power",
+        "at": 3,
+        "packet": {
+          "from": 536870913,
+          "id": 43,
+          "to": 4294967295,
+          "decoded": {
+            "portnum": "TELEMETRY_APP",
+            "telemetry": {
+              "time": 1700000003,
+              "deviceMetrics": {
+                "batteryLevel": 101
+              }
+            }
+          }
+        },
+        "expect": {
+          "node": "!20000001",
+          "accepted": true,
+          "level": null,
+          "powered": true
+        }
+      }
+    ]
+  }
+]

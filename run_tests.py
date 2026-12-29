@@ -13,7 +13,7 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parent
-COMPONENTS = ("radio", "desktop", "backend", "web")
+COMPONENTS = ("fixtures", "radio", "desktop", "backend", "web")
 REPORTS = ROOT / "test-reports"
 
 
@@ -73,7 +73,7 @@ def summary(report):
         for test, reason in row["failures"] + row["skipped"]:
             details.extend(["", f"### {test}", "", *("    " + line for line in reason.splitlines())])
     lines.append("| **Total** | " + " | ".join(map(str, totals)) + " |")
-    lines.extend(["", "Scope: selected Python smoke checks and local web assets only. "
+    lines.extend(["", "Scope: selected offline fixture, Python and web asset checks only. "
                   "No native builds, rendered UI, physical radios or field checks."])
     return "\n".join(lines + details) + "\n"
 
