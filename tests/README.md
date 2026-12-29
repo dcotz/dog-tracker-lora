@@ -2,6 +2,39 @@
 
 Use the [shared scenarios and evidence record](SCENARIOS.md) across applications. The checks below cover dashboard-specific behaviour.
 
+## Automated checks
+
+Open [Regression tests](https://github.com/dcotz/dog-tracker-lora/actions/workflows/regression.yml) in GitHub Actions. The [workflow](../.github/workflows/regression.yml) runs on branch pushes, PR opening, updates, reopening and marking ready. A push checks its tip. Push each commit separately if each needs its own report. The PR job checks GitHub’s proposed merge commit, so its SHA can differ from the branch run. Merging triggers another push check on main. Actions must be enabled. Fork contributions can require GitHub approval.
+
+After the workflow reaches main, use **Actions → Regression tests → Run workflow**, choose a branch and select **all** or one component. For an earlier run select **Re-run jobs**. Open the run summary for counts and failure details. Download the regression artifact for Markdown and JSON reports. Requested retention is 30 days, subject to repository policy. Setup failures or cancelled jobs may only have logs. The job has read-only repository access, runs on Linux with Python 3.12 and needs no credentials, AI, radio or application installation. Merge policy stays unchanged.
+
+## Run locally
+
+Install Python 3.12 (minimum 3.10). Double-click **Run Tests.bat** on Windows or **Run Tests.command** on macOS. For automation or single components use the terminal in the repository root. Replace `python` with `py -3.12` on Windows or `python3.12` on macOS as needed.
+
+```sh
+python run_tests.py --all
+python run_tests.py --radio
+python run_tests.py --desktop
+python run_tests.py --backend
+python run_tests.py --web
+```
+
+Running without arguments selects all. Each run replaces the local ignored `test-reports/report.md` and `test-reports/report.json`. Copy them before the next run to retain them. Local results include working tree edits. The SHA identifies the checkout base, or unknown outside Git. Exit zero means selected checks passed. Failures, errors and empty or entirely skipped components return nonzero. Read the failure details and reproduce with the same component and checkout.
+
+| Component | Initial automated coverage |
+|---|---|
+| Radio | Scaled coordinates and unset points |
+| Desktop | Sender identity and single-line console formatting |
+| Backend | Replayed, undated and newer position reports |
+| Web | Presence of local scripts and styles linked from the dashboard |
+
+These are smoke checks. Native mobile builds, UI behaviour, real devices and the remaining manual scenarios are outside this report. Use the acceptance guides separately.
+
+## Extending the suite
+
+Add standard-library `unittest.TestCase` methods named `test_*` in `tests/test_<component>*.py` using one of the four component names. Discovery runs each matching module through the [shared runner](../run_tests.py). Use synthetic data, exercise production functions and avoid real devices, network calls and user directories. Assertion details appear in artifacts and logs. Keep credentials and personal information out of test inputs. When adding a component, update the runner, workflow choices and this guide together.
+
 ## Web dashboard 0.2.0 guest access
 
 **Checks so far** · On macOS the dashboard responded through its LAN IP and hostname. A temporary Bonjour name also worked after 125 seconds. The numeric QR payload was checked separately. Some clients have reported intermittent hostname failures despite working IP access. Cross-device reliability remains unconfirmed.
@@ -10,7 +43,7 @@ Use the [shared scenarios and evidence record](SCENARIOS.md) across applications
 
 ## Web dashboard 0.1.0
 
-This checklist records the scope of [PR #40](https://github.com/dcotz/dog-tracker-lora/pull/40). It is a manual acceptance guide. No automated test suite runs from this directory.
+This checklist records the scope of [PR #40](https://github.com/dcotz/dog-tracker-lora/pull/40). It is a manual acceptance guide.
 
 ### Checked in development
 

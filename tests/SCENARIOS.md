@@ -1,6 +1,6 @@
 # Shared verification scenarios
 
-Use alongside the [behaviour reference](../docs/TRACKING_BEHAVIOUR.md), [Android acceptance matrix](../apps/android/ACCEPTANCE.md), [iPhone guide](../apps/ios/README.md), [Mesh Toolkit guide](../apps/desktop/USER_GUIDE.md) and [web field check](../apps/web/README.md#field-check). These are manual review cases, with no executable tests or recorded passes.
+Use alongside the [behaviour reference](../docs/TRACKING_BEHAVIOUR.md), [Android acceptance matrix](../apps/android/ACCEPTANCE.md), [iPhone guide](../apps/ios/README.md), [Mesh Toolkit guide](../apps/desktop/USER_GUIDE.md) and [web field check](../apps/web/README.md#field-check). These are manual review cases. The [automated report](README.md) covers a subset of related logic. Keep device evidence separate.
 
 ## Repeatable inputs
 

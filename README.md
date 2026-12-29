@@ -1,6 +1,6 @@
 # LoRa dog tracker
 
-[Architecture](docs/ARCHITECTURE.md) · [Tracking behaviour](docs/TRACKING_BEHAVIOUR.md) · [Releases and rollback](docs/RELEASING.md) · [Shared verification scenarios](tests/SCENARIOS.md)
+[Architecture](docs/ARCHITECTURE.md) · [Tracking behaviour](docs/TRACKING_BEHAVIOUR.md) · [Releases and rollback](docs/RELEASING.md) · [Automated checks and reports](tests/README.md) · [Shared verification scenarios](tests/SCENARIOS.md)
 
 ## Repository layout
 
