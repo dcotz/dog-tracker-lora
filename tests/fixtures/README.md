@@ -8,7 +8,7 @@ Load a JSON array, start with empty state for each case and process its steps in
 
 | File | Inputs and expectations |
 |---|---|
-| [positions.json](positions.json) | P02, P03, P06 and an equal-fix case. `point` and `altitude` describe the individual decoded sample in degrees and metres. `accepted` indicates replacement of the retained dashboard reading. A valid older sample can have a point and still be rejected. `capture` and `gapSeconds` describe future per-sender CSV checks. |
+| [positions.json](positions.json) | P02, P03, P06 and an equal-fix case. `point` and `altitude` describe the individual decoded sample in degrees and metres. `accepted` indicates replacement of the retained dashboard reading. A valid older sample can have a point and still be rejected. `capture` and `gapSeconds` drive [per-sender CSV checks](../test_desktop_capture.py). |
 | [telemetry.json](telemetry.json) | P07 absent, empty, full and externally powered batteries. `level` is a percentage or null. `powered` is true for the 101 sentinel. Missing battery data does not replace the retained reading. |
 | [messages.json](messages.json) | F03 Unicode, replay and direct text. `display` is the desktop console body. `mobileGroup` is the expected new mobile group-chat insertion on an enabled channel, reserved for native tests. |
 | [connection_events.json](connection_events.json) | F04 local lifecycle inputs keyed by request. The test drives the scheduled timeout callback, late SDK reply and disconnect completion directly. It does not measure BLE, wall-clock scheduling or link detection. |

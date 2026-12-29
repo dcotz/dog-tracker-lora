@@ -267,3 +267,7 @@ On normal close the desktop logger remembers the minutes, **Run until stopped** 
 **Open Data Folder** creates the current data directory if needed and asks the system file manager to open it. This leaves existing files untouched. **Clear Diagnostic Console** clears only the Log text. New messages continue, including while recording. Counts, map points and CSV rows are preserved.
 
 Wi-Fi is available in the desktop Radio tab only. CLI connection arguments remain `--port` and `--ble`. Monitor and Log can share one connection or [use different receivers](../USER_GUIDE.md#using-multiple-receivers). The same packet filters, recording boundaries and per-tracker CSV format apply on all transports.
+
+## Offline regression checks
+
+From the repository root, run `python run_tests.py --desktop` to check independent captures, arrival cutoffs, file protection and cleanup on link loss. See the [test guide](../../../tests/README.md) for reports and hardware coverage limits.

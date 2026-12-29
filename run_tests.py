@@ -86,6 +86,7 @@ def main():
         group.add_argument("--" + choice, dest="component", action="store_const", const=choice)
     choice = parser.parse_args().component
     sys.path.insert(0, str(ROOT / "libraries"))
+    sys.path.insert(0, str(ROOT / "apps" / "desktop"))
     start = time.monotonic()
     trigger = os.getenv("GITHUB_EVENT_NAME", "local")
     report = dict(commit=git("rev-parse", "HEAD") or "unknown",

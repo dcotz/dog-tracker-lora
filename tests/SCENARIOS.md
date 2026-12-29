@@ -6,6 +6,8 @@ Use alongside the [behaviour reference](../docs/TRACKING_BEHAVIOUR.md), [Android
 
 See [synthetic packets and connection events](fixtures/README.md) for executable subsets of P02, P03, P06, P07, F03 and F04. A passing fixture run covers only the assertions in [test_fixtures.py](test_fixtures.py).
 
+The [desktop checks](test_desktop_capture.py) verify P02 against CSV rows. They also cover overlapping recordings and independent Stop from F05 alongside the [session checks](test_radio_sessions.py). Transport behaviour, UI filtering, window close and Review still require the manual walkthrough.
+
 Use a disposable data folder or test installation. For a desk review, follow the inputs through each applicable decoder and state transition. For a bench run, use consenting devices and a private test channel. Never transmit the example positions on a live public network. Keep real coordinates and credentials out of evidence.
 
 Use synthetic receiver R = `!10000001`, tracker A = `!20000001`, tracker B = `!20000002`. Let T be the observation instant in UTC. All offsets are seconds. Use A at (0°, 1°) and B at (0°, 1.001°). Unless stated otherwise, clocks are valid, the session is ready, fixes are 3D and packets have different IDs. Reset between cases.
