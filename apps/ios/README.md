@@ -50,6 +50,12 @@ open apps/ios/DogTracking.xcodeproj
 
 In an existing checkout with the new layout, run the same `open` command from the repository root. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
 
+## Simulator checks
+
+Open `DogTracking.xcodeproj`, select the shared **DogTracking** scheme and an iPhone Simulator, then choose **Product → Test** (⌘U). Inspect DogTrackingTests in the Test navigator or open the Report navigator for a failed run. Select a simulator with disposable app state. The tests use the app as their host. No physical handheld is required.
+
+To run the same scripted checks as GitHub Actions, use `python3 tests/ios/run.py` from the repository root on a Mac. See [simulator setup and results](../../tests/ios/README.md). The test bundle is excluded from normal Run and Archive actions. Keep the device checks below separate.
+
 ## Sign and run
 
 1. In **Xcode → Settings → Accounts**, sign in with your Apple Account if needed.

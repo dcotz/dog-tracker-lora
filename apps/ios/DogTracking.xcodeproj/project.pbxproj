@@ -25,7 +25,18 @@
 		D0000000000000000000000A /* WalkOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000009 /* WalkOverlay.swift */; };
 		D0000000000000000000000C /* ChannelChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0000000000000000000000B /* ChannelChat.swift */; };
 		D0000000000000000000000E /* MessagesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0000000000000000000000D /* MessagesView.swift */; };
+		F35300000000000000000001 /* DomainSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F35300000000000000000002 /* DomainSmokeTests.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		F3530000000000000000000A /* App proxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000002 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A00000000000000000000001;
+			remoteInfo = DogTracking;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		A00000000000000000000010 /* DogTracking.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DogTracking.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -47,6 +58,8 @@
 		D00000000000000000000009 /* WalkOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkOverlay.swift; sourceTree = "<group>"; };
 		D0000000000000000000000B /* ChannelChat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelChat.swift; sourceTree = "<group>"; };
 		D0000000000000000000000D /* MessagesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessagesView.swift; sourceTree = "<group>"; };
+		F35300000000000000000002 /* DomainSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainSmokeTests.swift; sourceTree = "<group>"; };
+		F35300000000000000000003 /* DogTrackingTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DogTrackingTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -57,6 +70,12 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F35300000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -64,6 +83,7 @@
 			isa = PBXGroup;
 			children = (
 				A00000000000000000000011 /* DogTracking */,
+				F35300000000000000000004 /* DogTrackingTests */,
 				A00000000000000000000005 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -72,6 +92,7 @@
 			isa = PBXGroup;
 			children = (
 				A00000000000000000000010 /* DogTracking.app */,
+				F35300000000000000000003 /* DogTrackingTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -101,6 +122,14 @@
 			path = DogTracking;
 			sourceTree = "<group>";
 		};
+		F35300000000000000000004 /* DogTrackingTests */ = {
+			isa = PBXGroup;
+			children = (
+				F35300000000000000000002 /* DomainSmokeTests.swift */,
+			);
+			path = DogTrackingTests;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -121,6 +150,22 @@
 			productReference = A00000000000000000000010 /* DogTracking.app */;
 			productType = "com.apple.product-type.application";
 		};
+		F35300000000000000000007 /* DogTrackingTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F35300000000000000000008 /* Test configurations */;
+			buildPhases = (
+				F35300000000000000000006 /* Sources */,
+				F35300000000000000000005 /* Frameworks */,
+			);
+			buildRules = ();
+			dependencies = (
+				F35300000000000000000009 /* DogTracking dependency */,
+			);
+			name = DogTrackingTests;
+			productName = DogTrackingTests;
+			productReference = F35300000000000000000003 /* DogTrackingTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -130,6 +175,10 @@
 				LastSwiftUpdateCheck = 1620;
 				LastUpgradeCheck = 1620;
 				TargetAttributes = {
+					F35300000000000000000007 = {
+						CreatedOnToolsVersion = 16.2;
+						TestTargetID = A00000000000000000000001;
+					};
 					A00000000000000000000001 = {
 						CreatedOnToolsVersion = 16.2;
 						ProvisioningStyle = Automatic;
@@ -150,6 +199,7 @@
 			projectRoot = "";
 			targets = (
 				A00000000000000000000001 /* DogTracking */,
+				F35300000000000000000007 /* DogTrackingTests */,
 			);
 		};
 /* End PBXProject section */
@@ -190,7 +240,23 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F35300000000000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F35300000000000000000001 /* DomainSmokeTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		F35300000000000000000009 /* DogTracking dependency */ = {
+			isa = PBXTargetDependency;
+			target = A00000000000000000000001 /* DogTracking */;
+			targetProxy = F3530000000000000000000A /* App proxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		A00000000000000000000014 /* Debug */ = {
@@ -202,6 +268,7 @@
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				ENABLE_TESTABILITY = YES;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
 			name = Debug;
@@ -266,6 +333,32 @@
 			};
 			name = Release;
 		};
+		F3530000000000000000000B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dcotz.DogTrackingTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DogTracking.app/DogTracking";
+			};
+			name = Debug;
+		};
+		F3530000000000000000000C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dcotz.DogTrackingTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DogTracking.app/DogTracking";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -283,6 +376,15 @@
 			buildConfigurations = (
 				A00000000000000000000016 /* Debug */,
 				A00000000000000000000017 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F35300000000000000000008 /* Test configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F3530000000000000000000B /* Debug */,
+				F3530000000000000000000C /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

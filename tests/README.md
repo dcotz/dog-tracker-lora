@@ -4,6 +4,10 @@ Use the [shared scenarios and evidence record](SCENARIOS.md) across applications
 
 See the [test effectiveness audit](mutations/README.md) for controlled faults and a separate report on branch pushes.
 
+## iOS
+
+The [iOS workflow](ios/README.md) builds the iPhone app and runs XCTest on a fresh simulator. See [Product → Test](../apps/ios/README.md#simulator-checks) for an interactive run. The iOS report is separate from the Python and Android counts.
+
 ## Android
 
 The [Android workflow](android/README.md) builds the debug APK and runs JVM and simulated API 27 [protocol and recovery checks](android/README.md#protocol-and-recovery) independently of the Python runner. Its report and counts are separate. See [Gradle and Android Studio instructions](../apps/android/README.md#local-jvm-checks).
@@ -37,7 +41,7 @@ Running without arguments selects all. Each run replaces the local ignored `test
 | Backend | Position ordering including RX-only reports, queued points around Track and Resume, SQLite restart, route limits, pause/resume, cache and manual pin rules. Integration adds HTTP, credentials, grant expiry, password persistence, message outcomes and WebSocket checks. |
 | Web | Asset links. Integration adds guest map updates, distance, stale GPS with recent radio receipt, battery age, registration, relocking and live stream recovery in Chromium. |
 
-The radio and desktop suites inject events at the worker boundary. They exercise real session queues and write temporary CSVs with a controlled clock. Transport drivers, process timing and Qt are outside these checks. Android has its own report. iOS builds, desktop UI behaviour, real devices and the remaining manual scenarios are outside this report. Use the acceptance guides separately.
+The radio and desktop suites inject events at the worker boundary. They exercise real session queues and write temporary CSVs with a controlled clock. Transport drivers, process timing and Qt are outside these checks. Android and iOS have separate reports. Desktop UI behaviour, real devices and the remaining manual scenarios are outside this report. Use the acceptance guides separately.
 
 ## Dashboard integration
 

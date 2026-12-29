@@ -1,0 +1,30 @@
+name: iOS simulator and XCTest
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build and test the shared DogTracking scheme
+        run: python3 tests/ios/run.py
+      - name: Save simulator evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ios-${{ github.sha }}-${{ github.run_attempt }}
+          path: test-reports/ios/
+          if-no-files-found: error
+          retention-days: 30
