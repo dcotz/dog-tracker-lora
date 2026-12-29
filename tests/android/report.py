@@ -1,0 +1,77 @@
+"""Summarise the current CI checkout's Gradle XML and verify the assembled debug APK."""
+
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import xml.etree.ElementTree as ET
+
+
+ROOT = Path(__file__).resolve().parents[2]
+BUILD = ROOT / "apps/android/app/build"
+OUTPUT = ROOT / "test-reports/android"
+
+
+def inspect_apk():
+    """Read the actual packaged manifest and require a verifiable debug build."""
+    tools = Path(os.environ["ANDROID_HOME"]) / "build-tools/35.0.0"
+    apk = BUILD / "outputs/apk/debug/app-debug.apk"
+    subprocess.run([tools / "apksigner", "verify", apk], check=True)
+    data = subprocess.check_output([tools / "aapt", "dump", "badging", apk], text=True)
+    required = ("package: name='com.dcotz.dogtracking'", "sdkVersion:'27'", "application-debuggable")
+    for marker in required:
+        if marker not in data:
+            raise ValueError(f"Missing packaged manifest entry: {marker}")
+    return dict(re.findall(r"(versionCode|versionName)='([^']+)'", data.splitlines()[0]))
+
+
+def main():
+    errors = []
+    cases = []
+    if os.environ.get("GRADLE_OUTCOME") != "success":
+        errors.append("Gradle did not succeed. See the build log.")
+    results = BUILD / "test-results/testDebugUnitTest"
+    for path in sorted(results.glob("TEST-*.xml")):
+        try:
+            suite = ET.parse(path)
+        except ET.ParseError:
+            errors.append(f"Invalid XML in {path.name}")
+            continue
+        for test in suite.iter("testcase"):
+            status = next((tag for tag in ("error", "failure", "skipped")
+                           if test.find(tag) is not None), "passed")
+            cases.append(dict(name=test.get("classname", "") + "." + test.get("name", ""), status=status))
+    if not cases:
+        errors.append("No JVM tests were discovered.")
+    apk = {}
+    try:
+        apk = inspect_apk()
+    except (OSError, KeyError, ValueError, subprocess.CalledProcessError) as exc:
+        errors.append(f"APK verification failed: {exc}")
+
+    passed = sum(case["status"] == "passed" for case in cases)
+    success = not errors and passed == len(cases)
+    result = "PASS" if success else "FAIL"
+    sha = os.environ["GITHUB_SHA"]
+    lines = [f"# Android debug checks — {result}", "", f"Commit `{sha}`", "",
+             f"JVM checks passed: {passed}/{len(cases)}"]
+    if apk:
+        lines.append(f"\nVerified debug APK {apk['versionName']} ({apk['versionCode']}), "
+                     "com.dcotz.dogtracking, minimum API 27.")
+    lines.extend(["", *errors, "", "| JVM check | Outcome |", "|---|---|"])
+    lines.extend(f"| {case['name']} | {case['status']} |" for case in cases)
+    lines.extend(["", "No installation, emulator, Bluetooth or field checks."])
+    summary = "\n".join(lines) + "\n"
+    report = dict(commit=sha, result=result, apk=apk, errors=errors, passed=passed, tests=cases)
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    (OUTPUT / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    (OUTPUT / "report.md").write_text(summary, encoding="utf-8")
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
+        stream.write(summary)
+    print(summary)
+    return int(not success)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

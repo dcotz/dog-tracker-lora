@@ -4,6 +4,10 @@ Use the [shared scenarios and evidence record](SCENARIOS.md) across applications
 
 See the [test effectiveness audit](mutations/README.md) for controlled faults and a separate report on branch pushes.
 
+## Android
+
+The [Android workflow](android/README.md) builds the debug APK and runs JVM checks independently of the Python runner. Its report and counts are separate. See [Gradle and Android Studio instructions](../apps/android/README.md#local-jvm-checks).
+
 ## Automated checks
 
 Open [Regression tests](https://github.com/dcotz/dog-tracker-lora/actions/workflows/regression.yml) in GitHub Actions. The [workflow](../.github/workflows/regression.yml) runs on branch pushes, PR opening, updates, reopening and marking ready. A push checks its tip. Push each commit separately if each needs its own report. The PR job checks GitHub’s proposed merge commit, so its SHA can differ from the branch run. Merging triggers another push check on main. Actions must be enabled. Fork contributions can require GitHub approval.
@@ -33,7 +37,7 @@ Running without arguments selects all. Each run replaces the local ignored `test
 | Backend | Position ordering including RX-only reports, queued points around Track and Resume, SQLite restart, route limits, pause/resume, cache and manual pin rules. Integration adds HTTP, credentials, grant expiry, password persistence, message outcomes and WebSocket checks. |
 | Web | Asset links. Integration adds guest map updates, distance, stale GPS with recent radio receipt, battery age, registration, relocking and live stream recovery in Chromium. |
 
-The radio and desktop suites inject events at the worker boundary. They exercise real session queues and write temporary CSVs with a controlled clock. Transport drivers, process timing and Qt are outside these checks. Native mobile builds, desktop UI behaviour, real devices and the remaining manual scenarios are outside this report. Use the acceptance guides separately.
+The radio and desktop suites inject events at the worker boundary. They exercise real session queues and write temporary CSVs with a controlled clock. Transport drivers, process timing and Qt are outside these checks. Android has its own report. iOS builds, desktop UI behaviour, real devices and the remaining manual scenarios are outside this report. Use the acceptance guides separately.
 
 ## Dashboard integration
 

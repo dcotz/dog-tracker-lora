@@ -6,6 +6,8 @@ Use alongside the [behaviour reference](../docs/TRACKING_BEHAVIOUR.md), [Android
 
 The [effectiveness audit](mutations/README.md) challenges specific assertions, including independent telemetry clocks, RX-only ordering, and the Track start boundary. It uses disposable copies of committed files.
 
+The [Android JVM checks](android/README.md) cover the Kotlin warning boundary in P04 and P05. Screen rendering, receipt over BLE and operation on API 27 remain device checks.
+
 ## Repeatable inputs
 
 See [synthetic packets and connection events](fixtures/README.md) for executable subsets of P02, P03, P06, P07, F03 and F04. A passing fixture run covers only the assertions in [test_fixtures.py](test_fixtures.py).

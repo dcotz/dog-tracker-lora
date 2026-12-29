@@ -4,6 +4,8 @@
 
 ## Build 5 toolchain check
 
+Check the [debug build and JVM report](../../tests/android/README.md) for the candidate commit. The packaged minimum API check alone cannot establish that the app runs on the tablet.
+
 Sync from a clean checkout with JDK 17 and SDK 35. Build Debug, upgrade over build 4 with the same signing key and verify saved profiles, connection and map on API 27.
 
 ## Settings failure checks for build 4
