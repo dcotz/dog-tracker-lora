@@ -97,3 +97,24 @@ class BrowserTests(DashboardCase):
         expect(nearby).to_contain_text("Recent report")
         expect(page.locator("#canvas .leaflet-marker-icon")).to_have_count(1)
         self.assertEqual(self.errors, [])
+
+    def test_stale_position_with_recent_rx(self):
+        admin = self.client()
+        self.assertEqual(admin.post("/api/access", data=dict(current=SETUP, replacement=PASSWORD)).status, 200)
+        self.assertEqual(admin.put("/api/profile?create=true", data=PROFILE).status, 200)
+        self.page.get_by_role("button", name="Status", exact=True).click()
+        card = self.page.locator("#reports article").filter(has_text="Demo")
+        now = int(time.time())
+
+        def deliver(number, fix):
+            sample = dict(latitude=0, longitude=1, timestamp=fix)
+            packet = dict(fromId=NODE, id=number, rxTime=now - 10,
+                          decoded=dict(portnum=3, position=sample))
+            self.inject(packet, now)
+
+        # A recently delivered, four-minute-old fix already exceeds the web limit.
+        deliver(91, now - 240)
+        expect(card).to_contain_text("Position · Stale")
+        deliver(92, now - 12)
+        expect(card).to_contain_text("Position · Recent report")
+        self.assertEqual(self.errors, [])

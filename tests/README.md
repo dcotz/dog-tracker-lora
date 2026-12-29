@@ -28,10 +28,10 @@ Running without arguments selects all. Each run replaces the local ignored `test
 | Component | Automated coverage |
 |---|---|
 | [Fixtures](fixtures/README.md) | Paired packet and wire examples, synthetic position, telemetry, chat and send lifecycle replay |
-| Radio | Scaled coordinates, unset points, [session ownership, cancellation, directory downloads, subscription isolation, GPS recovery and send timeouts](test_radio_sessions.py) |
-| Desktop | Sender identity, console formatting and [CSV capture](test_desktop_capture.py) including overlapping logs, Stop, timed cutoff, link loss, overwrite protection, isolated write failures and continued logging during a stalled send |
-| Backend | Position ordering, SQLite restart, route limits, pause/resume, cache and manual pin rules. Integration adds HTTP, credentials, grant expiry, password persistence, message outcomes and WebSocket checks. |
-| Web | Asset links. Integration adds guest map updates, distance, battery age, registration, relocking and live stream recovery in Chromium. |
+| Radio | Scaled coordinates, unset points, [session ownership, cancellation, directory downloads, subscription isolation, GPS recovery, independent battery timing and send timeouts](test_radio_sessions.py) |
+| Desktop | Sender identity, console formatting and [CSV capture](test_desktop_capture.py) including RSSI/SNR values, overlapping logs, Stop, timed cutoff, link loss, overwrite protection, isolated write failures and continued logging during a stalled send |
+| Backend | Position ordering including RX-only reports, queued points around Track and Resume, SQLite restart, route limits, pause/resume, cache and manual pin rules. Integration adds HTTP, credentials, grant expiry, password persistence, message outcomes and WebSocket checks. |
+| Web | Asset links. Integration adds guest map updates, distance, stale GPS with recent radio receipt, battery age, registration, relocking and live stream recovery in Chromium. |
 
 The radio and desktop suites inject events at the worker boundary. They exercise real session queues and write temporary CSVs with a controlled clock. Transport drivers, process timing and Qt are outside these checks. Native mobile builds, desktop UI behaviour, real devices and the remaining manual scenarios are outside this report. Use the acceptance guides separately.
 

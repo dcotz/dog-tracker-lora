@@ -103,6 +103,28 @@ class SessionTests(unittest.TestCase):
         self.radio.unsubscribe(recording)
         self.radio.unsubscribe(monitor)
 
+    def test_independent_position_and_battery_clocks(self):
+        node = "!20000001"
+        position = next(case for case in scenarios("positions") if case["case"] == "P02")
+        telemetry = dict(fromId=node, id=90, decoded=dict(
+            portnum=67, telemetry=dict(deviceMetrics=dict(batteryLevel=0))))
+
+        def receive(offset, packet):
+            receipt = datetime.fromtimestamp(EPOCH + offset, timezone.utc)
+            self.radio._handle("packet", (offset, receipt, packet))
+            return self.radio.readings([node])[node]
+
+        battery = receive(0, telemetry)
+        self.assertEqual(battery.level, 0)
+        self.assertEqual(battery.battery_at, datetime.fromtimestamp(EPOCH, timezone.utc))
+        self.assertIsNone(battery.position_at)
+        updated = receive(30, position["steps"][-1]["packet"])
+        self.assertEqual(updated.battery_at, battery.battery_at)
+        self.assertEqual(updated.position_at, datetime.fromtimestamp(EPOCH + 30, timezone.utc))
+        again = receive(60, dict(telemetry, id=91))
+        self.assertEqual(again.position_at, updated.position_at)
+        self.assertEqual(again.battery_at, datetime.fromtimestamp(EPOCH + 60, timezone.utc))
+
     def test_bad_fixes_do_not_refresh_previous_position(self):
         node = "!20000001"
         cases = {case["case"]: case["steps"] for case in scenarios("positions")}

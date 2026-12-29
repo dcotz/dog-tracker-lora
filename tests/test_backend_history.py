@@ -93,3 +93,39 @@ class HistoryTests(unittest.TestCase):
         self.restart()
         self.assertNotIn(NODE, self.store.profiles)
         self.assertNotIn(NODE, self.store.tracks.routes)
+
+    def test_queued_points_before_start_are_excluded(self):
+        # Worker arrival precedes the Track action but delivery to SQLite follows it.
+        self.control("start", 10)
+        self.assertTrue(self.report(9))
+        self.assertEqual(self.store.profiles[NODE]["position"]["id"], 9)
+        self.assertEqual(self.store.tracks.routes[NODE]["points"], [])
+        self.assertTrue(self.report(10))
+        self.control("stop", 11)
+        self.control("start", 15)
+        self.assertTrue(self.report(14))
+        self.assertTrue(self.report(16))
+        self.restart()
+        points = self.store.tracks.routes[NODE]["points"]
+        self.assertEqual([(point[2] - EPOCH, point[3]) for point in points], [(10, True), (16, True)])
+
+    def test_rx_only_must_advance_both_clocks(self):
+        self.control("start", 1)
+        self.assertTrue(self.report(20, fix=10))
+        self.restart()
+        original = self.store.profiles[NODE]["position"]
+
+        def rx_only(rx):
+            packet = dict(fromId=NODE, id=100 + rx, rxTime=EPOCH + rx,
+                          decoded=dict(portnum=3, position=dict(latitude=0, longitude=1)))
+            return self.store.ingest(packet, EPOCH + 100 + rx)
+
+        # Both packets beat the old fix clock but neither advances radio RX.
+        for rx in (15, 20):
+            self.assertFalse(rx_only(rx))
+            self.assertEqual(self.store.profiles[NODE]["position"], original)
+        self.assertTrue(rx_only(21))
+        latest = self.store.profiles[NODE]["position"]
+        self.assertEqual(latest["rx"], EPOCH + 21)
+        self.assertIsNone(latest["fix"])
+        self.assertEqual(len(self.store.tracks.routes[NODE]["points"]), 2)
