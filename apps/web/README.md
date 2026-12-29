@@ -1,6 +1,6 @@
-# Dog Tracking web dashboard · 0.2.2
+# Dog Tracking web dashboard · 0.2.3
 
-Use the [server setup](../../backend/tracking_service/README.md) to start the dashboard. Open the printed address in a browser. Do not open index.html directly. Every browser uses the same home receiver and shared register. For a second device use the [trusted LAN setup](../../backend/tracking_service/README.md#trusted-lan-access). The address 127.0.0.1 always points to the device running the browser.
+The frontend ships with the backend checkout. Use the same commit for both. No npm install is needed. Use the [server setup](../../backend/tracking_service/README.md) to start the dashboard. Open the printed address in a browser. Do not open index.html directly. Every browser uses the same home receiver and shared register. For a second device use the [trusted LAN setup](../../backend/tracking_service/README.md#trusted-lan-access). The address 127.0.0.1 always points to the device running the browser.
 
 **First use** · Start the service, open the top-right gear, set the receiver password using the terminal code, then connect a radio. Register your trackers and return to Map. Check Status for the age of each reading before relying on a marker. Choose Track only for nodes whose route you want to retain.
 

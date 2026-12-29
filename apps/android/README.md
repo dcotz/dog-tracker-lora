@@ -1,13 +1,13 @@
 # Dog Tracking for Android
 
-Native Kotlin field preview **0.1.3 (4)**, minimum SDK 27. The reference tablet is the Samsung Galaxy Tab A SM-T580 running Android 8.1. Davide reported a successful initial run of Dog Tracking on the tablet. See the field checklist for the outstanding device checks.
+Native Kotlin field preview **0.1.4 (5)**, minimum SDK 27. The reference tablet is the Samsung Galaxy Tab A SM-T580 running Android 8.1. Davide reported a successful initial run of Dog Tracking on the tablet. See the field checklist for the outstanding device checks.
 
 [User guide](USER_GUIDE.md) · [14 field scenarios and parity notes](ACCEPTANCE.md) · [Repository layout](../../README.md)
 
 ## Build and run
 
 1. Clone the repository or update a clean checkout of `main` with `git pull --ff-only origin main` while on `main`.
-2. In Android Studio Narwhal 3 Feature Drop 2025.1.3 or another version supporting Android Gradle Plugin 8.13, **File → Open** the directory `apps/android` containing settings.gradle. Use Gradle JDK 17 and the included wrapper. Install Android SDK Platform 35, Build Tools 35.0.0 and Platform Tools in SDK Manager. Allow the first sync to download Gradle 8.13, AGP 8.13.2 and Kotlin 2.0.21. Accept SDK licences on your machine.
+2. In Android Studio Narwhal 3 Feature Drop 2025.1.3 or another version supporting Android Gradle Plugin 8.13, **File → Open** the directory `apps/android` containing settings.gradle. Use Gradle JDK 17 and the included wrapper. Install Android SDK Platform 35, Build Tools 35.0.0 and Platform Tools in SDK Manager. Allow the first sync to download Gradle 8.13, AGP 8.13.2 and Kotlin 2.3.21. Accept SDK licences on your machine.
 3. On the tablet enable Developer options and USB debugging. Connect with a data cable, accept its debugging prompt, choose **app** and the device, then **Run**. The first screen is Map with five labelled tabs. No map key is needed to start. USB is for installation. The app uses Bluetooth LE to talk to the handheld.
 4. From this directory build with `./gradlew :app:assembleDebug` on macOS/Linux or `.\gradlew.bat :app:assembleDebug` in Windows PowerShell. The debug APK appears at `app/build/outputs/apk/debug/app-debug.apk`. Debug signing is local. Keep the same debug key for upgrades that preserve data.
 
@@ -15,7 +15,7 @@ Native Kotlin field preview **0.1.3 (4)**, minimum SDK 27. The reference tablet 
 
 The [Android Studio compatibility table](https://developer.android.com/build/releases/about-agp) and [AGP 8.13 requirements](https://developer.android.com/build/releases/agp-8-13-0-release-notes) describe the development machine. The tablet still needs only Android 8.1 or later. The project compiles and targets API 35 with a minimum of 27.
 
-The Kotlin Gradle plugin remains at 2.0.21. Gradle 8.13 and AGP 8.13.2 are outside its [documented compatibility range](https://kotlinlang.org/docs/gradle-configure-project.html). A successful build on one machine does not guarantee clean sync on another. Keep the checked-in wrapper and record the IDE and Gradle JDK versions when reporting errors.
+Kotlin 2.3.21 supports the pinned Gradle and AGP versions in the [Kotlin compatibility matrix](https://kotlinlang.org/docs/gradle-configure-project.html). Use a full JDK 17 with `javac` installed. Check `./gradlew --version` and the IDE Gradle JDK separately. The [wrapper](gradle/wrapper/gradle-wrapper.properties) verifies its distribution checksum. See [build guidance](../../docs/BUILDS.md) before upgrading plugins.
 
 ## Optional release signing
 

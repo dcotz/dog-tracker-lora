@@ -4,19 +4,19 @@
 
 ## Repository layout
 
-See the [migration guide](docs/MIGRATION.md) for old and new paths. Each component owns its build, dependencies, documentation and release version. The root requirements file is a shortcut for desktop installation.
+See the [migration guide](docs/MIGRATION.md) for old and new paths. Each component owns its build, dependencies, documentation and release version. Use the [reproducible build guide](docs/BUILDS.md) for pinned installations. The root requirements file remains a flexible desktop shortcut.
 
 | Component | Start here |
 |---|---|
-| Android 8.1+ · 0.1.3 (4) | [GPS source and restoration](apps/android/USER_GUIDE.md#gps-and-safety) · [Failed saves](apps/android/USER_GUIDE.md#if-settings-cannot-be-saved) · [Android Studio setup](apps/android/README.md#build-and-run) · [Release signing](apps/android/README.md#optional-release-signing) · [User guide](apps/android/USER_GUIDE.md) · [Field checklist](apps/android/ACCEPTANCE.md) |
+| Android 8.1+ · 0.1.4 (5) | [GPS source and restoration](apps/android/USER_GUIDE.md#gps-and-safety) · [Failed saves](apps/android/USER_GUIDE.md#if-settings-cannot-be-saved) · [Android Studio setup](apps/android/README.md#build-and-run) · [Release signing](apps/android/README.md#optional-release-signing) · [User guide](apps/android/USER_GUIDE.md) · [Field checklist](apps/android/ACCEPTANCE.md) |
 | iPhone | [Xcode project and signing](apps/ios/README.md) |
 | Desktop | [Mesh Toolkit and standalone commands](apps/desktop/README.md) |
-| Web dashboard 0.2.2 | [Server setup](backend/tracking_service/README.md) · [Receiver password recovery](backend/tracking_service/README.md#reset-a-forgotten-receiver-password) · [Maps, optional route history and receiver settings](apps/web/README.md) |
+| Web dashboard 0.2.3 | [Server setup](backend/tracking_service/README.md) · [Receiver password recovery](backend/tracking_service/README.md#reset-a-forgotten-receiver-password) · [Maps, optional route history and receiver settings](apps/web/README.md) |
 | Python library | [Radio without Qt](libraries/radio/README.md) |
 
 ## Local web dashboard
 
-Use [Dog Tracking v0.2.2](apps/web/README.md) for a shared home map. Start the [tracking service](backend/tracking_service/README.md#first-launch) on a PC or Mac and open http://127.0.0.1:8000. In **⚙ Settings → Home receiver**, use the terminal setup code to set the receiver password. Select one Wi-Fi, USB or Bluetooth LE radio.
+Use [Dog Tracking v0.2.3](apps/web/README.md) for a shared home map. Start the [tracking service](backend/tracking_service/README.md#first-launch) on a PC or Mac and open http://127.0.0.1:8000. In **⚙ Settings → Home receiver**, use the terminal setup code to set the receiver password. Select one Wi-Fi, USB or Bluetooth LE radio.
 
 The host collects reports while browsers are closed. Map, Status and Messages share the receiver. SQLite retains the latest registered readings. [Track history](apps/web/README.md#track-history) is optional and off by default. Each enabled node keeps up to 100 points at the default setting. Mesh Toolkit’s independent CSV recordings stay separate.
 
@@ -48,7 +48,7 @@ For a walk, follow the [pre-departure checks](apps/ios/USER_GUIDE.md#before-you-
 
 ## Mesh Toolkit
 
-**[Mesh Toolkit 1.9.2 user guide](apps/desktop/USER_GUIDE.md)** · [Connection diagnostics](apps/desktop/USER_GUIDE.md#connection-diagnostics) · [First recording over Wi-Fi](apps/desktop/USER_GUIDE.md#first-recording-over-wi-fi) · [Troubleshooting](apps/desktop/USER_GUIDE.md#troubleshooting)
+**[Mesh Toolkit 1.9.3 user guide](apps/desktop/USER_GUIDE.md)** · [Connection diagnostics](apps/desktop/USER_GUIDE.md#connection-diagnostics) · [First recording over Wi-Fi](apps/desktop/USER_GUIDE.md#first-recording-over-wi-fi) · [Troubleshooting](apps/desktop/USER_GUIDE.md#troubleshooting)
 
 Open [apps/desktop/mesh_toolkit.py](apps/desktop/mesh_toolkit.py) in VS Code and select the project's virtual-environment interpreter (`.venv` on Windows, `venv` on macOS). For a fresh checkout, [install the dependencies](#set-up-the-position-logger-and-viewer) first. On macOS, launch from the terminal using the command below.
 
@@ -110,26 +110,26 @@ Each guide includes installation and run commands for that tool alone.
 
 ## Set up the position logger and viewer
 
-Install 64-bit Python 3.10 or newer. Open the cloned repository folder in VS Code and choose **Terminal → New Terminal**. Run the two lines for your system once per checkout. The first creates a virtual environment and the second installs all Python dependencies for both tools.
+Install 64-bit Python 3.12. Open the cloned repository folder in VS Code and choose **Terminal → New Terminal**. Run the two lines for your system once per checkout. The first creates a virtual environment and the second installs all Python dependencies for both tools.
 
 ### Windows PowerShell
 
 ```powershell
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r apps/desktop/requirements-py312.txt
 ```
 
 ### macOS
 
 ```sh
-python3 -m venv venv
-venv/bin/python -m pip install -r requirements.txt
+python3.12 -m venv venv
+venv/bin/python -m pip install -r apps/desktop/requirements-py312.txt
 ```
 
-If you already have this checkout's environment, run only the install command for your platform. On macOS, use a visible directory name such as `venv`: Qt may ignore platform plugins installed inside a hidden dot-directory.
+If you already have this checkout's Python 3.12 environment, run only the install command for your platform. On macOS, use a visible directory name such as `venv`: Qt may ignore platform plugins installed inside a hidden dot-directory.
 
 ```sh
-python -m pip install -r requirements.txt
+python -m pip install -r apps/desktop/requirements-py312.txt
 ```
 
 See the [logger guide](apps/desktop/position_logger/README.md) for USB and Bluetooth setup and capture commands and the [viewer guide](apps/desktop/position_viewer/README.md) for opening CSVs and setting up optional Hybrid imagery.

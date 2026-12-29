@@ -15,12 +15,12 @@
 
 ## Desktop launch
 
-The root requirements install Mesh Toolkit. For the dashboard use the [separate web environment](../backend/tracking_service/README.md#first-launch). Avoid connecting both applications to the same receiver.
+Use the [Python 3.12 build guide](BUILDS.md) for Mesh Toolkit. The root requirements file retains flexible ranges. For the dashboard use the [separate web environment](../backend/tracking_service/README.md#first-launch). Avoid connecting both applications to the same receiver.
 
 From the repository root with your desktop virtual environment active, run
 
 ```sh
-python -m pip install -r requirements.txt
+python -m pip install -r apps/desktop/requirements-py312.txt
 python "apps/desktop/mesh_toolkit.py"
 ```
 

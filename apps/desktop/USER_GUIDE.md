@@ -1,6 +1,6 @@
 # Mesh Toolkit user guide
 
-**Version 1.9.2 · Windows and macOS**
+**Version 1.9.3 · Windows and macOS**
 
 Use the desktop app to watch Meshtastic traffic, compare battery and GPS readings, save a separate CSV for each tracker and review position and timing data. The **receiver** is the radio connected to your computer. A **tracker** is the node whose positions you want to record. The tracker can stay wireless.
 
@@ -36,21 +36,21 @@ Already installed? Start here. If you have only a CSV, skip directly to [Review]
 
 ## Install and launch
 
-Install 64-bit [Python](https://www.python.org/downloads/) 3.10 or later with compatible PySide6 wheels. Python 3.12 is a useful starting point. Clone or download the [repository](https://github.com/dcotz/dog-tracker-lora) and keep the folders together. Open its root in VS Code, where you see `requirements.txt` and `apps/`. Select **Terminal → New Terminal**.
+Install 64-bit [Python](https://www.python.org/downloads/) 3.12 with compatible PySide6 wheels. Clone or download the [repository](https://github.com/dcotz/dog-tracker-lora) and keep the folders together. Open its root in VS Code, where you see `requirements.txt` and `apps/`. Select **Terminal → New Terminal**.
 
 ### Windows PowerShell
 
 ```powershell
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r apps/desktop/requirements-py312.txt
 .\.venv\Scripts\python.exe "apps/desktop/mesh_toolkit.py"
 ```
 
 ### macOS Terminal
 
 ```sh
-python3 -m venv venv
-venv/bin/python -m pip install -r requirements.txt
+python3.12 -m venv venv
+venv/bin/python -m pip install -r apps/desktop/requirements-py312.txt
 PYTHONPATH="$(venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')" \
   venv/bin/python "apps/desktop/mesh_toolkit.py"
 ```

@@ -1,6 +1,10 @@
-# Field acceptance • Android 0.1.3 (4)
+# Field acceptance • Android 0.1.4 (5)
 
 [Agreed specification](https://chatgpt.com/space/page_35aa5b4c61d88191afbb57ac3e5ba2df) · [Build 39](https://github.com/dcotz/dog-tracker-lora/tree/25ceb24c6e9047e1c7b203651af1ffaf64180d6a/AppleApp/DogTracking) · [Build 40](https://github.com/dcotz/dog-tracker-lora/tree/681ea5ebabb9e20d4976d6d9d461c0da658f3340/apps/ios) · [User guide](USER_GUIDE.md)
+
+## Build 5 toolchain check
+
+Sync from a clean checkout with JDK 17 and SDK 35. Build Debug, upgrade over build 4 with the same signing key and verify saved profiles, connection and map on API 27.
 
 ## Settings failure checks for build 4
 

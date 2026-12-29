@@ -4,14 +4,14 @@
 
 ## Install and run
 
-Use the [Windows or macOS setup](../README.md#first-launch) to create a Python 3.10+ virtual environment. From the repository root with that environment active, install and launch the combined app.
+Use the [Windows or macOS setup](../README.md#first-launch) to create a Python 3.12 virtual environment. From the repository root with that environment active, install and launch the combined app.
 
 ```sh
-python -m pip install -r requirements.txt
+python -m pip install -r apps/desktop/requirements-py312.txt
 python "apps/desktop/mesh_toolkit.py"
 ```
 
-For the smaller Radio and Log window, install `python -m pip install -r "apps/desktop/position_logger/requirements.txt"` and launch `python "apps/desktop/position_logger/position_logger_hmi.py"`. The controls use PySide6. Device access uses Meshtastic, PyPubSub and pyserial through the backend. Wi-Fi discovery uses `zeroconf`, included through the radio requirements. The logger also needs the shared map dependencies.
+For the smaller Radio and Log window, install `python -m pip install -c apps/desktop/requirements-py312.txt -r "apps/desktop/position_logger/requirements.txt"` and launch `python "apps/desktop/position_logger/position_logger_hmi.py"`. The controls use PySide6. Device access uses Meshtastic, PyPubSub and pyserial through the backend. Wi-Fi discovery uses `zeroconf`, included through the radio requirements. The logger also needs the shared map dependencies.
 
 ## Choose a receiver
 

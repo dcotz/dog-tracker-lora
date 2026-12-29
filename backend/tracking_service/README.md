@@ -1,4 +1,4 @@
-# Dog Tracking service 0.2.2
+# Dog Tracking service 0.2.3
 
 One foreground Python process collects the latest readings even when every browser is closed. Keep the computer awake, the process running and the receiver connected. Closing the terminal, sleep or a power loss interrupts collection. No automatic replay. See the [browser guide and acceptance walk](../../apps/web/README.md).
 
@@ -12,7 +12,7 @@ Windows PowerShell
 
 ```powershell
 py -3.12 -m venv .web-env
-.\.web-env\Scripts\python.exe -m pip install -r backend/tracking_service/requirements.txt
+.\.web-env\Scripts\python.exe -m pip install -r backend/tracking_service/requirements-py312.txt
 .\.web-env\Scripts\python.exe -m backend.tracking_service
 ```
 
@@ -20,7 +20,7 @@ macOS or Linux
 
 ```sh
 python3.12 -m venv .web-env
-.web-env/bin/python -m pip install -r backend/tracking_service/requirements.txt
+.web-env/bin/python -m pip install -r backend/tracking_service/requirements-py312.txt
 .web-env/bin/python -m backend.tracking_service
 ```
 
@@ -108,4 +108,4 @@ Visit http://192.168.1.20:8000 from each device and enter that token. Keep it pr
 - [HTTP service](server.py) serves [static browser assets](../../apps/web/README.md), GET /api/state, GET /api/discover/{wifi|usb|ble}, PUT /api/receiver (transport, address, port), DELETE /api/receiver, PUT /api/profile?create=true (omit flag for edits), DELETE /api/profile/{node} and POST /api/messages (slot, text, generation). Session access via POST /api/login using a raw token and HttpOnly SameSite cookie when enabled. Mutations and sockets require the exact same origin.
 - Compared to [Atlas's master design](https://chatgpt.com/space/page_f080d6c201b08191a81618dd63ee8de1), this first deployment uses a PC or Mac with one selectable transport rather than fixed Pi/BLE. WebSocket /live replaces SSE by agreement. It sends full snapshots on change plus a 10-second heartbeat. Slow or resumed browsers resynchronise with current state. REST adds channel submission. Local shared access precedes VPN deployment. Browsers have no locked-screen guarantees.
 
-Known development environment: Linux Python 3.12, Meshtastic 2.7.11, FastAPI 0.169.0, Uvicorn 0.58.0 and websockets 15.0.1. See [verification status and physical acceptance](../../tests/README.md).
+The [Python 3.12 lock](requirements-py312.txt) includes Meshtastic 2.7.11, FastAPI 0.170.1, Uvicorn 0.58.0 and websockets 15.0.1. See [build guidance](../../docs/BUILDS.md) for updates. See [verification status and physical acceptance](../../tests/README.md).
