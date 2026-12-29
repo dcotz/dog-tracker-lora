@@ -19,7 +19,7 @@ Kotlin 2.3.21 supports the pinned Gradle and AGP versions in the [Kotlin compati
 
 ## Local JVM checks
 
-Use the toolchain above. In Android Studio select the debug variant, open [DomainSmokeTest](app/src/test/java/com/dcotz/dogtracking/DomainSmokeTest.kt) and run the class using the gutter icon. No tablet is required. JUnit 4.13.2 is a test-only dependency downloaded during Gradle sync.
+Use the toolchain above. In Android Studio select the debug variant, open [DomainSmokeTest](app/src/test/java/com/dcotz/dogtracking/DomainSmokeTest.kt) and run the class using the gutter icon. No tablet is required. Run the full test package to include protocol and recovery checks. Gradle resolves JUnit 4.13.2 and Robolectric 4.14.1 for tests only. Allow Maven Central access on the first run for the simulated API 27 framework. Keep the repository layout intact so the shared fixture resources resolve. See [coverage and limitations](../../tests/android/README.md#protocol-and-recovery).
 
 To reproduce the build and JVM tasks in a terminal, start in `apps/android`.
 

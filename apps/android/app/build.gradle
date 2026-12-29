@@ -12,6 +12,14 @@ android {
         versionCode 5
         versionName '0.1.4'
     }
+    // Shared wire examples belong only on the host test classpath.
+    sourceSets.test.resources.srcDir(rootProject.file('../../tests/fixtures'))
+    testOptions {
+        unitTests.includeAndroidResources = true
+        unitTests.all {
+            systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+        }
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -45,4 +53,5 @@ kotlin {
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
 }

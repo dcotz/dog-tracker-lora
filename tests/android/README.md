@@ -7,3 +7,11 @@ The hosted Linux runner uses JDK 17, Android SDK 35, Build Tools 35.0.0 and the 
 [report.py](report.py) is the CI reporting step. It checks the APK signature with apksigner and reads the packaged application ID, debug flag, minimum API and version with aapt. It combines Gradle's outcome with JUnit XML results. A failed build, invalid APK, missing test results, skips or failures fail the job. Download the Android artifact for Markdown and JSON summaries plus available XML and HTML reports. Retention is requested for 30 days. Early setup failures can leave only logs.
 
 The [starter tests](../../apps/android/app/src/test/java/com/dcotz/dogtracking/DomainSmokeTest.kt) run production Kotlin on the host JVM. Keep framework-dependent tests and field evidence separate. Packaging for API 27 does not establish runtime compatibility, BLE recovery or locked-screen operation. See [field acceptance](../../apps/android/ACCEPTANCE.md).
+
+## Protocol and recovery
+
+[ProtocolBoundaryTest](../../apps/android/app/src/test/java/com/dcotz/dogtracking/ProtocolBoundaryTest.kt) runs on the JVM and checks timestamp ordering, GPS configuration encoding, signed coordinates and hike health thresholds. [TrackerFrameTest](../../apps/android/app/src/test/java/com/dcotz/dogtracking/TrackerFrameTest.kt) feeds all 19 shared [FromRadio frames](../fixtures/frames.json) through the production decoder and session. The fixtures supply GPS and radio times. Import times come from the simulated host and are compared for preservation, never against a hard-coded wall clock.
+
+[RecoveryTest](../../apps/android/app/src/test/java/com/dcotz/dogtracking/RecoveryTest.kt) exercises loss, simulated handshake completion, changed identity or GPS mode, user cancellation, pending GPS restoration, interrupted chat and unreadable storage. Robolectric runs the Android-dependent cases on a simulated API 27 framework using private temporary app storage. Test setup supplies connection state. No GATT operation, real service start or device permission is required.
+
+Use the [normal Gradle commands](../../apps/android/README.md#local-jvm-checks) or append `--tests '*TrackerFrameTest'` to `:app:testDebugUnitTest` to isolate frame replay. Keep the device matrix separate, including hardware connection timing, actual GPS writes, failed storage on-device, background operation and notifications.
