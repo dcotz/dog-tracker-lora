@@ -1,5 +1,7 @@
 # LoRa dog tracker
 
+[Architecture](docs/ARCHITECTURE.md) · [Tracking behaviour](docs/TRACKING_BEHAVIOUR.md) · [Releases and rollback](docs/RELEASING.md) · [Shared verification scenarios](tests/SCENARIOS.md)
+
 ## Repository layout
 
 See the [migration guide](docs/MIGRATION.md) for old and new paths. Each component owns its build, dependencies, documentation and release version. The root requirements file is a shortcut for desktop installation.

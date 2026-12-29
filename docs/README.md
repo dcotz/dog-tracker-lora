@@ -1,4 +1,13 @@
-# Python tools
+# Engineering documentation
+
+## Engineering references
+
+- [Architecture and ownership](ARCHITECTURE.md)
+- [Tracking behaviour and open decisions](TRACKING_BEHAVIOUR.md)
+- [Source checkpoints, releases and rollback](RELEASING.md)
+- [Verification scenarios](../tests/SCENARIOS.md)
+
+## Python tools
 
 - [Tracking service](../backend/tracking_service/README.md) runs the [web dashboard](../apps/web/README.md) without Qt. Use its own requirements and launch locally from the repository root with `python -m backend.tracking_service`. For phone access use the [LAN launchers](../backend/tracking_service/README.md#trusted-lan-access).
 - [Mesh Toolkit](../apps/desktop/README.md) contains the desktop launcher, logger, viewer, Monitor, Messages, Map, Telemetry, Radio controls and their shared UI components. See the [Mesh Toolkit user guide](../apps/desktop/USER_GUIDE.md) or [setup and standalone commands](../apps/desktop/README.md#first-launch).
