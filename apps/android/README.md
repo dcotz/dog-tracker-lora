@@ -1,6 +1,6 @@
 # Dog Tracking for Android
 
-Native Kotlin field preview **0.1.0 (1)**, minimum SDK 27. The reference tablet is the Samsung Galaxy Tab A SM-T580 running Android 8.1. Davide reported a successful initial run of Dog Tracking on the tablet. See the field checklist for the outstanding device checks.
+Native Kotlin field preview **0.1.1 (2)**, minimum SDK 27. The reference tablet is the Samsung Galaxy Tab A SM-T580 running Android 8.1. Davide reported a successful initial run of Dog Tracking on the tablet. See the field checklist for the outstanding device checks.
 
 [User guide](USER_GUIDE.md) · [14 field scenarios and parity notes](ACCEPTANCE.md) · [Repository layout](../../README.md)
 
@@ -50,6 +50,10 @@ One application-scoped Tracker owns Ble, Store, Sensors and Maps. MainActivity u
 Ble serialises CCCD registration, ToRadio writes with response and FromRadio reads. FromNum coalesces into another drain. Closed GATT instances cannot update a later session. The link waits 45 seconds manually or 15 on retry, then setup has 45 seconds and sync 180. Commands use 69420 for fast, 69421 for names and 69422 for full. A matching completion, local ID and empty read gate remote reports. NodeInfo supplies names and handheld cache only. Queued channel texts have separate handling. Read and write failures close the session. Handheld writes do not prove mesh delivery.
 
 Tracker permits local GPS configuration only with an identified receiver, supported firmware, non-fixed configuration and explicit confirmation. The encoder preserves unrelated raw fields. Restoration intent is saved before disabling. Neither the directory nor navigation changes a tracker. Phone fixes use elapsed-time validation and wall-clock GPS metadata. Receiver fixes never substitute phone location. HikeService runs connectedDevice and adds location only for a Phone hike on supported Android versions. The permission watchdog never generates a fix. No boot or process restoration.
+
+**Receiver fix policy in 0.1.1** · Tracker applies one check to local NodeInfo and live position packets. Wire reads Position.location_source (5). External (3) cannot supply the receiver marker. Store saves a Unix-second cutoff per Bluetooth address and mesh ID before a return to Receiver GPS. After that switch the fix timestamp (7) must be credible and strictly later than the cutoff. The cutoff stays in the snapshot across restarts to reject later replay, even if a reboot strips the source flag. Radio reception and import times cannot satisfy this check. Remote profiles follow the existing rules.
+
+Older version-1 snapshots open without a migration. A pending restoration without a saved cutoff gets a conservative boundary when reconnecting in receiver mode. A completed switch made entirely on an older build cannot be dated retroactively. Reset preserves pending safeguards. See [field check 11](ACCEPTANCE.md) before relying on this build outdoors.
 
 State uses private no-backup AtomicFiles. The profile and chat snapshot includes location, timestamps, device identifiers and sharing preferences. Offline geometry is separate. Broadcast chat history uses the receiver ID, slot and SHA-256 fingerprint of the channel bytes. The app does not persist channel keys, pairing codes, a walker trail or the optional imagery key. The address and mesh ID pair scopes phone-sharing consent. A failed snapshot read disables replacement. Stop before clearing app storage or uninstalling and restore onboard GPS first.
 

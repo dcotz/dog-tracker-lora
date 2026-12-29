@@ -84,6 +84,10 @@ class Fields(private val bytes: ByteArray) {
         )
     }
 
+    // Position.location_source is independent of the GPS timestamp (field 7).
+    val externalPosition: Boolean
+        get() = get(5) == 3L
+
     fun point(clock: Clock): Point? {
         if (get(18) == 1L) return null
         val lat = fixed(1)?.toInt() ?: return null

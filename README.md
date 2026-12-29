@@ -8,7 +8,7 @@ See the [migration guide](docs/MIGRATION.md) for old and new paths. Each compone
 
 | Component | Start here |
 |---|---|
-| Android 8.1+ | [Android Studio setup](apps/android/README.md#build-and-run) · [Release signing](apps/android/README.md#optional-release-signing) · [User guide](apps/android/USER_GUIDE.md) · [Field checklist](apps/android/ACCEPTANCE.md) |
+| Android 8.1+ · 0.1.1 (2) | [GPS source and restoration](apps/android/USER_GUIDE.md#gps-and-safety) · [Android Studio setup](apps/android/README.md#build-and-run) · [Release signing](apps/android/README.md#optional-release-signing) · [User guide](apps/android/USER_GUIDE.md) · [Field checklist](apps/android/ACCEPTANCE.md) |
 | iPhone | [Xcode project and signing](apps/ios/README.md) |
 | Desktop | [Mesh Toolkit and standalone commands](apps/desktop/README.md) |
 | Web dashboard 0.2.0 | [Server setup](backend/tracking_service/README.md) · [Receiver password recovery](backend/tracking_service/README.md#reset-a-forgotten-receiver-password) · [Maps, optional route history and receiver settings](apps/web/README.md) |

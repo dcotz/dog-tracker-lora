@@ -45,11 +45,15 @@ A fresh phone fix must be under 30 seconds old. Automatic offers are rate-limite
 
 Group chat excludes direct messages. Sharing coordinates is an explicit action with separate text and position packets. Either can fail. The text may reveal precise coordinates. Submission is not delivery. A help message does not contact emergency services.
 
+## Changes after the baseline
+
+Android 0.1.1 (2) implements D1 for cached and live handheld reports. Unlike the iOS first-fix gate, Android retains the cutoff after a successful fix, so a later undated report cannot replace it. See [Android GPS handling](../apps/android/README.md) and [F01](../tests/SCENARIOS.md). Physical verification remains pending.
+
 ## Decisions for the next milestone
 
 | ID | Observed gap | Proposed acceptance rule |
 |---|---|---|
-| D1 | iOS rejects externally sourced handheld fixes and guards restoration with a cutoff. Android currently lacks equivalent filtering. | After switching back, require evidence of a post-switch receiver fix. Reject replayed external coordinates, including after reconnect. |
+| D1 | iOS rejects externally sourced handheld fixes and guards restoration with a cutoff. Android 0.1.0 lacked equivalent filtering. | After switching back, require evidence of a post-switch receiver fix. Reject replayed external coordinates, including after reconnect. |
 | D2 | Mobile comparisons can admit a fully undated replacement for a dated report. Web ordering is stricter. | Preserve the dated point when neither new source nor RX time supports replacement. Show the uncertain report separately if useful. Keep raw logger evidence. |
 | D3 | Mobile and web use different ages and differ on equal source times. | Keep current thresholds until explicitly decided. Separate evidence of a new packet from evidence of a new fix. |
 | D4 | Python checks the send deadline before entering the SDK. A blocked call can outlive that deadline. | Bound the full operation, surface unconfirmed delivery and recover safely without replay or truncating active CSVs. |

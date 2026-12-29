@@ -38,7 +38,7 @@ Use synthetic receiver R = `!10000001`, tracker A = `!20000001`, tracker B = `!2
 
 ## Evidence record
 
-Record one result per scenario and platform. Use **passed**, **failed**, **blocked**, **not run** or **not applicable**. A desk review cannot establish a physical pass. D1–D5 are proposals, so record observed behaviour separately from the target.
+Record one result per scenario and platform. Use **passed**, **failed**, **blocked**, **not run** or **not applicable**. A desk review cannot establish a physical pass. D1 is implemented in Android 0.1.1 and awaits device verification. D2–D5 remain proposals. Record observed behaviour separately from the target.
 
 ```text
 Scenario / platform / build / full commit
