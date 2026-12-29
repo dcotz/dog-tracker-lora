@@ -1,6 +1,6 @@
 # LoRa dog tracker
 
-[Architecture](docs/ARCHITECTURE.md) · [Tracking behaviour](docs/TRACKING_BEHAVIOUR.md) · [Releases and rollback](docs/RELEASING.md) · [Automated checks and reports](tests/README.md) · [Android build, packet replay and recovery checks](tests/android/README.md) · [Test effectiveness](tests/mutations/README.md) · [Dashboard integration](tests/README.md#dashboard-integration) · [Synthetic packets](tests/fixtures/README.md) · [Shared verification scenarios](tests/SCENARIOS.md)
+[Architecture](docs/ARCHITECTURE.md) · [Tracking behaviour](docs/TRACKING_BEHAVIOUR.md) · [Releases and rollback](docs/RELEASING.md) · [Automated checks and reports](tests/README.md) · [iOS simulator and XCTest](tests/ios/README.md) · [Android build, packet replay and recovery checks](tests/android/README.md) · [Test effectiveness](tests/mutations/README.md) · [Dashboard integration](tests/README.md#dashboard-integration) · [Synthetic packets](tests/fixtures/README.md) · [Shared verification scenarios](tests/SCENARIOS.md)
 
 ## Repository layout
 
