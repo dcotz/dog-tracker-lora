@@ -53,15 +53,21 @@ def trial(case, archive, baseline):
             failures = result["failures"]
             row["tests"] = [name for name, _ in failures]
             # A missing test, import error or crash is not evidence of detection.
-            if result["skipped"] or sorted(result["passed"] + row["tests"]) != sorted(baseline[component]["passed"]):
+            # unittest reports each failing subTest separately, while the
+            # baseline records one success under its parent method.
+            failed_methods = {name.split(" ", 1)[0] for name in row["tests"]}
+            inventory = sorted(result["passed"] + list(failed_methods))
+            if result["skipped"] or inventory != sorted(baseline[component]["passed"]):
                 raise ValueError("Test inventory changed or checks were skipped")
             for name, trace in failures:
                 if not any(line.startswith("AssertionError") for line in trace.splitlines()):
                     raise ValueError(f"{name}: {trace[-300:]}")
+            if failures and not any(name.endswith("." + case["check"]) for name in failed_methods):
+                raise ValueError("Only unrelated assertions failed")
             row["status"] = "detected" if failures else "survived"
     except Exception as exc:
         row["detail"] = str(exc)
-    print(row["id"], row["status"], row["detail"], flush=True)
+    print(row["id"], row["status"], row["detail"], *row["tests"], flush=True)
     return row
 
 
@@ -72,7 +78,7 @@ def publish(sha, count, rows):
              " · ".join(f"{key}: {value}" for key, value in counts.items()), "",
              "| ID | Deliberate fault | Result | Failing checks |", "|---|---|---|---|"]
     for row in rows:
-        names = ", ".join(name.rsplit(".", 1)[-1] for name in row["tests"])
+        names = ", ".join(sorted({name.split(" ", 1)[0].rsplit(".", 1)[-1] for name in row["tests"]}))
         lines.append(f"| {row['id']} | {row['description']} | {row['status']} | {names or '—'} |")
     lines.extend(["", "Each fault runs independently against its component. See JSON for invalid cases.",
                   "This panel does not measure overall defect coverage or physical behaviour."])
