@@ -27,7 +27,7 @@ Select a session row with no running Log or Monitor subscription (Messages and T
 
 ## Messages
 
-[Messages](messages.py) is a combined-app widget using the setup above. [Choose a receiver and channel](../USER_GUIDE.md#messages) before sending. RadioTab offers ready sessions and releases the Messages subscription before disconnect and window close. The widget polls a bounded FIFO and a send future without waiting on Qt. It keeps drafts and up to 500 plain-text rows per slot on the selected receiver. Only decoded text addressed to broadcast is eligible. Absent channel means slot zero.
+[Messages](messages.py) is a combined-app widget using the setup above. [Choose a receiver and channel](../USER_GUIDE.md#messages) before sending. RadioTab offers ready sessions and releases the Messages subscription before disconnect and window close. The widget polls a bounded FIFO and a send future without waiting on Qt. The radio session owns the 15-second timeout. Release preserves a warning for an unresolved send while clearing drafts. It keeps drafts and up to 500 plain-text rows per slot on the selected receiver. Only decoded text addressed to broadcast is eligible. Absent channel means slot zero.
 
 ## Map
 

@@ -1,7 +1,6 @@
 """Channel broadcasts on an existing session. No SDK access or persistent history."""
 
 import queue
-import time
 from collections import deque
 from datetime import datetime
 
@@ -37,6 +36,7 @@ class Messages(QWidget):
         selectors.addWidget(self.channel, 1)
         layout.addLayout(selectors)
 
+        self.send_warning = ""
         self.status = QLabel("Select a receiver and channel.")
         self.console = QPlainTextEdit()
         self.console.setReadOnly(True)
@@ -75,6 +75,10 @@ class Messages(QWidget):
 
     def release(self):
         """Drop session-bound drafts and slots before another receiver can be selected."""
+        if self.pending is not None and (
+            not self.pending.done() or self.pending.exception() is not None
+        ):
+            self.send_warning = "Transmission unconfirmed. Check before resending."
         if self.subscription is not None:
             self.session.unsubscribe(self.subscription)
         self.session = self.subscription = self.pending = None
@@ -84,7 +88,7 @@ class Messages(QWidget):
         self.drafts.clear()
         self.entry.clear()
         self.console.clear()
-        self.status.setText("Select a receiver and channel.")
+        self.status.setText(self.send_warning or "Select a receiver and channel.")
         self.controls()
 
     def select_receiver(self):
@@ -102,6 +106,7 @@ class Messages(QWidget):
             self.status.setText(str(exc))
             return
         self.session = session
+        self.send_warning = ""
         for slot, name in sorted(channels.items()):
             self.history[slot] = deque(maxlen=500)
             self.channel.addItem(f"#{slot} • {clean(name)}", slot)
@@ -136,10 +141,10 @@ class Messages(QWidget):
         text = self.entry.text()
         try:
             self.pending = self.session.send_text(self.slot, text)
+            self.send_warning = ""
         except (ConnectionError, RuntimeError, ValueError) as exc:
             self.line(self.slot, datetime.now(), "System", str(exc))
             return
-        self.started = time.monotonic()
         self.controls()
 
     def poll(self):
@@ -151,6 +156,7 @@ class Messages(QWidget):
         if self.pending is not None and self.pending.done():
             error = self.pending.exception()
             if error:
+                self.send_warning = str(error)
                 self.line(self.slot, datetime.now(), "System", str(error))
             else:
                 self.line(self.slot, datetime.now(), f"You ({self.session.local_id}) [submitted]",
@@ -160,12 +166,11 @@ class Messages(QWidget):
             self.controls()
             self.entry.setFocus()
 
-        note = "Group broadcast • Local time • Submission does not confirm delivery"
+        note = self.send_warning or "Group broadcast • Local time • Submission does not confirm delivery"
         if self.session.downloading_nodes:
             note = "Downloading nodes • Live traffic may pause"
         if self.pending is not None:
-            note = ("Sending…" if time.monotonic() - self.started < 15 else
-                    "Still waiting for SDK • Delivery unknown • Disconnect to end session")
+            note = "Sending…"
         self.controls()
         self.status.setText(f"{note} • {self.subscription.dropped} display packets dropped")
         directory = None

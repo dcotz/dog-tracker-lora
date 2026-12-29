@@ -5,11 +5,12 @@ import queue
 import time
 from collections import deque
 from concurrent.futures import Future
-from threading import Event, Lock, Thread
+from threading import Event, Lock, Thread, Timer
 
 from .readings import Readings, packet_reading, packet_sender, update
 from .worker import serve
 
+SEND_SECONDS = 15
 SETUP_SECONDS = 180
 DISCONNECT_SECONDS = 10
 
@@ -67,6 +68,7 @@ class ReceiverSession(Thread):
         self._channels = {}
         self._outgoing = queue.SimpleQueue()
         self._sending = None
+        self._draining_send = False
         self.downloading_nodes = False
         self._download_count = 0
         self._readings = {}
@@ -111,7 +113,8 @@ class ReceiverSession(Thread):
         with self._lock:
             if not self.ready or self._closing.is_set():
                 raise ConnectionError("Select a connected receiver.")
-            if self.downloading_nodes or self._sending is not None:
+            self._check_sender()
+            if self.downloading_nodes:
                 raise RuntimeError("Wait for the current transfer to finish.")
             if any(not sub.events.maxsize for sub in self._subscriptions):
                 raise RuntimeError("Stop recording before downloading nodes.")
@@ -122,8 +125,15 @@ class ReceiverSession(Thread):
             self.diagnostics.append(f"[{self.transport} {self.port}] Requesting node database only")
             self._outgoing.put("download_nodes")
 
+    def _check_sender(self):
+        # Caller holds the lock. A timeout releases the caller, not the SDK writer.
+        if self._draining_send:
+            raise RuntimeError("Previous send still outstanding. Wait or reconnect the receiver.")
+        if self._sending is not None:
+            raise RuntimeError("A message is still pending.")
+
     def send_text(self, slot, text):
-        """Broadcast UTF-8 text. Future completion means SDK submission only."""
+        """Broadcast UTF-8 text. Future success means SDK submission within 15s only."""
         if not text.strip() or len(text.encode("utf-8")) > 200:
             raise ValueError("Enter a message of 1–200 UTF-8 bytes.")
         with self._lock:
@@ -131,23 +141,55 @@ class ReceiverSession(Thread):
                 raise ConnectionError("Select an active channel on a connected receiver.")
             if self.downloading_nodes:
                 raise RuntimeError("Wait for the node download to finish.")
-            if self._sending is not None:
-                raise RuntimeError("A message is still pending.")
+            self._check_sender()
             result = Future()
             # Submission is irrevocable once queued. Never retry on a new session.
             result.set_running_or_notify_cancel()
-            self._sending = result
-            self._outgoing.put((slot, self._channels[slot], text, time.monotonic() + 15))
+            deadline = time.monotonic() + SEND_SECONDS
+            # Independent of the pipe and SDK. A cancelled timer may already be
+            # waiting on the lock, so bind it to this exact Future.
+            timer = Timer(SEND_SECONDS, self._expire_send, args=(result,))
+            timer.daemon = True
+            timer.start()
+            self._sending = (result, deadline, timer)
+            self._outgoing.put((slot, self._channels[slot], text, deadline))
             return result
+
+    @staticmethod
+    def _timeout_error():
+        return ConnectionError(
+            f"Transmission unconfirmed ({SEND_SECONDS}s timeout). Check before resending."
+        )
+
+    def _expire_send(self, result):
+        with self._lock:
+            if self._sending is None or self._sending[0] is not result:
+                return
+            self._sending = None
+            self._draining_send = True
+        result.set_exception(self._timeout_error())
 
     def _finish_send(self, error):
         with self._lock:
-            result, self._sending = self._sending, None
-        if result is not None:
-            if error:
-                result.set_exception(ConnectionError(f"Send unconfirmed ({error})"))
-            else:
-                result.set_result(None)
+            # The worker emits exactly one reply per command. No subsequent
+            # send can enter this session until the expired reply is consumed.
+            if self._sending is None:
+                self._draining_send = False
+                return
+            result, deadline, timer = self._sending
+            self._sending = None
+            timer.cancel()
+            expired = time.monotonic() >= deadline
+            disconnected = self._closing.is_set() or not self.ready
+
+        # Future callbacks can re-enter the session. Run them outside its lock.
+        if expired:
+            result.set_exception(self._timeout_error())
+        elif error or disconnected:
+            reason = error or "receiver disconnected"
+            result.set_exception(ConnectionError(f"Transmission unconfirmed ({reason})"))
+        else:
+            result.set_result(None)
 
     def directory(self):
         """Return a stable ID-to-short-name snapshot, including unnamed nodes."""

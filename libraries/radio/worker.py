@@ -197,10 +197,10 @@ def serve(port, transport, pipe, stop, *, skip_nodes=False):
     def send_text(slot, name, text, deadline):
         # An SDK write can block. Keep the receive pump and link checks independent.
         try:
-            if time.monotonic() >= deadline:
-                raise TimeoutError("Stale send request")
             if stop.is_set() or lost.is_set() or active_channels(radio).get(slot) != name:
                 raise ConnectionError("Channel unavailable")
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Stale send request")
             radio.sendText(text, channelIndex=slot, wantAck=False)
         except (Exception, SystemExit) as exc:
             pending.put(("sent", type(exc).__name__))

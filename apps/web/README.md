@@ -1,4 +1,4 @@
-# Dog Tracking web dashboard · 0.2.0
+# Dog Tracking web dashboard · 0.2.1
 
 Use the [server setup](../../backend/tracking_service/README.md) to start the dashboard. Open the printed address in a browser. Do not open index.html directly. Every browser uses the same home receiver and shared register. For a second device use the [trusted LAN setup](../../backend/tracking_service/README.md#trusted-lan-access). The address 127.0.0.1 always points to the device running the browser.
 
@@ -68,7 +68,11 @@ The header distinguishes the browser losing its server from the server losing it
 
 ## Messages
 
-Unlock Settings to write. Choose an enabled channel, confirm its name and type up to 200 UTF-8 bytes. **Send** broadcasts to the channel from the home receiver. Submitted means local SDK submission only. Verify reception on a second radio. If uncertain, check before resending. No automatic retransmission by the dashboard. Incoming channel text uses profile names or known short names and IDs. No direct messages. Up to 100 entries across channels are held in memory and cleared on a new receiver session or server restart.
+Unlock Settings to write. Choose an enabled channel, confirm its name and type up to 200 UTF-8 bytes. **Send** broadcasts to the channel from the home receiver. Submitted means local SDK submission only. Verify reception on a second radio.
+
+**Transmission unconfirmed** means the send failed, the link dropped or the 15-second submission deadline passed. The message could still arrive. Check with the recipient before sending again. There is no automatic retry. You can switch receivers after the timeout. If the original radio is still busy, wait for the call to finish or reconnect it. Use **Settings → Home receiver** to change the connection.
+
+Incoming channel text uses profile names or known short names and IDs. No direct messages. Up to 100 entries across channels are held in memory and cleared on a new receiver session or server restart.
 
 ## Field check
 

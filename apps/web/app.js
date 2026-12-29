@@ -624,6 +624,7 @@ function chat() {
     for (const [slot,name] of Object.entries(r.channels)) menu.add(new Option(slot + " · " + name,slot));
     $("text").value = "";
   }
+  menu.disabled = sending;
   const enabled = socket?.readyState === 1 && r.connected && menu.value !== "";
   $("send").disabled = $("text").disabled = !unlocked || sending || !enabled;
   const history = $("history");
@@ -657,7 +658,10 @@ $("compose").onsubmit = async event => {
     await api("/messages","POST",data);
     $("text").value = "";
     $("result").textContent = "Submitted · Delivery unknown";
-  } catch (error) { $("result").textContent = "Not confirmed · " + error.message; }
+  } catch (error) {
+    $("result").textContent = error.message.startsWith("Transmission unconfirmed")
+      ? error.message : "Not confirmed · " + error.message;
+  }
   finally { sending = false; chat(); }
 };
 
