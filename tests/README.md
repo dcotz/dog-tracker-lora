@@ -1,5 +1,7 @@
 # Cross-component verification
 
+Use the [shared scenarios and evidence record](SCENARIOS.md) across applications. The checks below cover dashboard-specific behaviour.
+
 ## Web dashboard 0.2.0 guest access
 
 **Checks so far** · On macOS the dashboard responded through its LAN IP and hostname. A temporary Bonjour name also worked after 125 seconds. The numeric QR payload was checked separately. Some clients have reported intermittent hostname failures despite working IP access. Cross-device reliability remains unconfirmed.
