@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 1.3.0 · Build 40**
+**User manual · Version 1.3.1 · Build 41**
 iOS 16 or later · Meshtastic handheld receiver · Optional Hiking Mode
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
@@ -359,7 +359,7 @@ Open **Status** to check the receipt time and age for each saved profile. Open *
 | Radio RX | When the handheld reports receiving the packet, if available. |
 | GPS fix or Sample | When the tracker obtained the coordinates or dated its battery report. These are independent. |
 
-For example, **Phone RX 5s ago** and **GPS fix 8min ago** mean the point is already stale. A repeated position can refresh Phone RX while the GPS fix remains old. An older report is ignored when comparable timestamps establish that it predates the retained sample. If the clocks cannot be compared, the app uses arrival order. Missing or invalid times, including those absent in older saved data, stay unknown. Switching profiles or restarting preserves saved receipt times.
+For example, **Phone RX 5s ago** and **GPS fix 8min ago** mean the point is already stale. The marker keeps the last accepted position. Repeating its packet ID or GPS fix time leaves the marker and receipt age unchanged. A new fix at the same coordinates still counts. If GPS time is missing, report time or radio reception can help order packets. Neither proves a fresh GPS fix. A fully undated packet cannot replace a dated position. Missing or invalid times, including those absent in older saved data, stay unknown. Switching profiles or restarting preserves saved receipt times.
 
 | Time since receipt | Display | Interpretation |
 |---|---|---|

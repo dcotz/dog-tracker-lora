@@ -10,8 +10,10 @@ private fun JSONObject.longOrNull(k: String) = if (isNull(k)) null else getLong(
 private fun JSONObject.real(k: String) = if (isNull(k)) null else getDouble(k)
 
 private fun Clock.json() = JSONObject().put("rx", rx).put("radio", radio).put("source", source)
+    .put("report", report).put("packetId", packetId)
 
-private fun JSONObject.clock() = Clock(getLong("rx"), longOrNull("radio"), longOrNull("source"))
+private fun JSONObject.clock() = Clock(getLong("rx"), longOrNull("radio"), longOrNull("source"),
+    longOrNull("report"), longOrNull("packetId"))
 
 private fun Point.json() =
     JSONObject()

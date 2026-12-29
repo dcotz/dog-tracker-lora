@@ -132,8 +132,18 @@ enum MeshProtocol {
 
         let position = decoded.message(2)
         if sender == localID { return handheldEvent(position) }
+        let now = Date()
+        let fix = position?.fixed[7]
+        let report = position?.fixed[4]
+        let rx = packet.fixed[7]
+        // Reject future-dated evidence before it can fall back to another clock.
+        let fallback = ReportTiming.valid(fix, now: now) == nil ? report : nil
+        for clock in [fix, rx, fallback].compactMap({ $0 }) {
+            if Double(clock) > now.timeIntervalSince1970 + 30 { return nil }
+        }
         return .position(sender, coordinates(position),
-                         ReportTiming(source: position?.fixed[7], radio: packet.fixed[7]))
+                         ReportTiming(source: fix, radio: rx, report: report,
+                                      packetID: packet.fixed[6], now: now))
     }
 
     // Leave room for packet overhead on transmit. Accept the full 233 bytes on receive.

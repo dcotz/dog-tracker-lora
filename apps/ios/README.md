@@ -1,6 +1,6 @@
 # Dog Tracking for iPhone
 
-**1.3.0 (build 40)** · Installation and technical guide · iPhone running iOS 16 or later
+**1.3.1 (build 41)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
 
@@ -10,7 +10,7 @@ The iPhone connects to a handheld receiver via Bluetooth LE. The handheld receiv
 
 [ReportTiming.swift](DogTracking/ReportTiming.swift) keeps optional source and radio dates alongside the existing phone receipt date. Older protected profiles decode with missing timing. MeshProtocol reads fixed32 Position.timestamp (7), Telemetry.time (1) and MeshPacket.rx_time (7). Position.time (4) is a device clock, not evidence of a GPS fix. Reject clocks before 2020 or over 30 seconds ahead of import. A plausible but wrong clock can still mislead.
 
-Compare like clocks. For a given sender and metric, prefer source chronology when both samples have timestamps. If equal or unavailable, compare the two radio dates where possible. Otherwise accept in arrival order with unknown fields explicit. Check the selected live position and saved profile before publishing. Startup replay remains excluded. A repeated fix can refresh receipt without becoming a new GPS sample. Battery reports have no position timeout.
+Remote positions follow the [shared ordering rules](../../docs/TRACKING_BEHAVIOUR.md#remote-position-ordering). Optional report time and packet ID fields preserve compatibility with older profiles. Check the selected live position and saved profile before publishing. Startup replay remains excluded. Battery reports have no position timeout.
 
 Tracking and Map evaluate HikingHealth when displayed. No background polling is added. The last successful automatic phone supply is retained separately from the 60-second rate gate. Invalid or missing fixes cannot erase that acknowledgement. The 90-second overdue warning allows 30 seconds beyond the nominal interval. A new hike can use the current connection's last write. A source change or disconnect resets that history. Receiver health depends on its own timestamp and fix, independent of mesh traffic.
 

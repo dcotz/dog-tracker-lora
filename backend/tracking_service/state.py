@@ -29,6 +29,16 @@ def newer(old, report):
     # needs a radio timestamp to displace a dated fix.
     if report["source"] and old["source"]:
         return report["source"] > old["source"]
+    if "fix" in report:
+        # Position ordering uses fix, then report time, then radio RX. A
+        # delayed packet cannot win just because it reached the server later.
+        previous = old["source"] or old["rx"]
+        candidate = report["source"] or report["rx"]
+        if previous is None:
+            return True
+        if not candidate or candidate <= previous:
+            return False
+        return bool(report["source"] or not old["rx"] or candidate > old["rx"])
     if not report["source"] and old["source"] and (report["rx"] or 0) <= old["source"]:
         return False
     if report["rx"] and old["rx"]:

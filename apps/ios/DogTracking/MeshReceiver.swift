@@ -1010,7 +1010,11 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                     if !senders.contains(sender) { senders.append(sender) }
                     // Reject regressions before updating either the selected marker or the archive.
                     let current = reading?.sender == sender ? reading?.timing : nil
-                    if timing.precedes(current) || timing.precedes(savedTiming?(sender)) { break }
+                    let saved = savedTiming?(sender)
+                    if point != nil {
+                        guard timing.advancesPosition(over: current),
+                              timing.advancesPosition(over: saved) else { break }
+                    } else if timing.precedes(current) || timing.precedes(saved) { break }
                     if sender == tracker { noFix = point == nil }
                     if let point {
                         let report = Reading(sender: sender, point: point, received: Date(), timing: timing)
