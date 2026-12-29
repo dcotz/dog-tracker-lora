@@ -16,7 +16,7 @@ Find each result in `test-reports/ios/run-*/` or download the iOS Actions artifa
 
 ## Expected inventory
 
-Expect 15 passes and zero skips. Four timing checks run alongside 11 [packet tests](../../apps/ios/DogTrackingTests/PacketReplayTests.swift). Compare the report count with this inventory when reviewing a run. The Xcode test bundle reads all 19 [shared frames](../fixtures/frames.json) from the repository. Only the test target copies the file.
+Expect 29 passes and zero skips. Four timing checks run alongside 11 [packet tests](../../apps/ios/DogTrackingTests/PacketReplayTests.swift). Compare the report count with this inventory when reviewing a run. The Xcode test bundle reads all 19 [shared frames](../fixtures/frames.json) from the repository. Only the test target copies the file.
 
 | Group | Methods | Expected result |
 | --- | ---: | --- |
@@ -26,4 +26,17 @@ Expect 15 passes and zero skips. Four timing checks run alongside 11 [packet tes
 | Clocks | 2 | Separate GPS, radio and import ages, reject future clocks and keep fallback report time distinct |
 | Other events | 3 | Preserve missing/zero/powered battery semantics, isolate group text from direct messages and distinguish local from remote positions |
 
-The suite calls MeshProtocol.decode, ReportTiming and MeshReceiver.Reading.warning directly. Sender history is supplied by the test. BLE routing, profile writes, UI transitions and chat deduplication require separate checks.
+The suite calls MeshProtocol.decode, ReportTiming and MeshReceiver.Reading.warning directly. Sender history is supplied by the test. BLE routing, UI transitions and chat deduplication require separate checks.
+
+### Storage and recovery
+
+[RecoveryTests](../../apps/ios/DogTrackingTests/RecoveryTests.swift) contributes another 14 methods.
+
+| Group | Methods | Expected result |
+| --- | ---: | --- |
+| Profiles | 4 | Selection and visibility survive reload, legacy dogs remain readable, duplicate identities are rejected, changing ID drops readings, newer 2D fixes clear heights and battery timestamps remain independent |
+| Storage faults | 3 | Corrupt bytes survive, failed writes do not publish, a deferred snapshot flushes on simulated unlock |
+| GPS and recovery | 5 | Scope consent to both identifiers, restore only owned GPS changes, consume matching setup completions once, reject mismatched recovery state and cancel pending retries |
+| Hiking health | 2 | Distinguish phone fix (30 s), write and receiver (90 s) thresholds, disconnected, inactive and reconnecting states |
+
+Each store test uses a unique temporary directory. The injected availability closure models protected storage without locking a device. The app defaults still use Application Support and the system protection flag. Tests exercise decisions and a cancelled work item directly. They do not drive CoreBluetooth callbacks, confirm a firmware write, prove actual file protection or verify suspended background execution.

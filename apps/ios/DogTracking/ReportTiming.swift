@@ -88,33 +88,43 @@ struct HikingHealth {
     let degraded: Bool
 
     init(radio: MeshReceiver, phoneFix: Date?, now: Date) {
-        if let recovery = radio.recovery {
+        self.init(recovery: radio.recovery, bluetoothReady: radio.bluetoothReady,
+                  connected: radio.connected, hikeStart: radio.hikeStart, usePhone: radio.usePhone,
+                  phoneFix: phoneFix, lastSupply: radio.lastSuccessfulSupply,
+                  receiver: radio.handheld, now: now)
+    }
+
+    /// Evaluate a single snapshot without starting a Bluetooth session or waiting on timers.
+    init(recovery: HikeRecovery?, bluetoothReady: Bool, connected: Bool, hikeStart: Date?,
+         usePhone: Bool, phoneFix: Date?, lastSupply: Date?,
+         receiver: (point: TrackerPosition, timestamp: Date?)?, now: Date) {
+        if let recovery {
             title = "Hiking • Reconnecting"
             detail = "Link lost \(ReportTiming.age(recovery.since, at: now)) • " +
-                (!radio.bluetoothReady ? "Waiting for Bluetooth" :
+                (!bluetoothReady ? "Waiting for Bluetooth" :
                     recovery.attempts == 0 ? "Preparing connection" : "Attempt \(recovery.attempts) of 4")
             degraded = true
             return
         }
-        guard radio.connected, let start = radio.hikeStart else {
-            title = radio.connected ? "Inactive" : "Disconnected"
+        guard connected, let start = hikeStart else {
+            title = connected ? "Inactive" : "Disconnected"
             detail = ""
             degraded = false
             return
         }
-        if radio.usePhone {
+        if usePhone {
             let fixOld = phoneFix.map { abs(now.timeIntervalSince($0)) >= 30 } ?? true
-            let write = radio.lastSuccessfulSupply
+            let write = lastSupply
             let overdue = now.timeIntervalSince(write ?? start) >= ReportTiming.staleAfter
             degraded = fixOld || overdue
             let feed = write == nil ? "waiting for first write" : ReportTiming.age(write, at: now)
             let fix = fixOld ? "No recent iPhone fix" : "iPhone fix " + ReportTiming.age(phoneFix, at: now)
             detail = fix + " • Bluetooth write " + feed + (overdue ? " (overdue)" : "")
         } else {
-            let date = radio.handheld?.timestamp
+            let date = receiver?.timestamp
             let warning = ReportTiming.originWarning(date, at: now)
             degraded = warning != nil
-            detail = radio.handheld == nil ? "No receiver position" :
+            detail = receiver == nil ? "No receiver position" :
                 (warning ?? "Receiver fix") + (date == nil ? "" : " • " + ReportTiming.age(date, at: now))
         }
         title = degraded ? "Hiking degraded" : "Hiking active"

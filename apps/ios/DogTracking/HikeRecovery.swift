@@ -11,6 +11,25 @@ struct HikeRecovery {
     let firmware: String
     let since = Date()
     var attempts = 0
+
+    /// Recheck both identifiers and the exact GPS configuration after draining setup.
+    /// Phone sharing also requires current support and the stored phone preference.
+    func accepts(device: UUID, node: UInt32?, firmware: String, settings: MeshProtocol.GPSSettings?,
+                 supportedGPS: Bool, preference: String) -> Bool {
+        guard device == self.device, node == self.node, !firmware.isEmpty, firmware == self.firmware,
+              let settings, settings.mode == mode, settings.fixed == fixed else { return false }
+        return !phone || (supportedGPS && settings.mode != 1 && preference.hasPrefix("phone"))
+    }
+
+    /// An explicit disconnect has no failure reason. Never retry after Stop or exhaustion.
+    static func canRetry(hiking: Bool, recoverable: Bool, reason: String, pending: HikeRecovery?) -> Bool {
+        hiking && recoverable && !reason.isEmpty && (pending?.attempts ?? 4) < 4
+    }
+
+    static func cancelRetry(_ work: inout DispatchWorkItem?) {
+        work?.cancel()
+        work = nil
+    }
 }
 
 /// Main-queue breadcrumbs survive suspension and relaunch. Only use fixed event

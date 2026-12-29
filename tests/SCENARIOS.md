@@ -8,7 +8,7 @@ The [effectiveness audit](mutations/README.md) challenges specific assertions, i
 
 The [Android checks](android/README.md#protocol-and-recovery) cover the Kotlin warning boundary in P04 and P05 plus parts of P02, P03, P06, P06a, P07 F03 and F07 through wire replay, domain checks and simulated storage failures. Screen rendering, receipt over BLE and operation on API 27 remain device checks.
 
-The [iOS simulator checks](ios/README.md) exercise production packet decoding, receiver warning timing and remote position ordering in P05 and P06a. They do not establish end-to-end reception or screen behaviour.
+The [iOS simulator checks](ios/README.md) exercise production packet decoding, receiver warning timing and remote position ordering in P05 and P06a. They also exercise profile reloads, deferred storage, GPS ownership and recovery decisions. Confirm actual lock protection, Bluetooth callback ordering, GPS changes and screen behaviour on hardware.
 
 ## Repeatable inputs
 
