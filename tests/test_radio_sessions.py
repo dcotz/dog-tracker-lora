@@ -1,6 +1,7 @@
 """Inject worker events into the real session without starting a radio thread."""
 
 from datetime import datetime, timezone
+from queue import Empty
 import unittest
 from unittest.mock import patch
 
@@ -101,3 +102,94 @@ class SessionTests(unittest.TestCase):
         self.assertFalse(self.radio.telemetry_senders())
         self.radio.unsubscribe(recording)
         self.radio.unsubscribe(monitor)
+
+    def test_bad_fixes_do_not_refresh_previous_position(self):
+        node = "!20000001"
+        cases = {case["case"]: case["steps"] for case in scenarios("positions")}
+        first = cases["P02"][0]["packet"]
+        self.packet(0, first)
+        original = self.radio.readings([node])[node]
+        self.assertEqual(original.point, (0, 1))
+        self.assertEqual(original.position_at, datetime.fromtimestamp(EPOCH, timezone.utc))
+        self.assertEqual(original.fix_at, datetime.fromtimestamp(EPOCH - 1, timezone.utc))
+        self.assertEqual(original.altitude_m, 0)
+        self.assertFalse(original.no_fix)
+
+        for step in cases["P03"][1:]:
+            with self.subTest(report=step["name"]):
+                offset = step["at"]
+                receipt = datetime.fromtimestamp(EPOCH + offset, timezone.utc)
+                self.radio._handle("packet", (offset, receipt, step["packet"]))
+                current = self.radio.readings([node])[node]
+                self.assertTrue(current.no_fix)
+                self.assertEqual(current.point, original.point)
+                self.assertEqual(current.fix_at, original.fix_at)
+                self.assertEqual(current.position_at, original.position_at)
+                self.assertEqual(current.altitude_m, original.altitude_m)
+
+        # A recovered 2D fix must not inherit the previous altitude.
+        position = dict(latitude=2, longitude=3, timestamp=EPOCH + 28, fixType=2)
+        recovered = dict(first, id=99, decoded=dict(first["decoded"], position=position))
+        receipt = datetime.fromtimestamp(EPOCH + 30, timezone.utc)
+        self.radio._handle("packet", (30, receipt, recovered))
+        current = self.radio.readings([node])[node]
+        self.assertFalse(current.no_fix)
+        self.assertEqual(current.point, (2, 3))
+        self.assertEqual(current.position_at, receipt)
+        self.assertEqual(current.fix_at, datetime.fromtimestamp(EPOCH + 28, timezone.utc))
+        self.assertIsNone(current.altitude_m)
+
+
+class SendRecoveryTests(unittest.TestCase):
+    def setUp(self):
+        self.radio = ReceiverSession("synthetic", "USB")
+        self.radio._handle("ready", LOCAL)
+        self.radio._handle("channels", {1: "Example"})
+        timer = patch("radio.session.Timer")
+        self.timer = timer.start()
+        self.addCleanup(timer.stop)
+        self.first = self.radio.send_text(1, "First")
+        self.expiry = self.timer.call_args
+        # Act as the worker taking exactly one command before it stalls.
+        self.assertEqual(self.radio._outgoing.get_nowait()[:3], (1, "Example", "First"))
+
+    def expire_first(self):
+        delay, callback = self.expiry.args
+        self.assertEqual(delay, 15)
+        callback(*self.expiry.kwargs["args"])
+        self.assertIsInstance(self.first.exception(timeout=0), ConnectionError)
+
+    def test_block_overlap_until_worker_returns(self):
+        for state in ("pending", "timed out"):
+            if state == "timed out":
+                self.expire_first()
+            with self.subTest(state=state):
+                with self.assertRaises(RuntimeError):
+                    self.radio.send_text(1, "Overlap")
+                with self.assertRaises(RuntimeError):
+                    self.radio.download_nodes()
+                with self.assertRaises(Empty):
+                    self.radio._outgoing.get_nowait()
+
+    def test_late_reply_neither_retries_nor_changes_outcome(self):
+        self.expire_first()
+        failure = self.first.exception(timeout=0)
+        with self.assertRaises(Empty):
+            self.radio._outgoing.get_nowait()
+        self.radio._handle("sent", None)
+        self.assertIs(self.first.exception(timeout=0), failure)
+        with self.assertRaises(Empty):
+            self.radio._outgoing.get_nowait()
+
+    def test_fresh_send_owns_its_reply_after_timeout(self):
+        self.expire_first()
+        self.radio._handle("sent", None)
+        second = self.radio.send_text(1, "Second")
+        self.assertEqual(self.radio._outgoing.get_nowait()[:3], (1, "Example", "Second"))
+        # Replay an old timer callback while a different request owns the writer.
+        self.expire_first()
+        self.assertFalse(second.done())
+        self.radio._handle("sent", None)
+        self.assertIsNone(second.result(timeout=0))
+        with self.assertRaises(Empty):
+            self.radio._outgoing.get_nowait()

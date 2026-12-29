@@ -6,7 +6,7 @@ Use alongside the [behaviour reference](../docs/TRACKING_BEHAVIOUR.md), [Android
 
 See [synthetic packets and connection events](fixtures/README.md) for executable subsets of P02, P03, P06, P07, F03 and F04. A passing fixture run covers only the assertions in [test_fixtures.py](test_fixtures.py).
 
-The [desktop checks](test_desktop_capture.py) verify P02 against CSV rows. They also cover overlapping recordings and independent Stop from F05 alongside the [session checks](test_radio_sessions.py). Transport behaviour, UI filtering, window close and Review still require the manual walkthrough.
+The [desktop checks](test_desktop_capture.py) verify P02 against CSV rows. They also cover overlapping recordings and independent Stop from F05 alongside the [session checks](test_radio_sessions.py). For P03 the session checks retain the last valid coordinates and timestamps through invalid reports and clear the warning on recovery. For F04 they check overlap rejection, no retry in the session command queue and successful resubmission of a distinct message after the late reply. Desktop checks read flushed CSV rows while a send is pending and after timeout. They also inject a write error into one independent recording and check the other CSV and Monitor queue. An actual full volume may affect every file on it. Transport behaviour, UI filtering, window close and Review still require the manual walkthrough.
 
 Use a disposable data folder or test installation. For a desk review, follow the inputs through each applicable decoder and state transition. For a bench run, use consenting devices and a private test channel. Never transmit the example positions on a live public network. Keep real coordinates and credentials out of evidence.
 

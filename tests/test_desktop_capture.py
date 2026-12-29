@@ -1,6 +1,7 @@
 """Exercise the CLI and GUI's shared capture path with temporary CSVs and no hardware."""
 
 import csv
+import errno
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -215,3 +216,83 @@ class CaptureTests(unittest.TestCase):
         self.capture(lambda: self.radio._handle("progress", self.start + 60))
         self.assertEqual(self.rows(), [])
         self.assertTrue(self.args.output.read_bytes().startswith(b"received_utc,"))
+
+    @patch("radio.session.Timer")
+    def test_csv_advances_during_pending_and_expired_send(self, timer):
+        self.radio._handle("channels", {1: "Example"})
+        request = self.radio.send_text(1, "Example")
+        self.radio._outgoing.get_nowait()
+
+        def produce():
+            self.now += 1
+            self.deliver(1, self.steps[0]["packet"])
+
+        def saved(node, count, latitude, longitude):
+            # Inspect each flushed row before allowing the worker to reply.
+            self.assertEqual(len(self.rows()), count)
+            if count == 1:
+                self.assertFalse(request.done())
+                self.now = self.start + 15
+                timer.call_args.args[1](*timer.call_args.kwargs["args"])
+                self.assertIsInstance(request.exception(timeout=0), ConnectionError)
+                self.now = self.start + 30
+                self.deliver(30, self.steps[-1]["packet"])
+            else:
+                self.assertEqual(count, 2)
+                self.radio._handle("sent", None)
+                self.now = self.start + 60
+                self.radio._handle("progress", self.now)
+
+        self.capture(produce, on_position=saved)
+        self.assertEqual([row["gap_s"] for row in self.rows()], ["NA", "29.000"])
+        self.assertIsInstance(request.exception(timeout=0), ConnectionError)
+        self.radio.disconnect()
+
+    def test_csv_write_failure_isolated_to_one_recording(self):
+        monitor = self.radio.subscribe(capacity=8)
+        other = SimpleNamespace(port="synthetic", nodes={B: "Other"}, output=None, minutes=1)
+        real_writer = csv.writer
+
+        def failing_writer(stream):
+            writer = real_writer(stream)
+
+            rows_written = 0
+
+            def write(row):
+                nonlocal rows_written
+                # Allow the header and first row through, then fail only B's next write.
+                if rows_written == 2:
+                    raise OSError(errno.ENOSPC, "Simulated full disk")
+                result = writer.writerow(row)
+                rows_written += 1
+                return result
+
+            return SimpleNamespace(writerow=write)
+
+        def overlap(start):
+            self.deliver(1, self.steps[0]["packet"])
+            other_packet = self.steps[2]["packet"]
+            self.deliver(2, other_packet)
+            self.deliver(3, dict(other_packet, id=13))
+            self.now = start + 4
+
+        def produce():
+            # A already owns a real writer. Only the new recording sees the fault.
+            with patch.object(logger.csv, "writer", failing_writer):
+                with self.assertRaises(OSError) as caught:
+                    logger.run_logger(other, logger.CaptureStop(), lambda line: None,
+                                      overlap, radio=self.radio)
+            self.assertEqual(caught.exception.errno, errno.ENOSPC)
+            self.assertTrue(self.radio.ready)
+            self.deliver(30, self.steps[-1]["packet"])
+            self.now = self.start + 60
+            self.radio._handle("progress", self.now)
+
+        self.capture(produce)
+        with other.output.open(encoding="utf-8", newline="") as stream:
+            self.assertEqual([row["packet_id"] for row in csv.DictReader(stream)], ["11"])
+        self.assertEqual([row["packet_id"] for row in self.rows()], ["11", "12"])
+        self.assertEqual([monitor.events.get_nowait()[2]["id"] for _ in range(4)],
+                         [11, 11, 13, 12])
+        self.radio.unsubscribe(monitor)
+        self.radio.disconnect()

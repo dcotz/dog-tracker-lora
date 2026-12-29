@@ -26,8 +26,8 @@ Running without arguments selects all. Each run replaces the local ignored `test
 | Component | Automated coverage |
 |---|---|
 | [Fixtures](fixtures/README.md) | Paired packet and wire examples, synthetic position, telemetry, chat and send lifecycle replay |
-| Radio | Scaled coordinates, unset points, [session ownership, cancellation, directory downloads and subscription isolation](test_radio_sessions.py) |
-| Desktop | Sender identity, console formatting and [CSV capture](test_desktop_capture.py) including overlapping logs, Stop, timed cutoff, link loss and overwrite protection |
+| Radio | Scaled coordinates, unset points, [session ownership, cancellation, directory downloads, subscription isolation, GPS recovery and send timeouts](test_radio_sessions.py) |
+| Desktop | Sender identity, console formatting and [CSV capture](test_desktop_capture.py) including overlapping logs, Stop, timed cutoff, link loss, overwrite protection, isolated write failures and continued logging during a stalled send |
 | Backend | Replayed, undated and newer position reports |
 | Web | Presence of local scripts and styles linked from the dashboard |
 
