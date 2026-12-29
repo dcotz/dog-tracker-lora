@@ -10,7 +10,7 @@ on:
       component:
         description: Checks to run
         type: choice
-        options: [all, radio, desktop, backend, web]
+        options: [all, fixtures, radio, desktop, backend, web]
         default: all
 
 permissions:

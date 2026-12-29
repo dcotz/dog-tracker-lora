@@ -1,0 +1,39 @@
+[
+  {
+    "case": "F04",
+    "steps": [
+      {
+        "at": 0,
+        "event": "connected"
+      },
+      {
+        "at": 1,
+        "event": "send",
+        "request": "first"
+      },
+      {
+        "at": 16,
+        "event": "deadline",
+        "request": "first",
+        "expect": "unconfirmed"
+      },
+      {
+        "at": 20,
+        "event": "sdk_return",
+        "request": "first",
+        "expect": "unconfirmed"
+      },
+      {
+        "at": 21,
+        "event": "send",
+        "request": "second"
+      },
+      {
+        "at": 22,
+        "event": "disconnect",
+        "request": "second",
+        "expect": "unconfirmed"
+      }
+    ]
+  }
+]

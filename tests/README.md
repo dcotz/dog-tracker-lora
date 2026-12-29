@@ -14,6 +14,7 @@ Install Python 3.12 (minimum 3.10). Double-click **Run Tests.bat** on Windows or
 
 ```sh
 python run_tests.py --all
+python run_tests.py --fixtures
 python run_tests.py --radio
 python run_tests.py --desktop
 python run_tests.py --backend
@@ -24,6 +25,7 @@ Running without arguments selects all. Each run replaces the local ignored `test
 
 | Component | Initial automated coverage |
 |---|---|
+| [Fixtures](fixtures/README.md) | Paired packet and wire examples, synthetic position, telemetry, chat and send lifecycle replay |
 | Radio | Scaled coordinates and unset points |
 | Desktop | Sender identity and single-line console formatting |
 | Backend | Replayed, undated and newer position reports |
@@ -33,7 +35,7 @@ These are smoke checks. Native mobile builds, UI behaviour, real devices and the
 
 ## Extending the suite
 
-Add standard-library `unittest.TestCase` methods named `test_*` in `tests/test_<component>*.py` using one of the four component names. Discovery runs each matching module through the [shared runner](../run_tests.py). Use synthetic data, exercise production functions and avoid real devices, network calls and user directories. Assertion details appear in artifacts and logs. Keep credentials and personal information out of test inputs. When adding a component, update the runner, workflow choices and this guide together.
+Add standard-library `unittest.TestCase` methods named `test_*` in `tests/test_<component>*.py` using one of the five component names. Discovery runs each matching module through the [shared runner](../run_tests.py). Use synthetic data, exercise production functions and avoid real devices, network calls and user directories. Assertion details appear in artifacts and logs. Keep credentials and personal information out of test inputs. When adding a component, update the runner, workflow choices and this guide together.
 
 ## Web dashboard 0.2.0 guest access
 
