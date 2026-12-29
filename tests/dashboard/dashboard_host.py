@@ -27,18 +27,21 @@ class DashboardCase(unittest.TestCase):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.path = Path(temp.name) / "test.sqlite"
+        self.addCleanup(self.stop)
+        self.start_host()
+        self.playwright = sync_playwright().start()
+        self.addCleanup(self.playwright.stop)
+
+    def start_host(self):
+        """Start a new app instance, retaining only this test's SQLite file."""
         self.sock = socket.socket()
-        self.addCleanup(self.sock.close)
         self.sock.bind(("127.0.0.1", 0))
         self.host = "127.0.0.1:" + str(self.sock.getsockname()[1])
         self.url = "http://" + self.host
         self.started = Future()
         self.thread = Thread(target=self.serve, daemon=True)
         self.thread.start()
-        self.addCleanup(self.stop)
         self.started.result(timeout=10)
-        self.playwright = sync_playwright().start()
-        self.addCleanup(self.playwright.stop)
 
     def serve(self):
         # Create SQLite on its owning server thread. Replace only the receiver
@@ -73,6 +76,7 @@ class DashboardCase(unittest.TestCase):
         if hasattr(self, "server"):
             self.server.should_exit = True
         self.thread.join(timeout=6)
+        self.sock.close()
         self.assertFalse(self.thread.is_alive(), "Loopback dashboard did not stop")
 
     def inject(self, packet, receipt):
@@ -82,8 +86,8 @@ class DashboardCase(unittest.TestCase):
 
         asyncio.run_coroutine_threadsafe(deliver(), self.loop).result(timeout=3)
 
-    def client(self):
+    def client(self, *, storage_state=None):
         client = self.playwright.request.new_context(
-            base_url=self.url, extra_http_headers={"Origin": self.url}, timeout=5000)
+            base_url=self.url, storage_state=storage_state, extra_http_headers={"Origin": self.url}, timeout=5000)
         self.addCleanup(client.dispose)
         return client

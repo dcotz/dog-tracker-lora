@@ -77,3 +77,23 @@ class BrowserTests(DashboardCase):
         expect(demo.get_by_role("img", name="Battery 0%", exact=True)).to_be_visible()
         expect(page.locator("#reports article")).to_have_count(2)
         self.assertEqual(self.errors, [])
+
+    def test_interrupted_stream_reconnects_and_receives_new_updates(self):
+        page = self.page
+        admin = self.client()
+        self.assertEqual(admin.post("/api/access", data=dict(current=SETUP, replacement=PASSWORD)).status, 200)
+        self.assertEqual(admin.put("/api/profile?create=true", data=PROFILE).status, 200)
+        nearby = page.locator("#nearby")
+        expect(nearby).to_contain_text("Awaiting position")
+        # Close only the live socket. Leave recovery to the production retry loop.
+        page.evaluate("() => socket.close()")
+        expect(page.locator("#health")).to_contain_text("Server offline")
+        expect(nearby).to_contain_text("Demo")
+        expect(page.locator("#health")).to_have_text("Radio offline", timeout=10000)
+        # Send after reconnect so the initial HTTP snapshot cannot satisfy this check.
+        now = int(time.time())
+        position = dict(latitude=0, longitude=1, timestamp=now)
+        self.inject(dict(fromId=NODE, id=1, decoded=dict(portnum=3, position=position)), now)
+        expect(nearby).to_contain_text("Recent report")
+        expect(page.locator("#canvas .leaflet-marker-icon")).to_have_count(1)
+        self.assertEqual(self.errors, [])

@@ -112,4 +112,4 @@ The [Python 3.12 lock](requirements-py312.txt) includes Meshtastic 2.7.11, FastA
 
 ## Automated dashboard verification
 
-See the [integration instructions](../../tests/README.md#dashboard-integration) for the test environment. Run `python run_tests.py --backend --dashboard` from the repository root after setup. These checks use a temporary server and synthetic data. Keep the physical acceptance steps separate.
+See the [integration instructions](../../tests/README.md#dashboard-integration) for the test environment. Run `python run_tests.py --backend --dashboard` from the repository root after setup. The temporary server checks credentials, 15-minute grant expiry, password persistence and message submission with simulated success, failure and receiver changes. Keep the physical acceptance steps separate.

@@ -1,6 +1,7 @@
 """Local dashboard access contracts. All credentials and sessions are disposable."""
 
 import json
+from unittest.mock import patch
 
 from websockets.exceptions import ConnectionClosedError, InvalidStatus
 from websockets.sync.client import connect
@@ -9,6 +10,48 @@ from dashboard_host import DashboardCase, NODE, PASSWORD, PROFILE, SETUP
 
 
 class AccessTests(DashboardCase):
+    def admin(self):
+        client = self.client()
+        response = client.post("/api/access", data=dict(current=SETUP, replacement=PASSWORD))
+        self.assertEqual(response.status, 200)
+        return client
+
+    def test_incorrect_password_leaves_guest_locked(self):
+        self.admin()
+        guest = self.client()
+        self.assertEqual(guest.post("/api/access", data=dict(current="incorrect")).status, 403)
+        self.assertFalse(guest.get("/api/access").json()["unlocked"])
+        self.assertEqual(guest.put("/api/profile?create=true", data=PROFILE).status, 403)
+
+    def test_grant_expires_at_fifteen_minutes_even_if_used(self):
+        # Advance only the access module's clock. Networking keeps real time and
+        # the client still presents its cookie, so the server must enforce expiry.
+        with patch("backend.tracking_service.access.time") as clock:
+            clock.monotonic.return_value = 100
+            client = self.admin()
+            clock.monotonic.return_value = 999
+            self.assertEqual(client.put("/api/profile?create=true", data=PROFILE).status, 200)
+            clock.monotonic.return_value = 1000
+            self.assertEqual(client.delete("/api/profile/" + NODE).status, 403)
+            self.assertFalse(client.get("/api/access").json()["unlocked"])
+            self.assertIn(NODE, client.get("/api/state").json()["profiles"])
+
+    def test_restart_keeps_changed_password_but_invalidates_grant(self):
+        admin = self.admin()
+        changed = "updated-demo-password"
+        response = admin.post("/api/access", data=dict(current=PASSWORD, replacement=changed))
+        self.assertEqual(response.status, 200)
+        cookies = admin.storage_state()
+        self.assertTrue(any(c["name"] == "receiver_access" for c in cookies["cookies"]))
+        self.stop()
+        self.start_host()
+        # Browser cookies follow the loopback host across ephemeral port changes.
+        restored = self.client(storage_state=cookies)
+        self.assertEqual(restored.get("/api/access").json(), dict(setup=False, unlocked=False))
+        self.assertEqual(restored.put("/api/profile?create=true", data=PROFILE).status, 403)
+        self.assertEqual(restored.post("/api/access", data=dict(current=changed)).status, 200)
+        self.assertEqual(restored.put("/api/profile?create=true", data=PROFILE).status, 200)
+
     def test_guest_reads_but_cannot_change_or_transmit(self):
         guest = self.client()
         self.assertEqual(guest.get("/api/state").status, 200)
@@ -60,6 +103,12 @@ class AccessTests(DashboardCase):
 
 class TokenTests(DashboardCase):
     token = "demo-viewer"
+
+    def test_wrong_view_token_never_grants_dashboard_access(self):
+        client = self.client()
+        self.assertEqual(client.post("/api/login", data="incorrect").status, 401)
+        self.assertEqual(client.get("/api/state").status, 401)
+        self.assertEqual(client.get("/api/access").status, 401)
 
     def test_view_token_is_separate_from_settings(self):
         guest = self.client()
