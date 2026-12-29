@@ -17,6 +17,26 @@ The [Android Studio compatibility table](https://developer.android.com/build/rel
 
 Kotlin 2.3.21 supports the pinned Gradle and AGP versions in the [Kotlin compatibility matrix](https://kotlinlang.org/docs/gradle-configure-project.html). Use a full JDK 17 with `javac` installed. Check `./gradlew --version` and the IDE Gradle JDK separately. The [wrapper](gradle/wrapper/gradle-wrapper.properties) verifies its distribution checksum. See [build guidance](../../docs/BUILDS.md) before upgrading plugins.
 
+## Local JVM checks
+
+Use the toolchain above. In Android Studio select the debug variant, open [DomainSmokeTest](app/src/test/java/com/dcotz/dogtracking/DomainSmokeTest.kt) and run the class using the gutter icon. No tablet is required. JUnit 4.13.2 is a test-only dependency downloaded during Gradle sync.
+
+To reproduce the build and JVM tasks in a terminal, start in `apps/android`.
+
+**Windows PowerShell**
+
+```powershell
+.\gradlew.bat --continue :app:assembleDebug :app:testDebugUnitTest
+```
+
+**macOS or Linux**
+
+```sh
+./gradlew --continue :app:assembleDebug :app:testDebugUnitTest
+```
+
+Open `app/build/reports/tests/testDebugUnitTest/index.html` for per-test results. XML is in `app/build/test-results/testDebugUnitTest/`. The [Android CI job](../../tests/android/README.md) also inspects the packaged debug APK. Follow [field acceptance](ACCEPTANCE.md) on the tablet separately.
+
 ## Optional release signing
 
 **For everyday tablet testing, use Run or assembleDebug.** No release credentials are required. Android requires the same signing certificate to update an installed package in place. A release signed with a different key cannot update the debug installation. Before uninstalling, restore onboard GPS if necessary and account for the loss of local profiles, chats and maps.
