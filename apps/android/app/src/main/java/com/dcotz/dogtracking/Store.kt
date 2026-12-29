@@ -36,6 +36,8 @@ class Store(context: Context) {
     var offline = false
     val consent = mutableSetOf<String>()
     val restore = mutableSetOf<String>()
+    // Unix seconds keyed by Bluetooth address and local node ID, like consent.
+    val receiverCutoffs = mutableMapOf<String, Long>()
     val channels = mutableListOf<Channel>()
     val chats = mutableMapOf<String, MutableList<Line>>()
     val events = mutableListOf<String>()
@@ -65,6 +67,9 @@ class Store(context: Context) {
                 }
                 strings("restore", restore)
                 strings("consent", consent)
+                root.optJSONObject("receiverCutoffs")?.let { times ->
+                    for (key in times.keys()) receiverCutoffs[key] = times.getLong(key)
+                }
                 strings("events", events)
                 for (p in root.getJSONArray("profiles").objects()) {
                     val point =
@@ -166,6 +171,7 @@ class Store(context: Context) {
                     .put("offline", offline)
                     .put("restore", JSONArray(restore))
                     .put("consent", JSONArray(consent))
+                    .put("receiverCutoffs", JSONObject(receiverCutoffs))
                     .put("events", JSONArray(events))
                     .put(
                         "channels",

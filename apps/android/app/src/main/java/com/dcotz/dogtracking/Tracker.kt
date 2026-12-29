@@ -46,6 +46,7 @@ class Tracker : Application() {
     var count = 0
     var lastRecord = 0L
     var receiver: Point? = null
+        private set
     var battery: Battery? = null
     var phone = false
     var hike: Long? = null
@@ -89,6 +90,8 @@ class Tracker : Application() {
         get() =
             if (phone) sensors.detail
             else if (!ready) "Handheld offline"
+            else if (receiver == null && identity in store.receiverCutoffs)
+                "Waiting for a new receiver GPS fix"
             else
                 receiver?.let { "GPS ${age(it.time.source)} " + it.time.warning() }
                     ?: "No receiver fix"
@@ -201,6 +204,13 @@ class Tracker : Application() {
         }
         ready = true
         started = now()
+        // The handheld can be restored outside the app or reboot before setup
+        // completes. Discard any provisional point from the previous source.
+        val pendingLegacyRestore = identity in store.restore && identity !in store.receiverCutoffs
+        if (!approved && (identity in store.consent || pendingLegacyRestore)) {
+            store.receiverCutoffs[identity] = now()
+            receiver = null
+        }
         phone = approved
         gpsStatus =
             when {
@@ -288,6 +298,9 @@ class Tracker : Application() {
         ble.results.clear()
         store.address = ""
         store.receiver = ""
+        // Forgetting a pairing must not make its cached phone fix trustworthy.
+        val cutoff = now()
+        for (key in store.consent) store.receiverCutoffs[key] = cutoff
         store.consent.clear()
         phone = false
         store.save()
@@ -334,6 +347,8 @@ class Tracker : Application() {
             if (write) store.restore.add(identity)
         } else {
             store.consent.remove(identity)
+            // Save before issuing a command that can immediately reboot the radio.
+            store.receiverCutoffs[identity] = now()
             receiver = null
         }
         phone = false
@@ -347,7 +362,7 @@ class Tracker : Application() {
         }
         if (!write) {
             phone = usePhone
-            gpsStatus = "Waiting for fresh GPS"
+            gpsStatus = if (usePhone) "Waiting for fresh GPS" else ""
             sensors.update()
             return
         }
@@ -480,6 +495,21 @@ class Tracker : Application() {
         }
     }
 
+    // Apply the same gate to cached NodeInfo and live POSITION_APP frames.
+    // Reboots may strip the external flag. A newer import or RX time alone
+    // cannot establish that the receiver acquired a post-switch GPS fix.
+    private fun receiveHandheld(position: Fields, clock: Clock) {
+        if (position.externalPosition) return
+        val point = position.point(clock)
+        val cutoff = store.receiverCutoffs[identity]
+        if (cutoff != null) {
+            val fix = clock.source ?: return
+            if (fix <= cutoff) return
+        }
+        if (receiver?.time?.accepts(clock) == false) return
+        receiver = point
+    }
+
     private fun decode(f: Fields) {
         if (f[8] == 1L) return lost("Receiver rebooted")
         f.sub(3)?.get(1)?.let {
@@ -512,7 +542,10 @@ class Tracker : Application() {
             lastRecord = now()
             if (number == local && !ready) {
                 n.sub(6)?.get(1)?.let { battery = Battery(it, null) }
-                n.sub(3)?.let { receiver = it.point(Clock(source = credible(it.fixed(7), now()))) }
+                n.sub(3)?.let { position ->
+                    val t = now()
+                    receiveHandheld(position, Clock(t, source = credible(position.fixed(7), t)))
+                }
             }
         }
         if (request != 0L && f[7] == request) complete = true
@@ -539,11 +572,8 @@ class Tracker : Application() {
             if (profile == null || profile.battery?.time?.accepts(clock) == false) return
             profile.battery = b
         } else {
+            if (own) return receiveHandheld(data, clock)
             val p = data.point(clock)
-            if (own) {
-                if (receiver?.time?.accepts(clock) != false) receiver = p
-                return
-            }
             senders.add(m.from)
             if (profile == null || profile.point?.time?.accepts(clock) == false) return
             profile.noFix = p == null

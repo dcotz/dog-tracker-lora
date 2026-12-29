@@ -36,6 +36,10 @@ Phone RX is when the phone imported a report. Radio RX is when the handheld rece
 
 ## GPS and safety
 
+**Returning to Receiver GPS** · After switching from Phone, look for **Waiting for a new receiver GPS fix** in Tracking or Status. The previous phone point cannot be used as your receiver marker. Your saved trackers remain visible. Distances, compass guidance and sharing that require your position must wait for a usable reference. Restarting the app does not bypass this check.
+
+Give the handheld a clear view of the sky. Check its GPS mode, the tablet clock and the reported GPS timestamp if waiting continues. A receiver without GPS or without timestamped fixes may remain unavailable. Select Phone explicitly if you want to supply a phone location again.
+
 Choose the source only in **Tracking**. Receiver is the default. Phone GPS can supply your precise location to the handheld even without a hike while the app is visible. The handheld may broadcast it. Sharing can resume on verified reconnect. A phone fix for Compass alone never enables sharing.
 
 On verified firmware **2.7.26.54e0d8d**, selecting Phone may disable enabled onboard GPS persistently. Confirm only on your own handheld. Allow reboot and tap Retry. Already disabled or absent GPS needs no change. Fixed positions and unverified setups block changes. The app never switches to another source to conceal a missing fix. Automatic supply offers a fresh position about once a minute. Firmware controls actual broadcasts.
