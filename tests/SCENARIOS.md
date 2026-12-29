@@ -6,7 +6,7 @@ Use alongside the [behaviour reference](../docs/TRACKING_BEHAVIOUR.md), [Android
 
 The [effectiveness audit](mutations/README.md) challenges specific assertions, including independent telemetry clocks, RX-only ordering, and the Track start boundary. It uses disposable copies of committed files.
 
-The [Android JVM checks](android/README.md) cover the Kotlin warning boundary in P04 and P05. Screen rendering, receipt over BLE and operation on API 27 remain device checks.
+The [Android checks](android/README.md#protocol-and-recovery) cover the Kotlin warning boundary in P04 and P05 plus parts of P02, P03, P06, P06a, P07 F03 and F07 through wire replay, domain checks and simulated storage failures. Screen rendering, receipt over BLE and operation on API 27 remain device checks.
 
 ## Repeatable inputs
 

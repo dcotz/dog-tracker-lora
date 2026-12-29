@@ -6,7 +6,7 @@ See the [test effectiveness audit](mutations/README.md) for controlled faults an
 
 ## Android
 
-The [Android workflow](android/README.md) builds the debug APK and runs JVM checks independently of the Python runner. Its report and counts are separate. See [Gradle and Android Studio instructions](../apps/android/README.md#local-jvm-checks).
+The [Android workflow](android/README.md) builds the debug APK and runs JVM and simulated API 27 [protocol and recovery checks](android/README.md#protocol-and-recovery) independently of the Python runner. Its report and counts are separate. See [Gradle and Android Studio instructions](../apps/android/README.md#local-jvm-checks).
 
 ## Automated checks
 

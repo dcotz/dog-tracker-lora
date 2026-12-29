@@ -2,6 +2,8 @@
 
 [Agreed specification](https://chatgpt.com/space/page_35aa5b4c61d88191afbb57ac3e5ba2df) · [Build 39](https://github.com/dcotz/dog-tracker-lora/tree/25ceb24c6e9047e1c7b203651af1ffaf64180d6a/AppleApp/DogTracking) · [Build 40](https://github.com/dcotz/dog-tracker-lora/tree/681ea5ebabb9e20d4976d6d9d461c0da658f3340/apps/ios) · [User guide](USER_GUIDE.md)
 
+[Automated coverage](../../tests/android/README.md#protocol-and-recovery) includes frame replay, private storage and simulated reconnect decisions. Keep the device results below separate.
+
 ## Build 5 toolchain check
 
 Check the [debug build and JVM report](../../tests/android/README.md) for the candidate commit. The packaged minimum API check alone cannot establish that the app runs on the tablet.
@@ -9,6 +11,8 @@ Check the [debug build and JVM report](../../tests/android/README.md) for the ca
 Sync from a clean checkout with JDK 17 and SDK 35. Build Debug, upgrade over build 4 with the same signing key and verify saved profiles, connection and map on API 27.
 
 ## Settings failure checks for build 4
+
+The API 27 tests cover failed GPS consent, revocation and reset writes in a disposable sandbox. They also check that the latest 2D fix clears both saved heights. On the tablet, verify the displayed altitude difference becomes unavailable after a 3D to 2D transition.
 
 Use [F07](../../tests/SCENARIOS.md) on a disposable installation. Check profile editing, visibility and selection after a failed write. Confirm a later incoming report cannot commit the rejected edits. Upgrade from build 3 and check saved profiles, remembered receiver and pending restoration. Verify successful Phone and Receiver changes through radio reboot and app restart.
 
