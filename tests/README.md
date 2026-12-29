@@ -1,12 +1,12 @@
 # Cross-component verification
 
-Use the [shared scenarios and evidence record](SCENARIOS.md) across applications. The checks below cover dashboard-specific behaviour.
+Use the [shared scenarios and evidence record](SCENARIOS.md) across applications. The automated checks span components. The final sections cover dashboard field checks.
 
 ## Automated checks
 
 Open [Regression tests](https://github.com/dcotz/dog-tracker-lora/actions/workflows/regression.yml) in GitHub Actions. The [workflow](../.github/workflows/regression.yml) runs on branch pushes, PR opening, updates, reopening and marking ready. A push checks its tip. Push each commit separately if each needs its own report. The PR job checks GitHub’s proposed merge commit, so its SHA can differ from the branch run. Merging triggers another push check on main. Actions must be enabled. Fork contributions can require GitHub approval.
 
-After the workflow reaches main, use **Actions → Regression tests → Run workflow**, choose a branch and select **all** or one component. For an earlier run select **Re-run jobs**. Open the run summary for counts and failure details. Download the regression artifact for Markdown and JSON reports. Requested retention is 30 days, subject to repository policy. Setup failures or cancelled jobs may only have logs. The job has read-only repository access, runs on Linux with Python 3.12 and needs no credentials, AI, radio or application installation. Merge policy stays unchanged.
+Use **Actions → Regression tests → Run workflow**, choose a branch and select **all** or one component. For an earlier run select **Re-run jobs**. Open the run summary for counts and failure details. Download the regression artifact for Markdown and JSON reports. Requested retention is 30 days, subject to repository policy. Setup failures or cancelled jobs may only have logs. The job has read-only repository access, runs on Linux with Python 3.12 and needs no credentials, AI, radio or application installation. Merge policy stays unchanged.
 
 ## Run locally
 
@@ -23,15 +23,15 @@ python run_tests.py --web
 
 Running without arguments selects all. Each run replaces the local ignored `test-reports/report.md` and `test-reports/report.json`. Copy them before the next run to retain them. Local results include working tree edits. The SHA identifies the checkout base, or unknown outside Git. Exit zero means selected checks passed. Failures, errors and empty or entirely skipped components return nonzero. Read the failure details and reproduce with the same component and checkout.
 
-| Component | Initial automated coverage |
+| Component | Automated coverage |
 |---|---|
 | [Fixtures](fixtures/README.md) | Paired packet and wire examples, synthetic position, telemetry, chat and send lifecycle replay |
-| Radio | Scaled coordinates and unset points |
-| Desktop | Sender identity and single-line console formatting |
+| Radio | Scaled coordinates, unset points, [session ownership, cancellation, directory downloads and subscription isolation](test_radio_sessions.py) |
+| Desktop | Sender identity, console formatting and [CSV capture](test_desktop_capture.py) including overlapping logs, Stop, timed cutoff, link loss and overwrite protection |
 | Backend | Replayed, undated and newer position reports |
 | Web | Presence of local scripts and styles linked from the dashboard |
 
-These are smoke checks. Native mobile builds, UI behaviour, real devices and the remaining manual scenarios are outside this report. Use the acceptance guides separately.
+The radio and desktop suites inject events at the worker boundary. They exercise real session queues and write temporary CSVs with a controlled clock. Transport drivers, process timing and Qt are outside these checks. Native mobile builds, UI behaviour, real devices and the remaining manual scenarios are outside this report. Use the acceptance guides separately.
 
 ## Extending the suite
 

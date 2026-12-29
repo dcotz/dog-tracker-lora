@@ -162,3 +162,7 @@ The dashboard subscribes after the fast handshake, consumes live packets and rel
 A ready session's `sample_local()` schedules a read of the SDK's getMyNodeInfo cache in the existing worker. Read `local_sample` for the latest (Unix check time, battery level or None, position dictionary). It starts as None. No packet is transmitted or injected into subscriptions. The caller chooses the interval. A check time is not a GPS fix or telemetry report time. Only the dashboard schedules these reads.
 
 The service schedules this optional read when ready and every 60 seconds. It distinguishes missing battery, 0–100 percent and the external-power sentinel above 100. Cached samples are excluded from route history. Desktop clients need no changes to use their existing packet subscriptions.
+
+## Offline regression checks
+
+From the repository root, run `python run_tests.py --radio` to check session ownership, download guards and packet fan-out. See the [test guide](../../tests/README.md) for reports and hardware coverage limits.
