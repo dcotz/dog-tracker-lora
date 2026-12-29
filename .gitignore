@@ -281,3 +281,6 @@ Thumbs.db
 
 # Local dashboard environment
 /.web-env/
+
+# Local automated check results
+/test-reports/
