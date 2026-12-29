@@ -116,9 +116,7 @@ class Maps(val app: Tracker) {
     }
 
     fun use(enabled: Boolean) {
-        app.store.offline = enabled
-        app.store.save()
-        if (enabled) cameraReset++
+        if (app.store.commitSettings { offline = enabled } && enabled) cameraReset++
     }
 
     fun remove() {

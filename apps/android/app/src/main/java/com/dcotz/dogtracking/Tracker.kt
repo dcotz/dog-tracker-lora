@@ -48,6 +48,10 @@ class Tracker : Application() {
     var receiver: Point? = null
         private set
     var battery: Battery? = null
+    // A failed revocation must not resume sharing on an in-process reconnect.
+    // Only a new, verified user choice can release this receiver.
+    private val paused = mutableSetOf<String>()
+    val gpsPaused get() = identity in paused
     var phone = false
     var hike: Long? = null
     var recovery: Recovery? = null
@@ -69,10 +73,14 @@ class Tracker : Application() {
         get() = "$address/$local"
 
     val source
-        get() = if (phone) "Phone" else "Receiver"
+        get() = if (gpsPaused) "GPS paused" else if (phone) "Phone" else "Receiver"
 
     val origin
-        get() = if (phone) sensors.point?.takeIf { it.fresh() } else receiver.takeIf { ready }
+        get() = when {
+            gpsPaused -> null
+            phone -> sensors.point?.takeIf { it.fresh() }
+            else -> receiver.takeIf { ready }
+        }
 
     val usable
         get() = ready && request == 0L && !ble.busy && fetch == 0L
@@ -88,7 +96,8 @@ class Tracker : Application() {
 
     val gpsWarning
         get() =
-            if (phone) sensors.detail
+            if (gpsPaused) "Check storage and select GPS again. Restart uses saved consent."
+            else if (phone) sensors.detail
             else if (!ready) "Handheld offline"
             else if (receiver == null && identity in store.receiverCutoffs)
                 "Waiting for a new receiver GPS fix"
@@ -202,37 +211,41 @@ class Tracker : Application() {
         ) {
             return lost("Handheld or GPS settings changed. Verify before restarting.", false)
         }
+        val pendingLegacyRestore = identity in store.restore && identity !in store.receiverCutoffs
+        val invalidate = !approved && (identity in store.consent || pendingLegacyRestore)
+        val restored = identity in store.restore && mode == 1L
+        val label = names[local] ?: ble.results[address]
+            ?: if (store.address == address) store.receiver else "Handheld"
+        val saved = store.commitSettings {
+            if (invalidate) receiverCutoffs[identity] = now()
+            if (restored) {
+                restore.remove(identity)
+                consent.remove(identity)
+            }
+            receiver = label
+            address = this@Tracker.address
+            channels.clear()
+            channels.addAll(this@Tracker.channels.values)
+        }
+        if (!saved) {
+            paused.add(identity)
+            phone = false
+            return lost("Receiver settings not saved. Check storage and reconnect.", false)
+        }
         ready = true
         started = now()
-        // The handheld can be restored outside the app or reboot before setup
-        // completes. Discard any provisional point from the previous source.
-        val pendingLegacyRestore = identity in store.restore && identity !in store.receiverCutoffs
-        if (!approved && (identity in store.consent || pendingLegacyRestore)) {
-            store.receiverCutoffs[identity] = now()
-            receiver = null
+        if (invalidate || gpsPaused) receiver = null
+        phone = approved && !gpsPaused
+        gpsStatus = when {
+            gpsPaused -> "GPS paused. Choose a source to confirm."
+            restored -> "Onboard GPS enabled"
+            !approved && identity in store.restore -> "Check onboard GPS restoration"
+            else -> ""
         }
-        phone = approved
-        gpsStatus =
-            when {
-                identity in store.restore && mode == 1L -> {
-                    store.restore.remove(identity)
-                    store.consent.remove(identity)
-                    "Onboard GPS enabled"
-                }
-                !approved && identity in store.restore -> "Check onboard GPS restoration"
-                else -> ""
-            }
-        store.receiver =
-            names[local]
-                ?: ble.results[address]
-                ?: if (store.address == address) store.receiver else "Handheld"
-        store.address = address
-        store.channels.clear()
-        store.channels.addAll(channels.values)
         status = "Connected"
         recovery = null
         alerts.clear("tracking")
-        if (old != null) store.note("Hike resumed • identity and GPS verified") else store.save()
+        if (old != null) store.note("Hike resumed • identity and GPS verified")
         sensors.update()
     }
 
@@ -295,21 +308,27 @@ class Tracker : Application() {
     fun reset() {
         auto = false
         lost("Disconnected", false)
-        ble.results.clear()
-        store.address = ""
-        store.receiver = ""
-        // Forgetting a pairing must not make its cached phone fix trustworthy.
-        val cutoff = now()
-        for (key in store.consent) store.receiverCutoffs[key] = cutoff
-        store.consent.clear()
         phone = false
-        store.save()
+        val cutoff = now()
+        val saved = store.commitSettings {
+            address = ""
+            receiver = ""
+            for (key in consent) receiverCutoffs[key] = cutoff
+            consent.clear()
+        }
+        if (saved) {
+            ble.results.clear()
+            paused.clear()
+        } else {
+            paused.addAll(store.consent)
+            status = "Reset failed. Saved phone consent remains. Check storage and retry reset."
+        }
         sensors.update()
     }
 
     fun start() {
         if (
-            !usable || hike != null || (phone && (origin == null || !allowed(ACCESS_FINE_LOCATION)))
+            !usable || gpsPaused || hike != null || (phone && (origin == null || !allowed(ACCESS_FINE_LOCATION)))
         )
             return
         alerts.clear("tracking")
@@ -338,37 +357,42 @@ class Tracker : Application() {
     }
 
     // Persist restoration intent before disabling a GPS. Never copy another receiver's settings.
-    fun choose(usePhone: Boolean) {
-        if (!usable || hike != null || !supported) return
-        val mode = config?.mode() ?: return
+    fun choose(usePhone: Boolean): Boolean {
+        if (!usable || hike != null || !supported) return false
+        val mode = config?.mode() ?: return false
         val write = if (usePhone) mode == 1L else identity in store.restore && mode == 0L
-        if (usePhone) {
-            store.consent.add(identity)
-            if (write) store.restore.add(identity)
-        } else {
-            store.consent.remove(identity)
-            // Save before issuing a command that can immediately reboot the radio.
-            store.receiverCutoffs[identity] = now()
-            receiver = null
+        val bytes = if (write) {
+            runCatching { config!!.change(!usePhone, local) }.getOrNull() ?: run {
+                gpsStatus = "Cannot safely change configuration"
+                return false
+            }
+        } else null
+        val saved = store.commitSettings {
+            if (usePhone) {
+                consent.add(identity)
+                if (write) restore.add(identity)
+            } else {
+                consent.remove(identity)
+                receiverCutoffs[identity] = now()
+            }
         }
         phone = false
         lastWrite = null
         lastOffer = 0
-        sensors.update()
-        if (!store.save()) {
-            store.consent.remove(identity)
+        receiver = null
+        if (!saved) {
+            paused.add(identity)
             gpsStatus = "Settings could not be saved. No GPS command sent."
-            return
-        }
-        if (!write) {
-            phone = usePhone
-            gpsStatus = if (usePhone) "Waiting for fresh GPS" else ""
             sensors.update()
-            return
+            return false
         }
-        val bytes =
-            runCatching { config!!.change(!usePhone, local) }.getOrNull()
-                ?: return run { gpsStatus = "Cannot safely change configuration" }
+        paused.remove(identity)
+        phone = usePhone && bytes == null
+        sensors.update()
+        if (bytes == null) {
+            gpsStatus = if (usePhone) "Waiting for fresh GPS" else ""
+            return true
+        }
         ble.send(bytes) { ok ->
             lost(
                 if (ok) "GPS change requested. Wait for reboot and Retry."
@@ -376,6 +400,7 @@ class Tracker : Application() {
                 false,
             )
         }
+        return true
     }
 
     // Clock for own automatic writes stays separate from the manual position rate guard.
@@ -417,7 +442,7 @@ class Tracker : Application() {
                 text.toByteArray().size > 200
         )
             return
-        if (fix != null && (!fix.fresh() || now() - guardTime < 11)) return
+        if (fix != null && (gpsPaused || !fix.fresh() || now() - guardTime < 11)) return
         val line = Line(0, 0, text, now(), "Sending…", false)
         append(channel, line)
         draftLine = line
@@ -499,7 +524,7 @@ class Tracker : Application() {
     // Reboots may strip the external flag. A newer import or RX time alone
     // cannot establish that the receiver acquired a post-switch GPS fix.
     private fun receiveHandheld(position: Fields, clock: Clock) {
-        if (position.externalPosition) return
+        if (gpsPaused || position.externalPosition) return
         val point = position.point(clock)
         val cutoff = store.receiverCutoffs[identity]
         if (cutoff != null) {

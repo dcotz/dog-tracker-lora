@@ -1,6 +1,6 @@
 # Dog Tracking for Android
 
-Native Kotlin field preview **0.1.2 (3)**, minimum SDK 27. The reference tablet is the Samsung Galaxy Tab A SM-T580 running Android 8.1. Davide reported a successful initial run of Dog Tracking on the tablet. See the field checklist for the outstanding device checks.
+Native Kotlin field preview **0.1.3 (4)**, minimum SDK 27. The reference tablet is the Samsung Galaxy Tab A SM-T580 running Android 8.1. Davide reported a successful initial run of Dog Tracking on the tablet. See the field checklist for the outstanding device checks.
 
 [User guide](USER_GUIDE.md) · [14 field scenarios and parity notes](ACCEPTANCE.md) · [Repository layout](../../README.md)
 
@@ -58,6 +58,12 @@ Remote positions follow the [shared ordering rules](../../docs/TRACKING_BEHAVIOU
 Older version-1 snapshots open without a migration. A pending restoration without a saved cutoff gets a conservative boundary when reconnecting in receiver mode. A completed switch made entirely on an older build cannot be dated retroactively. Reset preserves pending safeguards. See [field check 11](ACCEPTANCE.md) before relying on this build outdoors.
 
 State uses private no-backup AtomicFiles. The profile and chat snapshot includes location, timestamps, device identifiers and sharing preferences. Offline geometry is separate. Broadcast chat history uses the receiver ID, slot and SHA-256 fingerprint of the channel bytes. The app does not persist channel keys, pairing codes, a walker trail or the optional imagery key. The address and mesh ID pair scopes phone-sharing consent. A failed snapshot read disables replacement. Stop before clearing app storage or uninstalling and restore onboard GPS first.
+
+### Settings and recovery in 0.1.3
+
+[Store.commitSettings](app/src/main/java/com/dcotz/dogtracking/Store.kt) stages edits on the main thread using a separate settings copy. Replace profile entries when editing them. Live reading objects remain shared. The version-1 JSON layout is unchanged. Settings writes sync the file and verify the bytes after AtomicFile finishes before publishing the copy. An unverifiable result blocks further writes in this process to protect the on-disk state. Ordinary chat and reading saves skip the extra read.
+
+[Tracker](app/src/main/java/com/dcotz/dogtracking/Tracker.kt) prepares a GPS command before committing consent, restoration responsibility and the receiver cutoff together. It issues the command only after success. A pending restoration survives until the matching receiver reports enabled GPS and that update saves. A failed connection snapshot closes the link. A failed source change suspends the affected identity across reconnects in this process. A failed reset disconnects and pauses previously consenting identities. A process restart reads the last durable state. See [failed saves](USER_GUIDE.md#if-settings-cannot-be-saved) and [F07](../../tests/SCENARIOS.md).
 
 ## Protocol and platform references
 

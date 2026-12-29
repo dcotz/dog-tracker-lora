@@ -16,8 +16,7 @@ fun MainActivity.compass(): View {
                 .setItems(
                     items.map { "${symbols[it.kind]} ${app.name(it.number)}" }.toTypedArray()
                 ) { _, i ->
-                    db.selected = items[i].number
-                    db.save()
+                    db.commitSettings { selected = items[i].number }
                     refresh()
                 }
                 .show()
