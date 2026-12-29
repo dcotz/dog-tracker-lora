@@ -296,3 +296,16 @@ class CaptureTests(unittest.TestCase):
                          [11, 11, 13, 12])
         self.radio.unsubscribe(monitor)
         self.radio.disconnect()
+
+    def test_signal_measurements_and_missing_values(self):
+        def produce():
+            packet = self.steps[0]["packet"]
+            self.deliver(1, dict(packet, rxRssi=-119, rxSnr=-4.25))
+            self.deliver(2, dict(packet, id=90, rxRssi=0, rxSnr=0))
+            self.deliver(3, dict(packet, id=91))
+            self.now += 60
+            self.radio._handle("progress", self.now)
+
+        self.capture(produce)
+        signals = [(row["rx_rssi_dbm"], row["rx_snr_db"]) for row in self.rows()]
+        self.assertEqual(signals, [("-119", "-4.25"), ("0", "0"), ("NA", "NA")])
