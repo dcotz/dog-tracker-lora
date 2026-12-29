@@ -4,25 +4,27 @@ This internal Python package supplies the combined app, the standalone logger HM
 
 ## Reuse in another application
 
-Install only the backend dependencies with `python -m pip install -r libraries/radio/requirements.txt` from the repository root. Make `libraries/` importable in your launcher, then use `from radio.manager import RadioManager`. Create one manager per application inside the main guard so spawned workers can import the launcher safely. Share sessions across consumers in that process. Keep presentation, persistence and packet filtering in the consuming app. See [the manager](manager.py) and [session](session.py) for the API and the lifecycle below for cleanup.
+Install only the backend dependencies with `python -m pip install -r libraries/radio/requirements-py312.txt` from the repository root. Make `libraries/` importable in your launcher, then use `from radio.manager import RadioManager`. Create one manager per application inside the main guard so spawned workers can import the launcher safely. Share sessions across consumers in that process. Keep presentation, persistence and packet filtering in the consuming app. See [the manager](manager.py) and [session](session.py) for the API and the lifecycle below for cleanup.
 
 ## Qt-free install
 
-From the repository root use a separate Python 3.10+ environment. This includes the Meshtastic SDK, serial and PubSub dependencies and supports the CLI in this checkout. No desktop libraries are required.
+The [radio lock](requirements-py312.txt) also constrains both Python apps during [lock generation](../../docs/BUILDS.md). Keep this environment separate from Qt.
+
+From the repository root use a separate Python 3.12 environment. This includes the Meshtastic SDK, serial and PubSub dependencies and supports the CLI in this checkout. No desktop libraries are required.
 
 Windows PowerShell
 
 ```powershell
-py -3 -m venv .radio-env
-.\.radio-env\Scripts\python.exe -m pip install -r libraries/radio/requirements.txt
+py -3.12 -m venv .radio-env
+.\.radio-env\Scripts\python.exe -m pip install -r libraries/radio/requirements-py312.txt
 .\.radio-env\Scripts\python.exe "apps/desktop/position_logger/position_logger.py" --help
 ```
 
 macOS
 
 ```sh
-python3 -m venv .radio-env
-.radio-env/bin/python -m pip install -r libraries/radio/requirements.txt
+python3.12 -m venv .radio-env
+.radio-env/bin/python -m pip install -r libraries/radio/requirements-py312.txt
 .radio-env/bin/python "apps/desktop/position_logger/position_logger.py" --help
 ```
 
@@ -30,10 +32,10 @@ See the [logger guide](../../apps/desktop/position_logger/README.md) for capture
 
 ## Install and use
 
-Use the [Windows or macOS setup](../../apps/desktop/README.md#first-launch) to create a Python 3.10+ virtual environment. From the repository root with that environment active, install and launch the combined app.
+Use the [Windows or macOS setup](../../apps/desktop/README.md#first-launch) to create a Python 3.12 virtual environment. From the repository root with that environment active, install and launch the combined app.
 
 ```sh
-python -m pip install -r requirements.txt
+python -m pip install -r apps/desktop/requirements-py312.txt
 python "apps/desktop/mesh_toolkit.py"
 ```
 

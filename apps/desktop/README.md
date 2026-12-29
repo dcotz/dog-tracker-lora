@@ -12,21 +12,21 @@ The [web service](../../backend/tracking_service/README.md) and Mesh Toolkit imp
 
 ## First launch
 
-Use 64-bit Python 3.10 or later with compatible PySide6 wheels. Open the **repository root** in VS Code. In **Terminal → New Terminal**, run the block for your platform. If the platform-specific environment already exists (`.venv` on Windows or `venv` on macOS), skip its creation. After setup choose **Python: Select Interpreter** and select that environment. Use a visible directory name on macOS: Qt may ignore platform plugins installed inside hidden dot-directories. The macOS launch command also sets the environment's package path explicitly.
+Use 64-bit Python 3.12 with compatible PySide6 wheels. Open the **repository root** in VS Code. In **Terminal → New Terminal**, run the block for your platform. If the platform-specific environment already exists (`.venv` on Windows or `venv` on macOS), skip its creation. After setup choose **Python: Select Interpreter** and select that environment. Use a visible directory name on macOS: Qt may ignore platform plugins installed inside hidden dot-directories. The macOS launch command also sets the environment's package path explicitly.
 
 ### Windows PowerShell
 
 ```powershell
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r apps/desktop/requirements-py312.txt
 .\.venv\Scripts\python.exe "apps/desktop/mesh_toolkit.py"
 ```
 
 ### macOS
 
 ```sh
-python3 -m venv venv
-venv/bin/python -m pip install -r requirements.txt
+python3.12 -m venv venv
+venv/bin/python -m pip install -r apps/desktop/requirements-py312.txt
 PYTHONPATH="$(venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')" \
   venv/bin/python "apps/desktop/mesh_toolkit.py"
 ```
@@ -61,7 +61,7 @@ Use [Connection diagnostics](USER_GUIDE.md#connection-diagnostics) to distinguis
 | [position_viewer/](position_viewer/README.md) | CSV validation, statistics, table and plots | Review tab and standalone viewer |
 | [shared/](shared/README.md) | Node picker, packet text and embedded map | Imported by the tabs that use each component |
 
-The [root requirements file](../../requirements.txt) includes the [logger](position_logger/requirements.txt) and [viewer](position_viewer/requirements.txt) dependency lists. Install once for the combined app. When upgrading, rerun the pip command above in the same environment to pick up `zeroconf` for Wi-Fi discovery. These folders are built-in Python packages. There is no plugin installer or registration step.
+The [Python 3.12 lock](requirements-py312.txt) pins the combined app and shared radio packages. For other Python versions see [build guidance](../../docs/BUILDS.md). The [root requirements file](../../requirements.txt) includes the [logger](position_logger/requirements.txt) and [viewer](position_viewer/requirements.txt) dependency lists. Install once for the combined app. When upgrading, rerun the pip command above in the same environment to pick up `zeroconf` for Wi-Fi discovery. These folders are built-in Python packages. There is no plugin installer or registration step.
 
 ## Independent tracker logs
 
@@ -85,7 +85,7 @@ Both desktop logging windows support [independent rows](USER_GUIDE.md#log) on on
 
 ## Dependency baseline
 
-These earlier startup observations predate Wi-Fi discovery. Use the current requirements files for installation. Two fresh Linux environments used CPython 3.12.16, Meshtastic 2.7.11, Bleak 3.1.0, PyPubSub 4.0.7, pyserial 3.5 and protobuf 7.37.0. The [Qt-free environment](../../libraries/radio/README.md#qt-free-install) displayed CLI help. The full install added PySide6 6.12.1, folium 0.20.0, keyring 25.7.0 and Matplotlib 3.11.2. The combined window stayed open offscreen for seven seconds with software rendering and cloud device-access warnings. These are installation and startup observations only. Dependency ranges remain in requirements files. Windows, macOS, map rendering and radio operation require separate checks.
+These earlier startup observations predate Wi-Fi discovery. Use the Python 3.12 lock above for installation. Two fresh Linux environments used CPython 3.12.16, Meshtastic 2.7.11, Bleak 3.1.0, PyPubSub 4.0.7, pyserial 3.5 and protobuf 7.37.0. The [Qt-free environment](../../libraries/radio/README.md#qt-free-install) displayed CLI help. The full install added PySide6 6.12.1, folium 0.20.0, keyring 25.7.0 and Matplotlib 3.11.2. The combined window stayed open offscreen for seven seconds with software rendering and cloud device-access warnings. These are installation and startup observations only. Dependency ranges remain in requirements files. Windows, macOS, map rendering and radio operation require separate checks.
 
 ## Smoke checklist
 

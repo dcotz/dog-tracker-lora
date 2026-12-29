@@ -36,6 +36,8 @@ The app now manages the connected handheld’s GPS mode and can supply its mesh 
 
 ## Open in Xcode 16.2
 
+The shared scheme uses Apple frameworks with no external package restore. Record the exact Xcode build and SDK using the [build guide](../../docs/BUILDS.md) before comparing device results.
+
 Use a Mac with Xcode 16.2 and the iOS platform installed. The deployment target is iOS 16.0. For a device run use an iPhone running iOS 16 or later that your Xcode installation supports.
 
 For a fresh checkout, run in Terminal

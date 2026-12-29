@@ -123,14 +123,14 @@ The map stays available after Stop. Starting from idle resets it. Restarting one
 
 ## Install dependencies on macOS
 
-Open the repository folder in VS Code. Choose **Terminal → New Terminal** and run `python3 --version`. If Python is missing or older than 3.10, download the [Python 3 macOS installer](https://www.python.org/downloads/macos/), run the installer, then open a fresh terminal and check the version again.
+Open the repository folder in VS Code. Choose **Terminal → New Terminal** and run `python3.12 --version`. If Python is missing or a different minor version, download the [Python 3 macOS installer](https://www.python.org/downloads/macos/), run the installer, then open a fresh terminal and check the version again.
 
 From the repository root, create a private Python environment once and install the logger dependencies.
 
 ```sh
-python3 -m venv venv
+python3.12 -m venv venv
 source venv/bin/activate
-python -m pip install -r "apps/desktop/position_logger/requirements.txt"
+python -m pip install -c apps/desktop/requirements-py312.txt -r "apps/desktop/position_logger/requirements.txt"
 ```
 
 Meshtastic provides the radio API, PyPubSub supplies the `pubsub` event listener, and pyserial provides `serial` for USB communication and port discovery. Pip installs their dependencies automatically.
@@ -166,13 +166,13 @@ Open the repository folder in VS Code. Choose **Terminal → New Terminal** and 
 
 ### Install Python and dependencies
 
-Run `py -3 --version`. If Python is missing or older than 3.10, install [Python for Windows](https://www.python.org/downloads/windows/), restart VS Code and check again. If only `python --version` works and reports Python 3.10 or newer, use `python` in place of `py -3` below.
+Run `py -3.12 --version`. If Python is missing or a different minor version, install [Python for Windows](https://www.python.org/downloads/windows/), restart VS Code and check again. If only `python --version` works and reports Python 3.12, use `python` in place of `py -3.12` below.
 
 Create the Windows virtual environment once. These commands call its Python interpreter directly, so you can skip PowerShell activation.
 
 ```powershell
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r "apps/desktop/position_logger/requirements.txt"
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -c apps/desktop/requirements-py312.txt -r "apps/desktop/position_logger/requirements.txt"
 ```
 
 With the Microsoft Python extension installed, press **Ctrl+Shift+P**, choose **Python: Select Interpreter** and select `.venv\Scripts\python.exe`.
