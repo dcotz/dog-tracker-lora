@@ -1,4 +1,4 @@
-# Dog Tracking web dashboard · 0.2.1
+# Dog Tracking web dashboard · 0.2.2
 
 Use the [server setup](../../backend/tracking_service/README.md) to start the dashboard. Open the printed address in a browser. Do not open index.html directly. Every browser uses the same home receiver and shared register. For a second device use the [trusted LAN setup](../../backend/tracking_service/README.md#trusted-lan-access). The address 127.0.0.1 always points to the device running the browser.
 
@@ -61,6 +61,7 @@ Status shows the configured receiver first and only registered trackers below it
 
 The header distinguishes the browser losing its server from the server losing its radio. Cached positions are still visible. Check the last packet age too. A connected, quiet receiver may hear no traffic. Each row shows independent information.
 
+- The marker keeps the last accepted position. Repeating its packet ID or GPS fix time leaves the marker and receipt age unchanged. A new fix at the same coordinates still counts. If GPS time is missing, report time or radio reception can help order packets. Neither proves a fresh GPS fix. A fully undated packet cannot replace a dated position.
 - GPS fix uses the GPS solution timestamp. Report uses that or the position packet time. Radio RX uses the receiving radio's clock. Server shows when the service received a packet or sampled the local SDK cache. Unknown means the timestamp is absent or unusable. Unsynchronised clocks can affect ordering.
 - A report is stale at 3 minutes for positions or 15 minutes for battery using the older available report and radio time. Neither timestamp means age unknown. Server import alone never establishes freshness. These are display thresholds, independent of transmission settings.
 - Invalid coordinates, the zero pair, explicit no-fix, future clocks beyond 30 seconds, duplicate latest IDs and older comparable reports cannot displace good data. Without comparable timestamps, dating is limited. Two entirely undated reports use arrival order. Missing altitude stays unknown. External power above 100 is not a percentage. Other telemetry cannot refresh battery age. RSSI and SNR belong to each accepted packet.

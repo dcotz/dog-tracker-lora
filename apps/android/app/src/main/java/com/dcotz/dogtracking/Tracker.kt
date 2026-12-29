@@ -573,9 +573,16 @@ class Tracker : Application() {
             profile.battery = b
         } else {
             if (own) return receiveHandheld(data, clock)
-            val p = data.point(clock)
+            val report = data.fixed(4)
+            if ((m.rx ?: 0L) > t + 30 || (data.fixed(7) ?: 0L) > t + 30 ||
+                (clock.source == null && (report ?: 0L) > t + 30)) return
+            val remote = clock.copy(report = credible(report, t), packetId = m.packet.takeIf { it != 0L })
+            val p = data.point(remote)
             senders.add(m.from)
-            if (profile == null || profile.point?.time?.accepts(clock) == false) return
+            if (profile == null) return
+            val old = profile.point?.time
+            if (p == null && old?.accepts(clock) == false) return
+            if (p != null && old?.acceptsPosition(remote) == false) return
             profile.noFix = p == null
             if (p != null) profile.point = p
         }

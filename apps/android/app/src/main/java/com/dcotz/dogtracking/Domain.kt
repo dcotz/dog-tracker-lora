@@ -37,7 +37,24 @@ fun elapsed(s: Long) =
 
 fun age(t: Long?) = t?.let { elapsed(now() - it) + " ago" } ?: "unknown"
 
-data class Clock(val rx: Long = now(), val radio: Long? = null, val source: Long? = null) {
+data class Clock(
+    val rx: Long = now(),
+    val radio: Long? = null,
+    val source: Long? = null,
+    val report: Long? = null,
+    val packetId: Long? = null,
+) {
+    // Remote positions only. Report time helps order packets without inventing a fix.
+    fun acceptsPosition(next: Clock): Boolean {
+        if (packetId != null && packetId == next.packetId) return false
+        val previous = source ?: report
+        val incoming = next.source ?: next.report
+        if (previous != null && incoming != null) return incoming > previous
+        val baseline = previous ?: radio ?: return true
+        val candidate = incoming ?: next.radio ?: return false
+        return candidate > baseline && (incoming != null || radio == null || candidate > radio)
+    }
+
     fun accepts(next: Clock): Boolean {
         if (source != null && next.source != null && next.source != source)
             return next.source > source

@@ -6,7 +6,14 @@ struct ReportTiming: Codable {
     let source: Date?
     let radio: Date?
 
-    init(source: UInt32?, radio: UInt32?, now: Date = Date()) {
+    // Optional so saved profiles from before build 41 remain readable.
+    let report: Date?
+    let packetID: UInt32?
+
+    init(source: UInt32?, radio: UInt32?, report: UInt32? = nil,
+         packetID: UInt32? = nil, now: Date = Date()) {
+        self.report = Self.valid(report, now: now)
+        self.packetID = packetID == 0 ? nil : packetID
         self.radio = Self.valid(radio, now: now)
         self.source = Self.valid(source, now: now)
     }
@@ -23,6 +30,23 @@ struct ReportTiming: Codable {
         if let source, let previous = other?.source, source != previous { return source < previous }
         if let radio, let previous = other?.radio { return radio < previous }
         return false
+    }
+
+    /// Compare remote positions for one sender. Position.time can order
+    /// reports but must never populate the GPS fix age or navigation origin.
+    func advancesPosition(over old: ReportTiming?) -> Bool {
+        guard let old else { return true }
+        if let packetID, packetID == old.packetID { return false }
+        if let next = source ?? report, let previous = old.source ?? old.report {
+            return next > previous
+        }
+        guard let previous = old.source ?? old.report ?? old.radio else { return true }
+        guard let next = source ?? report ?? radio, next > previous else { return false }
+        // An RX-only replacement must also advance the previous radio clock.
+        if source == nil && report == nil, let previousRX = old.radio {
+            return next > previousRX
+        }
+        return true
     }
 
     static let staleAfter: TimeInterval = 90

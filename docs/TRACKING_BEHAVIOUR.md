@@ -45,6 +45,17 @@ A fresh phone fix must be under 30 seconds old. Automatic offers are rate-limite
 
 Group chat excludes direct messages. Sharing coordinates is an explicit action with separate text and position packets. Either can fail. The text may reveal precise coordinates. Submission is not delivery. A help message does not contact emergency services.
 
+## Remote position ordering
+
+iOS 1.3.1 (41), Android 0.1.2 (3) and web 0.2.2 address D2 and the ordering part of D3. Apply these rules per remote sender to valid coordinates before replacing the marker or its receipt time.
+
+1. Ignore a repeat of the retained nonzero packet ID. This is a latest-point check, not a permanent ID history.
+2. Use GPS timestamp, falling back to Position.time for ordering only. If both reports have such a clock, require a strict increase even if radio RX advanced.
+3. Otherwise compare each report using its available source or radio RX. A radio-only candidate must also beat the previous RX when available. With no prior usable clock, accept by arrival. Never replace a dated point with a fully undated one.
+4. Ignore pre-2020 clocks. Reject a remote report if the GPS, fallback used for ordering or radio RX clock is more than 30 seconds ahead. Import time cannot establish a fresh fix. Unsynchronised clocks can still misorder observations.
+
+Warnings remain at 90 seconds on mobile and 180 on web. Handheld GPS restoration, battery comparisons and desktop raw capture retain their own rules. See [manual checks](../tests/SCENARIOS.md).
+
 ## Changes after the baseline
 
 Mesh Toolkit 1.9.2 and web 0.2.1 address D4. The shared session bounds submission to 15 seconds including SDK execution. A late reply can release the sender but cannot change the unconfirmed outcome. See [F04](../tests/SCENARIOS.md). Stalled hardware verification remains pending.

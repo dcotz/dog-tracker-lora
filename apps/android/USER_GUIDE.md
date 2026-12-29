@@ -32,6 +32,8 @@ Choose any saved target on Compass. Hold the device flat and rotate until the co
 
 Status pins the handheld above the profiles. **Show on Map** off collapses a profile and excludes it from fitting. Hidden profiles still receive reports and work in Compass. Turning the switch back on reveals the latest data. Battery 0% is valid, Powered means external power, and Unavailable means unknown. A cached handheld battery has unknown age. Heights compare matching sea level or ellipsoid references only. Above and below are relative to you.
 
+The marker keeps the last accepted position. Repeating its packet ID or GPS fix time leaves the marker and receipt age unchanged. A new fix at the same coordinates still counts. If GPS time is missing, report time or radio reception can help order packets. Neither proves a fresh GPS fix. A fully undated packet cannot replace a dated position.
+
 Phone RX is when the phone imported a report. Radio RX is when the handheld received it. GPS fix or Sample describes the original measurement. A new arrival may contain an old fix. Position warnings start at 90 seconds, checking GPS first, radio second and import third. An unknown time is not evidence of freshness. Battery has a separate clock. A no-fix report keeps the earlier valid position. Ages use completed seconds, minutes, hours, days, weeks and 30-day months.
 
 ## GPS and safety
