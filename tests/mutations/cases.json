@@ -1,0 +1,130 @@
+[
+  {
+    "id": "R1",
+    "component": "radio",
+    "path": "libraries/radio/session.py",
+    "description": "Allow a new send while the timed-out writer is busy",
+    "before": "if self._draining_send:",
+    "after": "if False:"
+  },
+  {
+    "id": "R2",
+    "component": "radio",
+    "path": "libraries/radio/readings.py",
+    "description": "Refresh receipt age on an invalid fix",
+    "before": "replace(previous, no_fix=True)",
+    "after": "replace(previous, no_fix=True, position_at=received)"
+  },
+  {
+    "id": "R3",
+    "component": "radio",
+    "path": "libraries/radio/readings.py",
+    "description": "Replace battery receipt time with position time",
+    "before": "point=point, position_at=received",
+    "after": "point=point, position_at=received, battery_at=received"
+  },
+  {
+    "id": "D1",
+    "component": "desktop",
+    "path": "apps/desktop/position_logger/position_logger.py",
+    "description": "Record duplicate packets",
+    "before": "if packet_id in log.seen:",
+    "after": "if False:"
+  },
+  {
+    "id": "D2",
+    "component": "desktop",
+    "path": "apps/desktop/position_logger/position_logger.py",
+    "description": "Ignore the timed recording deadline",
+    "before": "else start + args.minutes * 60",
+    "after": "else math.inf"
+  },
+  {
+    "id": "D3",
+    "component": "desktop",
+    "path": "apps/desktop/position_logger/position_logger.py",
+    "description": "Drop signal strength from CSV",
+    "before": "packet.get(\"rxRssi\")",
+    "after": "None"
+  },
+  {
+    "id": "D4",
+    "component": "desktop",
+    "path": "apps/desktop/position_logger/position_logger.py",
+    "description": "Let MQTT traffic enter the radio log",
+    "before": " or packet.get(\"viaMqtt\"):",
+    "after": ":"
+  },
+  {
+    "id": "S1",
+    "component": "backend",
+    "path": "backend/tracking_service/state.py",
+    "description": "Accept older dated reports",
+    "before": "return report[\"source\"] > old[\"source\"]",
+    "after": "return True"
+  },
+  {
+    "id": "S2",
+    "component": "backend",
+    "path": "backend/tracking_service/tracks.py",
+    "description": "Remove route capacity limit",
+    "before": "(points + [point])[-self.options[\"limit\"]:]",
+    "after": "(points + [point])"
+  },
+  {
+    "id": "S3",
+    "component": "backend",
+    "path": "backend/tracking_service/tracks.py",
+    "description": "Accept queued points from before Track started",
+    "before": " or report[\"imported\"] < route[\"since\"]",
+    "after": ""
+  },
+  {
+    "id": "S4",
+    "component": "backend",
+    "path": "backend/tracking_service/state.py",
+    "description": "Accept RX-only positions older than the last radio receipt",
+    "before": "return bool(report[\"source\"] or not old[\"rx\"] or candidate > old[\"rx\"])",
+    "after": "return True"
+  },
+  {
+    "id": "A1",
+    "component": "backend",
+    "path": "backend/tracking_service/access.py",
+    "description": "Accept an incorrect Settings password",
+    "before": "valid = secrets.compare_digest(candidate, saved[1])",
+    "after": "valid = True"
+  },
+  {
+    "id": "A2",
+    "component": "backend",
+    "path": "backend/tracking_service/access.py",
+    "description": "Accept a grant at its exact expiry",
+    "before": ", 0) > time.monotonic()",
+    "after": ", 0) >= time.monotonic()"
+  },
+  {
+    "id": "M1",
+    "component": "backend",
+    "path": "backend/tracking_service/receiver.py",
+    "description": "Retry a failed broadcast automatically",
+    "before": "            await asyncio.wrap_future(self.session.send_text(slot, text))",
+    "after": "            try:\n                await asyncio.wrap_future(self.session.send_text(slot, text))\n            except ConnectionError:\n                await asyncio.wrap_future(self.session.send_text(slot, text))"
+  },
+  {
+    "id": "W1",
+    "component": "web",
+    "path": "apps/web/app.js",
+    "description": "Show old battery telemetry as recent for an hour",
+    "before": "[\"Battery\",p.battery,900]",
+    "after": "[\"Battery\",p.battery,3600]"
+  },
+  {
+    "id": "W2",
+    "component": "web",
+    "path": "apps/web/app.js",
+    "description": "Mark a position stale after 15 minutes instead of three",
+    "before": "[\"Position\",p.position,180]",
+    "after": "[\"Position\",p.position,900]"
+  }
+]
