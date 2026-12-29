@@ -121,6 +121,94 @@ class RecoveryTest {
         assertEquals("{broken", file.readText())
     }
 
+    // Only the simulated application's private directory is involved. A regular
+    // file at the directory path makes AtomicFile.startWrite fail even as root.
+    private fun withoutWritableStore(action: () -> Unit) {
+        val dir = app.noBackupFilesDir
+        val saved = dir.resolveSibling("saved-snapshot")
+        val blocker = dir.resolveSibling("write-blocker")
+        val original = dir.resolve("state.json").readBytes()
+        check(dir.renameTo(saved))
+        try {
+            check(dir.createNewFile())
+            action()
+        } finally {
+            if (dir.isFile) check(dir.renameTo(blocker))
+            check(saved.renameTo(dir))
+        }
+        assertArrayEquals(original, dir.resolve("state.json").readBytes())
+    }
+
+    private fun verifyFailedChange(wasPhone: Boolean, reset: Boolean = false) {
+        val key = app.identity
+        val mode = if (wasPhone) 0L else 1L
+        val remote = 0x20000001L
+        assertTrue(app.store.commitSettings {
+            profiles.add(Profile(remote, "Demo", 0, 0))
+            address = this@RecoveryTest.address
+            if (wasPhone) {
+                consent.add(key)
+                restore.add(key)
+            }
+        })
+        app.lost("Disconnected", false)
+        handshake(mode = mode)
+        assertTrue(app.usable && app.supported)
+        assertEquals(wasPhone, app.phone)
+        assertFalse(app.gpsPaused)
+        val session = app.session
+        withoutWritableStore {
+            if (reset) {
+                app.reset()
+                assertFalse(app.ready)
+                assertTrue(app.status.contains("Reset failed"))
+            } else {
+                // Both modes require a GPS command here. With no open GATT,
+                // sending would synchronously call lost() and advance the session.
+                assertFalse(app.ble.open)
+                assertFalse(app.choose(!wasPhone))
+                assertEquals(session, app.session)
+                assertTrue(app.ready)
+                assertTrue(app.gpsPaused)
+            }
+            assertFalse(app.phone)
+            assertTrue(app.store.error.isNotEmpty())
+        }
+
+        if (app.ready) app.lost("Disconnected", false)
+        handshake(mode = mode)
+        assertTrue(app.ready)
+        assertTrue(app.gpsPaused)
+        assertFalse(app.phone)
+        assertNull(app.origin)
+
+        // A later telemetry write must persist the new reading, never the rejected edit.
+        val telemetry = Wire.msg(2, Wire.num(1, 42))
+        val data = Wire.num(1, 67) + Wire.msg(2, telemetry)
+        app.frame(Wire.msg(2, Wire.fixed(1, remote) + Wire.msg(4, data)))
+        val reopened = Store(app)
+        assertEquals(42L, reopened.profiles.single().battery?.level)
+        assertEquals(address, reopened.address)
+        assertEquals(wasPhone, key in reopened.consent)
+        assertEquals(wasPhone, key in reopened.restore)
+        assertFalse(key in reopened.receiverCutoffs)
+        assertTrue(app.gpsPaused)
+
+        // Explicitly reconfirm the existing mode. This requires no hardware write.
+        assertTrue(app.choose(wasPhone))
+        assertFalse(app.gpsPaused)
+        assertEquals(wasPhone, app.phone)
+    }
+
+    @Test
+    fun failedPhoneConsentDoesNotEnableSharing() = verifyFailedChange(wasPhone = false)
+
+    @Test
+    fun failedRevocationPausesSharingAcrossReconnect() = verifyFailedChange(wasPhone = true)
+
+    @Test
+    fun failedReceiverResetKeepsConsentPaused() = verifyFailedChange(wasPhone = true, reset = true)
+
     @Test
     fun restoreIntentSurvivesUntilMatchingCompletionConfirmsGpsEnabled() {
         val key = app.identity

@@ -85,6 +85,35 @@ class TrackerFrameTest {
     }
 
     @Test
+    fun newTwoDimensionalFixClearsBothSavedHeights() {
+        fun deliver(fixType: Long, stamp: Long, latitude: Long) {
+            // Keep both height fields in the 2D payload too. Neither the old
+            // heights nor these newly reported values may survive a 2D fix.
+            val position = Wire.fixed(1, latitude) + Wire.fixed(2, 10000000) +
+                Wire.num(3, 80) + Wire.num(9, 202) + // HAE 101 encoded as sint32
+                Wire.fixed(7, stamp) + Wire.num(18, fixType)
+            val data = Wire.num(1, 3) + Wire.msg(2, position)
+            app.frame(Wire.msg(2, Wire.fixed(1, a) + Wire.msg(4, data) + Wire.fixed(6, stamp)))
+        }
+
+        deliver(3, 1700000000, 10000000)
+        val first = requireNotNull(dog.point)
+        assertEquals(80.0, first.msl)
+        assertEquals(101.0, first.hae)
+        assertEquals(first, Store(app).profiles.first().point)
+
+        deliver(2, 1700000010, 20000000)
+        val next = requireNotNull(dog.point)
+        assertEquals(2.0, next.lat, 0.0000001)
+        assertEquals(1700000010L, next.time.source)
+        assertFalse(dog.noFix)
+        assertNull(next.msl)
+        assertNull(next.hae)
+        assertEquals("Unavailable", first.height(next))
+        assertEquals(next, Store(app).profiles.first().point)
+    }
+
+    @Test
     fun lateImportsCannotReplaceDatedPosition() {
         receive("dated")
         val accepted = requireNotNull(dog.point)

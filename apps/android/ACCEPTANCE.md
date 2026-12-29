@@ -12,6 +12,8 @@ Sync from a clean checkout with JDK 17 and SDK 35. Build Debug, upgrade over bui
 
 ## Settings failure checks for build 4
 
+The API 27 tests cover failed GPS consent, revocation and reset writes in a disposable sandbox. They also check that the latest 2D fix clears both saved heights. On the tablet, verify the displayed altitude difference becomes unavailable after a 3D to 2D transition.
+
 Use [F07](../../tests/SCENARIOS.md) on a disposable installation. Check profile editing, visibility and selection after a failed write. Confirm a later incoming report cannot commit the rejected edits. Upgrade from build 3 and check saved profiles, remembered receiver and pending restoration. Verify successful Phone and Receiver changes through radio reboot and app restart.
 
 ## Decisions against the pinned version
