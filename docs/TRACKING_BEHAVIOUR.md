@@ -58,6 +58,8 @@ Warnings remain at 90 seconds on mobile and 180 on web. Handheld GPS restoration
 
 ## Changes after the baseline
 
+Android 0.1.3 (4) addresses D5 with verified settings commits before GPS commands. Failed changes pause sharing in process. Restart uses durable consent, which may predate a failed reset or revocation. See [recovery instructions](../apps/android/USER_GUIDE.md#if-settings-cannot-be-saved). Device verification remains pending.
+
 Mesh Toolkit 1.9.2 and web 0.2.1 address D4. The shared session bounds submission to 15 seconds including SDK execution. A late reply can release the sender but cannot change the unconfirmed outcome. See [F04](../tests/SCENARIOS.md). Stalled hardware verification remains pending.
 
 Android 0.1.1 (2) implements D1 for cached and live handheld reports. Unlike the iOS first-fix gate, Android retains the cutoff after a successful fix, so a later undated report cannot replace it. See [Android GPS handling](../apps/android/README.md) and [F01](../tests/SCENARIOS.md). Physical verification remains pending.

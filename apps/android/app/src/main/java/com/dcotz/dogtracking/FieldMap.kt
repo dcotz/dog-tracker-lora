@@ -125,8 +125,7 @@ class FieldMap(context: Context, val app: Tracker) : View(context) {
                         .minByOrNull { hypot(it.value.x - e.x, it.value.y - e.y) }
                         ?.let {
                             if (hypot(it.value.x - e.x, it.value.y - e.y) < 26 * d) {
-                                app.store.selected = it.key
-                                app.store.save()
+                                app.store.commitSettings { selected = it.key }
                                 invalidate()
                             }
                         }

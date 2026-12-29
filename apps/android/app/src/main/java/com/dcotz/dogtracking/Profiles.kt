@@ -34,7 +34,7 @@ fun MainActivity.tracking() = page {
     if (h != null) addView(button("Stop Hiking Mode") { app.stop() })
     else
         addView(
-            button("Start Hiking Mode", app.usable && (!app.phone || app.origin != null)) {
+            button("Start Hiking Mode", app.usable && !app.gpsPaused && (!app.phone || app.origin != null)) {
                 app.start()
             }
         )
@@ -48,8 +48,7 @@ fun MainActivity.tracking() = page {
         )
     addView(
         toggle("Hiking message alerts", db.alerts) {
-            db.alerts = it
-            db.save()
+            if (!db.commitSettings { alerts = it }) return@toggle
             if (it && Build.VERSION.SDK_INT >= 33 && !app.allowed(POST_NOTIFICATIONS))
                 requestPermissions(arrayOf(POST_NOTIFICATIONS), 3)
             if (!it) app.alerts.clearAll()
@@ -81,8 +80,8 @@ fun MainActivity.tracking() = page {
                     button(
                         (if (phone) "Phone" else "Receiver") +
                             " GPS" +
-                            if (phone == app.phone) " ✓" else "",
-                        app.usable && app.supported && h == null && app.phone != phone,
+                            if (!app.gpsPaused && phone == app.phone) " ✓" else "",
+                        app.usable && app.supported && h == null && (app.gpsPaused || app.phone != phone),
                     ) {
                         gps(phone)
                     }
@@ -160,8 +159,7 @@ fun MainActivity.tracking() = page {
                                     "\n${id(p.number)}",
                                 app.local != p.number,
                             ) {
-                                db.selected = p.number
-                                db.save()
+                                db.commitSettings { selected = p.number }
                             }
                             .apply { setTextColor(p.color) }
                     )
@@ -182,8 +180,7 @@ private fun MainActivity.gps(phone: Boolean) {
             "Stop the phone feed and restore GPS only if disabled by this app. Wait for an onboard fix."
     ask("Change GPS source?", note + " The handheld may reboot. Use Retry to verify it.") {
         if (token == app.session) {
-            app.choose(phone)
-            if (phone) location()
+            if (app.choose(phone) && phone) location()
         }
     }
 }
@@ -245,10 +242,11 @@ private fun MainActivity.profileDialog(kind: Int, p: Profile?) {
         box.addView(
             button("Delete profile") {
                 ask("Delete ${p.name}?", "Remove this profile and its stored readings?", "Delete") {
-                    db.profiles.remove(p)
-                    if (db.selected == p.number) db.selected = 0
-                    db.save()
-                    dlg.dismiss()
+                    val deleted = db.commitSettings {
+                        profiles.remove(p)
+                        if (selected == p.number) selected = 0
+                    }
+                    if (deleted) dlg.dismiss() else error.text = db.error
                 }
             }
         )
@@ -267,7 +265,10 @@ private fun MainActivity.profileDialog(kind: Int, p: Profile?) {
             }
         save.isEnabled = error.text.isEmpty()
     }
-    refreshDialog = ::validate
+    refreshDialog = {
+        validate()
+        if (error.text.isEmpty()) error.text = db.error
+    }
     dlg.setOnDismissListener { refreshDialog = null }
     name.watch(::validate)
     number.watch(::validate)
@@ -280,10 +281,11 @@ private fun MainActivity.profileDialog(kind: Int, p: Profile?) {
         val value =
             if (p?.number == n) p.copy(name = name.text.toString().trim(), color = chosen)
             else Profile(n, name.text.toString().trim(), kind, chosen, p?.visible ?: true)
-        if (p == null) db.profiles.add(value) else db.profiles[db.profiles.indexOf(p)] = value
-        db.selected = n
-        db.save()
-        dlg.dismiss()
+        val saved = db.commitSettings {
+            if (p == null) profiles.add(value) else profiles[profiles.indexOf(p)] = value
+            selected = n
+        }
+        if (saved) dlg.dismiss() else error.text = db.error
         refresh()
     }
 }
@@ -325,8 +327,7 @@ fun MainActivity.statusPage(): View {
             (getChildAt(childCount - 1) as TextView).setTextColor(p.color)
             addView(
                 toggle("Show on Map", p.visible) {
-                    p.visible = it
-                    db.save()
+                    db.commitSettings { profiles[profiles.indexOf(p)] = p.copy(visible = it) }
                 }
             )
             if (!p.visible) continue

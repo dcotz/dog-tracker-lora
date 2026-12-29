@@ -25,22 +25,39 @@ private fun Point.json() =
 
 private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
 
+// Edits run synchronously on the main thread. Replace profile entries on edit:
+// live readings still belong to the original profile until the write succeeds.
+class Settings(previous: Settings? = null) {
+    val profiles: MutableList<Profile> = previous?.profiles?.toMutableList() ?: mutableListOf<Profile>()
+    var selected: Long = previous?.selected ?: 0L
+    var address: String = previous?.address.orEmpty()
+    var receiver: String = previous?.receiver.orEmpty()
+    var alerts: Boolean = previous?.alerts ?: false
+    var offline: Boolean = previous?.offline ?: false
+    val consent: MutableSet<String> = previous?.consent?.toMutableSet() ?: mutableSetOf<String>()
+    val restore: MutableSet<String> = previous?.restore?.toMutableSet() ?: mutableSetOf<String>()
+    val receiverCutoffs: MutableMap<String, Long> = previous?.receiverCutoffs?.toMutableMap() ?: mutableMapOf<String, Long>()
+    val channels: MutableList<Channel> = previous?.channels?.toMutableList() ?: mutableListOf<Channel>()
+}
+
 /** One application-owned snapshot. Refuse replacement when parsing fails. */
 class Store(context: Context) {
     private val file = AtomicFile(context.noBackupFilesDir.resolve("state.json"))
-    var error = ""
+    private var settingsError = ""
+    private var storageError = ""
+    val error get() = storageError.ifBlank { settingsError }
     private var blocked = false
-    val profiles = mutableListOf<Profile>()
-    var selected = 0L
-    var address = ""
-    var receiver = ""
-    var alerts = false
-    var offline = false
-    val consent = mutableSetOf<String>()
-    val restore = mutableSetOf<String>()
-    // Unix seconds keyed by Bluetooth address and local node ID, like consent.
-    val receiverCutoffs = mutableMapOf<String, Long>()
-    val channels = mutableListOf<Channel>()
+    private var settings = Settings()
+    val profiles: List<Profile> get() = settings.profiles
+    val selected get() = settings.selected
+    val address get() = settings.address
+    val receiver get() = settings.receiver
+    val alerts get() = settings.alerts
+    val offline get() = settings.offline
+    val consent: Set<String> get() = settings.consent
+    val restore: Set<String> get() = settings.restore
+    val receiverCutoffs: Map<String, Long> get() = settings.receiverCutoffs
+    val channels: List<Channel> get() = settings.channels
     val chats = mutableMapOf<String, MutableList<Line>>()
     val events = mutableListOf<String>()
 
@@ -57,20 +74,20 @@ class Store(context: Context) {
             if (file.baseFile.exists() || file.baseFile.resolveSibling("state.json.bak").exists()) {
                 val root = JSONObject(file.readFully().decodeToString())
                 require(root.getInt("version") == 1)
-                selected = root.optLong("selected")
-                address = root.optString("address")
-                receiver = root.optString("receiver")
-                offline = root.optBoolean("offline")
-                alerts = root.optBoolean("alerts")
+                settings.selected = root.optLong("selected")
+                settings.address = root.optString("address")
+                settings.receiver = root.optString("receiver")
+                settings.offline = root.optBoolean("offline")
+                settings.alerts = root.optBoolean("alerts")
                 fun strings(k: String, into: MutableCollection<String>) {
                     root.optJSONArray(k)?.let { a ->
                         repeat(a.length()) { into.add(a.getString(it)) }
                     }
                 }
-                strings("restore", restore)
-                strings("consent", consent)
+                strings("restore", settings.restore)
+                strings("consent", settings.consent)
                 root.optJSONObject("receiverCutoffs")?.let { times ->
-                    for (key in times.keys()) receiverCutoffs[key] = times.getLong(key)
+                    for (key in times.keys()) settings.receiverCutoffs[key] = times.getLong(key)
                 }
                 strings("events", events)
                 for (p in root.getJSONArray("profiles").objects()) {
@@ -89,7 +106,7 @@ class Store(context: Context) {
                         p.longOrNull("battery")?.let {
                             Battery(it, p.optJSONObject("sample")?.clock())
                         }
-                    profiles.add(
+                    settings.profiles.add(
                         Profile(
                             p.getLong("id"),
                             p.getString("name"),
@@ -103,7 +120,7 @@ class Store(context: Context) {
                     )
                 }
                 root.optJSONArray("channels")?.objects()?.forEach {
-                    channels.add(
+                    settings.channels.add(
                         Channel(it.getInt("slot"), it.getString("name"), it.getString("key"))
                     )
                 }
@@ -126,17 +143,31 @@ class Store(context: Context) {
             }
         } catch (e: Exception) {
             blocked = true
-            consent.clear()
-            address = ""
-            error = "Storage unreadable. Original data preserved. Saving and GPS changes disabled."
+            settings = Settings()
+            storageError = "Storage unreadable. Original data preserved. Saving and GPS changes disabled."
         }
     }
 
-    fun save(): Boolean {
+    /** Publish preferences only after verifying the exact version-1 snapshot on disk. */
+    fun commitSettings(edit: Settings.() -> Unit): Boolean {
+        val candidate = Settings(settings).apply(edit)
+        if (!write(candidate)) {
+            // A routine later telemetry save must not dismiss this warning.
+            settingsError = "Settings not applied. Check storage and retry the change."
+            return false
+        }
+        settingsError = ""
+        settings = candidate
+        return true
+    }
+
+    fun save(): Boolean = write(settings)
+
+    private fun write(snapshot: Settings): Boolean {
         if (blocked) return false
         return try {
             val people = JSONArray()
-            for (p in profiles) people.put(
+            for (p in snapshot.profiles) people.put(
                 JSONObject()
                     .put("id", p.number)
                     .put("name", p.name)
@@ -166,19 +197,19 @@ class Store(context: Context) {
                 JSONObject()
                     .put("version", 1)
                     .put("profiles", people)
-                    .put("selected", selected)
-                    .put("address", address)
-                    .put("receiver", receiver)
-                    .put("alerts", alerts)
-                    .put("offline", offline)
-                    .put("restore", JSONArray(restore))
-                    .put("consent", JSONArray(consent))
-                    .put("receiverCutoffs", JSONObject(receiverCutoffs))
+                    .put("selected", snapshot.selected)
+                    .put("address", snapshot.address)
+                    .put("receiver", snapshot.receiver)
+                    .put("alerts", snapshot.alerts)
+                    .put("offline", snapshot.offline)
+                    .put("restore", JSONArray(snapshot.restore))
+                    .put("consent", JSONArray(snapshot.consent))
+                    .put("receiverCutoffs", JSONObject(snapshot.receiverCutoffs))
                     .put("events", JSONArray(events))
                     .put(
                         "channels",
                         JSONArray(
-                            channels.map {
+                            snapshot.channels.map {
                                 JSONObject()
                                     .put("slot", it.slot)
                                     .put("name", it.name)
@@ -192,15 +223,27 @@ class Store(context: Context) {
             val out = file.startWrite()
             try {
                 out.write(bytes)
+                if (snapshot !== settings) out.fd.sync()
                 file.finishWrite(out)
             } catch (e: Exception) {
                 file.failWrite(out)
                 throw e
             }
-            error = ""
+            // AtomicFile can log a failed rename without throwing. Verify critical
+            // edits only, so ordinary packet saves avoid the extra read.
+            if (snapshot !== settings && !runCatching {
+                    file.readFully().contentEquals(bytes)
+                }.getOrDefault(false)) {
+                // The commit outcome is unknown. Do not let a subsequent packet
+                // overwrite a restoration record with the old in-memory copy.
+                blocked = true
+                storageError = "Cannot verify storage. Saving disabled. Check GPS settings before reconnecting."
+                return false
+            }
+            storageError = ""
             true
         } catch (e: Exception) {
-            error = "Could not save changes. Check free space."
+            storageError = "Could not save changes. Check free space."
             false
         }
     }

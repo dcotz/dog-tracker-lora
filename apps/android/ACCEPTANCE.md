@@ -1,6 +1,10 @@
-# Field acceptance • Android 0.1.2 (3)
+# Field acceptance • Android 0.1.3 (4)
 
 [Agreed specification](https://chatgpt.com/space/page_35aa5b4c61d88191afbb57ac3e5ba2df) · [Build 39](https://github.com/dcotz/dog-tracker-lora/tree/25ceb24c6e9047e1c7b203651af1ffaf64180d6a/AppleApp/DogTracking) · [Build 40](https://github.com/dcotz/dog-tracker-lora/tree/681ea5ebabb9e20d4976d6d9d461c0da658f3340/apps/ios) · [User guide](USER_GUIDE.md)
+
+## Settings failure checks for build 4
+
+Use [F07](../../tests/SCENARIOS.md) on a disposable installation. Check profile editing, visibility and selection after a failed write. Confirm a later incoming report cannot commit the rejected edits. Upgrade from build 3 and check saved profiles, remembered receiver and pending restoration. Verify successful Phone and Receiver changes through radio reboot and app restart.
 
 ## Decisions against the pinned version
 

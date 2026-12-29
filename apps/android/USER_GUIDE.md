@@ -48,6 +48,14 @@ On verified firmware **2.7.26.54e0d8d**, selecting Phone may disable enabled onb
 
 To end phone sharing choose Receiver. If needed, tap **Restore onboard GPS**, reconnect after reboot and verify a new fix. Only a GPS disabled by this app should be restored. Reset receivers forgets the remembered device and sharing consent, leaving pending restoration, profiles, chats, maps and Android pairings intact. Reset, disconnect and uninstall can leave GPS disabled. If restoration fails use the official Meshtastic client's Position settings to enable onboard GPS again on GPS-equipped hardware.
 
+### If settings cannot be saved
+
+If a GPS choice fails to save, the app sends no GPS configuration command and pauses position sharing for that receiver. Both source buttons become available on a supported connection. Hiking Mode and position broadcasts need a confirmed choice. If the connection closes during setup, check storage before reconnecting.
+
+**A failed reset or switch to Receiver may leave Phone consent saved.** The pause lasts only in the running app. Before restarting, keep the handheld disconnected or Bluetooth off if sharing must stay off. Free space, retry **Reset receivers** if you need to clear consent, then reconnect and confirm **Receiver GPS**. Check **Restore onboard GPS** if needed. If storage verification failed, keep Bluetooth off during restart and reset consent before reconnecting. Do not clear app data or uninstall to fix a warning because that can erase the restoration record.
+
+After a failed profile or preference edit, check the previous value and repeat the edit. A later packet save will not apply the failed change. Offline map files are separate from the preference to show them.
+
 ## Hiking Mode
 
 Start explicitly while connected with no work pending. Phone mode needs a fresh precise fix. Check the ongoing Android service notice, then lock the phone. Receiver mode needs no background phone GPS. An active hike can have a stale dog. A degraded hike keeps running. Check for a missing or 90-second-old receiver fix, a 30-second-old phone fix or a 90-second gap since a successful phone write. The first write gets 90 seconds from Start. Manual sharing never resets it.
