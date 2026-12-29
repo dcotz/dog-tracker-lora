@@ -47,6 +47,8 @@ Group chat excludes direct messages. Sharing coordinates is an explicit action w
 
 ## Changes after the baseline
 
+Mesh Toolkit 1.9.2 and web 0.2.1 address D4. The shared session bounds submission to 15 seconds including SDK execution. A late reply can release the sender but cannot change the unconfirmed outcome. See [F04](../tests/SCENARIOS.md). Stalled hardware verification remains pending.
+
 Android 0.1.1 (2) implements D1 for cached and live handheld reports. Unlike the iOS first-fix gate, Android retains the cutoff after a successful fix, so a later undated report cannot replace it. See [Android GPS handling](../apps/android/README.md) and [F01](../tests/SCENARIOS.md). Physical verification remains pending.
 
 ## Decisions for the next milestone
