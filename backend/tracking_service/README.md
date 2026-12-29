@@ -109,3 +109,7 @@ Visit http://192.168.1.20:8000 from each device and enter that token. Keep it pr
 - Compared to [Atlas's master design](https://chatgpt.com/space/page_f080d6c201b08191a81618dd63ee8de1), this first deployment uses a PC or Mac with one selectable transport rather than fixed Pi/BLE. WebSocket /live replaces SSE by agreement. It sends full snapshots on change plus a 10-second heartbeat. Slow or resumed browsers resynchronise with current state. REST adds channel submission. Local shared access precedes VPN deployment. Browsers have no locked-screen guarantees.
 
 The [Python 3.12 lock](requirements-py312.txt) includes Meshtastic 2.7.11, FastAPI 0.170.1, Uvicorn 0.58.0 and websockets 15.0.1. See [build guidance](../../docs/BUILDS.md) for updates. See [verification status and physical acceptance](../../tests/README.md).
+
+## Automated dashboard verification
+
+See the [integration instructions](../../tests/README.md#dashboard-integration) for the test environment. Run `python run_tests.py --backend --dashboard` from the repository root after setup. The temporary server checks credentials, 15-minute grant expiry, password persistence and message submission with simulated success, failure and receiver changes. Keep the physical acceptance steps separate.

@@ -2,6 +2,8 @@
 
 Use alongside the [behaviour reference](../docs/TRACKING_BEHAVIOUR.md), [Android acceptance matrix](../apps/android/ACCEPTANCE.md), [iPhone guide](../apps/ios/README.md), [Mesh Toolkit guide](../apps/desktop/USER_GUIDE.md) and [web field check](../apps/web/README.md#field-check). These are manual review cases. The [automated report](README.md) covers a subset of related logic. Keep device evidence separate.
 
+[SQLite checks](test_backend_history.py) exercise portions of P06, P06a, P10 and F08. [Dashboard integration](dashboard/README.md) covers portions of F06 and P07 with synthetic traffic and a loopback server. The integration suite also checks password persistence across a service restart, Settings expiry, rejected credentials, interrupted browser streams and message submission with a simulated radio. Use the field scenarios for actual network access, restart with hardware, device rendering and delivery.
+
 ## Repeatable inputs
 
 See [synthetic packets and connection events](fixtures/README.md) for executable subsets of P02, P03, P06, P07, F03 and F04. A passing fixture run covers only the assertions in [test_fixtures.py](test_fixtures.py).

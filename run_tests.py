@@ -1,4 +1,4 @@
-"""One offline entry point for local launches and GitHub Actions (Python 3.10+)."""
+"""One regression entry point for local launches and GitHub Actions (Python 3.10+)."""
 
 import argparse
 from datetime import datetime, timezone
@@ -39,9 +39,12 @@ class Results(unittest.TextTestResult):
         self.passed.append(test.id())
 
 
-def check(component):
+def check(component, dashboard):
     start = time.monotonic()
     suite = unittest.TestLoader().discover(str(ROOT / "tests"), pattern=f"test_{component}*.py")
+    if dashboard and component in ("backend", "web"):
+        directory = ROOT / "tests" / "dashboard"
+        suite.addTests(unittest.TestLoader().discover(str(directory), pattern=f"test_{component}*.py"))
     result = unittest.TextTestRunner(verbosity=2, resultclass=Results).run(suite)
     failures = [(test.id(), detail) for test, detail in result.failures + result.errors]
     failures.extend((test.id(), "Unexpected success") for test in result.unexpectedSuccesses)
@@ -73,8 +76,8 @@ def summary(report):
         for test, reason in row["failures"] + row["skipped"]:
             details.extend(["", f"### {test}", "", *("    " + line for line in reason.splitlines())])
     lines.append("| **Total** | " + " | ".join(map(str, totals)) + " |")
-    lines.extend(["", "Scope: selected offline fixture, Python and web asset checks only. "
-                  "No native builds, rendered UI, physical radios or field checks."])
+    scope = "Loopback dashboard integration enabled." if report["dashboard"] else "Lightweight checks only."
+    lines.extend(["", scope + " No native builds, physical radios or field checks."])
     return "\n".join(lines + details) + "\n"
 
 
@@ -84,18 +87,21 @@ def main():
     group.add_argument("--component", choices=("all", *COMPONENTS), default="all")
     for choice in ("all", *COMPONENTS):
         group.add_argument("--" + choice, dest="component", action="store_const", const=choice)
-    choice = parser.parse_args().component
+    parser.add_argument("--dashboard", action="store_true", help="Include loopback API and browser tests")
+    args = parser.parse_args()
+    choice = args.component
     sys.path.insert(0, str(ROOT / "libraries"))
     sys.path.insert(0, str(ROOT / "apps" / "desktop"))
     start = time.monotonic()
     trigger = os.getenv("GITHUB_EVENT_NAME", "local")
-    report = dict(commit=git("rev-parse", "HEAD") or "unknown",
+    report = dict(dashboard=args.dashboard and choice in ("all", "backend", "web"),
+                  commit=git("rev-parse", "HEAD") or "unknown",
                   branch=os.getenv("GITHUB_HEAD_REF") or os.getenv("GITHUB_REF_NAME")
                   or git("branch", "--show-current") or "unknown",
                   trigger=trigger, started=datetime.now(timezone.utc).isoformat(timespec="seconds"),
                   python=platform.python_version(), os=platform.system(), components={})
     for name in COMPONENTS if choice == "all" else (choice,):
-        report["components"][name] = check(name)
+        report["components"][name] = check(name, report["dashboard"])
     failed = any(row["failures"] for row in report["components"].values())
     report.update(result="FAIL" if failed else "PASS", seconds=round(time.monotonic() - start, 3))
     REPORTS.mkdir(exist_ok=True)

@@ -6,7 +6,7 @@ Use the [shared scenarios and evidence record](SCENARIOS.md) across applications
 
 Open [Regression tests](https://github.com/dcotz/dog-tracker-lora/actions/workflows/regression.yml) in GitHub Actions. The [workflow](../.github/workflows/regression.yml) runs on branch pushes, PR opening, updates, reopening and marking ready. A push checks its tip. Push each commit separately if each needs its own report. The PR job checks GitHub’s proposed merge commit, so its SHA can differ from the branch run. Merging triggers another push check on main. Actions must be enabled. Fork contributions can require GitHub approval.
 
-Use **Actions → Regression tests → Run workflow**, choose a branch and select **all** or one component. For an earlier run select **Re-run jobs**. Open the run summary for counts and failure details. Download the regression artifact for Markdown and JSON reports. Requested retention is 30 days, subject to repository policy. Setup failures or cancelled jobs may only have logs. The job has read-only repository access, runs on Linux with Python 3.12 and needs no credentials, AI, radio or application installation. Merge policy stays unchanged.
+Use **Actions → Regression tests → Run workflow**, choose a branch and select **all** or one component. For an earlier run select **Re-run jobs**. Open the run summary for counts and failure details. Download the regression artifact for Markdown and JSON reports. Requested retention is 30 days, subject to repository policy. Setup failures or cancelled jobs may only have logs. The job has read-only repository access, runs on Linux with Python 3.12 and uses hosted Chrome and installs dashboard test dependencies for all, backend and web runs. It needs no credentials, AI or radio. Merge policy stays unchanged.
 
 ## Run locally
 
@@ -28,14 +28,26 @@ Running without arguments selects all. Each run replaces the local ignored `test
 | [Fixtures](fixtures/README.md) | Paired packet and wire examples, synthetic position, telemetry, chat and send lifecycle replay |
 | Radio | Scaled coordinates, unset points, [session ownership, cancellation, directory downloads, subscription isolation, GPS recovery and send timeouts](test_radio_sessions.py) |
 | Desktop | Sender identity, console formatting and [CSV capture](test_desktop_capture.py) including overlapping logs, Stop, timed cutoff, link loss, overwrite protection, isolated write failures and continued logging during a stalled send |
-| Backend | Replayed, undated and newer position reports |
-| Web | Presence of local scripts and styles linked from the dashboard |
+| Backend | Position ordering, SQLite restart, route limits, pause/resume, cache and manual pin rules. Integration adds HTTP, credentials, grant expiry, password persistence, message outcomes and WebSocket checks. |
+| Web | Asset links. Integration adds guest map updates, distance, battery age, registration, relocking and live stream recovery in Chromium. |
 
-The radio and desktop suites inject events at the worker boundary. They exercise real session queues and write temporary CSVs with a controlled clock. Transport drivers, process timing and Qt are outside these checks. Native mobile builds, UI behaviour, real devices and the remaining manual scenarios are outside this report. Use the acceptance guides separately.
+The radio and desktop suites inject events at the worker boundary. They exercise real session queues and write temporary CSVs with a controlled clock. Transport drivers, process timing and Qt are outside these checks. Native mobile builds, desktop UI behaviour, real devices and the remaining manual scenarios are outside this report. Use the acceptance guides separately.
+
+## Dashboard integration
+
+The default local commands and double-click launchers remain dependency-free. CI adds `--dashboard` automatically. To reproduce the expanded run locally, activate a disposable Python 3.12 virtual environment at the repo root and run
+
+```sh
+python -m pip install -r tests/dashboard/requirements.txt
+python -m playwright install chromium
+python run_tests.py --all --dashboard
+```
+
+Select `--backend --dashboard` for storage and API checks or `--web --dashboard` for the frontend. The backend subset needs the Python packages only. See [dashboard setup and scope](dashboard/README.md). Check the scope line in the report before comparing counts.
 
 ## Extending the suite
 
-Add standard-library `unittest.TestCase` methods named `test_*` in `tests/test_<component>*.py` using one of the five component names. Discovery runs each matching module through the [shared runner](../run_tests.py). Use synthetic data, exercise production functions and avoid real devices, network calls and user directories. Assertion details appear in artifacts and logs. Keep credentials and personal information out of test inputs. When adding a component, update the runner, workflow choices and this guide together.
+Add standard-library `unittest.TestCase` methods named `test_*` in `tests/test_<component>*.py` using one of the five component names. Put dependency-requiring dashboard cases in `tests/dashboard/` under the backend or web prefix. Discovery runs each matching module through the [shared runner](../run_tests.py). Use synthetic data, exercise production functions and avoid real devices, network calls and user directories. Assertion details appear in artifacts and logs. Keep credentials and personal information out of test inputs. When adding a component, update the runner, workflow choices and this guide together.
 
 ## Web dashboard 0.2.0 guest access
 

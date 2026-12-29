@@ -27,10 +27,14 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
+      - name: Install dashboard test dependencies
+        if: inputs.component == '' || contains(fromJSON('["all","backend","web"]'), inputs.component)
+        run: python -m pip install -r tests/dashboard/requirements.txt
       - name: Run checks
         env:
+          DASHBOARD_BROWSER: chrome
           COMPONENT: ${{ inputs.component || 'all' }}
-        run: python run_tests.py --component "$COMPONENT"
+        run: python run_tests.py --dashboard --component "$COMPONENT"
       - name: Publish summary
         if: always()
         run: |

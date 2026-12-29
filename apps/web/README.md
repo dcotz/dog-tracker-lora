@@ -88,3 +88,7 @@ These are manual checks to run with real equipment. See [verification status](..
 7. With a valid MapTiler key, check Hybrid on both maps. Confirm that switching layers preserves the draft point and zoom. Remove only disposable profiles.
 
 For maintainers, [index.html](index.html) contains the four views, [style.css](style.css) handles desktop/mobile layout and [app.js](app.js) renders snapshots and sends commands. No frontend compilation step.
+
+## Automated dashboard verification
+
+See the [integration instructions](../../tests/README.md#dashboard-integration) for the test environment. Run `python run_tests.py --web --dashboard` from the repository root after setup. The browser checks close the live socket and verify that the page reconnects and displays a new synthetic position without a reload. Keep the physical acceptance steps separate.
