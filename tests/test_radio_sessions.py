@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from fixtures import EPOCH, scenarios
 from radio.manager import RadioManager
-from radio.session import ReceiverIdentities, ReceiverSession
+from radio.session import InvalidMessage, ReceiverIdentities, ReceiverSession, SendBusy, SendUnavailable, SubmissionUnknown
 
 
 LOCAL = 0x10000001
@@ -201,14 +201,19 @@ class SendRecoveryTests(unittest.TestCase):
         delay, callback = self.expiry.args
         self.assertEqual(delay, 15)
         callback(*self.expiry.kwargs["args"])
-        self.assertIsInstance(self.first.exception(timeout=0), ConnectionError)
+        self.assertIsInstance(self.first.exception(timeout=0), SubmissionUnknown)
+        self.assertIn("15s timeout", str(self.first.exception()))
 
     def test_block_overlap_until_worker_returns(self):
+        with self.assertRaises(InvalidMessage):
+            self.radio.send_text(1, "é" * 101)
+        with self.assertRaises(SendUnavailable):
+            self.radio.send_text(2, "Unknown slot")
         for state in ("pending", "timed out"):
             if state == "timed out":
                 self.expire_first()
             with self.subTest(state=state):
-                with self.assertRaises(RuntimeError):
+                with self.assertRaises(SendBusy):
                     self.radio.send_text(1, "Overlap")
                 with self.assertRaises(RuntimeError):
                     self.radio.download_nodes()
@@ -235,5 +240,16 @@ class SendRecoveryTests(unittest.TestCase):
         self.assertFalse(second.done())
         self.radio._handle("sent", None)
         self.assertIsNone(second.result(timeout=0))
+        for reason, expected in (("sensitive SDK detail", "radio write error"),
+                                 ("ConnectionError", "link or channel unavailable"),
+                                 ("receiver disconnected", "receiver disconnected")):
+            with self.subTest(reason=reason):
+                attempt = self.radio.send_text(1, "Private draft")
+                self.radio._outgoing.get_nowait()
+                self.radio._handle("sent", reason)
+                with self.assertRaises(SubmissionUnknown) as failure:
+                    attempt.result(timeout=0)
+                self.assertEqual(str(failure.exception),
+                                 f"Transmission unconfirmed ({expected}). Check before resending.")
         with self.assertRaises(Empty):
             self.radio._outgoing.get_nowait()

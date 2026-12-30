@@ -655,12 +655,21 @@ $("compose").onsubmit = async event => {
   chat();
   $("result").textContent = "Submitting…";
   try {
-    await api("/messages","POST",data);
+    const result = await api("/messages","POST",data);
+    // An empty or malformed acknowledgement cannot establish submission.
+    if (result?.submitted !== true) throw new Error("Missing submission confirmation");
     $("text").value = "";
     $("result").textContent = "Submitted · Delivery unknown";
   } catch (error) {
-    $("result").textContent = error.message.startsWith("Transmission unconfirmed")
-      ? error.message : "Not confirmed · " + error.message;
+    // Only explicit rejection responses can rule out a send. A lost HTTP
+    // response can arrive after the radio accepted the message.
+    if (error.status === 401 || error.status === 403) {
+      $("result").textContent = "Not sent · Unlock access to send messages.";
+    } else if (error.status === 409 || error.status === 422) {
+      $("result").textContent = error.message;
+    } else {
+      $("result").textContent = "Transmission unconfirmed. Check before resending.";
+    }
   }
   finally { sending = false; chat(); }
 };

@@ -128,6 +128,17 @@ class RecoveryTest {
 
     @Test
     fun interruptedSubmissionIsNeverRestoredAsSent() {
+        // The tracker is ready but the synthetic GATT link is closed.
+        // Exercise the real write rejection without starting Bluetooth.
+        val channel = Channel(1, "Example", "synthetic/1")
+        app.channels[1] = channel
+        app.send(channel, "   ")
+        assertTrue(app.store.history(channel.key).isEmpty())
+        app.send(channel, "Demo")
+        assertEquals("Text write failed • Delivery unconfirmed",
+            Store(app).history(channel.key).single().state)
+        assertNull(app.draftLine)
+
         val line = Line(0, 0, "Demo", 1700000000, "Sending…", false)
         app.store.history("demo").add(line)
         assertTrue(app.store.save())

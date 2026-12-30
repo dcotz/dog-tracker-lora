@@ -51,3 +51,9 @@ The alternatives show ownership, not a radio bridge. Use separate receivers for 
 ## Where to make changes
 
 Extend existing modules first. Shared Python transport changes belong in the Qt-free library. Preserve the desktop CLI and check both Python consumers. Keep browser permissions in the backend, component settings local and UI dependencies out of shared logic. For Swift and Kotlin use the same examples and behaviour decisions, while retaining native BLE and lifecycle ownership. Introduce another module only when its responsibility and consumers are clear.
+
+## Interpreting failures
+
+Keep the reason separate from the outcome. Invalid input, access denial or a busy channel can reject a request before it enters the queue. Once handed off, a transport timeout or disconnect can leave delivery unknown. Never retry a broadcast automatically. A positive SDK response or handheld write confirms only that local step. For mobile location shares, read the text and position results separately.
+
+[Mesh Toolkit](../apps/desktop/USER_GUIDE.md) and the [service](../backend/tracking_service/README.md) use the same [session exceptions](../libraries/radio/session.py). The [browser](../apps/web/feed.js) also has an HTTP boundary. Require a positive submission acknowledgement before clearing a draft. Keep storage errors distinct from transport failures. Diagnostics should identify the failing operation without message contents, coordinates, credentials or raw database errors.

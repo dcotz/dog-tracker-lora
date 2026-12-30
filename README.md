@@ -12,15 +12,15 @@ See the [migration guide](docs/MIGRATION.md) for old and new paths. Each compone
 
 | Component | Start here |
 |---|---|
-| Android 8.1+ · 0.1.4 (5) | [GPS source and restoration](apps/android/USER_GUIDE.md#gps-and-safety) · [Failed saves](apps/android/USER_GUIDE.md#if-settings-cannot-be-saved) · [Android Studio setup](apps/android/README.md#build-and-run) · [Release signing](apps/android/README.md#optional-release-signing) · [User guide](apps/android/USER_GUIDE.md) · [Field checklist](apps/android/ACCEPTANCE.md) |
+| Android 8.1+ · 0.1.5 (6) | [GPS source and restoration](apps/android/USER_GUIDE.md#gps-and-safety) · [Failed saves](apps/android/USER_GUIDE.md#if-settings-cannot-be-saved) · [Android Studio setup](apps/android/README.md#build-and-run) · [Release signing](apps/android/README.md#optional-release-signing) · [User guide](apps/android/USER_GUIDE.md) · [Field checklist](apps/android/ACCEPTANCE.md) |
 | iPhone | [Xcode project and signing](apps/ios/README.md) |
 | Desktop | [Mesh Toolkit and standalone commands](apps/desktop/README.md) |
-| Web dashboard 0.2.4 | [Server setup](backend/tracking_service/README.md) · [Receiver password recovery](backend/tracking_service/README.md#reset-a-forgotten-receiver-password) · [Maps, optional route history and receiver settings](apps/web/README.md) |
+| Web dashboard 0.2.5 | [Server setup](backend/tracking_service/README.md) · [Receiver password recovery](backend/tracking_service/README.md#reset-a-forgotten-receiver-password) · [Maps, optional route history and receiver settings](apps/web/README.md) |
 | Python library | [Radio without Qt](libraries/radio/README.md) |
 
 ## Local web dashboard
 
-Use [Dog Tracking v0.2.4](apps/web/README.md) for a shared home map. Start the [tracking service](backend/tracking_service/README.md#first-launch) on a PC or Mac and open http://127.0.0.1:8000. In **⚙ Settings → Home receiver**, use the terminal setup code to set the receiver password. Select one Wi-Fi, USB or Bluetooth LE radio.
+Use [Dog Tracking v0.2.5](apps/web/README.md) for a shared home map. Start the [tracking service](backend/tracking_service/README.md#first-launch) on a PC or Mac and open http://127.0.0.1:8000. In **⚙ Settings → Home receiver**, use the terminal setup code to set the receiver password. Select one Wi-Fi, USB or Bluetooth LE radio.
 
 The host collects reports while browsers are closed. Map, Status and Messages share the receiver. SQLite retains the latest registered readings. [Track history](apps/web/README.md#track-history) is optional and off by default. Each enabled node keeps up to 100 points at the default setting. Mesh Toolkit’s independent CSV recordings stay separate.
 
@@ -34,7 +34,7 @@ See the [acceptance checklist](tests/README.md) for the distinction between simu
 
 [Fast connection](apps/ios/USER_GUIDE.md#fast-connection-and-node-downloads) skips the remote directory by default. In **Tracking → Handheld receiver**, tap **Download node database** to load names on demand.
 
-**1.3.1 (build 41) · Tracker position freshness**
+**1.3.2 (build 42) · Message interruption diagnostics**
 
 [Status](apps/ios/USER_GUIDE.md#position-and-age) separates iPhone receipt, handheld reception and GPS or battery sample times. Map and Compass warn about old or undated fixes. [Hiking health](apps/ios/USER_GUIDE.md#hiking-health) shows when the selected source or Bluetooth feed needs attention. A Bluetooth write cannot confirm reception on another radio. Even during a healthy hike, [check the origin and target warnings](apps/ios/USER_GUIDE.md#is-it-safe-to-follow-the-arrow) before following the compass.
 
@@ -52,7 +52,7 @@ For a walk, follow the [pre-departure checks](apps/ios/USER_GUIDE.md#before-you-
 
 ## Mesh Toolkit
 
-**[Mesh Toolkit 1.9.3 user guide](apps/desktop/USER_GUIDE.md)** · [Connection diagnostics](apps/desktop/USER_GUIDE.md#connection-diagnostics) · [First recording over Wi-Fi](apps/desktop/USER_GUIDE.md#first-recording-over-wi-fi) · [Troubleshooting](apps/desktop/USER_GUIDE.md#troubleshooting)
+**[Mesh Toolkit 1.9.4 user guide](apps/desktop/USER_GUIDE.md)** · [Connection diagnostics](apps/desktop/USER_GUIDE.md#connection-diagnostics) · [First recording over Wi-Fi](apps/desktop/USER_GUIDE.md#first-recording-over-wi-fi) · [Troubleshooting](apps/desktop/USER_GUIDE.md#troubleshooting)
 
 Open [apps/desktop/mesh_toolkit.py](apps/desktop/mesh_toolkit.py) in VS Code and select the project's virtual-environment interpreter (`.venv` on Windows, `venv` on macOS). For a fresh checkout, [install the dependencies](#set-up-the-position-logger-and-viewer) first. On macOS, launch from the terminal using the command below.
 

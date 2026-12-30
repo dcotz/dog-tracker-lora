@@ -15,6 +15,22 @@ SETUP_SECONDS = 180
 DISCONNECT_SECONDS = 10
 
 
+class SendBusy(RuntimeError):
+    """Another operation prevented queueing a new message."""
+
+
+class InvalidMessage(ValueError):
+    """Message validation failed before queueing."""
+
+
+class SendUnavailable(ConnectionError):
+    """The selected link or channel rejected the message before queueing."""
+
+
+class SubmissionUnknown(ConnectionError):
+    """The worker may already have submitted the broadcast. Never auto-retry."""
+
+
 class Subscription:
     """A private FIFO. Omit capacity for lossless consumption, or bound display work."""
 
@@ -128,19 +144,19 @@ class ReceiverSession(Thread):
     def _check_sender(self):
         # Caller holds the lock. A timeout releases the caller, not the SDK writer.
         if self._draining_send:
-            raise RuntimeError("Previous send still outstanding. Wait or reconnect the receiver.")
+            raise SendBusy("Previous send still outstanding. Wait or reconnect the receiver.")
         if self._sending is not None:
-            raise RuntimeError("A message is still pending.")
+            raise SendBusy("A message is still pending.")
 
     def send_text(self, slot, text):
         """Broadcast UTF-8 text. Future success means SDK submission within 15s only."""
         if not text.strip() or len(text.encode("utf-8")) > 200:
-            raise ValueError("Enter a message of 1–200 UTF-8 bytes.")
+            raise InvalidMessage("Enter a message of 1–200 UTF-8 bytes.")
         with self._lock:
             if not self.ready or self._closing.is_set() or slot not in self._channels:
-                raise ConnectionError("Select an active channel on a connected receiver.")
+                raise SendUnavailable("Select an active channel on a connected receiver.")
             if self.downloading_nodes:
-                raise RuntimeError("Wait for the node download to finish.")
+                raise SendBusy("Wait for the node download to finish.")
             self._check_sender()
             result = Future()
             # Submission is irrevocable once queued. Never retry on a new session.
@@ -157,7 +173,7 @@ class ReceiverSession(Thread):
 
     @staticmethod
     def _timeout_error():
-        return ConnectionError(
+        return SubmissionUnknown(
             f"Transmission unconfirmed ({SEND_SECONDS}s timeout). Check before resending."
         )
 
@@ -186,8 +202,18 @@ class ReceiverSession(Thread):
         if expired:
             result.set_exception(self._timeout_error())
         elif error or disconnected:
-            reason = error or "receiver disconnected"
-            result.set_exception(ConnectionError(f"Transmission unconfirmed ({reason})"))
+            # Only display known diagnostics. Never forward arbitrary worker text.
+            if disconnected or error == "receiver disconnected":
+                reason = "receiver disconnected"
+            elif error == "TimeoutError":
+                reason = "worker timeout"
+            elif error == "ConnectionError":
+                reason = "link or channel unavailable"
+            else:
+                reason = "radio write error"
+            result.set_exception(SubmissionUnknown(
+                f"Transmission unconfirmed ({reason}). Check before resending."
+            ))
         else:
             result.set_result(None)
 

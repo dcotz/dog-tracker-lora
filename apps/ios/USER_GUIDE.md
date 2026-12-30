@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 1.3.1 · Build 41**
+**User manual · Version 1.3.2 · Build 42**
 iOS 16 or later · Meshtastic handheld receiver · Optional Hiking Mode
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.
@@ -318,7 +318,7 @@ A distance can be available without a height difference. Both fixes must include
 1. Connect the handheld in **Tracking**. Open **Messages**, the fifth tab. Each enabled channel has its own conversation. The number is the slot on your handheld. An unnamed channel shows **Primary** or **Secondary**. If the list is empty, check the handheld configuration and reconnect.
 2. Check that everyone has compatible radio and channel settings. Confirm the intended channel before sharing anything sensitive. Everyone with access to that channel may read a broadcast. Matching names alone do not guarantee that two radios can communicate.
 3. Tap the channel, type a short message and tap the up arrow. The counter shows UTF-8 bytes out of 200. Emoji and accented letters can take several bytes. Ordinary typed messages do not attach your location.
-4. **Sent to handheld** confirms a Bluetooth write only. Ask someone to reply before relying on the message. If a write fails or remains unconfirmed, check the link and reconnect if necessary. Check with the group before resending to avoid duplicates. There is no automatic resend by the app.
+4. **Sent to handheld** confirms a Bluetooth write only. **Transmission unconfirmed** means a disconnect or timeout interrupted confirmation. Check the link and reconnect if necessary. Check with the group before resending to avoid duplicates. There is no automatic resend by the app.
 5. The tab and channel badges count unread messages. Incoming messages show the saved dog, person or base station name beside the node ID, for example **Berry · !1234abcd**. This works with Fast connection even for profiles hidden on Map. Other senders show their radio short name and ID when known, otherwise just the ID. Renaming a profile updates earlier messages too. These labels stay on your phone. Opening a conversation marks its messages read. Times use the iPhone’s local time zone. Direct messages are excluded.
 
 ### Message history and privacy

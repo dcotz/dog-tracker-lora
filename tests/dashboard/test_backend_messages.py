@@ -25,16 +25,19 @@ class MessageTests(DashboardCase):
         self.assertEqual((row["sent"], row["slot"], row["text"]), (True, 1, "Demo walk"))
 
     def test_failure_is_not_retried_or_shown_as_sent(self):
-        self.reply.set_exception(ConnectionError("Submission unconfirmed"))
+        self.reply.set_exception(ConnectionError("private test detail"))
         response = self.admin.post("/api/messages", data=self.message)
         self.assertEqual(response.status, 409)
+        self.assertEqual(response.json()["detail"], "Transmission unconfirmed. Check before resending.")
         self.send.assert_called_once_with(1, "Demo walk")
         self.assertEqual(self.messages(), [])
 
     def test_old_receiver_selection_cannot_submit(self):
         stale = dict(self.message, generation="previous")
         self.reply.set_result(None)
-        self.assertEqual(self.admin.post("/api/messages", data=stale).status, 409)
+        response = self.admin.post("/api/messages", data=stale)
+        self.assertEqual(response.status, 409)
+        self.assertIn("Not sent", response.json()["detail"])
         self.send.assert_not_called()
         self.assertEqual(self.messages(), [])
 
@@ -45,6 +48,8 @@ class MessageTests(DashboardCase):
             return self.reply
 
         self.send.side_effect = switch
-        self.assertEqual(self.admin.post("/api/messages", data=self.message).status, 409)
+        response = self.admin.post("/api/messages", data=self.message)
+        self.assertEqual(response.status, 409)
+        self.assertIn("Transmission unconfirmed", response.json()["detail"])
         self.send.assert_called_once_with(1, "Demo walk")
         self.assertEqual(self.messages(), [])

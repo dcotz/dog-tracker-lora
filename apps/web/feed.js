@@ -21,7 +21,12 @@ export function createFeed({ onSnapshot, onDisconnect, refreshAccess, loginRequi
     if (response.status === 403 && path !== "/access") refreshAccess().catch(() => {});
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
-      throw new Error(typeof error.detail === "string" ? error.detail : "Check access and input values");
+      const fallback = response.status === 422 ? "Invalid input. Check the supplied values."
+        : response.status >= 500 ? "Server error. Check the dashboard service."
+        : "Check access and input values";
+      const failure = new Error(typeof error.detail === "string" ? error.detail : fallback);
+      failure.status = response.status;
+      throw failure;
     }
     return response.json();
   }

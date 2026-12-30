@@ -1,4 +1,4 @@
-# Dog Tracking service 0.2.4
+# Dog Tracking service 0.2.5
 
 [Cross-platform packet checks](../../tests/fixtures/README.md#cross-platform-state-sequence) compare the dashboard, Android and iOS after each of 18 synthetic packets.
 
@@ -116,3 +116,7 @@ The [Python 3.12 lock](requirements-py312.txt) includes Meshtastic 2.7.11, FastA
 ## Automated dashboard verification
 
 See the [integration instructions](../../tests/README.md#dashboard-integration) for the test environment. Run `python run_tests.py --backend --dashboard` from the repository root after setup. The temporary server checks credentials, 15-minute grant expiry, password persistence and message submission with simulated success, failure and receiver changes. Keep the physical acceptance steps separate. SQLite checks cover RX-only ordering and queued positions from before Track or Resume.
+
+### Failed requests
+
+HTTP 422 covers invalid message data. HTTP 409 covers receiver conflicts and uncertain submission. Check the detail before resending. HTTP database errors retain status 500 with a storage warning. Check free space and database permissions on the host. The service logs the SQLite exception class without database contents.

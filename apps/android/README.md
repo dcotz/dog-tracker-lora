@@ -4,7 +4,7 @@ See [unified verification](../../tests/README.md#unified-verification) for the A
 
 [Cross-platform packet checks](../../tests/fixtures/README.md#cross-platform-state-sequence) compare the dashboard, Android and iOS after each of 18 synthetic packets.
 
-Native Kotlin field preview **0.1.4 (5)**, minimum SDK 27. The reference tablet is the Samsung Galaxy Tab A SM-T580 running Android 8.1. Davide reported a successful initial run of Dog Tracking on the tablet. See the field checklist for the outstanding device checks.
+Native Kotlin field preview **0.1.5 (6)**, minimum SDK 27. The reference tablet is the Samsung Galaxy Tab A SM-T580 running Android 8.1. Davide reported a successful initial run of Dog Tracking on the tablet. See the field checklist for the outstanding device checks.
 
 [User guide](USER_GUIDE.md) · [14 field scenarios and parity notes](ACCEPTANCE.md) · [Repository layout](../../README.md)
 

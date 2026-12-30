@@ -9,3 +9,5 @@ Follow the [runner instructions](../README.md#dashboard-integration) from the re
 These checks do not exercise startup scripts, LAN discovery, physical handsets, live tiles or radio delivery. Keep those in the [field checklist](../../apps/web/README.md#field-check).
 
 The browser suite also checks a silent connection at 19,999 and 20,000 ms, one failed initial state request, viewer login, expiry of an open administrator session and an unconfirmed broadcast during reconnection. Tests drive the dashboard's own timer callbacks and keep HTTP, WebSocket and rendering paths live. Only the final radio handoff uses a controlled result. Run `python run_tests.py --web --dashboard` for the browser subset.
+
+Check rejection before queueing, unconfirmed transmission after handoff, invalid acknowledgements and storage errors without disclosing private data. A local Chrome run during PR #70 timed out clicking a marker list button during a redraw. It passed in isolation and in hosted CI. The intermittent timing issue remains open.

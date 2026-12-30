@@ -143,7 +143,7 @@ class Messages(QWidget):
             self.pending = self.session.send_text(self.slot, text)
             self.send_warning = ""
         except (ConnectionError, RuntimeError, ValueError) as exc:
-            self.line(self.slot, datetime.now(), "System", str(exc))
+            self.line(self.slot, datetime.now(), "System", f"Not sent · {exc}")
             return
         self.controls()
 

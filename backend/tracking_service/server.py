@@ -1,16 +1,20 @@
 """Same-origin command API and replaceable live snapshots."""
 import asyncio
 from contextlib import asynccontextmanager, suppress
+import logging
 import secrets
+import sqlite3
 from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import ROOT
 from .selection import Endpoint, Transport
 from .access import install_access
+from radio.session import InvalidMessage, SendBusy, SendUnavailable, SubmissionUnknown
 from .receiver import Receiver
 from .snapshots import install_snapshots
 from .state import Store
@@ -85,7 +89,16 @@ def create_app(path, host, password, override, *, alias=None):
             return Response(status_code=403)
         if request.url.path.startswith("/api/") and request.url.path != "/api/login" and not allowed(request):
             return Response(status_code=401)
-        response = await call_next(request)
+        try:
+            response = await call_next(request)
+        except sqlite3.Error as exc:
+            # SQLite text can include paths or values. Keep the HTTP failure
+            # status and the database error class without logging the request.
+            logging.getLogger(__name__).error("Dashboard storage failure (%s)", type(exc).__name__)
+            response = JSONResponse(
+                {"detail": "Storage failure. Check database access and free space on the server."},
+                status_code=500,
+            )
         response.headers.update({"Cache-Control": "no-store", "X-Frame-Options": "DENY",
                                  "Referrer-Policy": "strict-origin"})
         return response
@@ -164,10 +177,16 @@ def create_app(path, host, password, override, *, alias=None):
     async def broadcast(message: Broadcast):
         try:
             await radio.send(message.slot, message.text, message.generation)
-        except ValueError as exc:
-            raise HTTPException(422, str(exc)) from exc
-        except (ConnectionError, RuntimeError) as exc:
+        except InvalidMessage as exc:
+            raise HTTPException(422, f"Not sent · {exc}") from exc
+        except (SendUnavailable, SendBusy) as exc:
+            raise HTTPException(409, f"Not sent · {exc}") from exc
+        except SubmissionUnknown as exc:
             raise HTTPException(409, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, "Transmission unconfirmed. Check before resending.") from exc
+        except (ConnectionError, RuntimeError) as exc:
+            raise HTTPException(409, "Transmission unconfirmed. Check before resending.") from exc
         return {"submitted": True}
 
     app.mount("/", StaticFiles(directory=ROOT / "apps/web", html=True))

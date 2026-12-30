@@ -1,6 +1,6 @@
 # Mesh Toolkit user guide
 
-**Version 1.9.3 · Windows and macOS**
+**Version 1.9.4 · Windows and macOS**
 
 Use the desktop app to watch Meshtastic traffic, compare battery and GPS readings, save a separate CSV for each tracker and review position and timing data. The **receiver** is the radio connected to your computer. A **tracker** is the node whose positions you want to record. The tracker can stay wireless.
 
@@ -171,7 +171,7 @@ Sender and type filters apply together to retained and incoming lines. **All nod
 3. Type a single line of up to 200 UTF-8 bytes and press **Enter** or **Send**. Check the destination first. This is a group broadcast and may be public. The app never sends your position with a text.
 4. The console shows local time, sender short name when known, node ID and text. **[submitted]** means the Meshtastic software accepted the request. It does not confirm radio transmission or delivery. Ask for a reply.
 
-**Transmission unconfirmed** means the send failed, the link dropped or the 15-second submission deadline passed. The message could still arrive. Check with the recipient before sending again. There is no automatic retry. You can switch receivers after the timeout. If the original radio is still busy, wait for the call to finish or reconnect it. Receiving and logging can continue. Before disconnecting, stop Monitor and Log on that radio and let CSV files finish saving.
+**Not sent** means the request was rejected before queueing. Check access, the selected channel and the message length. **Transmission unconfirmed** means the link dropped, a write returned an error or the 15-second submission deadline passed without confirmation. The message could still arrive. Check with the recipient before sending again. There is no automatic retry. You can switch receivers after the timeout. If the original radio is still busy, wait for the call to finish or reconnect it. Receiving and logging can continue. Before disconnecting, stop Monitor and Log on that radio and let CSV files finish saving.
 
 The selected receiver listens to all enabled channels while connected. Switch channels to read their separate histories and resume drafts. Direct messages and encrypted packets without readable text are excluded. **Clear Diagnostic Console** clears only the displayed channel. Each channel keeps up to 500 lines in memory. Changing receiver, disconnecting or closing the app clears this history and drafts. A dropped display packet may be any packet type. This console never writes a CSV.
 

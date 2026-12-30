@@ -64,7 +64,7 @@ Temporary link loss starts up to four attempts to verify the same receiver and s
 
 ## Messages
 
-Choose an enabled slot. Unread counts appear on the tab and rows. Saved profile names take precedence over radio names and IDs. Opening a conversation marks it read. Select text to copy. Back discards a draft. Text is limited to 200 UTF-8 bytes. It carries no automatic position. Sent to handheld confirms only the Bluetooth response.
+Choose an enabled slot. Unread counts appear on the tab and rows. Saved profile names take precedence over radio names and IDs. Opening a conversation marks it read. Select text to copy. Back discards a draft. Text is limited to 200 UTF-8 bytes. It carries no automatic position. Sent to handheld confirms only the Bluetooth response. A failed write leaves delivery unconfirmed. An interrupted pending write shows Outcome unknown. Check with the recipient before resending either part.
 
 Reconnecting imports available queued broadcasts. **Fetch Messages** checks remaining messages across channels. A check may time out after 20 seconds. Queues are finite. Catch-up can be incomplete. Stored sender and packet IDs suppress duplicates within each 100-message history. Missing IDs can repeat. Trash clears all local chats after confirmation. Other copies remain.
 
