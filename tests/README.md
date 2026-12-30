@@ -44,7 +44,7 @@ For future assertion-only alerts, a separate read-only listener could validate t
 | Draft PR into main marked **Ready for review** | [Candidate gate](../.github/workflows/verification.yml) | Affected ordinary suites on the proposed merge, then a live candidate check |
 | Actions → Dog Tracker verification → Run workflow | Manual verification | All ordinary suites at the chosen ref. Tick **Include controlled fault audits** to request all six, without a PR receipt |
 
-A branch push checks its tip. Opening, reopening or updating a PR does not launch the heavy jobs. Individual suites retain their manual workflows. No push, manual run or partial report substitutes for candidate evidence.
+A branch push checks its tip. Affected native suites use the same build and tests on push and on request. Push feedback saves time by excluding unrelated platforms and avoiding a second run on every PR update. It cannot certify GitHub’s proposed merge with the current main. Marking ready deliberately runs the affected suites again on that merge, even if the trees match. Opening, reopening or updating a PR does not launch the heavy jobs. Individual suites retain their manual workflows. No push, manual run or partial report substitutes for candidate evidence.
 
 ### Scope rules
 
@@ -52,7 +52,7 @@ A branch push checks its tip. Opening, reopening or updating a PR does not launc
 
 - iOS and Android source, resources, build files and platform tests select their own suite.
 - Desktop, web, backend and shared radio select the Python suite. Its replay tests exercise multiple consumers together and the web browser tests use the backend. The Python fault panel is available separately.
-- Shared packet fixtures, CI and root scripts, multiple platform groups and unknown paths select all platforms. A missing or empty comparison selects all ordinary suites. Missing or broken planner code blocks the gate.
+- Independent groups combine by union. Android plus desktop selects Android and Python, without iOS. Shared packet fixtures, CI and root scripts and unknown paths select all ordinary platforms. A missing or empty comparison selects all ordinary suites. Missing or broken planner code blocks the gate.
 - Only allowlisted documentation can omit application suites. Controls still run. Excluded ordinary suites show **NOT REQUIRED**. Audits show **NOT REQUESTED** unless explicitly selected. Requested skips, cancellations or missing proofs fail the gate.
 - Audits never start automatically, including on test, fixture or release changes. Consider requesting them manually when changing coverage, audited behaviour or preparing a release. Use **Dog Tracker verification → Run workflow → Include controlled fault audits** for all six, or dispatch one audit directly. A requested audit must pass its full inventory.
 

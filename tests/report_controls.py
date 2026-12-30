@@ -123,9 +123,18 @@ class ScopeChecks(unittest.TestCase):
                 self.assertEqual(ci_scope.select("push", [path])[0], [expected])
                 self.assertEqual(ci_scope.select("candidate", [path])[0], [expected])
 
+    def test_independent_changes_do_not_select_unrelated_platforms(self):
+        for mode in ("push", "candidate"):
+            paths = ["apps/android/app/build.gradle", "apps/desktop/mesh_toolkit.py", "README.md"]
+            self.assertEqual(ci_scope.select(mode, paths)[0], ["python", "android"])
+            self.assertEqual(ci_scope.select(mode, paths + ["tests/fixtures/contract.json"])[0],
+                             ci_scope.NORMAL)
+            self.assertEqual(ci_scope.select(mode, ["apps/ios/Example.swift", "libraries/radio/usb.py"])[0],
+                             ["python", "ios"])
+
     def test_conservative_fallback_and_release(self):
         for paths in [None, [], ["new/tool"], ["tests/fixtures/frames.json"], ["run_tests.py"],
-                      [".github/workflows/ios.yml"], ["apps/ios/a", "apps/android/b"]]:
+                      [".github/workflows/ios.yml"]]:
             self.assertEqual(ci_scope.select("candidate", paths)[0], ci_scope.NORMAL)
         self.assertEqual(ci_scope.select("manual", ["README.md"])[0], ci_scope.NORMAL)
         self.assertEqual(ci_scope.select("candidate", ["docs/README.md", "apps/android/README.md"])[0], [])
@@ -168,7 +177,7 @@ class ScopeChecks(unittest.TestCase):
                             GITHUB_EVENT_NAME="pull_request"), patch.object(ci_scope, "git", side_effect=git):
                 plan = ci_scope.plan()
                 self.assertEqual(plan["paths"], ["README.md", "apps/android/fixture", "apps/ios/fixture"])
-                self.assertEqual(plan["suites"], ci_scope.NORMAL)
+                self.assertEqual(plan["suites"], ["android", "ios"])
                 os.environ.update(GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/main", GITHUB_SHA=head)
                 self.assertEqual(ci_scope.plan()["mode"], "main")
                 self.assertEqual(ci_scope.plan()["suites"], [])

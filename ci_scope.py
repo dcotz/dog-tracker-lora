@@ -47,9 +47,11 @@ def select(mode, paths):
     groups = {impact(path) for path in paths} - {"docs"}
     if not groups:
         return [], "Documentation only"
-    broad = "all" in groups or len(groups) > 1
-    normal = NORMAL if broad else sorted(groups)
-    reason = "Shared, cross-platform or unknown" if broad else normal[0]
+    # Independent consumers compose by union. A pair of known platforms
+    # does not imply that the third platform consumes either change.
+    broad = "all" in groups
+    normal = NORMAL if broad else [name for name in NORMAL if name in groups]
+    reason = "Shared or unknown" if broad else " + ".join(normal)
     if mode == "main":
         return [], reason + " — post-merge sanity only"
     return normal, reason + " — regular checks only"
