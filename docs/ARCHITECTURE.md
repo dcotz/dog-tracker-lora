@@ -1,6 +1,6 @@
 # Dog Tracking architecture
 
-This is the implemented system at the [engineering baseline](RELEASING.md#source-checkpoints). Start with [tracking behaviour](TRACKING_BEHAVIOUR.md) for data semantics or [verification scenarios](../tests/SCENARIOS.md) for observable outcomes.
+This guide describes the current checkout. The [source checkpoints](RELEASING.md#source-checkpoints) preserve the earlier layout and versions for rollback. Start with [tracking behaviour](TRACKING_BEHAVIOUR.md) for data semantics or [verification scenarios](../tests/SCENARIOS.md) for observable outcomes.
 
 ## Connection ownership
 
@@ -26,8 +26,8 @@ The alternatives show ownership, not a radio bridge. Use separate receivers for 
 
 | Component and entry | Responsibilities | Boundary |
 |---|---|---|
-| [iOS](../apps/ios/README.md) · [Xcode project](../apps/ios/DogTracking.xcodeproj) | SwiftUI views, Core Bluetooth session, phone location, protected profiles and chats | [MeshReceiver](../apps/ios/DogTracking/MeshReceiver.swift) serialises writes. [MeshProtocol](../apps/ios/DogTracking/MeshProtocol.swift) decodes the wire format. [TrackingView](../apps/ios/DogTracking/TrackingView.swift) coordinates lifecycle and persistence callbacks. |
-| [Android](../apps/android/README.md) · [manifest](../apps/android/app/src/main/AndroidManifest.xml) | Kotlin UI, application state, persistence, sensors, foreground hiking service | In [the Kotlin package](../apps/android/app/src/main/java/com/dcotz/dogtracking), Tracker coordinates state, Ble owns GATT, Wire decodes frames, Store persists snapshots and HikeService owns foreground execution. |
+| [iOS](../apps/ios/README.md) · [Xcode project](../apps/ios/DogTracking.xcodeproj) | SwiftUI views, Core Bluetooth session, phone location, protected profiles and chats | [MeshReceiver](../apps/ios/DogTracking/MeshReceiver.swift) serialises writes. [HikeRecovery](../apps/ios/DogTracking/HikeRecovery.swift) decides when to retry a lost hiking connection. [MeshProtocol](../apps/ios/DogTracking/MeshProtocol.swift) decodes the wire format. [TrackingView](../apps/ios/DogTracking/TrackingView.swift) coordinates lifecycle and persistence callbacks. |
+| [Android](../apps/android/README.md) · [manifest](../apps/android/app/src/main/AndroidManifest.xml) | Kotlin UI, application state, persistence, sensors, foreground hiking service | In [the Kotlin package](../apps/android/app/src/main/java/com/dcotz/dogtracking), Tracker coordinates state, [Recovery](../apps/android/app/src/main/java/com/dcotz/dogtracking/Recovery.kt) checks reconnect eligibility, Ble owns GATT, Wire decodes frames, Store persists snapshots and HikeService owns foreground execution. |
 | [Mesh Toolkit](../apps/desktop/mesh_toolkit.py) | Qt tabs, diagnostics, capture and review | Uses [radio](../libraries/radio/README.md). Capture owns CSVs. Review works from saved files. Neither belongs in the transport. |
 | [Web service](../backend/tracking_service/__main__.py) | Select one receiver, manage access and persist latest state and optional routes | [Receiver](../backend/tracking_service/receiver.py) consumes radio events. [Server](../backend/tracking_service/server.py) exposes snapshots and authenticated commands. Run one foreground process per data directory. |
 | [Browser](../apps/web/README.md) | Leaflet rendering, operator input and guest viewing | [JavaScript](../apps/web/app.js) uses same-origin HTTP and a read-only live socket. Only the server authorises writes. No direct radio access. |
