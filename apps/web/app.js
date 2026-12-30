@@ -1,7 +1,7 @@
-"use strict";
+import { createFeed } from "./feed.js";
 const $ = id => document.getElementById(id);
 let unlocked = false, setup = false;
-let state, socket, tick, sending = false, channelKey, chatKey;
+let state, tick, sending = false, channelKey, chatKey;
 const map = L.map("canvas").setView([25, 10], 2);
 const streetURL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const pins = new Map();
@@ -625,7 +625,7 @@ function chat() {
     $("text").value = "";
   }
   menu.disabled = sending;
-  const enabled = socket?.readyState === 1 && r.connected && menu.value !== "";
+  const enabled = feed.isOpen() && r.connected && menu.value !== "";
   $("send").disabled = $("text").disabled = !unlocked || sending || !enabled;
   const history = $("history");
   const messages = state.messages.filter(m => String(m.slot) === menu.value);
@@ -666,7 +666,7 @@ $("compose").onsubmit = async event => {
 };
 
 function render(changed = false) {
-  const live = socket?.readyState === 1 && performance.now()-tick < 20000;
+  const live = feed.isLive();
   const r = state.receiver;
   $("health").className = live && r.connected ? "live" : "";
   $("health").textContent = !live ? "Server offline · cached" : r.connected ? "Radio connected" : "Radio offline";
@@ -708,45 +708,31 @@ function render(changed = false) {
   chat();
 }
 
-async function api(path,method = "GET",body) {
-  const response = await fetch("/api"+path,{method,headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-  if (response.status === 401 && !$("gate").open) $("gate").showModal();
-  if (response.status === 403 && path !== "/access") access().catch(() => {});
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(typeof error.detail === "string" ? error.detail : "Check access and input values");
-  }
-  return response.json();
-}
+const feed = createFeed({
+  onSnapshot(data, receivedAt) {
+    state = data;
+    tick = receivedAt;
+    render(true);
+  },
+  onDisconnect: () => render(),
+  refreshAccess: access,
+  loginRequired: () => $("gate").open,
+  showLogin: () => $("gate").showModal(),
+});
+const { api } = feed;
 
-function update(data) {
-  state = data;
-  tick = performance.now();
-  render(true);
-}
-async function connect() {
-  try {
-    update(await api("/state"));
-    await access();
-    socket = new WebSocket("ws://" + location.host + "/live");
-    socket.onmessage = event => update(JSON.parse(event.data));
-    socket.onclose = () => { render(); setTimeout(connect,2500); };
-  } catch {
-    if (!$("gate").open) setTimeout(connect,2500);
-  }
-}
 $("gate").oncancel = event => event.preventDefault();
 $("login").onsubmit = async event => {
   event.preventDefault();
-  const response = await fetch("/api/login",{method:"POST",body:$("token").value});
+  const accepted = await feed.login($("token").value);
   $("token").value = "";
-  if (response.ok) { $("gate").close(); connect(); }
+  if (accepted) { $("gate").close(); feed.connect(); }
   else alert("Check your access token");
 };
 setInterval(() => {
   if (!state) return;
-  if (performance.now()-tick >= 20000 && socket?.readyState === 1) socket.close();
+  feed.checkHeartbeat();
   render();
 }, 3000);
 setInterval(() => { if (state && unlocked) access().catch(() => {}); }, 10000);
-connect();
+feed.connect();

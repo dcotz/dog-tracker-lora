@@ -20,6 +20,16 @@ class BrowserTests(DashboardCase):
         # Render Leaflet locally without contacting imagery providers.
         self.page.route("**/*", lambda route: route.continue_()
                         if route.request.url.startswith(self.url + "/") else route.abort())
+        # Observe real browser connections without exposing the feed as app state.
+        self.page.add_init_script("""
+            window.liveSockets = [];
+            window.WebSocket = class extends WebSocket {
+                constructor(...args) {
+                    super(...args);
+                    if (new URL(this.url).pathname === "/live") window.liveSockets.push(this);
+                }
+            };
+        """)
         self.page.goto(self.url)
         expect(self.page.locator("#link")).to_contain_text("No receiver configured")
 
@@ -86,7 +96,7 @@ class BrowserTests(DashboardCase):
         nearby = page.locator("#nearby")
         expect(nearby).to_contain_text("Awaiting position")
         # Close only the live socket. Leave recovery to the production retry loop.
-        page.evaluate("() => socket.close()")
+        page.evaluate("() => window.liveSockets[0].close()")
         expect(page.locator("#health")).to_contain_text("Server offline")
         expect(nearby).to_contain_text("Demo")
         expect(page.locator("#health")).to_have_text("Radio offline", timeout=10000)
@@ -95,6 +105,7 @@ class BrowserTests(DashboardCase):
         position = dict(latitude=0, longitude=1, timestamp=now)
         self.inject(dict(fromId=NODE, id=1, decoded=dict(portnum=3, position=position)), now)
         expect(nearby).to_contain_text("Recent report")
+        self.assertEqual(page.evaluate("() => window.liveSockets.length"), 2)
         expect(page.locator("#canvas .leaflet-marker-icon")).to_have_count(1)
         self.assertEqual(self.errors, [])
 
