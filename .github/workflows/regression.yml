@@ -2,7 +2,14 @@ name: Regression tests
 
 on:
   workflow_call:
+    inputs:
+      controls_checked:
+        type: boolean
+        default: false
     outputs:
+      diagnosis:
+        description: Diagnostic only for failed checks
+        value: ${{ jobs.regression.outputs.diagnosis }}
       proof:
         description: Verified suite identity, count and evidence path
         value: ${{ jobs.regression.outputs.proof }}
@@ -20,6 +27,7 @@ permissions:
 jobs:
   regression:
     outputs:
+      diagnosis: ${{ steps.diagnose.outputs.diagnosis }}
       proof: ${{ steps.proof.outputs.proof }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -34,6 +42,7 @@ jobs:
         if: inputs.component == '' || contains(fromJSON('["all","backend","web"]'), inputs.component)
         run: python -m pip install -r tests/dashboard/requirements.txt
       - name: Verify reporting failure controls
+        if: ${{ !inputs.controls_checked }}
         run: python tests/report_controls.py
       - name: Run checks
         env:
@@ -63,3 +72,7 @@ jobs:
         id: proof
         if: success() && (inputs.component == '' || inputs.component == 'all')
         run: python3 verify.py --proof python
+      - name: Classify failure without changing the result
+        if: failure()
+        id: diagnose
+        run: python3 verify.py --diagnose python

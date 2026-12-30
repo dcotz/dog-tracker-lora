@@ -4,7 +4,7 @@
 
 Use the [shared scenarios and evidence record](SCENARIOS.md) across applications. The automated checks span components. The final sections cover dashboard field checks.
 
-See the [test effectiveness audit](mutations/README.md) for controlled faults and a separate report on branch pushes.
+See the [test effectiveness audit](mutations/README.md) for controlled faults and a separate report on explicit manual request.
 
 ## iOS
 
@@ -18,9 +18,52 @@ The separate [controlled fault audit](android/README.md#controlled-fault-audit) 
 
 The [Android workflow](android/README.md) builds the debug APK and runs JVM and simulated API 27 [protocol and recovery checks](android/README.md#protocol-and-recovery) independently of the Python runner. Its report and counts are separate. See [Gradle and Android Studio instructions](../apps/android/README.md#local-jvm-checks).
 
+## Hosted failures and alerts
+
+Only setup retries automatically. The [Android dependency preflight](android/README.md#dependency-preflight) and [simulator discovery](ios/README.md#simulator-discovery) stop before test execution. No assertion, suite, fault trial or whole workflow is automatically rerun by this code. Run `python tests/report_controls.py` from the repository root to inject timeouts, throttling and unrelated errors without contacting external services.
+
+The combined CI report keeps failed rows red. The optional JSON `category` and Markdown detail distinguish these cases.
+
+- `ASSERTION_FAILURE` requires same-commit evidence from a normal suite or an unmodified audit baseline. Look for unittest assertion IDs, JUnit assertion types with the failing test method in the stack, or named XCTest assertion failures. Missing or unreadable evidence stays incomplete. An assertion flag identifies a test failure and does not by itself prove an application bug.
+- `SETUP_FAILURE` identifies a failed Android dependency preflight or exhausted simulator discovery timeout.
+- `SURVIVING_FAULT` identifies a controlled mutation that escaped detection. The expected failures of deliberately altered code are never counted as normal test assertions.
+- `INCOMPLETE` covers cancellations, missing or rejected evidence and other failures with no positive classification. Check the specific job for build errors, unexpected test exceptions, setup errors or skipped tests. A missing summary is also incomplete. Categories are diagnostic only and cannot turn a failure into a pass.
+
+[GitHub Actions notifications](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs) filter by workflow conclusion. A failed setup can still generate email. A cancellation before runner assignment cannot be fixed by code inside that job. Inspect prior attempts before manually rerunning the affected job.
+
+For future assertion-only alerts, a separate read-only listener could validate the repository, run ID, attempt and SHA of a completed verification report, then notify once per revision and suite with `ASSERTION_FAILURE`. It must treat artifacts as untrusted data and never execute them. Keep incomplete checks visible in Actions. This listener is not installed and native subscriptions are unchanged.
+
 ## Unified verification
 
-The [verification workflow](../.github/workflows/verification.yml) calls each suite once per relevant event. Pushes test the pushed tip and run three independent controlled fault audits. Pull requests run the three normal suites against GitHub's proposed merge commit. The full manual workflow runs all six. Individual workflows retain manual dispatch. Rerunning a failed job is explicit. Review previous attempts as well as the latest result.
+### Choosing a check
+
+| Event | Check | Scope |
+|---|---|---|
+| Feature branch push | [Push feedback](../.github/workflows/fast.yml) | Policy controls plus 41 lightweight checks when Python is affected |
+| Push to main after merge | Main sanity | Policy controls plus 41 lightweight checks when Python is affected |
+| Draft PR into main marked **Ready for review** | [Candidate gate](../.github/workflows/verification.yml) | Affected ordinary suites on the proposed merge, then a live candidate check |
+| Actions → Dog Tracker verification → Run workflow | Manual verification | All ordinary suites at the chosen ref. Tick **Include controlled fault audits** to request all six, without a PR receipt |
+
+A push checks only its tip on Linux. It runs scheduling and reporting controls, plus the standard-library regression subset when Python consumers, shared files or unknown paths change. No push starts Gradle, a Mac, a browser test or a fault audit. Opening, reopening or updating a PR does not start candidate checks. The policy controls run once per workflow, including standalone manual Python checks. Only the requested candidate run can issue a receipt.
+
+### Scope rules for candidate verification
+
+[The planner](../ci_scope.py) records the input paths, reason, head, base, Git tree and selected suites in `quick-selection.json` for pushes or the `selection` field of `verification.json` for candidates and manual runs. A push compares the previous tip with the pushed tip, or the merge base with main for a new feature branch. A candidate always compares the current base with the entire proposed merge, including earlier commits. Git reports both paths of a move. Never infer scope from the branch name or just the last commit.
+
+- iOS and Android source, resources, build files and platform tests select their own suite.
+- Desktop, web, backend and shared radio select the Python suite. Its replay tests exercise multiple consumers together and the web browser tests use the backend. The Python fault panel is available separately.
+- Independent groups combine by union. Android plus desktop selects Android and Python, without iOS. Shared packet fixtures, CI and root scripts and unknown paths select all ordinary platforms. A missing or empty comparison selects all ordinary suites. Missing or broken planner code blocks the gate.
+- Only allowlisted documentation can omit application suites. Controls still run. Excluded ordinary suites show **NOT REQUIRED**. Audits show **NOT REQUESTED** unless explicitly selected. Requested skips, cancellations or missing proofs fail the gate.
+- Audits never start automatically, including on test, fixture or release changes. Consider requesting them manually when changing coverage, audited behaviour or preparing a release. Use **Dog Tracker verification → Run workflow → Include controlled fault audits** for all six, or dispatch one audit directly. A requested audit must pass its full inventory.
+
+### Before merging
+
+1. Develop in a draft PR against main. Once the final push passes, click **Ready for review**. For an already open non-draft PR, convert to draft first. This transition can notify reviewers. Do not toggle repeatedly while a current run is active.
+2. Wait for **Dog Tracker verification → Candidate gate** to complete successfully. Follow the run link and copy its numeric run ID. The summary prints the exact recheck command. A failed same-candidate setup can be rerun explicitly. Always inspect earlier attempts.
+3. Immediately before merging, use Python 3.10+ and an authenticated GitHub CLI (`gh auth status`) from the repository root with the reviewed test inventory. Run `python tests/candidate.py PR_NUMBER RUN_ID` with both numbers substituted. This downloads only the verification artifact into temporary storage and compares it with the live PR and main. The command does not merge anything.
+4. Stop on any error. A different head, base, merge SHA or tree, expired or missing evidence, unsuccessful or incomplete run, or a mismatch in the selected inventories requires investigation. Request new evidence for a changed candidate by returning to draft and marking ready again.
+
+The receipt binds the PR number, base and head, merge commit, Git tree, run and attempt. A green historical check is a point-in-time result. Recheck if anything changes. The command cannot lock the branch between the check and the merge. Repository owners can require the **Candidate gate** status with up-to-date branches after rollout. Workflow changes alone do not enforce this policy or protect against someone editing the verifier itself. Review workflow changes independently.
 
 Open **Actions → Dog Tracker verification → Summary**. Download the verification artifact for `verification.md` and `verification.json` and the component artifacts for detailed evidence. Each requested job must succeed and return validated evidence for the checkout SHA and expected inventory. Missing results, skipped checks, setup errors, unexpected test IDs or surviving faults fail verification. A runner cancellation can prevent the summary from being produced. Treat absent evidence as incomplete. No repository protection settings are changed. Workflow check names now include the calling job, so review any external checks that depend on exact names.
 
@@ -60,9 +103,9 @@ Read `test-reports/verification.md` or JSON alongside the component reports. Nor
 
 ## Automated checks
 
-Open [Regression tests](https://github.com/dcotz/dog-tracker-lora/actions/workflows/regression.yml) in GitHub Actions. The [parent workflow](../.github/workflows/verification.yml) calls this suite on branch pushes, PR opening, updates, reopening and marking ready. A push checks its tip. Push each commit separately if each needs its own report. The PR job checks GitHub’s proposed merge commit, so its SHA can differ from the branch run. Merging triggers another push check on main. Actions must be enabled. Fork contributions can require GitHub approval.
+Open [Lightweight feedback](https://github.com/dcotz/dog-tracker-lora/actions/workflows/fast.yml) for per-push feedback. Push each commit separately if each needs its own report. Actions must be enabled. Fork contributions can require GitHub approval.
 
-Create a feature branch locally and push it after the first new commit to avoid an extra run at the unchanged base SHA. When creating a remote branch through an API, point the new ref directly at the first feature commit when possible. The [macOS queues](ios/README.md#hosted-scheduling) limit simultaneous simulator work across branches without suppressing push, PR or manual checks.
+Create a feature branch locally and push it after the first new commit to avoid an extra run at the unchanged base SHA. When creating a remote branch through an API, point the new ref directly at the first feature commit when possible. The [macOS queues](ios/README.md#hosted-scheduling) limit simultaneous simulator work across branches without replacing earlier pending checks.
 
 Use **Actions → Regression tests → Run workflow**, choose a branch and select **all** or one component. For an earlier run select **Re-run jobs**. Open the run summary for counts and failure details. Download the regression artifact for Markdown and JSON reports. Requested retention is 30 days, subject to repository policy. Setup failures or cancelled jobs may only have logs. The job has read-only repository access, runs on Linux with Python 3.12 and uses hosted Chrome and installs dashboard test dependencies for all, backend and web runs. It needs no credentials, AI or radio. Merge policy stays unchanged.
 

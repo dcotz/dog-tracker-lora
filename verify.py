@@ -1,11 +1,15 @@
 """One evidence summary for local suites and GitHub reusable workflow results."""
 
 import argparse
+import ci_scope
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
+import re
+import xml.etree.ElementTree as ET
+import zipfile
 
 
 ROOT = Path(__file__).resolve().parent
@@ -110,6 +114,59 @@ def local(suite, sha):
     return proof(suite, sha, previous)
 
 
+def baseline_assertion(suite, report, folder):
+    """Inspect only clean-run evidence. Never scan mutated logs for failure strings."""
+    if suite == "effectiveness":
+        return report.get("baseline") == 0 and not report.get("cases") and bool(report.get("baseline_assertions"))
+    runs = report.get("runs", [])
+    if len(runs) != 1 or runs[0].get("id") != "baseline" or runs[0].get("status") != "INVALID":
+        return False
+    try:
+        if suite == "ios_audit":
+            summary = read(folder / "baseline/summary.json")
+            return any(f.get("testIdentifierString") and re.search(
+                r"\b(?:XCTAssert\w*|XCTFail) failed\b", f.get("failureText", ""))
+                for f in summary.get("testFailures", []))
+        with zipfile.ZipFile(folder / "baseline.zip") as archive:
+            for path in archive.namelist():
+                for case in ET.fromstring(archive.read(path)).iter("testcase"):
+                    failure = case.find("failure")
+                    if failure is None or failure.get("type") not in (
+                            "java.lang.AssertionError", "org.junit.ComparisonFailure"):
+                        continue
+                    # A Robolectric SDK download error can also be an AssertionError.
+                    frame = f"at {case.get('classname')}.{case.get('name')}("
+                    if frame in (failure.text or ""):
+                        return True
+    except (OSError, ValueError, ET.ParseError, zipfile.BadZipFile):
+        return False
+    return False
+
+
+def diagnose(suite, sha, output=OUTPUT):
+    """Explain a failed CI job. This is never proof of success or a retry decision."""
+    if suite in ("ios", "ios_audit") and list((output / suite.replace("_", "-")).glob("*/simctl-2.log")):
+        return "SETUP_FAILURE"
+    paths = list(output.glob(REPORTS[suite]))
+    if len(paths) != 1:
+        return "INCOMPLETE"
+    report = read(paths[0])
+    if report.get("commit") != sha:
+        return "INCOMPLETE"
+    if suite in AUDITS:
+        if baseline_assertion(suite, report, paths[0].parent):
+            return "ASSERTION_FAILURE"
+        rows = report.get("runs", report.get("cases", []))
+        return "SURVIVING_FAULT" if any(r["status"].upper() == "SURVIVED" for r in rows) else "INCOMPLETE"
+    if suite == "python":
+        assertions = any(group.get("assertions") for group in report["components"].values())
+    elif suite == "android":
+        assertions = any(t.get("assertion") and t["status"] == "failure" for t in report["tests"])
+    else:
+        assertions = report.get("failed") and report.get("assertions")
+    return "ASSERTION_FAILURE" if assertions else "INCOMPLETE"
+
+
 def collect(suites, sha, jobs=None):
     rows = []
     for suite in suites:
@@ -121,23 +178,49 @@ def collect(suites, sha, jobs=None):
             else:
                 job = jobs[suite]
                 if job["result"] != "success":
-                    raise ValueError("Workflow result " + job["result"])
+                    category = job.get("outputs", {}).get("diagnosis")
+                    if job["result"] != "failure" or category not in (
+                            "ASSERTION_FAILURE", "SETUP_FAILURE", "SURVIVING_FAULT"):
+                        category = "INCOMPLETE"
+                    row["category"] = category
+                    raise ValueError(f"{category} — workflow result {job['result']}")
                 evidence = json.loads(job["outputs"]["proof"])
             if (evidence["suite"] != suite or evidence["commit"] != sha
                     or evidence["count"] != row["expected"]):
                 raise ValueError("Wrong suite, commit or count")
             row.update(status="PASS", count=evidence["count"], path=evidence["path"])
         except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError) as error:
+            row.setdefault("category", "INCOMPLETE")
             row["error"] = str(error)[:350]
         rows.append(row)
     return rows
 
 
-def publish(rows, sha, tree, scope):
-    ok = bool(rows) and all(row["status"] == "PASS" for row in rows)
+def scoped_rows(selection, sha, jobs):
+    """Require scheduler agreement and explicit GitHub skips only for excluded jobs."""
+    planned = jobs["scope"]
+    suites = selection["suites"]
+    if (planned["result"] != "success" or json.loads(planned["outputs"]["suites"]) != suites
+            or selection["commit"] != sha):
+        raise ValueError("Missing or inconsistent scope evidence")
+    rows = collect(suites, sha, jobs)
+    for name in ci_scope.ALL:
+        if name not in suites:
+            if jobs[name]["result"] != "skipped":
+                raise ValueError("Unexpected workflow result outside scope: " + name)
+            if name in AUDITS:
+                rows.append(dict(suite=name, status="NOT REQUESTED", path="Manual opt-in only"))
+            else:
+                rows.append(dict(suite=name, status="NOT REQUIRED", path=selection["reason"]))
+    return rows
+
+
+def publish(rows, sha, tree, scope, selection=None):
+    ok = bool(rows) and all(row["status"] in ("PASS", "NOT REQUIRED", "NOT REQUESTED") for row in rows)
     result = "PASS" if ok else "FAIL"
-    report = dict(commit=sha, tree=tree, scope=scope, result=result, suites=rows)
-    lines = [f"# Verification — {result}", "", f"Commit {sha} · {tree} · {scope}", "",
+    report = dict(commit=sha, tree=tree, scope=scope, result=result, suites=rows, selection=selection)
+    title = selection["mode"] if selection else scope
+    lines = [f"# Verification ({title}) — {result}", "", f"Commit {sha} · {tree} · {scope}", "",
              "| Suite | Result | Verified / expected | Evidence or error |", "|---|---|---|---|"]
     for row in rows:
         detail = row.get("path") or row.get("error", "")
@@ -147,7 +230,7 @@ def publish(rows, sha, tree, scope):
     if scope == "windows":
         lines.append("iOS requires macOS and is outside this run.")
     if scope == "ci":
-        lines.append("See the component artifacts for evidence. Pull requests run normal suites only.")
+        lines.append("Only requested suites count. Before merging, verify the separate candidate receipt.")
     summary = "\n".join(lines) + "\n"
     OUTPUT.mkdir(exist_ok=True)
     (OUTPUT / "verification.md").write_text(summary, encoding="utf-8")
@@ -164,7 +247,15 @@ def main():
     parser.add_argument("scope", nargs="?", default="normal",
                         choices=["normal", "full", "windows", "ci", *NORMAL, *AUDITS])
     parser.add_argument("--proof", choices=NORMAL + AUDITS, help="Validate a fresh CI job result")
+    parser.add_argument("--diagnose", choices=NORMAL + AUDITS, help="Classify failed hosted checks only")
     args = parser.parse_args()
+    if args.diagnose:
+        category = diagnose(args.diagnose, os.environ["GITHUB_SHA"])
+        print(f"Verification diagnosis — {category}")
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
+            stream.write(f"diagnosis={category}\n")
+        return 0
+    selection = None
     sha, tree = "unknown", "unknown"
     try:
         sha = git("rev-parse", "HEAD")
@@ -181,7 +272,8 @@ def main():
             return 0
         if args.scope == "ci":
             jobs = json.loads(os.environ["VERIFY_JOBS"])
-            suites = NORMAL if os.environ["GITHUB_EVENT_NAME"] == "pull_request" else NORMAL + AUDITS
+            selection = ci_scope.plan()
+            suites = selection["suites"]
         else:
             jobs = None
             suites = {"normal": NORMAL, "full": NORMAL + AUDITS,
@@ -189,14 +281,14 @@ def main():
                       }.get(args.scope, (args.scope,))
         if tree != "clean" and any(name in AUDITS for name in suites):
             raise ValueError("Fault audits require a clean commit for combined reporting")
-        rows = collect(suites, sha, jobs)
+        rows = scoped_rows(selection, sha, jobs) if selection else collect(suites, sha)
         if git("rev-parse", "HEAD") != sha or (tree == "clean" and git("status", "--porcelain")):
             rows.append(dict(suite="checkout", status="FAIL", error="Checkout changed during verification"))
     except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
         if args.proof:
             raise
         rows = [dict(suite="setup", status="FAIL", error=str(error))]
-    return publish(rows, sha, tree, args.scope)
+    return publish(rows, sha, tree, args.scope, selection)
 
 
 if __name__ == "__main__":

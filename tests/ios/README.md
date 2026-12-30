@@ -1,12 +1,16 @@
 # iPhone simulator verification
 
-The [iOS workflow](../../.github/workflows/ios.yml) runs for branch push tips, pull requests and manual dispatch. For an ad hoc check, choose **Actions → iOS simulator and XCTest → Run workflow** and select the branch. Review the SHA in the summary. A PR can test a temporary merge commit.
+The [iOS workflow](../../.github/workflows/ios.yml) runs on selected merge candidates and manual dispatch. For an ad hoc check, choose **Actions → iOS simulator and XCTest → Run workflow** and select the branch. Review the SHA in the summary. A PR can test a temporary merge commit.
 
 ### Hosted scheduling
 
 The normal simulator job and the [fault audit](../../.github/workflows/ios-audit.yml) each have a separate repository-wide concurrency group. One of each can run together. Manual runs and reusable workflow calls use the same groups across branches. A queued check still needs its own runner and its own result for the requested SHA.
 
 GitHub’s [concurrency rules](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idconcurrency) allow up to 100 waiting jobs per group with `queue: max`. A newer job does not replace older pending work within that limit. This does not reserve a hosted runner or prevent service cancellations. Inspect the job and runner assignment before rerunning an abandoned job on the same revision. Existing runs keep the scheduling rules from their own revision.
+
+### Simulator discovery
+
+Both iOS jobs use the same read-only device listing before creating a simulator. On a 90-second listing timeout, wait 5–10 seconds and list once more. Each timeout writes a `simctl-*.log` in the report folder. A second timeout stops setup. Creation, XCTest, fault trials and cleanup are never retried. No existing simulator is reset or removed by this setup check. A failed clean audit baseline uses `baseline/summary.json` to identify named assertion failures separately from intentional mutations.
 
 ### Local simulator
 
@@ -64,7 +68,7 @@ Duplicate suppression is bounded by the last 100 messages per channel. An evicte
 
 ## Controlled fault audit
 
-Use **Actions → iOS fault audit** on a branch push or manual dispatch, or run `python3 tests/ios/audit.py` from the repository root on macOS with Git, Python 3.10+, Xcode 16 and a compatible iPhone simulator runtime. Prefer hosted runs on slower Macs. The audit uses committed HEAD. Keep the checkout clean so the runner and scheme match the commit.
+Use **Actions → iOS fault audit** on manual dispatch, or run `python3 tests/ios/audit.py` from the repository root on macOS with Git, Python 3.10+, Xcode 16 and a compatible iPhone simulator runtime. Prefer hosted runs on slower Macs. The audit uses committed HEAD. Keep the checkout clean so the runner and scheme match the commit.
 
 The [workflow](../../.github/workflows/ios-audit.yml) runs the complete [45-method baseline](faults/inventory.txt) followed by one declared method for each of [eight faults](faults/cases.json). Each run gets separate source, derived data and XCTest evidence on one disposable simulator. Each fault changes one production expression temporarily. No fault is applied to your checkout.
 

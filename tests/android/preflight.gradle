@@ -1,0 +1,16 @@
+// Resolve the actual JVM test classpath without executing a Test task.
+// This transient setup step must never run production tests or write results.
+gradle.projectsEvaluated {
+    def app = gradle.rootProject.project(':app')
+    app.tasks.register('resolveDebugTestClasspath') {
+        doLast {
+            def files = app.tasks.named('testDebugUnitTest').get().classpath.files
+            if (files.empty) throw new GradleException('Missing debug test classpath')
+            println "Resolved ${files.size()} debug test classpath entries"
+            // Record the actual version that used to fail on a Maven HEAD request.
+            files.findAll { it.isFile() && it.name.contains('nativeruntime-dist-compat') }.each {
+                println "Robolectric native runtime: ${it.name} (${it.length()} bytes)"
+            }
+        }
+    }
+}

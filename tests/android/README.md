@@ -1,6 +1,6 @@
 # Android build and JVM checks
 
-Use the [Android project instructions](../../apps/android/README.md#local-jvm-checks) to build locally. The [workflow](../../.github/workflows/android.yml) runs for each branch push tip, pull request opening or update, and manual dispatch. For an ad hoc run choose **Actions → Android debug and JVM tests → Run workflow** and select the branch. A PR can use a temporary merge SHA. Match the report to the commit you are reviewing.
+Use the [Android project instructions](../../apps/android/README.md#local-jvm-checks) to build locally. The [workflow](../../.github/workflows/android.yml) runs for selected merge candidates and manual dispatch. For an ad hoc run choose **Actions → Android debug and JVM tests → Run workflow** and select the branch. A PR can use a temporary merge SHA. Match the report to the commit you are reviewing.
 
 The hosted Linux runner uses JDK 17, Android SDK 35, Build Tools 35.0.0 and the checked-in wrapper. It runs both Gradle tasks with `--continue` so independent tests can still report a failure if packaging breaks. No release signing settings or device credentials are provided. The hosted debug key is disposable. The job publishes reports only.
 
@@ -22,7 +22,7 @@ The [shared contract](../fixtures/README.md#cross-platform-state-sequence) check
 
 ## Controlled fault audit
 
-From the repository root run `python3 tests/android/audit.py` (Windows PowerShell `py -3 tests/android/audit.py`). Use Python 3.10+, Git, JDK 17 and the SDK described above. Export ANDROID_HOME and allow Gradle and Robolectric dependency downloads. Use a clean development environment without release signing variables. The [workflow](../../.github/workflows/android-audit.yml) runs on each branch push tip and manual dispatch. No device or signing credentials are needed.
+From the repository root run `python3 tests/android/audit.py` (Windows PowerShell `py -3 tests/android/audit.py`). Use Python 3.10+, Git, JDK 17 and the SDK described above. Export ANDROID_HOME and allow Gradle and Robolectric dependency downloads. Use a clean development environment without release signing variables. The [workflow](../../.github/workflows/android-audit.yml) runs only on explicit manual request. No device or signing credentials are needed.
 
 The runner reads committed HEAD, excluding uncommitted changes. It expands only the Android project, shared fixtures and panel into a new temporary directory for every run. Gradle dependency caches may be shared. Build outputs and test XML are fresh. The local limit is six minutes per run and 24 minutes overall for Gradle, with a 40-minute CI job limit including the consent probe.
 
@@ -38,4 +38,8 @@ Only a complete panel of detections passes. Review the Markdown, JSON, logs and 
 
 Run `python tests/android/consent_probe.py` to execute the failed-revocation reconnect method in three fresh Git archives. The probe stops on the first error. It runs after the independent Android audit in CI and is separate from the 30-method inventory. Inspect consent logs and compressed XML beside the audit results. Unexpected JVM failures now include the exception type and available causes in the job log. Distinguish SDK download errors from assertion failures before taking action. An isolated pass cannot establish behaviour after process restart.
 
-CI caches wrapper downloads, downloaded Gradle modules and Robolectric SDK artifacts by runner OS and Gradle configuration. Build outputs and test XML are never cached. No test is automatically retried.
+### Dependency preflight
+
+Hosted Android normal and audit jobs share one non-cancelling scheduling group across refs, limiting simultaneous cold Maven requests. CI caches wrapper downloads, module artifacts, Gradle resolution metadata and Robolectric SDK artifacts by runner OS and Gradle configuration. Build outputs and test XML are never cached. No test is automatically retried.
+
+Both jobs run [preflight.py](preflight.py) with their report directory name (`android` or `android-audit`). The [Gradle init script](preflight.gradle) resolves the JVM test classpath without running a test task. Only a Maven Central GET or HEAD reporting HTTP 429 permits a second and third setup attempt. Each has a 180-second timeout. Delays are 15 and 30 seconds plus up to 10 seconds of jitter. The preflight prints the resolved native runtime jar name and size for comparison with the former `nativeruntime-dist-compat-1.0.16.jar` download failure. An unmodified baseline assertion requires a matching test frame in `baseline.zip`. Inspect `dependencies-*.log` in the job artifact. Other errors, exhausted retries and any later failures block verification. Runtime downloads outside this classpath can still fail.

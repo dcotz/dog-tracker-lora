@@ -4,7 +4,9 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import random
 import re
+import time
 import signal
 import subprocess
 import sys
@@ -44,10 +46,24 @@ def output(*args):
     return subprocess.check_output(args, cwd=ROOT, text=True, timeout=90).strip()
 
 
-def destination():
+def simulator_list(folder, query=output, sleep=time.sleep, jitter=random.uniform):
+    """Retry only read-only discovery, before creating a simulator or starting XCTest."""
+    for attempt in (1, 2):
+        try:
+            return query("xcrun", "simctl", "list", "devices", "available", "-j")
+        except subprocess.TimeoutExpired as error:
+            message = f"Simulator discovery attempt {attempt} timed out: {error}"
+            print(message, flush=True)
+            (folder / f"simctl-{attempt}.log").write_text(message + "\n", encoding="utf-8")
+            if attempt == 2:
+                raise
+            sleep(5 + jitter(0, 5))
+
+
+def destination(folder):
     # Use destinations Xcode considers eligible for this scheme. Never select
     # a developer's physical iPhone or an existing simulator containing user data.
-    devices = json.loads(output("xcrun", "simctl", "list", "devices", "available", "-j"))["devices"]
+    devices = json.loads(simulator_list(folder))["devices"]
     eligible = output(*SCHEME, "-showdestinations").split("Ineligible destinations")[0]
     choices = []
     for runtime, entries in devices.items():
@@ -65,7 +81,7 @@ def destination():
 def run(folder, info):
     info["xcode"] = output("xcodebuild", "-version")
     print(info["xcode"], flush=True)
-    _, model, device_type, runtime = destination()
+    _, model, device_type, runtime = destination(folder)
     info.update(model=model, runtime=runtime)
     sim = output("xcrun", "simctl", "create", "DogTracking CI", device_type, runtime)
     if not re.fullmatch(r"[a-fA-F0-9-]{36}", sim):
@@ -90,6 +106,11 @@ def run(folder, info):
                              "--path", str(bundle))
                 (folder / "summary.json").write_text(raw + "\n", encoding="utf-8")
                 summary = json.loads(raw)
+                info["assertions"] = [
+                    failure["testIdentifierString"] for failure in summary.get("testFailures", [])
+                    if failure.get("testIdentifierString") and re.search(
+                        r"\b(?:XCTAssert\w*|XCTFail) failed\b", failure.get("failureText", ""))
+                ]
                 info.update(passed=summary["passedTests"], total=summary["totalTestCount"],
                             failed=summary["failedTests"], skipped=summary["skippedTests"])
                 tree = json.loads(output("xcrun", "xcresulttool", "get", "test-results", "tests",

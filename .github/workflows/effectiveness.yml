@@ -3,6 +3,9 @@ name: Test effectiveness
 on:
   workflow_call:
     outputs:
+      diagnosis:
+        description: Diagnostic only for failed checks
+        value: ${{ jobs.audit.outputs.diagnosis }}
       proof:
         description: Verified suite identity, count and evidence path
         value: ${{ jobs.audit.outputs.proof }}
@@ -14,6 +17,7 @@ permissions:
 jobs:
   audit:
     outputs:
+      diagnosis: ${{ steps.diagnose.outputs.diagnosis }}
       proof: ${{ steps.proof.outputs.proof }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -52,3 +56,7 @@ jobs:
       - name: Verify effectiveness evidence
         id: proof
         run: python3 verify.py --proof effectiveness
+      - name: Classify failure without changing the result
+        if: failure()
+        id: diagnose
+        run: python3 verify.py --diagnose effectiveness

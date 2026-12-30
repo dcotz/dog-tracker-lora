@@ -46,7 +46,13 @@ def main():
         for test in suite.iter("testcase"):
             status = next((tag for tag in ("error", "failure", "skipped")
                            if test.find(tag) is not None), "passed")
-            cases.append(dict(name=test.get("classname", "") + "." + test.get("name", ""), status=status))
+            failure = test.find("failure")
+            frame = f"at {test.get('classname')}.{test.get('name')}("
+            assertion = (failure is not None and failure.get("type") in (
+                "java.lang.AssertionError", "org.junit.ComparisonFailure")
+                and frame in (failure.text or ""))
+            cases.append(dict(name=test.get("classname", "") + "." + test.get("name", ""),
+                              status=status, assertion=assertion))
     inventory = (ROOT / "tests/android/faults/inventory.txt").read_text(encoding="utf-8").splitlines()
     expected = ["com.dcotz.dogtracking." + name for name in inventory]
     if not expected or sorted(set(expected)) != expected or sorted(c["name"] for c in cases) != expected:
