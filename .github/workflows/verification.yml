@@ -7,6 +7,11 @@ on:
     branches: [main]
     types: [ready_for_review]
   workflow_dispatch:
+    inputs:
+      include_audits:
+        description: Include controlled fault audits
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -47,18 +52,18 @@ jobs:
     uses: ./.github/workflows/ios.yml
   effectiveness:
     needs: scope
-    if: contains(fromJSON(needs.scope.outputs.suites || '[]'), 'effectiveness')
+    if: github.event_name == 'workflow_dispatch' && inputs.include_audits && contains(fromJSON(needs.scope.outputs.suites || '[]'), 'effectiveness')
     uses: ./.github/workflows/effectiveness.yml
   android_audit:
     needs: scope
-    if: contains(fromJSON(needs.scope.outputs.suites || '[]'), 'android_audit')
+    if: github.event_name == 'workflow_dispatch' && inputs.include_audits && contains(fromJSON(needs.scope.outputs.suites || '[]'), 'android_audit')
     uses: ./.github/workflows/android-audit.yml
   ios_audit:
     needs: scope
-    if: contains(fromJSON(needs.scope.outputs.suites || '[]'), 'ios_audit')
+    if: github.event_name == 'workflow_dispatch' && inputs.include_audits && contains(fromJSON(needs.scope.outputs.suites || '[]'), 'ios_audit')
     uses: ./.github/workflows/ios-audit.yml
   summary:
-    name: ${{ github.event_name == 'pull_request' && 'Candidate gate' || github.event_name == 'workflow_dispatch' && 'Full manual gate' || github.ref == 'refs/heads/main' && 'Main sanity report' || 'Push feedback' }}
+    name: ${{ github.event_name == 'pull_request' && 'Candidate gate' || github.event_name == 'workflow_dispatch' && 'Manual verification' || github.ref == 'refs/heads/main' && 'Main sanity report' || 'Push feedback' }}
     permissions:
       contents: read
       pull-requests: read

@@ -68,7 +68,7 @@ Duplicate suppression is bounded by the last 100 messages per channel. An evicte
 
 ## Controlled fault audit
 
-Use **Actions → iOS fault audit** during full candidate verification or manual dispatch, or run `python3 tests/ios/audit.py` from the repository root on macOS with Git, Python 3.10+, Xcode 16 and a compatible iPhone simulator runtime. Prefer hosted runs on slower Macs. The audit uses committed HEAD. Keep the checkout clean so the runner and scheme match the commit.
+Use **Actions → iOS fault audit** on manual dispatch, or run `python3 tests/ios/audit.py` from the repository root on macOS with Git, Python 3.10+, Xcode 16 and a compatible iPhone simulator runtime. Prefer hosted runs on slower Macs. The audit uses committed HEAD. Keep the checkout clean so the runner and scheme match the commit.
 
 The [workflow](../../.github/workflows/ios-audit.yml) runs the complete [45-method baseline](faults/inventory.txt) followed by one declared method for each of [eight faults](faults/cases.json). Each run gets separate source, derived data and XCTest evidence on one disposable simulator. Each fault changes one production expression temporarily. No fault is applied to your checkout.
 

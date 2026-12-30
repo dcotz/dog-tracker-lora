@@ -54,7 +54,8 @@ def check_report(report, sha):
     require(sorted(row["suite"] for row in rows) == sorted(ci_scope.ALL), "Wrong suite inventory")
     for row in rows:
         if row["suite"] not in expected:
-            require(row["status"] == "NOT REQUIRED", "Unexpected result for excluded suite")
+            excluded = "NOT REQUESTED" if row["suite"] in ci_scope.AUDITS else "NOT REQUIRED"
+            require(row["status"] == excluded, "Unexpected result for excluded suite")
             continue
         require(row["status"] == "PASS" and row["count"] == row["expected"] == expected[row["suite"]]
                 and row["path"], f"Missing full proof for {row['suite']}")

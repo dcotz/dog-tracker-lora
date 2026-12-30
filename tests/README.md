@@ -4,7 +4,7 @@
 
 Use the [shared scenarios and evidence record](SCENARIOS.md) across applications. The automated checks span components. The final sections cover dashboard field checks.
 
-See the [test effectiveness audit](mutations/README.md) for controlled faults and a separate report during full verification.
+See the [test effectiveness audit](mutations/README.md) for controlled faults and a separate report on explicit manual request.
 
 ## iOS
 
@@ -41,8 +41,8 @@ For future assertion-only alerts, a separate read-only listener could validate t
 |---|---|---|
 | Feature branch push | [Push feedback](../.github/workflows/verification.yml) | Affected normal suites only, plus policy controls |
 | Push to main after merge | Main sanity | Policy controls plus 41 lightweight checks when Python is affected |
-| Draft PR into main marked **Ready for review** | [Candidate gate](../.github/workflows/verification.yml) | Affected normal suites and their fault audits on the proposed merge, then a live candidate check |
-| Actions → Dog Tracker verification → Run workflow | Full manual gate | All six suites at the chosen ref, without a PR receipt |
+| Draft PR into main marked **Ready for review** | [Candidate gate](../.github/workflows/verification.yml) | Affected ordinary suites on the proposed merge, then a live candidate check |
+| Actions → Dog Tracker verification → Run workflow | Manual verification | All ordinary suites at the chosen ref. Tick **Include controlled fault audits** to request all six, without a PR receipt |
 
 A branch push checks its tip. Opening, reopening or updating a PR does not launch the heavy jobs. Individual suites retain their manual workflows. No push, manual run or partial report substitutes for candidate evidence.
 
@@ -51,10 +51,10 @@ A branch push checks its tip. Opening, reopening or updating a PR does not launc
 [The planner](../ci_scope.py) records the input paths, reason, head, base, Git tree and selected suites in `verification.json`. A push compares the previous tip with the pushed tip, or the merge base with main for a new feature branch. A candidate always compares the current base with the entire proposed merge, including earlier commits. Git reports both paths of a move. Never infer scope from the branch name or just the last commit.
 
 - iOS and Android source, resources, build files and platform tests select their own suite.
-- Desktop, web, backend and shared radio select the Python suite. Its replay tests exercise multiple consumers together and the web browser tests use the backend. The Python fault panel stays intact.
-- Shared packet fixtures, CI and root scripts, multiple platform groups and unknown paths select all platforms. A missing or empty comparison selects all six. Missing or broken planner code blocks the gate.
-- Only allowlisted documentation can omit application suites. Controls still run. Excluded suites show **NOT REQUIRED**. Requested skips, cancellations or missing proofs fail the gate.
-- For release verification always run **Dog Tracker verification → Run workflow** at the release ref and verify all six counts. A scoped PR receipt alone is insufficient.
+- Desktop, web, backend and shared radio select the Python suite. Its replay tests exercise multiple consumers together and the web browser tests use the backend. The Python fault panel is available separately.
+- Shared packet fixtures, CI and root scripts, multiple platform groups and unknown paths select all platforms. A missing or empty comparison selects all ordinary suites. Missing or broken planner code blocks the gate.
+- Only allowlisted documentation can omit application suites. Controls still run. Excluded ordinary suites show **NOT REQUIRED**. Audits show **NOT REQUESTED** unless explicitly selected. Requested skips, cancellations or missing proofs fail the gate.
+- Audits never start automatically, including on test, fixture or release changes. Consider requesting them manually when changing coverage, audited behaviour or preparing a release. Use **Dog Tracker verification → Run workflow → Include controlled fault audits** for all six, or dispatch one audit directly. A requested audit must pass its full inventory.
 
 ### Before merging
 

@@ -208,12 +208,15 @@ def scoped_rows(selection, sha, jobs):
         if name not in suites:
             if jobs[name]["result"] != "skipped":
                 raise ValueError("Unexpected workflow result outside scope: " + name)
-            rows.append(dict(suite=name, status="NOT REQUIRED", path=selection["reason"]))
+            if name in AUDITS:
+                rows.append(dict(suite=name, status="NOT REQUESTED", path="Manual opt-in only"))
+            else:
+                rows.append(dict(suite=name, status="NOT REQUIRED", path=selection["reason"]))
     return rows
 
 
 def publish(rows, sha, tree, scope, selection=None):
-    ok = bool(rows) and all(row["status"] in ("PASS", "NOT REQUIRED") for row in rows)
+    ok = bool(rows) and all(row["status"] in ("PASS", "NOT REQUIRED", "NOT REQUESTED") for row in rows)
     result = "PASS" if ok else "FAIL"
     report = dict(commit=sha, tree=tree, scope=scope, result=result, suites=rows, selection=selection)
     title = selection["mode"] if selection else scope

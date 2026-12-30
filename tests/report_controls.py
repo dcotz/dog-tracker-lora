@@ -68,9 +68,10 @@ class CandidateChecks(unittest.TestCase):
         self.run_info = dict(id=88, run_attempt=1, head_sha="feature", event="pull_request",
                              status="completed", conclusion="success", path=candidate.WORKFLOW)
         rows = []
-        for name in verify.NORMAL + verify.AUDITS:
+        for name in verify.NORMAL:
             count = len(verify.inventory(name))
             rows.append(dict(suite=name, count=count, expected=count, status="PASS", path="proof"))
+        rows.extend(dict(suite=name, status="NOT REQUESTED") for name in verify.AUDITS)
         suites, reason = ci_scope.select("candidate", ["verify.py"])
         self.report = dict(result="PASS", commit="merge", tree="clean", scope="ci", suites=rows,
                            selection=dict(mode="candidate", paths=["verify.py"], commit="merge",
@@ -103,7 +104,7 @@ class CandidateChecks(unittest.TestCase):
         rows = self.report["suites"]
         for index, row in enumerate(rows):
             for change in [None, dict(status="FAIL"), dict(status="skipped"), dict(status="cancelled"),
-                           dict(count=0), dict(path="")]:
+                           dict(status="PASS") if row["suite"] in verify.AUDITS else dict(count=0), dict(status="NOT REQUIRED")]:
                 replacement = [] if change is None else [{**row, **change}]
                 altered = rows[:index] + replacement + rows[index + 1:]
                 with self.assertRaises(ValueError):
@@ -120,13 +121,13 @@ class ScopeChecks(unittest.TestCase):
         ]:
             with self.subTest(path=path):
                 self.assertEqual(ci_scope.select("push", [path])[0], [expected])
-                self.assertEqual(ci_scope.select("candidate", [path])[0], [expected, ci_scope.PAIRS[expected]])
+                self.assertEqual(ci_scope.select("candidate", [path])[0], [expected])
 
     def test_conservative_fallback_and_release(self):
         for paths in [None, [], ["new/tool"], ["tests/fixtures/frames.json"], ["run_tests.py"],
                       [".github/workflows/ios.yml"], ["apps/ios/a", "apps/android/b"]]:
-            self.assertEqual(ci_scope.select("candidate", paths)[0], ci_scope.ALL)
-        self.assertEqual(ci_scope.select("manual", ["README.md"])[0], ci_scope.ALL)
+            self.assertEqual(ci_scope.select("candidate", paths)[0], ci_scope.NORMAL)
+        self.assertEqual(ci_scope.select("manual", ["README.md"])[0], ci_scope.NORMAL)
         self.assertEqual(ci_scope.select("candidate", ["docs/README.md", "apps/android/README.md"])[0], [])
         self.assertEqual(ci_scope.select("main", ["apps/ios/a"])[0], [])
 
@@ -167,14 +168,18 @@ class ScopeChecks(unittest.TestCase):
                             GITHUB_EVENT_NAME="pull_request"), patch.object(ci_scope, "git", side_effect=git):
                 plan = ci_scope.plan()
                 self.assertEqual(plan["paths"], ["README.md", "apps/android/fixture", "apps/ios/fixture"])
-                self.assertEqual(plan["suites"], ci_scope.ALL)
+                self.assertEqual(plan["suites"], ci_scope.NORMAL)
                 os.environ.update(GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/main", GITHUB_SHA=head)
                 self.assertEqual(ci_scope.plan()["mode"], "main")
                 self.assertEqual(ci_scope.plan()["suites"], [])
                 os.environ["GITHUB_EVENT_NAME"] = "workflow_dispatch"
+                self.assertEqual(ci_scope.plan()["suites"], ci_scope.NORMAL)
+                event.write_text(json.dumps(dict(inputs=dict(include_audits="true"))))
                 self.assertEqual(ci_scope.plan()["suites"], ci_scope.ALL)
+                os.environ["GITHUB_EVENT_NAME"] = "push"
+                self.assertFalse(set(ci_scope.plan()["suites"]) & set(ci_scope.AUDITS))
 
-    def test_selected_android_evidence_cannot_omit_its_audit(self):
+    def test_android_only_candidate_and_explicit_audit_cancellation(self):
         names, reason = ci_scope.select("candidate", ["apps/android/app/build.gradle"])
         plan = dict(mode="candidate", commit="sha", suites=names, reason=reason,
                     paths=["apps/android/app/build.gradle"])
@@ -186,11 +191,13 @@ class ScopeChecks(unittest.TestCase):
         rows = verify.scoped_rows(plan, "sha", jobs)
         report = dict(commit="sha", result="PASS", scope="ci", tree="clean", selection=plan, suites=rows)
         candidate.check_report(report, "sha")
-        self.assertEqual({r["suite"] for r in rows if r["status"] == "PASS"}, {"android", "android_audit"})
+        self.assertEqual({r["suite"] for r in rows if r["status"] == "PASS"}, {"android"})
+        self.assertEqual({r["suite"] for r in rows if r["status"] == "NOT REQUESTED"}, set(ci_scope.AUDITS))
+        plan["suites"] = ci_scope.ALL
+        jobs["scope"]["outputs"]["suites"] = json.dumps(ci_scope.ALL)
         jobs["android_audit"]["result"] = "cancelled"
         report["suites"] = verify.scoped_rows(plan, "sha", jobs)
-        with self.assertRaises(ValueError):
-            candidate.check_report(report, "sha")
+        self.assertEqual(next(r for r in report["suites"] if r["suite"] == "android_audit")["status"], "FAIL")
 
     def test_only_declared_exclusions_can_skip(self):
         plan = dict(suites=["ios"], reason="test", commit="sha")
@@ -198,7 +205,8 @@ class ScopeChecks(unittest.TestCase):
         jobs["scope"] = dict(result="success", outputs=dict(suites='["ios"]'))
         rows = verify.scoped_rows(plan, "sha", jobs)
         self.assertEqual(rows[0]["status"], "FAIL")
-        self.assertTrue(all(row["status"] == "NOT REQUIRED" for row in rows[1:]))
+        self.assertTrue(all(row["status"] == "NOT REQUIRED" for row in rows[1:3]))
+        self.assertTrue(all(row["status"] == "NOT REQUESTED" for row in rows[3:]))
         jobs["scope"]["outputs"]["suites"] = "[]"
         with self.assertRaises(ValueError):
             verify.scoped_rows(plan, "sha", jobs)

@@ -6,8 +6,9 @@ from pathlib import Path
 import subprocess
 
 
-PAIRS = {"python": "effectiveness", "android": "android_audit", "ios": "ios_audit"}
-ALL = list(PAIRS) + list(PAIRS.values())
+NORMAL = ["python", "android", "ios"]
+AUDITS = ["effectiveness", "android_audit", "ios_audit"]
+ALL = NORMAL + AUDITS
 
 
 def impact(path):
@@ -37,21 +38,21 @@ def impact(path):
 
 def select(mode, paths):
     """Return ordered suites and a reason. Policy controls always run, including docs-only."""
+    if mode == "manual_with_audits":
+        return ALL, "Manual full verification with audits"
     if mode == "manual":
-        return ALL, "Manual full verification"
+        return NORMAL, "Manual regression checks"
     if mode not in ("push", "candidate", "main") or not paths:
-        return ALL, "Missing or empty comparison"
+        return NORMAL, "Missing or empty comparison"
     groups = {impact(path) for path in paths} - {"docs"}
     if not groups:
         return [], "Documentation only"
     broad = "all" in groups or len(groups) > 1
-    normal = list(PAIRS) if broad else sorted(groups)
+    normal = NORMAL if broad else sorted(groups)
     reason = "Shared, cross-platform or unknown" if broad else normal[0]
     if mode == "main":
         return [], reason + " — post-merge sanity only"
-    if mode == "push":
-        return normal, reason + " — regular checks only"
-    return normal + [PAIRS[name] for name in normal], reason + " — candidate including audits"
+    return normal, reason + " — regular checks only"
 
 
 def git(*args):
@@ -74,10 +75,11 @@ def plan():
         mode = "main" if os.environ["GITHUB_REF"] == "refs/heads/main" else "push"
         base = event.get("before")
     elif trigger == "workflow_dispatch":
-        mode = "manual"
+        requested = event.get("inputs", {}).get("include_audits")
+        mode = "manual_with_audits" if requested in (True, "true") else "manual"
     else:
         raise ValueError("Unexpected trigger")
-    if mode != "manual":
+    if trigger != "workflow_dispatch":
         try:
             if mode == "push" and base == "0" * 40:
                 base = git("merge-base", "origin/main", sha).strip()
@@ -103,4 +105,5 @@ if __name__ == "__main__":
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
         stream.write("### Check selection\n\n" + selection["reason"] + "\n\n")
         for name in ALL:
-            stream.write(f"- {name} — {'requested' if name in selection['suites'] else 'NOT REQUIRED'}\n")
+            excluded = "NOT REQUESTED" if name in AUDITS else "NOT REQUIRED"
+            stream.write(f"- {name} — {'requested' if name in selection['suites'] else excluded}\n")

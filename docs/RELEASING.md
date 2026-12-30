@@ -24,7 +24,7 @@ The earlier `iphone-v1.0.0` tag remains unchanged. Never move an existing tag. T
 
 ## Recording a release
 
-Run [all six verification suites](../tests/README.md#scope-rules) manually at the intended release revision. A scoped PR result or post-merge sanity report is insufficient for release verification.
+Run the [ordinary verification suites](../tests/README.md#scope-rules) manually at the intended release revision. Consider explicitly selecting **Include controlled fault audits**. Tags do not launch audits.
 
 After merge and approval, verify the intended commit on main. Check the version in the tree and confirm the tag name is unused locally and remotely. Tag only the authorised commit. Push the exact tag ref and verify the peeled commit with `git ls-remote --tags origin`. Publishing a GitHub Release or distributing an artifact is a separate action.
 

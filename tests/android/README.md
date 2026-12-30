@@ -22,7 +22,7 @@ The [shared contract](../fixtures/README.md#cross-platform-state-sequence) check
 
 ## Controlled fault audit
 
-From the repository root run `python3 tests/android/audit.py` (Windows PowerShell `py -3 tests/android/audit.py`). Use Python 3.10+, Git, JDK 17 and the SDK described above. Export ANDROID_HOME and allow Gradle and Robolectric dependency downloads. Use a clean development environment without release signing variables. The [workflow](../../.github/workflows/android-audit.yml) runs when selected for candidate verification and on manual dispatch. No device or signing credentials are needed.
+From the repository root run `python3 tests/android/audit.py` (Windows PowerShell `py -3 tests/android/audit.py`). Use Python 3.10+, Git, JDK 17 and the SDK described above. Export ANDROID_HOME and allow Gradle and Robolectric dependency downloads. Use a clean development environment without release signing variables. The [workflow](../../.github/workflows/android-audit.yml) runs only on explicit manual request. No device or signing credentials are needed.
 
 The runner reads committed HEAD, excluding uncommitted changes. It expands only the Android project, shared fixtures and panel into a new temporary directory for every run. Gradle dependency caches may be shared. Build outputs and test XML are fresh. The local limit is six minutes per run and 24 minutes overall for Gradle, with a 40-minute CI job limit including the consent probe.
 
