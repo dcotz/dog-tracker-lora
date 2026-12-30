@@ -62,6 +62,8 @@ Read `test-reports/verification.md` or JSON alongside the component reports. Nor
 
 Open [Regression tests](https://github.com/dcotz/dog-tracker-lora/actions/workflows/regression.yml) in GitHub Actions. The [parent workflow](../.github/workflows/verification.yml) calls this suite on branch pushes, PR opening, updates, reopening and marking ready. A push checks its tip. Push each commit separately if each needs its own report. The PR job checks GitHub’s proposed merge commit, so its SHA can differ from the branch run. Merging triggers another push check on main. Actions must be enabled. Fork contributions can require GitHub approval.
 
+Create a feature branch locally and push it after the first new commit to avoid an extra run at the unchanged base SHA. When creating a remote branch through an API, point the new ref directly at the first feature commit when possible. The [macOS queues](ios/README.md#hosted-scheduling) limit simultaneous simulator work across branches without suppressing push, PR or manual checks.
+
 Use **Actions → Regression tests → Run workflow**, choose a branch and select **all** or one component. For an earlier run select **Re-run jobs**. Open the run summary for counts and failure details. Download the regression artifact for Markdown and JSON reports. Requested retention is 30 days, subject to repository policy. Setup failures or cancelled jobs may only have logs. The job has read-only repository access, runs on Linux with Python 3.12 and uses hosted Chrome and installs dashboard test dependencies for all, backend and web runs. It needs no credentials, AI or radio. Merge policy stays unchanged.
 
 ## Run locally

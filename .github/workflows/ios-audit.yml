@@ -15,6 +15,10 @@ jobs:
   ios:
     outputs:
       proof: ${{ steps.proof.outputs.proof }}
+    # Share this lane across refs and callers. Keep earlier pending jobs.
+    concurrency:
+      group: dog-tracker-ios-audit
+      queue: max
     runs-on: macos-15
     timeout-minutes: 42
     steps:
