@@ -108,3 +108,46 @@ python3.12 tests/hardware/observe.py --config "$HOME/.dog-tracking/h01.json" --t
 - Both mobile checks corroborate timing against the dashboard. They cannot establish identical packet IDs or precise coordinates. A zero-second display qualifies only when the lower time bound still clears baseline and the source matches. Keep clocks synchronised. Missing requested evidence blocks the affected case. Omitting a mobile option leaves its required row NOT RUN. A successful unsigned build or synthetic test cannot certify the live UI. These observations cannot replace H02 acceptance.
 
 One invocation writes separate schema 1 reports for H03 and H04 with role labels, timing and outcomes. No actual positions, identifiers, messages or channel data are recorded. Exit 1 indicates contradictory identity, 2 incomplete evidence including a timeout, 3 report write failure and 0 requires both complete inventories. Run `python3.12 tests/hardware/observation_controls.py -v` for isolated fictional controls without connecting to the bench.
+
+## H05 · Supervised private group message
+
+[H05](messages.py) checks one source and two independent recipients per run. The operator alone uses the normal Send control. The runner never writes to the mesh or submits an HTTP command. It cannot verify channel encryption, membership or keys from a channel name. Do not arm until the owner has independently verified that all three slots refer to the same authorised private group on the owned radios. No public channel, location, assistance or emergency messages.
+
+### Check readiness first
+
+Leave SARN on the existing verified dashboard, the tablet on Berry and the wired iPhone on TIFF. Show **Tracking → Handheld receiver** on both. Use the H01 PATH setup and clean checkout. Run this safe check with each intended source (`dashboard`, `tablet`, `iphone`).
+
+```sh
+python3.12 tests/hardware/messages.py --config "$HOME/.dog-tracking/h01.json" --source dashboard
+```
+
+Without the signed test and explicit arming this cannot release a token or pass H05. No signed test is attempted by default. The optional **--signed-ios** flag uses the existing H02 profile and project without requesting provisioning updates. All H02 prerequisites must pass. If trust, pairing, access, evidence or signing is missing, stop.
+
+### Authorised session only
+
+Create an owner-only file outside Git at `~/.dog-tracking/h05.json` (mode 600). Use the same case ID across all three runs. This fictional example is intentionally inactive.
+
+```json
+{
+  "case": "00000000000000000000000000000000",
+  "private_verified": false,
+  "expires": 0,
+  "channel": "Fiction",
+  "slots": {"iphone": 2, "tablet": 3, "dashboard": 1}
+}
+```
+
+Use a new random case ID from `python3.12 -c 'import secrets; print(secrets.token_hex(16))'` once per approved session, the independently verified exact channel name and local slot numbers, and a Unix expiry at most one hour ahead. Set `private_verified` to true only after verification. Never include credentials or channel keys. Synchronise clocks, keep the Mac and Android in the same time zone, and ensure English UI labels. The Android parser supports English month-name dates with 12-hour US or 24-hour day-first times. Unrecognised dates block acceptance.
+
+```sh
+python3.12 tests/hardware/messages.py --config "$HOME/.dog-tracking/h01.json" --plan "$HOME/.dog-tracking/h05.json" --source dashboard --signed-ios --arm
+```
+
+1. Start with Tracking visible. When prompted, open the designated chat on each mobile, keep both drafts empty and select the corresponding dashboard channel. Unlock the dashboard through its normal UI. Only the browser handles credentials. Check the dashboard selector yourself because the state API exposes active slots, not the browser selection. Type READY within 90 seconds.
+2. The runner checks both active chat titles and the subscribed dashboard slot and generation. A local exclusive marker under `~/.dog-tracking/h05-used` consumes this case and source before revealing a random TEST token. Never reuse or reset it, even after an interruption.
+3. Only when the token appears, verify the source and private selection again and send the exact token once within 30 seconds using the designated app. Abort if anything changes. Never resend an unconfirmed message. Keep the chats foreground and the bubble visible. The receipt window is 60 seconds from token release. The final observations and bounded XCTest calls can take longer.
+4. When prompted, return both devices to Tracking for identity rechecks. Review the schema 1 H05 reports. Only proceed to another approved source after reviewing the results.
+
+One confirmed local write (Sent to handheld or the dashboard SDK-confirmed sent row) and two distinct matching inbound receipts are required. Receipt time cannot precede the submission second. Catch-up or phone-import labels, missing writes and ambiguous evidence cannot prove delivery. A contradiction or observed duplicate fails. Missing prerequisites block the case and leave unattempted rows NOT RUN. The standard exit codes apply.
+
+The runner checks visible history and API state at observation time. It cannot prove packet-ID deduplication, continuous session identity between checks, absence of off-screen duplicates or the RF path taken. Keep terminal and Xcode output private. Reports contain only role labels and fixed outcomes. Run `python3.12 tests/hardware/message_controls.py -v` for fictional controls without using any devices.
