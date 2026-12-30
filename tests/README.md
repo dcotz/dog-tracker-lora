@@ -10,6 +10,8 @@ The [iOS workflow](ios/README.md) builds the iPhone app and runs XCTest includin
 
 ## Android
 
+The separate [controlled fault audit](android/README.md#controlled-fault-audit) scores the JVM suite against nine temporary production changes.
+
 The [Android workflow](android/README.md) builds the debug APK and runs JVM and simulated API 27 [protocol and recovery checks](android/README.md#protocol-and-recovery) independently of the Python runner. Its report and counts are separate. See [Gradle and Android Studio instructions](../apps/android/README.md#local-jvm-checks).
 
 ## Automated checks

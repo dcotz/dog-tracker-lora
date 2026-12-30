@@ -19,6 +19,8 @@ Kotlin 2.3.21 supports the pinned Gradle and AGP versions in the [Kotlin compati
 
 ## Local JVM checks
 
+For a separate test effectiveness check, run `python3 tests/android/audit.py` at the repository root. See the [fault panel and prerequisites](../../tests/android/README.md#controlled-fault-audit).
+
 Use the toolchain above. In Android Studio select the debug variant, open [DomainSmokeTest](app/src/test/java/com/dcotz/dogtracking/DomainSmokeTest.kt) and run the class using the gutter icon. No tablet is required. Run the full test package to include protocol and recovery checks. Gradle resolves JUnit 4.13.2 and Robolectric 4.14.1 for tests only. Allow Maven Central access on the first run for the simulated API 27 framework. Keep the repository layout intact so the shared fixture resources resolve. See [coverage and limitations](../../tests/android/README.md#protocol-and-recovery).
 
 To reproduce the build and JVM tasks in a terminal, start in `apps/android`.

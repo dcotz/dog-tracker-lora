@@ -152,6 +152,7 @@ class TrackerFrameTest {
         receive("group")
         receive("repeated-text")
         receive("direct")
+        assertEquals(1, app.store.history(channel.key).size)
         val line = app.store.history(channel.key).single()
         assertEquals("Caffè ☕", line.body)
         assertEquals(a, line.sender)
