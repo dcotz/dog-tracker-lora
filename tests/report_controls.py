@@ -120,17 +120,27 @@ class ScopeChecks(unittest.TestCase):
             ("backend/tracking_service/state.py", "python"), ("apps/desktop/mesh_toolkit.py", "python"),
         ]:
             with self.subTest(path=path):
-                self.assertEqual(ci_scope.select("push", [path])[0], [expected])
+                self.assertEqual(ci_scope.select("push", [path])[0], [])
                 self.assertEqual(ci_scope.select("candidate", [path])[0], [expected])
 
     def test_independent_changes_do_not_select_unrelated_platforms(self):
-        for mode in ("push", "candidate"):
-            paths = ["apps/android/app/build.gradle", "apps/desktop/mesh_toolkit.py", "README.md"]
-            self.assertEqual(ci_scope.select(mode, paths)[0], ["python", "android"])
-            self.assertEqual(ci_scope.select(mode, paths + ["tests/fixtures/contract.json"])[0],
-                             ci_scope.NORMAL)
-            self.assertEqual(ci_scope.select(mode, ["apps/ios/Example.swift", "libraries/radio/usb.py"])[0],
-                             ["python", "ios"])
+        paths = ["apps/android/app/build.gradle", "apps/desktop/mesh_toolkit.py", "README.md"]
+        self.assertEqual(ci_scope.select("candidate", paths)[0], ["python", "android"])
+        self.assertEqual(ci_scope.select("candidate", paths + ["tests/fixtures/contract.json"])[0], ci_scope.NORMAL)
+        self.assertEqual(ci_scope.select("candidate", ["apps/ios/Example.swift", "libraries/radio/usb.py"])[0],
+                         ["python", "ios"])
+
+    def test_push_never_requests_an_expensive_suite(self):
+        for mode in ("push", "main"):
+            for paths in [None, [], ["ci_scope.py"], ["apps/ios/app.swift"], ["apps/android/app.gradle"],
+                          ["tests/fixtures/frames.json"], ["apps/web/map.js"], ["new/tool"]]:
+                self.assertEqual(ci_scope.select(mode, paths)[0], [])
+        workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
+        fast = (workflows / "fast.yml").read_text()
+        self.assertNotIn("  push:", (workflows / "verification.yml").read_text())
+        self.assertIn("python3 run_tests.py --all", fast)
+        for forbidden in ("--dashboard", "macos-", "gradlew", "uses: ./.github/workflows/"):
+            self.assertNotIn(forbidden, fast)
 
     def test_conservative_fallback_and_release(self):
         for paths in [None, [], ["new/tool"], ["tests/fixtures/frames.json"], ["run_tests.py"],
@@ -181,12 +191,14 @@ class ScopeChecks(unittest.TestCase):
                 os.environ.update(GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/main", GITHUB_SHA=head)
                 self.assertEqual(ci_scope.plan()["mode"], "main")
                 self.assertEqual(ci_scope.plan()["suites"], [])
+                self.assertFalse(ci_scope.plan()["light"])
                 os.environ["GITHUB_EVENT_NAME"] = "workflow_dispatch"
                 self.assertEqual(ci_scope.plan()["suites"], ci_scope.NORMAL)
                 event.write_text(json.dumps(dict(inputs=dict(include_audits="true"))))
                 self.assertEqual(ci_scope.plan()["suites"], ci_scope.ALL)
                 os.environ["GITHUB_EVENT_NAME"] = "push"
-                self.assertFalse(set(ci_scope.plan()["suites"]) & set(ci_scope.AUDITS))
+                self.assertEqual(ci_scope.plan()["suites"], [])
+                self.assertTrue(ci_scope.plan()["light"])
 
     def test_android_only_candidate_and_explicit_audit_cancellation(self):
         names, reason = ci_scope.select("candidate", ["apps/android/app/build.gradle"])

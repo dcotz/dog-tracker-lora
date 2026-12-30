@@ -1,6 +1,6 @@
 # iPhone simulator verification
 
-The [iOS workflow](../../.github/workflows/ios.yml) runs on affected pushes, selected merge candidates and manual dispatch. For an ad hoc check, choose **Actions → iOS simulator and XCTest → Run workflow** and select the branch. Review the SHA in the summary. A PR can test a temporary merge commit.
+The [iOS workflow](../../.github/workflows/ios.yml) runs on selected merge candidates and manual dispatch. For an ad hoc check, choose **Actions → iOS simulator and XCTest → Run workflow** and select the branch. Review the SHA in the summary. A PR can test a temporary merge commit.
 
 ### Hosted scheduling
 

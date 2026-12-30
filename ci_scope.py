@@ -38,11 +38,13 @@ def impact(path):
 
 def select(mode, paths):
     """Return ordered suites and a reason. Policy controls always run, including docs-only."""
+    if mode in ("push", "main"):
+        return [], "Lightweight checks only — no candidate or audit evidence"
     if mode == "manual_with_audits":
         return ALL, "Manual full verification with audits"
     if mode == "manual":
         return NORMAL, "Manual regression checks"
-    if mode not in ("push", "candidate", "main") or not paths:
+    if mode != "candidate" or not paths:
         return NORMAL, "Missing or empty comparison"
     groups = {impact(path) for path in paths} - {"docs"}
     if not groups:
@@ -52,8 +54,6 @@ def select(mode, paths):
     broad = "all" in groups
     normal = NORMAL if broad else [name for name in NORMAL if name in groups]
     reason = "Shared or unknown" if broad else " + ".join(normal)
-    if mode == "main":
-        return [], reason + " — post-merge sanity only"
     return normal, reason + " — regular checks only"
 
 
@@ -95,7 +95,7 @@ def plan():
     suites, reason = select(mode, paths)
     return dict(mode=mode, base=base, head=head, commit=sha, tree=tree, paths=paths,
                 suites=suites, reason=reason,
-                light=mode == "main" and not suites and ("python" in select("push", paths)[0]))
+                light=mode in ("push", "main") and "python" in select("candidate", paths)[0])
 
 
 if __name__ == "__main__":
@@ -106,6 +106,8 @@ if __name__ == "__main__":
         stream.write("light=" + json.dumps(selection["light"]) + "\n")
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
         stream.write("### Check selection\n\n" + selection["reason"] + "\n\n")
+        if selection["mode"] in ("main", "push"):
+            stream.write("Lightweight Python inventory: " + ("requested" if selection["light"] else "NOT REQUIRED") + "\n")
         for name in ALL:
             excluded = "NOT REQUESTED" if name in AUDITS else "NOT REQUIRED"
             stream.write(f"- {name} — {'requested' if name in selection['suites'] else excluded}\n")

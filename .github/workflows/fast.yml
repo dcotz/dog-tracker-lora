@@ -1,0 +1,43 @@
+name: Lightweight feedback
+on:
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+jobs:
+  quick:
+    name: ${{ github.ref == 'refs/heads/main' && 'Main sanity' || 'Push feedback' }} (lightweight only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Determine lightweight scope
+        id: plan
+        run: |
+          mkdir -p test-reports
+          python3 ci_scope.py | tee test-reports/quick-selection.json
+        shell: bash
+      - name: Verify scheduling and reporting controls
+        run: python3 tests/report_controls.py
+      - name: Lightweight Python inventory
+        if: steps.plan.outputs.light == 'true'
+        run: python3 run_tests.py --all
+      - name: Summarise lightweight checks only
+        if: always()
+        run: |
+          echo 'Push feedback cannot certify a merge candidate.' >> "$GITHUB_STEP_SUMMARY"
+          if test -f test-reports/report.md; then cat test-reports/report.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: quick-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            test-reports/quick-selection.json
+            test-reports/report.*
+          if-no-files-found: error
+          retention-days: 30

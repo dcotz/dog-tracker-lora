@@ -1,8 +1,6 @@
 name: Dog Tracker verification
 
 on:
-  push:
-    branches: ['**']
   pull_request:
     branches: [main]
     types: [ready_for_review]
@@ -18,7 +16,7 @@ permissions:
 
 jobs:
   scope:
-    name: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' && 'Main sanity' || 'Check selection' }}
+    name: Check selection
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -33,15 +31,12 @@ jobs:
         run: python3 ci_scope.py
       - name: Verify scheduling and reporting controls
         run: python3 tests/report_controls.py
-      - name: Lightweight Python sanity on main
-        if: steps.plan.outputs.light == 'true'
-        run: |
-          python3 run_tests.py --all
-          cat test-reports/report.md >> "$GITHUB_STEP_SUMMARY"
   python:
     needs: scope
     if: contains(fromJSON(needs.scope.outputs.suites || '[]'), 'python')
     uses: ./.github/workflows/regression.yml
+    with:
+      controls_checked: true
   android:
     needs: scope
     if: contains(fromJSON(needs.scope.outputs.suites || '[]'), 'android')
@@ -63,7 +58,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.include_audits && contains(fromJSON(needs.scope.outputs.suites || '[]'), 'ios_audit')
     uses: ./.github/workflows/ios-audit.yml
   summary:
-    name: ${{ github.event_name == 'pull_request' && 'Candidate gate' || github.event_name == 'workflow_dispatch' && 'Manual verification' || github.ref == 'refs/heads/main' && 'Main sanity report' || 'Push feedback' }}
+    name: ${{ github.event_name == 'pull_request' && 'Candidate gate' || 'Manual verification' }}
     permissions:
       contents: read
       pull-requests: read

@@ -39,16 +39,16 @@ For future assertion-only alerts, a separate read-only listener could validate t
 
 | Event | Check | Scope |
 |---|---|---|
-| Feature branch push | [Push feedback](../.github/workflows/verification.yml) | Affected normal suites only, plus policy controls |
+| Feature branch push | [Push feedback](../.github/workflows/fast.yml) | Policy controls plus 41 lightweight checks when Python is affected |
 | Push to main after merge | Main sanity | Policy controls plus 41 lightweight checks when Python is affected |
 | Draft PR into main marked **Ready for review** | [Candidate gate](../.github/workflows/verification.yml) | Affected ordinary suites on the proposed merge, then a live candidate check |
 | Actions → Dog Tracker verification → Run workflow | Manual verification | All ordinary suites at the chosen ref. Tick **Include controlled fault audits** to request all six, without a PR receipt |
 
-A branch push checks its tip. Affected native suites use the same build and tests on push and on request. Push feedback saves time by excluding unrelated platforms and avoiding a second run on every PR update. It cannot certify GitHub’s proposed merge with the current main. Marking ready deliberately runs the affected suites again on that merge, even if the trees match. Opening, reopening or updating a PR does not launch the heavy jobs. Individual suites retain their manual workflows. No push, manual run or partial report substitutes for candidate evidence.
+A push checks only its tip on Linux. It runs scheduling and reporting controls, plus the standard-library regression subset when Python consumers, shared files or unknown paths change. No push starts Gradle, a Mac, a browser test or a fault audit. Opening, reopening or updating a PR does not start candidate checks. The policy controls run once per workflow, including standalone manual Python checks. Only the requested candidate run can issue a receipt.
 
-### Scope rules
+### Scope rules for candidate verification
 
-[The planner](../ci_scope.py) records the input paths, reason, head, base, Git tree and selected suites in `verification.json`. A push compares the previous tip with the pushed tip, or the merge base with main for a new feature branch. A candidate always compares the current base with the entire proposed merge, including earlier commits. Git reports both paths of a move. Never infer scope from the branch name or just the last commit.
+[The planner](../ci_scope.py) records the input paths, reason, head, base, Git tree and selected suites in `quick-selection.json` for pushes or the `selection` field of `verification.json` for candidates and manual runs. A push compares the previous tip with the pushed tip, or the merge base with main for a new feature branch. A candidate always compares the current base with the entire proposed merge, including earlier commits. Git reports both paths of a move. Never infer scope from the branch name or just the last commit.
 
 - iOS and Android source, resources, build files and platform tests select their own suite.
 - Desktop, web, backend and shared radio select the Python suite. Its replay tests exercise multiple consumers together and the web browser tests use the backend. The Python fault panel is available separately.
@@ -103,7 +103,7 @@ Read `test-reports/verification.md` or JSON alongside the component reports. Nor
 
 ## Automated checks
 
-Open [Dog Tracker verification](https://github.com/dcotz/dog-tracker-lora/actions/workflows/verification.yml) for per-push feedback. Push each commit separately if each needs its own report. Actions must be enabled. Fork contributions can require GitHub approval.
+Open [Lightweight feedback](https://github.com/dcotz/dog-tracker-lora/actions/workflows/fast.yml) for per-push feedback. Push each commit separately if each needs its own report. Actions must be enabled. Fork contributions can require GitHub approval.
 
 Create a feature branch locally and push it after the first new commit to avoid an extra run at the unchanged base SHA. When creating a remote branch through an API, point the new ref directly at the first feature commit when possible. The [macOS queues](ios/README.md#hosted-scheduling) limit simultaneous simulator work across branches without replacing earlier pending checks.
 
