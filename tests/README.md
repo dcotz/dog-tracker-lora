@@ -1,5 +1,7 @@
 # Cross-component verification
 
+[Mac hardware preflight H01](hardware/README.md) runs separately on demand. Missing device, build or receiver evidence blocks acceptance.
+
 [Cross-platform packet checks](fixtures/README.md#cross-platform-state-sequence) compare the dashboard, Android and iOS after each of 18 synthetic packets.
 
 Use the [shared scenarios and evidence record](SCENARIOS.md) across applications. The automated checks span components. The final sections cover dashboard field checks.
