@@ -6,6 +6,7 @@ import sys
 import unittest
 import subprocess
 import tempfile
+import zipfile
 from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -126,6 +127,43 @@ class RecoveryChecks(unittest.TestCase):
             self.assertEqual(verify.diagnose("ios_audit", "head", self.folder), expected)
         (audit / "simctl-2.log").touch()
         self.assertEqual(verify.diagnose("ios_audit", "head", self.folder), "SETUP_FAILURE")
+
+    def test_only_unmodified_baseline_assertions_alert(self):
+        for suite, relative in [("effectiveness", "audit.json"), ("android_audit", "android-audit/run/report.json"),
+                                ("ios_audit", "ios-audit/run/report.json")]:
+            path = self.folder / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if suite == "ios_audit":
+                evidence = path.parent / "baseline/summary.json"
+                evidence.parent.mkdir()
+                evidence.write_text(json.dumps({"testFailures": [
+                    dict(testIdentifierString="Case/test()", failureText="XCTAssertTrue failed")]}))
+            elif suite == "android_audit":
+                with zipfile.ZipFile(path.parent / "baseline.zip", "w") as archive:
+                    archive.writestr("TEST-Case.xml", '<testsuite><testcase classname="Case" name="test">'
+                                     '<failure type="java.lang.AssertionError">at Case.test(Case.kt:9)'
+                                     '</failure></testcase></testsuite>')
+            failure = dict(commit="head", runs=[dict(id="baseline", status="INVALID")])
+            if suite == "effectiveness":
+                failure = dict(commit="head", baseline=0, baseline_assertions=["Case.test"], cases=[])
+            path.write_text(json.dumps(failure))
+            self.assertEqual(verify.diagnose(suite, "head", self.folder), "ASSERTION_FAILURE")
+            self.assertEqual(verify.diagnose(suite, "other", self.folder), "INCOMPLETE")
+            # Even with the same evidence files present a mutated failure must not alert.
+            path.write_text(json.dumps(dict(commit="head", runs=[dict(id="baseline", status="PASS"),
+                                        dict(id="mutation", status="INVALID", detail="XCTAssertTrue failed")])))
+            self.assertEqual(verify.diagnose(suite, "head", self.folder), "INCOMPLETE")
+
+    def test_sdk_acquisition_is_not_an_android_test_assertion(self):
+        folder = self.folder / "android-audit/run"
+        folder.mkdir(parents=True)
+        (folder / "report.json").write_text(json.dumps(dict(
+            commit="head", runs=[dict(id="baseline", status="INVALID")])))
+        with zipfile.ZipFile(folder / "baseline.zip", "w") as archive:
+            archive.writestr("TEST-Example.xml", '<testsuite><testcase classname="Example" name="test">'
+                             '<failure type="java.lang.AssertionError">Failed to fetch artifact'
+                             '</failure></testcase></testsuite>')
+        self.assertEqual(verify.diagnose("android_audit", "head", self.folder), "INCOMPLETE")
 
     def test_failure_classification_is_not_proof(self):
         report = self.folder / "report.json"

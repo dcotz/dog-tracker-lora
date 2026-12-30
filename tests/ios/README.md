@@ -10,7 +10,7 @@ GitHub’s [concurrency rules](https://docs.github.com/en/actions/reference/work
 
 ### Simulator discovery
 
-Both iOS jobs use the same read-only device listing before creating a simulator. On a 90-second listing timeout, wait 5–10 seconds and list once more. Each timeout writes a `simctl-*.log` in the report folder. A second timeout stops setup. Creation, XCTest, fault trials and cleanup are never retried. No existing simulator is reset or removed by this setup check.
+Both iOS jobs use the same read-only device listing before creating a simulator. On a 90-second listing timeout, wait 5–10 seconds and list once more. Each timeout writes a `simctl-*.log` in the report folder. A second timeout stops setup. Creation, XCTest, fault trials and cleanup are never retried. No existing simulator is reset or removed by this setup check. A failed clean audit baseline uses `baseline/summary.json` to identify named assertion failures separately from intentional mutations.
 
 ### Local simulator
 

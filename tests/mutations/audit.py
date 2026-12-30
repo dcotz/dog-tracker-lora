@@ -104,6 +104,15 @@ def main():
             raise ValueError("Expected a nonempty panel with unique IDs")
         baseline = execute(clean, "all")
         if any(group["failures"] or group["skipped"] for group in baseline.values()):
+            # The clean archive disappears on exit. Retain its assertion IDs separately
+            # from deliberate faults, without publishing arbitrary traceback text.
+            names = [name for group in baseline.values() for name in group["assertions"]]
+            REPORTS.mkdir(exist_ok=True)
+            failed = dict(commit=sha, baseline=0, baseline_assertions=names, cases=[])
+            (REPORTS / "audit.json").write_text(json.dumps(failed, indent=2), encoding="utf-8")
+            (REPORTS / "audit.md").write_text(
+                f"# Baseline incomplete at {sha}\n\n{len(names)} assertion failures. No mutations run.\n",
+                encoding="utf-8")
             raise RuntimeError("Baseline failed or skipped checks. Run python run_tests.py --all --dashboard")
         count = sum(len(group["passed"]) for group in baseline.values())
         print(f"Baseline passed: {count}", flush=True)

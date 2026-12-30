@@ -6,6 +6,9 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import re
+import xml.etree.ElementTree as ET
+import zipfile
 
 
 ROOT = Path(__file__).resolve().parent
@@ -110,6 +113,35 @@ def local(suite, sha):
     return proof(suite, sha, previous)
 
 
+def baseline_assertion(suite, report, folder):
+    """Inspect only clean-run evidence. Never scan mutated logs for failure strings."""
+    if suite == "effectiveness":
+        return report.get("baseline") == 0 and not report.get("cases") and bool(report.get("baseline_assertions"))
+    runs = report.get("runs", [])
+    if len(runs) != 1 or runs[0].get("id") != "baseline" or runs[0].get("status") != "INVALID":
+        return False
+    try:
+        if suite == "ios_audit":
+            summary = read(folder / "baseline/summary.json")
+            return any(f.get("testIdentifierString") and re.search(
+                r"\b(?:XCTAssert\w*|XCTFail) failed\b", f.get("failureText", ""))
+                for f in summary.get("testFailures", []))
+        with zipfile.ZipFile(folder / "baseline.zip") as archive:
+            for path in archive.namelist():
+                for case in ET.fromstring(archive.read(path)).iter("testcase"):
+                    failure = case.find("failure")
+                    if failure is None or failure.get("type") not in (
+                            "java.lang.AssertionError", "org.junit.ComparisonFailure"):
+                        continue
+                    # A Robolectric SDK download error can also be an AssertionError.
+                    frame = f"at {case.get('classname')}.{case.get('name')}("
+                    if frame in (failure.text or ""):
+                        return True
+    except (OSError, ValueError, ET.ParseError, zipfile.BadZipFile):
+        return False
+    return False
+
+
 def diagnose(suite, sha, output=OUTPUT):
     """Explain a failed CI job. This is never proof of success or a retry decision."""
     if suite in ("ios", "ios_audit") and list((output / suite.replace("_", "-")).glob("*/simctl-2.log")):
@@ -121,7 +153,8 @@ def diagnose(suite, sha, output=OUTPUT):
     if report.get("commit") != sha:
         return "INCOMPLETE"
     if suite in AUDITS:
-        # Deliberate assertion failures are expected here. Never alert on their text.
+        if baseline_assertion(suite, report, paths[0].parent):
+            return "ASSERTION_FAILURE"
         rows = report.get("runs", report.get("cases", []))
         return "SURVIVING_FAULT" if any(r["status"].upper() == "SURVIVED" for r in rows) else "INCOMPLETE"
     if suite == "python":

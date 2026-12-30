@@ -7,6 +7,10 @@ gradle.projectsEvaluated {
             def files = app.tasks.named('testDebugUnitTest').get().classpath.files
             if (files.empty) throw new GradleException('Missing debug test classpath')
             println "Resolved ${files.size()} debug test classpath entries"
+            // Record the actual version that used to fail on a Maven HEAD request.
+            files.findAll { it.isFile() && it.name.contains('nativeruntime-dist-compat') }.each {
+                println "Robolectric native runtime: ${it.name} (${it.length()} bytes)"
+            }
         }
     }
 }

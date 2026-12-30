@@ -47,8 +47,10 @@ def main():
             status = next((tag for tag in ("error", "failure", "skipped")
                            if test.find(tag) is not None), "passed")
             failure = test.find("failure")
-            assertion = failure is not None and failure.get("type") in (
+            frame = f"at {test.get('classname')}.{test.get('name')}("
+            assertion = (failure is not None and failure.get("type") in (
                 "java.lang.AssertionError", "org.junit.ComparisonFailure")
+                and frame in (failure.text or ""))
             cases.append(dict(name=test.get("classname", "") + "." + test.get("name", ""),
                               status=status, assertion=assertion))
     inventory = (ROOT / "tests/android/faults/inventory.txt").read_text(encoding="utf-8").splitlines()

@@ -24,7 +24,7 @@ Only setup retries automatically. The [Android dependency preflight](android/REA
 
 The combined CI report keeps failed rows red. The optional JSON `category` and Markdown detail distinguish these cases.
 
-- `ASSERTION_FAILURE` requires a normal suite's same-commit framework evidence from unittest failures, JUnit assertion types or named XCTest assertion failures.
+- `ASSERTION_FAILURE` requires same-commit evidence from a normal suite or an unmodified audit baseline. Look for unittest assertion IDs, JUnit assertion types with the failing test method in the stack, or named XCTest assertion failures. Missing or unreadable evidence stays incomplete. An assertion flag identifies a test failure and does not by itself prove an application bug.
 - `SETUP_FAILURE` identifies a failed Android dependency preflight or exhausted simulator discovery timeout.
 - `SURVIVING_FAULT` identifies a controlled mutation that escaped detection. The expected failures of deliberately altered code are never counted as normal test assertions.
 - `INCOMPLETE` covers cancellations, missing or rejected evidence and other failures with no positive classification. Check the specific job for build errors, unexpected test exceptions, setup errors or skipped tests. A missing summary is also incomplete. Categories are diagnostic only and cannot turn a failure into a pass.
