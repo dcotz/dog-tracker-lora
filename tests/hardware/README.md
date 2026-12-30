@@ -47,3 +47,21 @@ Report write errors exit 3. Invalid CLI syntax exits 2 before a run. Each subpro
 ## Synthetic controls
 
 Run `python3.12 tests/hardware/controls.py -v` independently. These exercise the parsers and verdicts with fictional evidence and no connected equipment. A green control suite does not count as a physical pass. The [ordinary regression suite](../README.md) remains separate.
+
+## H02 · Observe receiver synchronisation
+
+Use the same private mapping and prerequisites as H01. Connect the tablet to its assigned handheld in Dog Tracking and leave **Tracking → Handheld receiver** visible with the ID and **Disconnect** on screen. Keep the tablet unlocked, the iPhone paired by cable and the existing dashboard running. From the repository root run
+
+```sh
+export PATH="$HOME/Library/Android/sdk/platform-tools:$PATH"
+python3.12 tests/hardware/preflight.py --sync --config "$HOME/.dog-tracking/h01.json"
+```
+
+This is a manual, point-in-time observation of established sessions. It never taps Connect, launches an app, changes radio settings or opens a second radio client. Each observation follows the clean checkout, host and mapping checks. The tablet also needs a matching installed build. H02 keeps schema 1, case `H02`, H01's required rows and exit codes. A valid live ID contradicting its assignment is **FAIL**. Incomplete evidence is **BLOCKED**, and unmet prerequisites leave dependent checks **NOT RUN**. A single passing row cannot certify the entire bench.
+
+- Android reads current window focus and streams one UI Automator hierarchy via ADB into memory. The app must show Connected, a unique handheld ID in a ready-only text field and an enabled Disconnect button in that section. Saved profile buttons, advertisements and names cannot establish identity. A clipped view or unsupported layout may block the check. No screen dump is saved by the runner.
+- The dashboard must report the expected node and Wi-Fi/TCP endpoint, connected status, no transition and a subscription generation in one local state response. The generation stays private. This confirms the application's ready state and does not prove recent RF delivery.
+- iPhone inventory confirms only device and app metadata. Xcode 16.2 devicectl cannot query the live view hierarchy. Even with a wired matching build, iPhone identity stays **BLOCKED** pending an approved, signed physical UI test reading localID with Disconnect in the Handheld receiver section of the foreground app. A saved name or Bluetooth identifier is insufficient.
+- Backend build stays **BLOCKED** until independent running-revision evidence is available, for example a process-bound build manifest. The checkout SHA, configured version and HTTP success cannot establish this. Expect no overall H02 pass with these gaps.
+
+Run the synthetic controls above for both cases. They simulate missing and contradictory evidence without accessing a device. Keep raw device and service data private.

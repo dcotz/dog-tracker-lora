@@ -1,4 +1,4 @@
-"""H01 only: read installed app metadata and the existing local dashboard."""
+"""H01 metadata or H02 live receiver checks (--sync): read installed app metadata and the existing local dashboard."""
 import argparse
 from datetime import datetime, timezone
 import ipaddress
@@ -8,6 +8,7 @@ import platform
 import re
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 ANDROID = "com.dcotz.dogtracking"
@@ -102,7 +103,55 @@ def installed(actual, expected, evidence=None):
     return PASS, f"installed {observed}, version and build match"
 
 
-def dashboard(config):
+def peer(node, expected):
+    require(re.fullmatch(r"![0-9a-f]{8}", node) and node not in ("!ffffffff", "!00000000"),
+            "missing or unsupported live node ID")
+    if node != expected:
+        return FAIL, "live receiver ID differs from assigned role"
+    return PASS, "live receiver ID matches"
+
+
+def tablet_screen(raw, expected):
+    # Android 8 appends a dump status line after the XML when writing to the TTY.
+    xml, end, tail = raw.partition("</hierarchy>")
+    require(end and len(raw) <= 2_000_000 and "<!" not in xml and "<" not in tail,
+            "incomplete or ambiguous tablet screen")
+    root = ET.fromstring(xml + end)
+    require(root.tag == "hierarchy" and len(root) == 1 and root[0].get("package") == ANDROID,
+            "open Dog Tracking on the tablet")
+
+    def widget(n, kind, label):
+        return (n.get("package") == ANDROID and n.get("class") == "android.widget." + kind
+                and n.get("text") == label)
+
+    # Profiles.kt renders the handheld fields as siblings, before saved profiles.
+    sections = [list(parent)[i+1:] for parent in root.iter() for i, n in enumerate(parent)
+                if widget(n, "TextView", "Handheld receiver")]
+    require(len(sections) == 1, "show Handheld receiver on Tracking")
+    rows = sections[0]
+    require(rows and widget(rows[0], "TextView", rows[0].get("text"))
+            and re.fullmatch(r"Connected(?: • [0-9]+ records)?", rows[0].get("text", "")),
+            "handheld disconnected or synchronisation not confirmed")
+    stop = unique(i for i, n in enumerate(rows)
+                  if widget(n, "Button", "Disconnect") and n.get("enabled") == "true")
+    require(not any(widget(n, "Button", "Reset receivers…") or widget(n, "Button", "Cancel")
+                    for n in rows[:stop]), "not a settled handheld section")
+    identity = unique(m[1] for n in rows[1:stop]
+                      if n.get("package") == ANDROID and n.get("class") == "android.widget.TextView"
+                      and (m := re.fullmatch(r".+ · (![0-9a-f]{8})(?:\s.*)?", n.get("text", ""), re.S)))
+    return peer(identity, expected)
+
+
+def tablet_sync(config):
+    serial = config["tablet_serial"]
+    windows = run("adb", "-s", serial, "shell", "dumpsys", "window", "windows")
+    require(any("mCurrentFocus=" in line and ANDROID + "/" in line for line in windows.splitlines()),
+            "bring tablet Tracking to foreground")
+    raw = run("adb", "-s", serial, "shell", "-tt", "uiautomator", "dump", "/dev/tty")
+    return tablet_screen(raw, config["berry_node"])
+
+
+def dashboard(config, sync=False):
     host = ipaddress.IPv4Address(config["host"])
     port = config["port"]
     # A numeric address assigned to this Mac only. No proxy, redirects or credentials.
@@ -118,6 +167,14 @@ def dashboard(config):
     receiver = json.loads(payload)["receiver"]
     require(receiver["connected"] is True, "receiver offline or unknown")
     target = receiver["target"]
+    if sync:
+        # Receiver.info() reports ready only after subscription. Never log the generation.
+        require(receiver["switching"] is False and receiver["status"] == "Connected"
+                and re.fullmatch("[0-9a-f]{24}", receiver["generation"]),
+                "no settled dashboard subscription")
+        status, detail = peer(receiver["node"], config["sarn_node"])
+        if status != PASS:
+            return status, detail
     require(re.fullmatch("![0-9a-f]{8}", config["sarn_node"])
             and config["sarn_node"] not in ("!ffffffff", "!00000000")
             and receiver["node"] == config["sarn_node"], "missing or unexpected receiver identity")
@@ -125,6 +182,8 @@ def dashboard(config):
     require(target["address"] == config["sarn_host"]
             and type(target["port"]) is int and target["port"] == config["sarn_port"],
             "SARN node and Wi-Fi match, check the configured TCP address and port")
+    if sync:
+        return PASS, "active dashboard subscription, receiver ID and Wi-Fi endpoint match"
     return PASS, "SARN node and Wi-Fi endpoint match the reported connection only"
 
 
@@ -133,7 +192,7 @@ def probe(check):
         return check()
     except Missing as error:
         return BLOCKED, str(error)
-    except (ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError):
+    except (ET.ParseError, ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError):
         return BLOCKED, "malformed or unsupported evidence"
     except OSError:
         return BLOCKED, "local file or tool inaccessible"
@@ -164,7 +223,7 @@ def mapping(config):
     return PASS, "distinct receiver roles configured"
 
 
-def evaluate(path):
+def evaluate(path, sync=False):
     rows = []
 
     def record(name, outcome, required=True):
@@ -203,12 +262,23 @@ def evaluate(path):
     mobile("iOS wired", IOS, lambda: ios(config["iphone_identifier"]),
            "apps/ios/DogTracking.xcodeproj/project.pbxproj",
            r"MARKETING_VERSION = ([\d.]+);", r"CURRENT_PROJECT_VERSION = (\d+);")
-    observe("dashboard receiver", lambda: dashboard(config))
-    # Device inventories cannot attest a live BLE peer. /api/state does not
-    # publish a build identifier. Never substitute a config label or HEAD.
-    for name in ("iOS BLE TIFF", "Android BLE Berry"):
-        record(name, (BLOCKED, "no passive peer identity in app inventory"))
+    if sync:
+        prerequisites = {r["check"]: r["status"] for r in rows}
 
+        def ready(*names):
+            return all(prerequisites[key] == PASS for key in ("checkout", "mapping", "host", *names))
+
+        skipped = (SKIP, "check prerequisites and device build")
+        record("dashboard receiver", probe(lambda: dashboard(config, True)) if ready() else skipped)
+        record("Android BLE Berry", probe(lambda: tablet_sync(config)) if ready("Android USB") else skipped)
+        record("iOS BLE TIFF", (BLOCKED, "live localID and Disconnect require signed UI evidence")
+               if ready("iOS wired") else skipped)
+    else:
+        observe("dashboard receiver", lambda: dashboard(config))
+        for name in ("iOS BLE TIFF", "Android BLE Berry"):
+            record(name, (BLOCKED, "no passive peer identity in app inventory"))
+
+    # /api/state cannot attest the running build. Never substitute HEAD.
     def backend_build():
         version = unique(re.findall(r"^# Dog Tracking service ([\d.]+)$",
                                     (ROOT / "backend/tracking_service/README.md").read_text(), re.M))
@@ -234,14 +304,16 @@ def outcome(rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--sync", action="store_true", help="H02 read-only receiver synchronisation")
     args = parser.parse_args()
-    rows = evaluate(args.config)
+    case = "H02" if args.sync else "H01"
+    rows = evaluate(args.config, args.sync)
     status, code = outcome(rows)
     now = datetime.now(timezone.utc)
     revision = rows[0]["detail"] if rows[0]["status"] == PASS else None
-    report = dict(schema=1, case="H01", utc=now.isoformat(), checkout_sha=revision,
+    report = dict(schema=1, case=case, utc=now.isoformat(), checkout_sha=revision,
                   status=status, exit_code=code, checks=rows)
-    summary = [f"H01 {status} • {now.isoformat()}"]
+    summary = [f"{case} {status} • {now.isoformat()}"]
     summary.extend(f"{r['check']}: {r['status']} — {r['detail']}" for r in rows)
     readable = "\n".join(summary) + "\n"
     print(readable, end="")

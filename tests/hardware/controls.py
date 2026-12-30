@@ -1,4 +1,4 @@
-"""Synthetic H01 controls. No subprocess, device, network or application access."""
+"""Synthetic H01/H02 controls. No subprocess, device, network or application access."""
 import json
 from pathlib import Path
 import subprocess
@@ -67,6 +67,66 @@ class Controls(unittest.TestCase):
             with self.subTest(value=value), patch("preflight.run", side_effect=[
                     "inet 127.0.0.1", json.dumps({"receiver": value}) + "\n200"]):
                 self.assertEqual(h.probe(lambda: h.dashboard(CONFIG))[0], status)
+
+    def test_tracking_requires_ready_handheld_not_saved_name(self):
+        def node(text, kind="TextView"):
+            return f'<node package="{h.ANDROID}" class="android.widget.{kind}" enabled="true" text="{text}"/>'
+
+        begin = f'<hierarchy><node package="{h.ANDROID}">' + node("Handheld receiver")
+        end = node("Saved · !10000002", "Button") + "</node></hierarchy>"
+        identity = node("Old name · !10000002&#10;firmware")
+        stop = node("Disconnect", "Button")
+        live = begin + node("Connected") + identity + stop + end
+        for raw, expected in [
+                (live, h.PASS), (live.replace("Connected", "Connected • 50 records"), h.PASS),
+                (live.replace("!10000002", "!10000004", 1), h.FAIL),
+                (live.replace("!10000002", "!00000000", 1), h.BLOCKED),
+                (live.replace(identity, ""), h.BLOCKED), (live.replace(identity, identity * 2), h.BLOCKED),
+                (live.replace(stop, ""), h.BLOCKED), (live.replace("Disconnect", "Cancel"), h.BLOCKED),
+                (begin + node("Disconnected") + end, h.BLOCKED),
+                (live.replace(h.ANDROID, "other"), h.BLOCKED), (live[:-4], h.BLOCKED),
+                (live + live, h.BLOCKED), ("<broken></hierarchy>", h.BLOCKED)]:
+            status, detail = h.probe(lambda: h.tablet_screen(raw, CONFIG["berry_node"]))
+            self.assertEqual(status, expected)
+            self.assertNotIn("!100", detail)
+
+    def test_foreground_required_before_dump(self):
+        with patch("preflight.run", return_value="mCurrentFocus=other") as run:
+            self.assertEqual(h.probe(lambda: h.tablet_sync(CONFIG))[0], h.BLOCKED)
+            self.assertEqual(run.call_count, 1)
+
+    def test_sync_requires_active_subscription(self):
+        target = dict(transport="wifi", address=CONFIG["sarn_host"], port=4403)
+        live = dict(connected=True, switching=False, generation="a"*24, status="Connected",
+                    node=CONFIG["sarn_node"], target=target)
+        for change, expected in [({}, h.PASS), (dict(switching=True), h.BLOCKED),
+                                 (dict(status="Connecting"), h.BLOCKED), (dict(generation=None), h.BLOCKED),
+                                 (dict(connected=False), h.BLOCKED), (dict(node="!10000004"), h.FAIL),
+                                 (dict(target=dict(target, port=4404)), h.BLOCKED)]:
+            body = json.dumps({"receiver": dict(live, **change)}) + "\n200"
+            with patch("preflight.run", side_effect=["inet 127.0.0.1", body]):
+                self.assertEqual(h.probe(lambda: h.dashboard(CONFIG, True))[0], expected)
+
+    def test_sync_inventories_do_not_prove_iphone_or_backend(self):
+        with patch.object(Path, "is_file", return_value=True), patch.object(Path, "stat") as stat, \
+                patch.object(Path, "read_text", return_value=json.dumps(CONFIG)), \
+                patch("preflight.platform.system", return_value="Darwin"), \
+                patch("preflight.checkout", return_value=(h.PASS, "a"*40)), \
+                patch("preflight.source_build", return_value=("1.0.0", "1")), \
+                patch("preflight.android", return_value=("1.0.0", "1")), \
+                patch("preflight.ios", return_value=("1.0.0", "1")), \
+                patch("preflight.dashboard", return_value=(h.PASS, "ready")), \
+                patch("preflight.tablet_sync", return_value=(h.PASS, "ready")) as tablet:
+            stat.return_value.st_size = 256
+            rows = h.evaluate(Path("example"), True)
+            tablet.assert_called_once()
+            self.assertEqual({r["check"] for r in rows if r["status"] == h.BLOCKED},
+                             {"iOS BLE TIFF", "backend build"})
+            self.assertEqual(h.outcome(rows), (h.BLOCKED, 2))
+            with patch("preflight.android", return_value=("0.9.0", "1")):
+                rows = h.evaluate(Path("example"), True)
+                tablet.assert_called_once()
+                self.assertIn(("Android BLE Berry", h.SKIP), [(r["check"], r["status"]) for r in rows])
 
     def test_invalid_config_and_missing_device(self):
         self.assertEqual(h.probe(lambda: h.mapping({}))[0], h.BLOCKED)
