@@ -72,15 +72,29 @@ def physical_test(config, method):
     udid = device["hardwareProperties"]["udid"]
     h.require(device["connectionProperties"]["transportType"] == "wired" and
               re.fullmatch("[A-Fa-f0-9-]{24,40}", udid), "wired destination unavailable")
-    project = h.ROOT / "apps/ios/DogTracking.xcodeproj/project.pbxproj"
-    team = h.unique(set(re.findall(r"DEVELOPMENT_TEAM = ([A-Z0-9]{10});", project.read_text())))
-    # Keep Xcode artefacts private, outside Git. Never request provisioning updates.
     directory = tempfile.mkdtemp(prefix="h02-ios-")
-    args = ["xcodebuild", "-project", "tests/hardware/ios/Handheld.xcodeproj",
-            "-scheme", "Handheld", "-destination", "platform=iOS,id=" + udid,
-            "-destination-timeout", "15", "-derivedDataPath", directory,
-            "-parallel-testing-enabled", "NO", "-disableAutomaticPackageResolution",
-            "DEVELOPMENT_TEAM=" + team, "-only-testing:Handheld/Handheld/" + method, "test"]
+    plan = os.environ.get("DOG_TRACKING_INSTALLED_XCTESTRUN")
+    if plan is not None:
+        import destination
+        identifier = config["iphone_identifier"]
+        lock = h.core_device("device", "info", "lockState", "--device", identifier)
+        h.require(lock.get("passcodeRequired") is False, "unlock the wired iPhone")
+        apps = h.core_device("device", "info", "apps", "--device", identifier)["apps"]
+        h.unique(app for app in apps if app.get("bundleIdentifier") == destination.RUNNER)
+        prepared = destination.prepare(plan, directory)
+        args = ["xcodebuild", "test-without-building", "-xctestrun", str(prepared),
+                "-destination", "platform=iOS,id=" + udid, "-destination-timeout", "15",
+                "-parallel-testing-enabled", "NO", "-only-testing:Handheld/Handheld/" + method,
+                "-resultBundlePath", str(Path(directory) / "proof.xcresult")]
+    else:
+        project = h.ROOT / "apps/ios/DogTracking.xcodeproj/project.pbxproj"
+        team = h.unique(set(re.findall(r"DEVELOPMENT_TEAM = ([A-Z0-9]{10});", project.read_text())))
+        # Keep Xcode artefacts private, outside Git. Never request provisioning updates.
+        args = ["xcodebuild", "-project", "tests/hardware/ios/Handheld.xcodeproj",
+                "-scheme", "Handheld", "-destination", "platform=iOS,id=" + udid,
+                "-destination-timeout", "15", "-derivedDataPath", directory,
+                "-parallel-testing-enabled", "NO", "-disableAutomaticPackageResolution",
+                "DEVELOPMENT_TEAM=" + team, "-only-testing:Handheld/Handheld/" + method, "test"]
     with subprocess.Popen(args, cwd=h.ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, start_new_session=True) as proc:
         try:
@@ -88,6 +102,9 @@ def physical_test(config, method):
         except subprocess.TimeoutExpired:
             os.killpg(proc.pid, signal.SIGKILL)
             raise h.Missing("physical XCTest timed out") from None
+    h.require("Timed out while enabling automation mode" not in output,
+              "XCTest automation timed out; unlock and check Settings > Developer > Enable UI Automation")
+    h.require("DSTROOT install style" not in output, "use the installed Handheld runner plan")
     h.require("provisioning profile" not in output.lower() or not proc.returncode,
               "signed UI runner needs a local provisioning profile")
     h.require(proc.returncode == 0, "XCTest unavailable, check signing, trust and unlock")

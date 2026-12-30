@@ -102,6 +102,19 @@ python3.12 tests/hardware/preflight.py --sync --retry-tablet --signed-ios --conf
 - **--retry-tablet** taps the existing saved Retry once only when Tracking is disconnected and the enabled button has stable bounds across two observations. Do not interact during the run. It waits 12 seconds then reads the live ID. It never selects a scan result or accepts pairing. If Retry is disabled, manually connect the intended handheld in Tracking, resolve any pairing yourself and rerun without the flag. An already connected wrong peer fails.
 - **--signed-ios** uses [Handheld](ios/Handheld.swift), an independent physical UI test project with no production target. It uses the app project's team and the configured wired destination. Xcode needs an existing development profile for `com.dcotz.DogTracking.Handheld.xctrunner` and may install its test runner. No automatic registration, trust approval or app launch. Open the connected Handheld receiver section in Tracking before testing. XCTest needs the foreground app, Connected, the local ID after the Bluetooth label and Disconnect together. Off-screen, missing, skipped or ambiguous evidence blocks verification. The wrapper requires a single matching ID digest and the named passing test in a successful run. Allow 180 seconds for Xcode. Keep private Xcode results in the generated local temporary directory off Git. Never share raw logs, screenshots or hashes.
 
+### Already installed iPhone runner (Xcode 16.2)
+
+If CoreDevice reports error 1001 about DSTROOT, use the original trusted, local Handheld build-for-testing plan matching the installed signed runner. Keep it outside Git. Only use your own Xcode output. Set the variable for this invocation only.
+
+```sh
+DOG_TRACKING_INSTALLED_XCTESTRUN="/absolute/path/to/Handheld_Handheld_iphoneos18.2-arm64.xctestrun" \
+  python3.12 tests/hardware/preflight.py --sync --signed-ios --config "$HOME/.dog-tracking/h01.json"
+```
+
+The launcher copies the plan privately and uses Xcode’s UseDestinationArtifacts mode with test-without-building. It does not provision, install or fall back to a build if the supplied plan fails. Bundle presence cannot certify that an installed test binary matches a particular checkout.
+
+On the bench the runner launched but XCTest timed out enabling automation before the test began. With the iPhone wired and unlocked, check Settings → Developer → Enable UI Automation if available, resolve any trust prompts yourself, then leave Dog Tracking open on Tracking with the connected handheld details visible. Keep the screen awake. Retry only after the prerequisite changes. A launch or skip alone remains BLOCKED.
+
 ## Backend launch evidence
 
 Use only on the existing trusted-LAN Mac bench. Confirm the private config host and port match the authorised LAN binding. Use the existing dashboard Python environment and default database in `~/.dog-tracking`. Stop its owning service first and ensure it cannot restart. Keep Mesh Toolkit disconnected. Never start two clients.
@@ -188,7 +201,7 @@ python3.12 tests/hardware/lifecycle.py --case H06 --target dashboard --seconds 1
 python3.12 tests/hardware/lifecycle.py --case H07 --target tablet --seconds 180 --config "$HOME/.dog-tracking/h01.json"
 ```
 
-For an authorised physical test add `--supervised` in a local interactive terminal. The operator controls all interventions and restoration. **Do not proceed unless you can restore the original session.** The iPhone target requires `--signed-ios` and working physical XCTest. The current standalone runner has encountered CoreDevice 1001 (DSTROOT install style unsupported). Leave this target blocked until resolved. Do not reprovision or repeat a failing launch.
+For an authorised physical test add `--supervised` in a local interactive terminal. The operator controls all interventions and restoration. **Do not proceed unless you can restore the original session.** The iPhone target requires `--signed-ios` and working physical XCTest. The installed runner can launch but UI automation remains unverified. Leave this target blocked until resolved. Do not reprovision or repeat a failing launch.
 
 1. Start mobile targets on Tracking with Hiking Mode inactive. Follow prompts between Tracking and Status, keeping the opposite profile expanded. READY advances observation only. The initial live packet and post-recovery packet each have their own 5–900 second window. Choose a window longer than the tracker interval. Each prompt allows 90 seconds. The recovery check allows 180 seconds including the restore prompt. Individual bounded tool calls may finish later.
 2. Wait for explicit instructions after the baseline. **H06** uses only the selected app's Disconnect control, then reconnects the original peer. Dashboard Disconnect forgets the endpoint, so have its exact private Wi-Fi selection available first. Wait for the settled offline screen. **H07** closes the app normally or stops the verified dashboard through its existing service owner. Leave it stopped for the process check. If the OS retains the process or the service immediately relaunches, the required exit cannot be proven. Never force-stop, clear storage or change global networking.
