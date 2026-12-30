@@ -68,7 +68,7 @@ The session thread sends commands on the reverse direction of the process pipe. 
 
 1. Call `RadioManager.discover(bluetooth)` off the UI thread. The adapter returns endpoint and display-description pairs. Preserve the endpoint exactly, including macOS UUIDs.
 2. `manager.connect(port, bluetooth)` starts or reuses a session. It returns before the handshake completes. Wait for `ready` and observe `status`, `diagnostics` and `error`. The label is for display. Endpoint identity uses a normalised transport-specific key.
-3. `directory()` returns a copy. A changed `revision` indicates the cached names need refreshing. `local_id` identifies the receiver. Its cached position can be missing and is independent of tracker positions.
+3. `directory()` returns a copy. `revision` advances when an ID first appears or its short name changes. A recognised position or telemetry packet can introduce an unnamed ID without erasing a known name. SDK updates can explicitly clear a name. Repeated identical entries leave the revision unchanged. `local_id` identifies the receiver. Its cached position can be missing and is independent of tracker positions.
 4. Subscribe only while ready. Call `disconnect()` after all subscriptions are released. `remove_closed()` lets the frontend collect final diagnostics before dropping finished rows. The caller serialises changes to the manager registry.
 
 ## Latest readings

@@ -191,6 +191,18 @@ class ReceiverSession(Thread):
         else:
             result.set_result(None)
 
+    def _update_directory_locked(self, node, name=None):
+        """Publish a directory change while the caller holds the session lock."""
+        # Live readings carry no name. Only an explicit SDK update (including
+        # an empty short name) can replace an existing directory entry.
+        if name is None:
+            if node in self._nodes:
+                return
+            name = ""
+        if self._nodes.get(node) != name:
+            self._nodes[node] = name
+            self.revision += 1
+
     def directory(self):
         """Return a stable ID-to-short-name snapshot, including unnamed nodes."""
         with self._lock:
@@ -270,10 +282,7 @@ class ReceiverSession(Thread):
                     self.diagnostics.append(f"[{self.transport} {self.port}] Node records: {self._download_count}")
             number, name = value
             with self._lock:
-                node = f"!{number:08x}"
-                if self._nodes.get(node) != name:
-                    self._nodes[node] = name
-                    self.revision += 1
+                self._update_directory_locked(f"!{number:08x}", name)
         elif kind == "readings":
             number, sample = value
             with self._lock:
@@ -339,9 +348,7 @@ class ReceiverSession(Thread):
                             self.activity_revision += 1
                         old = self._readings.get(node, Readings())
                         self._readings[node] = update(old, metrics, position, value[1])
-                        if node not in self._nodes:
-                            self._nodes[node] = ""
-                            self.revision += 1
+                        self._update_directory_locked(node)
         elif kind in ("error", "closing"):
             if kind == "error":
                 self.error = f"{value} on {self.port}. Check the receiver and reconnect."

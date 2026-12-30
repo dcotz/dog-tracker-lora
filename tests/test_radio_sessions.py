@@ -94,14 +94,36 @@ class SessionTests(unittest.TestCase):
         self.radio._handle("directory_node", (0x20000001, "Demo"))
         self.radio._handle("nodes_complete", None)
         self.assertFalse(self.radio.packet_senders())
-        self.assertEqual(self.radio.directory()["!20000001"], "Demo")
+        snapshot = self.radio.directory()
+        self.assertEqual(snapshot["!20000001"], "Demo")
+        self.assertEqual(self.radio.revision, 1)
         self.assertTrue(monitor.events.empty())
         recording = self.radio.subscribe()
         self.packet(recording.started, scenarios("positions")[0]["steps"][0]["packet"])
         self.assertEqual(self.radio.position_senders(), {"!20000001"})
         self.assertFalse(self.radio.telemetry_senders())
+        self.assertEqual(self.radio.directory(), snapshot)
+        self.assertEqual(self.radio.revision, 1)
         self.radio.unsubscribe(recording)
         self.radio.unsubscribe(monitor)
+
+        # A previously unknown sender can be heard before the SDK supplies its name.
+        node = "!20000002"
+        telemetry = dict(fromId=node, decoded=dict(portnum=67))
+        self.packet(recording.started + 1, telemetry)
+        unnamed = self.radio.directory()
+        self.assertEqual(unnamed, {**snapshot, node: ""})
+        self.assertEqual(self.radio.revision, 2)
+        self.radio._handle("node", (0x20000002, "Echo"))
+        self.radio._handle("node", (0x20000002, "Echo"))
+        self.assertEqual(self.radio.revision, 3)
+        self.assertEqual(unnamed[node], "")
+        self.packet(recording.started + 2, telemetry)
+        self.assertEqual(self.radio.directory()[node], "Echo")
+        self.assertEqual(self.radio.revision, 3)
+        self.radio._handle("node", (0x20000002, ""))
+        self.assertEqual(self.radio.directory()[node], "")
+        self.assertEqual(self.radio.revision, 4)
 
     def test_independent_position_and_battery_clocks(self):
         node = "!20000001"
