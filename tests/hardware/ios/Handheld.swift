@@ -29,3 +29,94 @@ final class Handheld: XCTestCase {
         print("H02_LIVE_" + digest)
     }
 }
+
+extension Handheld {
+    // Read one accessibility snapshot per sample. Never combine a header from
+    // one session with a row from a later redraw or a neighbouring profile.
+    private func statusFields(_ screen: XCUIElementSnapshot, stamp: String) -> [String] {
+        var header: [String] = []
+        var cells: [[String]] = []
+        var status = false
+        func visit(_ node: XCUIElementSnapshot, cell: Int?) {
+            var index = cell
+            if node.elementType == .cell {
+                cells.append([])
+                index = cells.count - 1
+            }
+            if node.elementType == .navigationBar && (node.identifier == "Status" || node.label == "Status") {
+                status = true
+            }
+            if node.elementType == .staticText || node.elementType == .switch {
+                let field = node.elementType == .switch ? "toggle:\(node.value as? String ?? "")" : node.label
+                if let index {
+                    cells[index].append(field)
+                    if let value = node.value as? String, !value.isEmpty { cells[index].append(value) }
+                } else { header.append(field) }
+            }
+            for child in node.children { visit(child, cell: index) }
+        }
+        visit(screen, cell: nil)
+        func ids(_ fields: [String]) -> [String] {
+            fields.filter { $0.range(of: "^![0-9a-f]{8}$", options: .regularExpression) != nil }
+        }
+        func digest(_ value: String) -> String {
+            SHA256.hash(data: Data((stamp + value).utf8)).map { String(format: "%02x", $0) }.joined()
+        }
+        let local = ids(header)
+        guard status, local.count == 1, header.filter({ $0 == "Connected" }).count == 1,
+              header.contains(where: { $0.hasPrefix("Last GPS fix") }) else { return [] }
+        var output: [String] = []
+        for fields in cells {
+            let sender = ids(fields)
+            guard sender.count == 1, fields.filter({ $0.hasPrefix("toggle:") }) == ["toggle:1"] else { continue }
+            var values = [stamp, digest(local[0]), digest(sender[0])]
+            for kind in ["GPS fix", "Sample"] {
+                let isGPS = kind == "GPS fix"
+                let title = isGPS ? "Last position" : "Last battery"
+                let starts = fields.indices.filter { fields[$0].hasPrefix(title) }
+                guard starts.count == 1, let start = starts.first,
+                      !isGPS || !fields.contains(where: { $0.contains("No fix") }) else {
+                    values.append("-")
+                    continue
+                }
+                let section = fields[start...].prefix { !$0.hasPrefix(isGPS ? "Last battery" : "Last position") }
+                let receipts = section.filter { $0.hasPrefix("Phone RX ") }
+                let clocks = section.filter { $0.hasPrefix(kind + " ") }
+                guard receipts.count == 1, clocks.count == 1,
+                      receipts[0].range(of: "^Phone RX [0-9]{1,2}s ago$", options: .regularExpression) != nil,
+                      clocks[0].range(of: "^" + kind + " [0-9]{1,2}s ago • Radio RX [0-9]{1,2}s ago$", options: .regularExpression) != nil
+                else { values.append("-"); continue }
+                var parts = (receipts[0] + " " + clocks[0]).split(separator: " ").filter {
+                    $0.first?.isNumber == true
+                }.map(String.init)
+                if !isGPS {
+                    let levels = section.map { $0.replacingOccurrences(of: "Last battery, ", with: "") }
+                        .filter { $0.range(of: "^(Powered|[0-9]{1,3}%)$", options: .regularExpression) != nil }
+                    guard levels.count == 1 else { values.append("-"); continue }
+                    parts.append(digest(levels[0]))
+                }
+                values.append(parts.joined(separator: ","))
+            }
+            output.append(values.joined(separator: "|"))
+        }
+        return output
+    }
+
+    func testStatus() throws {
+        let app = XCUIApplication(bundleIdentifier: "com.dcotz.DogTracking")
+        var observed = false
+        for index in 0..<20 {
+            guard app.state == .runningForeground else { throw XCTSkip("Open Status in foreground") }
+            let stamp = String(Int64(Date().timeIntervalSince1970 * 1000))
+            let fields = statusFields(try app.snapshot(), stamp: stamp)
+            let end = Int64(Date().timeIntervalSince1970 * 1000)
+            guard app.state == .runningForeground else { throw XCTSkip("Status no longer foreground") }
+            for row in fields {
+                print("H03_ROW_\(row)|\(end)")
+                observed = true
+            }
+            if index < 19 { Thread.sleep(forTimeInterval: 3) }
+        }
+        if !observed { throw XCTSkip("No unambiguous expanded Status row") }
+    }
+}

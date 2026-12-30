@@ -1,5 +1,6 @@
 """Fictional snapshots, controlled time, no network, USB, BLE or app access."""
 import json
+import hashlib
 import unittest
 from unittest.mock import patch
 
@@ -111,6 +112,61 @@ class Observations(unittest.TestCase):
         self.assertIsNone(self.w.start)
         for broken in (None, {}, [], dict(state(1), now=float("inf")), dict(state(1), profiles=[])):
             self.assertEqual(probe(lambda: self.w.sample(broken, T+1))[0], BLOCKED)
+
+    def test_zero_second_android_needs_post_baseline_bounds(self):
+        text = "Battery • 0%\nPhone RX 0s ago · Radio RX 0s ago\nSample 0s ago"
+        report = packet(5, 10, "battery")
+        self.assertTrue(o.matches(text, "battery", report, T, T+10, T+11))
+        self.assertFalse(o.matches(text, "battery", report, T+8, T+10, T+11))
+        self.assertFalse(o.matches(text, "battery", report, T, T+14, T+15))
+        self.assertFalse(o.matches(text, "battery", report, T, T+10, T+16))
+
+    def status_log(self, local=A, sender=B, level="0%", gps="2s,4s,3s", sample="0s,1s,1s"):
+        stamp = str((T+20)*1000)
+        def token(value):
+            return hashlib.sha256((stamp + value).encode()).hexdigest()
+        return (f"H03_ROW_{stamp}|{token(local)}|{token(sender)}|{gps}|{sample},{token(level)}|{stamp}\n"
+                "Test Case '-[Handheld.Handheld testStatus]' passed (1 second).\n** TEST SUCCEEDED **")
+
+    def test_status_identity_skips_and_ambiguity(self):
+        good = self.status_log()
+        for bad in ("", self.status_log(local=B), self.status_log(sender=A),
+                    good.replace("passed", "skipped"), good.replace("passed", "failed"),
+                    good.replace("testStatus", "testLivePeer"), good.replace("SUCCEEDED", "FAILED"),
+                    good.splitlines()[0] + "\n" + good, good.replace("H03_ROW_", "other"),
+                    good.replace("|2s,", "|extra|2s,")):
+            status, detail = probe(lambda: (PASS, o.status_evidence(bad, self.w, T, T+30)))
+            self.assertEqual(status, BLOCKED)
+            self.assertNotIn("H03_ROW", detail)
+
+    def test_status_independent_values_age_and_redaction(self):
+        self.w.sample(state(1, B), T+1)
+        self.w.sample(state(20, B, position=packet(3, 16),
+                            battery=packet(4, 19, "battery")), T+20)
+        def evidence(**changes):
+            return o.status_evidence(self.status_log(**changes), self.w, T, T+21)
+        self.assertEqual(set(evidence()), {"position", "battery"})
+        for level in ("1%", "Powered", "Unavailable"):
+            self.assertEqual(set(evidence(level=level)), {"position"})
+        for gps in ("-", "1min,4s,3s", "2s,60s,3s", "2s,4s,18s", "2s,10s,3s"):
+            self.assertEqual(set(evidence(gps=gps)), {"battery"})
+        for sample in ("-", "0s,1s,1min", "18s,1s,1s", "0s,20s,3s"):
+            self.assertEqual(set(evidence(sample=sample)), {"position"})
+        self.w.phone = evidence()
+        output = json.dumps(o.results(self.w, "battery", [], False))
+        for secret in (A, B, "0%", "H03_ROW_", str(T)):
+            self.assertNotIn(secret, output)
+        self.w.reset()
+        self.assertFalse(self.w.phone)
+        self.assertFalse(self.w.berry["battery"])
+
+    def test_signed_status_rejects_unverified_install(self):
+        with patch("observe.h.source_build", return_value=("1.0.0","2")), \
+                patch("observe.h.ios", return_value=("1.0.0","1")), \
+                patch("observe.mobile.physical_test") as launch, patch("observe.watch") as web:
+            o.signed_watch(self.w, 120, 5, False)
+            launch.assert_not_called()
+            web.assert_called_once()
 
     def test_tablet_connected_row_and_sample(self):
         fields = ["Berry · "+B, "Connected • Reference: Receiver", "Test · "+A, "Show on Map",
