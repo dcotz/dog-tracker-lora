@@ -130,7 +130,7 @@ final class ProfilePersistenceTests: XCTestCase {
         XCTAssertTrue(store.save(dog, replacing: nil, live: nil))
         store.setShownOnMap(false, for: 7)
         store.flush()
-        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path), "write before unlock")
         available = true
         store.flush()
         XCTAssertFalse(try XCTUnwrap(open().profile(for: 7)).shownOnMap)
@@ -171,7 +171,7 @@ final class HikingRecoveryTests: XCTestCase {
         for preference in ["", "phone", "restore", "phoneRestore"] {
             let owned = ["restore", "phoneRestore"].contains(preference)
             let change = MeshReceiver.gpsChange(phone: false, mode: 0, preference: preference)
-            XCTAssertEqual(change.write, owned)
+            XCTAssertEqual(change.write, owned, "restore ownership")
             XCTAssertEqual(MeshReceiver.gpsChange(phone: true, mode: 0, preference: preference).restore, owned)
             for mode: UInt32 in [1, 2] {
                 XCTAssertFalse(MeshReceiver.gpsChange(phone: false, mode: mode, preference: preference).write)
@@ -207,7 +207,7 @@ final class HikingRecoveryTests: XCTestCase {
         }
         XCTAssertTrue(accepts(disabled))
         XCTAssertTrue(accepts(disabled, preference: "phoneRestore"))
-        XCTAssertFalse(accepts(disabled, id: UUID()))
+        XCTAssertFalse(accepts(disabled, id: UUID()), "changed peripheral")
         XCTAssertFalse(accepts(disabled, node: nil))
         XCTAssertFalse(accepts(disabled, node: 8))
         XCTAssertFalse(accepts(disabled, version: "different"))

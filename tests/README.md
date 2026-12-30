@@ -6,6 +6,8 @@ See the [test effectiveness audit](mutations/README.md) for controlled faults an
 
 ## iOS
 
+See the [iOS fault audit](ios/README.md#controlled-fault-audit) for targeted controls on committed production code.
+
 The [iOS workflow](ios/README.md) builds the iPhone app and runs XCTest including shared FromRadio replay, disposable profile and chat storage, hiking recovery, alert rules and compass calculations on a fresh simulator. See [Product → Test](../apps/ios/README.md#simulator-checks) for an interactive run. The iOS report is separate from the Python and Android counts.
 
 ## Android
