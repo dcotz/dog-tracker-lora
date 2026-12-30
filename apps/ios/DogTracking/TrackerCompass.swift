@@ -81,7 +81,7 @@ struct TrackerCompass: View {
                     .font(.system(size: 50, weight: .bold, design: .rounded))
                     .monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
                 if let bearing {
-                    dial(bearing: bearing, now: now, arrowColor: profile.tint.color)
+                    dial(bearing: bearing, now: now, arrowColor: Self.arrowColor(for: profile))
                     Text(Self.direction(bearing)).font(.title2.bold()).monospacedDigit()
                 } else {
                     Text("No distinct direction to this point.")
@@ -97,12 +97,18 @@ struct TrackerCompass: View {
         }
     }
 
+    nonisolated static func arrowColor(for profile: TrackerProfile) -> Color { profile.tint.color }
+
+    nonisolated static func usableHeading(_ degrees: Double, accuracy: Double, timestamp: Date, now: Date) -> Bool {
+        (0..<360).contains(degrees) && (0...30).contains(accuracy) &&
+            abs(now.timeIntervalSince(timestamp)) < 10
+    }
+
     @ViewBuilder
     private func dial(bearing: Double, now: Date, arrowColor: Color) -> some View {
         // Never subtract a magnetic heading from a true geographic bearing.
-        if let heading, (0..<360).contains(heading.trueHeading),
-           (0...30).contains(heading.headingAccuracy),
-           abs(now.timeIntervalSince(heading.timestamp)) < 10 {
+        if let heading, Self.usableHeading(heading.trueHeading, accuracy: heading.headingAccuracy,
+                                           timestamp: heading.timestamp, now: now) {
             let rotation = Double(UIScreen.main.portraitUpAngle + .pi / 2) * 180 / .pi
             let facing = heading.trueHeading + rotation
             ZStack {
@@ -132,7 +138,7 @@ struct TrackerCompass: View {
 
     /// Initial great-circle bearing clockwise from true north. Coincident and
     /// antipodal points have no unique direction.
-    private static func bearing(from a: CLLocationCoordinate2D, to b: CLLocationCoordinate2D) -> Double? {
+    nonisolated static func bearing(from a: CLLocationCoordinate2D, to b: CLLocationCoordinate2D) -> Double? {
         let radians = Double.pi / 180
         let start = a.latitude * radians
         let end = b.latitude * radians
@@ -143,7 +149,7 @@ struct TrackerCompass: View {
         return (atan2(east, north) / radians + 360).truncatingRemainder(dividingBy: 360)
     }
 
-    private static func direction(_ bearing: Double) -> String {
+    nonisolated static func direction(_ bearing: Double) -> String {
         let labels = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
         let index = Int((bearing / 45).rounded()) % labels.count
         return "\(labels[index]) · \(Int(bearing.rounded()) % 360)° true"

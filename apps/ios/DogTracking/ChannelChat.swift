@@ -31,12 +31,25 @@ struct ChannelChat: Identifiable {
             .appendingPathComponent("ChannelHistory", isDirectory: true)
     }
 
-    init(slot: UInt32, name: String, receiver: UInt32, fingerprint: String) {
-        historyKey = "\(receiver)-\(slot)-\(fingerprint)"
+    private static func key(_ receiver: UInt32, _ slot: UInt32, _ fingerprint: String) -> String {
+        "\(receiver)-\(slot)-\(fingerprint)"
+    }
+
+    /// Carry pending history only across the same receiver and channel configuration.
+    static func resume(slot: UInt32, name: String, receiver: UInt32, fingerprint: String,
+                       retained: inout [String: ChannelChat], directory: URL? = nil) -> ChannelChat {
+        retained.removeValue(forKey: key(receiver, slot, fingerprint)) ??
+            ChannelChat(slot: slot, name: name, receiver: receiver, fingerprint: fingerprint,
+                        directory: directory)
+    }
+
+    /// Tests supply a disposable directory. The app uses its private ChannelHistory folder.
+    init(slot: UInt32, name: String, receiver: UInt32, fingerprint: String, directory: URL? = nil) {
+        historyKey = Self.key(receiver, slot, fingerprint)
         self.slot = slot
         self.name = name
         do {
-            var directory = try Self.folder()
+            var directory = try directory ?? Self.folder()
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             var values = URLResourceValues()
             values.isExcludedFromBackup = true
