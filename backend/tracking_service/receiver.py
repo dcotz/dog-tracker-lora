@@ -7,6 +7,7 @@ import time
 
 from .selection import Selection
 from radio.manager import RadioManager
+from radio.session import SendBusy, SendUnavailable, SubmissionUnknown
 from radio.readings import packet_sender
 
 
@@ -83,17 +84,17 @@ class Receiver:
 
     async def send(self, slot, text, generation):
         if not self.sub or generation != self.generation:
-            raise ConnectionError("Receiver changed")
+            raise SendUnavailable("Receiver changed. Select the channel again.")
         # Never retry a broadcast. The SDK may already have submitted it.
         if self.sending:
-            raise RuntimeError("Wait for the pending message")
+            raise SendBusy("Wait for the pending message")
         self.sending = True
         try:
             await asyncio.wrap_future(self.session.send_text(slot, text))
         finally:
             self.sending = False
         if generation != self.generation:
-            raise ConnectionError("Session changed during submission")
+            raise SubmissionUnknown("Transmission unconfirmed (receiver changed). Check before resending.")
         self.messages.append(dict(at=time.time(), slot=slot, text=text, sent=True))
 
     def drain(self):

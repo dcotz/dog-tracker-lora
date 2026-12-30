@@ -354,7 +354,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     static func interruptedStatus(_ reason: String, textResult: String?, positionQueued: Bool) -> String {
         if let textResult { return "\(textResult) • Position unconfirmed • \(reason)" }
         if positionQueued { return "Text unconfirmed • Position not sent • \(reason)" }
-        return reason
+        return "Transmission unconfirmed • \(reason)"
     }
 
     private func interruptWrite(_ reason: String) {
@@ -613,7 +613,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         if !retry || central.state != .poweredOn { cancelling = nil }
         input = nil
         output = nil
-        if writeToken != nil { interruptWrite("Disconnected • delivery unknown") }
+        if writeToken != nil { interruptWrite("Disconnected") }
         pendingMessage = nil
         // Protected history files cannot be reopened while locked. Carry the
         // transcript across attempts, but only into the identical channel.

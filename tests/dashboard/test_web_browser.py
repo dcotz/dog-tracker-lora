@@ -229,6 +229,21 @@ class FeedTests(BrowserCase):
         page.get_by_role("button", name="Messages", exact=True).click()
         page.locator("#channel").select_option("1")
         page.locator("#text").fill("Demo walk")
+        # Exercise response handling before allowing a real request through.
+        for code, body, expected in (
+            (200, {"submitted": False}, "Transmission unconfirmed"),
+            (403, {}, "Not sent"),
+            (422, {"detail": []}, "Invalid input"),
+        ):
+            with self.subTest(code=code):
+                page.route("**/api/messages", lambda route: route.fulfill(status=code, json=body), times=1)
+                page.locator("#send").click()
+                expect(page.locator("#result")).to_contain_text(expected)
+                expect(page.locator("#text")).to_have_value("Demo walk")
+                expect(page.locator("#history")).to_have_text("No messages this session.")
+                self.send.assert_not_called()
+        self.assertEqual(len(posts), 3)
+        posts.clear()
         with page.expect_request("**/api/messages"):
             page.locator("#send").click()
         page.evaluate("liveSockets[0].close()")

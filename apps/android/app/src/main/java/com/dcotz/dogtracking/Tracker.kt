@@ -429,7 +429,7 @@ class Tracker : Application() {
         draftLine = line
         val token = session
         ble.send(Wire.packet(BROADCAST, 1, text.toByteArray(), channel.slot, hops)) { ok ->
-            line.state = if (ok) "Sent to handheld" else "Text failed"
+            line.state = if (ok) "Sent to handheld" else "Text write failed • Delivery unconfirmed"
             if (
                 fix != null && session == token && channels[channel.slot] == channel && fix.fresh()
             ) {
@@ -438,7 +438,7 @@ class Tracker : Application() {
                 store.save()
                 ble.send(Wire.packet(BROADCAST, 3, Wire.position(fix, phone), channel.slot, hops)) {
                     line.state =
-                        line.state.replace("Sending…", if (it) "sent to handheld" else "failed")
+                        line.state.replace("Sending…", if (it) "sent to handheld" else "write failed • Delivery unconfirmed")
                     draftLine = null
                     store.save()
                 }

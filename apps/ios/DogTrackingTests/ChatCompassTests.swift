@@ -107,7 +107,10 @@ final class ChatTests: XCTestCase {
         chat.finish(message.id, status: status)
         chat.finish(UUID(), status: "sent to handheld")
         XCTAssertEqual(open().messages.first?.delivery, status)
-        XCTAssertEqual(MeshReceiver.interruptedStatus(reason, textResult: nil, positionQueued: false), reason)
+        for interruption in [reason, "Disconnected"] {
+            XCTAssertEqual(MeshReceiver.interruptedStatus(interruption, textResult: nil, positionQueued: false),
+                           "Transmission unconfirmed • " + interruption)
+        }
         XCTAssertEqual(MeshReceiver.interruptedStatus(reason, textResult: "Text sent to handheld", positionQueued: false),
                        "Text sent to handheld • Position unconfirmed • " + reason)
     }

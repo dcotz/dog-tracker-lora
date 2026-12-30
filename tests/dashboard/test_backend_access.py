@@ -1,6 +1,7 @@
 """Local dashboard access contracts. All credentials and sessions are disposable."""
 
 import json
+import sqlite3
 from unittest.mock import patch
 
 from websockets.exceptions import ConnectionClosedError, InvalidStatus
@@ -17,11 +18,25 @@ class AccessTests(DashboardCase):
         return client
 
     def test_incorrect_password_leaves_guest_locked(self):
-        self.admin()
+        admin = self.admin()
         guest = self.client()
         self.assertEqual(guest.post("/api/access", data=dict(current="incorrect")).status, 403)
         self.assertFalse(guest.get("/api/access").json()["unlocked"])
         self.assertEqual(guest.put("/api/profile?create=true", data=PROFILE).status, 403)
+
+        # Only authorised writers reach storage. Do not echo SQLite details.
+        failure = sqlite3.OperationalError("private database detail")
+        with patch.object(self.receiver.store, "save", side_effect=failure) as save:
+            url = "/api/profile?create=true"
+            self.assertEqual(guest.put(url, data=PROFILE).status, 403)
+            save.assert_not_called()
+            with self.assertLogs("backend.tracking_service.server", level="ERROR") as log:
+                response = admin.put(url, data=PROFILE)
+            self.assertEqual(response.status, 500)
+            self.assertIn("Storage failure", response.json()["detail"])
+            self.assertIn("OperationalError", log.output[0])
+            self.assertNotIn("private database detail", response.text() + str(log.output))
+            self.assertNotIn(NODE, guest.get("/api/state").json()["profiles"])
 
     def test_grant_expires_at_fifteen_minutes_even_if_used(self):
         # Advance only the access module's clock. Networking keeps real time and
