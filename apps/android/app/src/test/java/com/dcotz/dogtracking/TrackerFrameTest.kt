@@ -189,4 +189,46 @@ class TrackerFrameTest {
         app.frame(frame)
         assertEquals(11L, dog.point?.time?.packetId)
     }
+
+    @Test
+    fun sharedStateAfterEveryPacket() {
+        val stream = requireNotNull(javaClass.getResourceAsStream("/contract.json"))
+        val contract = JSONObject(stream.bufferedReader().use { it.readText() })
+        val second = Channel(2, "Two", "synthetic/2")
+        app.channels[2] = second
+        val steps = contract.getJSONArray("steps")
+        assertEquals(18, steps.length())
+
+        fun position(point: Point?) = point?.let {
+            listOf(it.time.packetId, Math.round(it.lat * 1e7), Math.round(it.lon * 1e7),
+                it.msl?.toLong(), it.time.source, it.time.radio)
+        }
+
+        for (index in 0 until steps.length()) {
+            val step = steps.getJSONObject(index)
+            val name = step.getString("frame")
+            val extra = contract.getJSONObject("extra")
+            if (extra.has(name)) {
+                app.frame(extra.getString(name).chunked(2).map { it.toInt(16).toByte() }.toByteArray())
+            } else {
+                receive(name)
+            }
+
+            fun expectedRow(table: String, key: String): List<Long?>? {
+                if (step.isNull(key)) return null
+                val row = contract.getJSONObject(table).getJSONArray(step.getString(key))
+                return List(row.length()) { if (row.isNull(it)) null else row.getLong(it) }
+            }
+
+            val counts = step.getJSONArray("channels")
+            val expected = listOf(expectedRow("positions", "a"), expectedRow("positions", "b"),
+                expectedRow("batteries", "battery"), null,
+                List(2) { slot -> List(counts.getInt(slot)) { a to contract.getString("text") } })
+            val peer = app.store.profiles.last()
+            val actual = listOf(position(dog.point), position(peer.point),
+                dog.battery?.let { listOf(it.level, it.time?.source, it.time?.radio) }, peer.battery,
+                listOf(channel, second).map { c -> app.store.history(c.key).map { it.sender to it.body } })
+            assertEquals(name, expected, actual)
+        }
+    }
 }

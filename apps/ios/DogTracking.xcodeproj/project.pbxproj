@@ -11,6 +11,7 @@
 		F35500000000000000000001 /* RecoveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F35500000000000000000002; };
 		F35600000000000000000001 /* ChatCompassTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F35600000000000000000002; };
 		F35400000000000000000003 /* frames.json in Resources */ = {isa = PBXBuildFile; fileRef = F35400000000000000000004; };
+		F35700000000000000000003 /* contract.json in Resources */ = {isa = PBXBuildFile; fileRef = F35700000000000000000004; };
 		A00000000000000000000013 /* DogTrackingApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000012 /* DogTrackingApp.swift */; };
 		A00000000000000000000019 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000018 /* Assets.xcassets */; };
 		B00000000000000000000002 /* MeshProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000001 /* MeshProtocol.swift */; };
@@ -47,6 +48,7 @@
 		F35500000000000000000002 /* RecoveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveryTests.swift; sourceTree = "<group>"; };
 		F35600000000000000000002 /* ChatCompassTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatCompassTests.swift; sourceTree = "<group>"; };
 		F35400000000000000000004 /* frames.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = frames.json; path = ../../tests/fixtures/frames.json; sourceTree = SOURCE_ROOT; };
+		F35700000000000000000004 /* contract.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = contract.json; path = ../../tests/fixtures/contract.json; sourceTree = SOURCE_ROOT; };
 		A00000000000000000000010 /* DogTracking.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DogTracking.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000012 /* DogTrackingApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DogTrackingApp.swift; sourceTree = "<group>"; };
 		A00000000000000000000018 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -138,6 +140,7 @@
 				F35500000000000000000002 /* RecoveryTests.swift */,
 				F35600000000000000000002 /* ChatCompassTests.swift */,
 				F35400000000000000000004 /* frames.json */,
+				F35700000000000000000004 /* contract.json */,
 			);
 			path = DogTrackingTests;
 			sourceTree = "<group>";
@@ -223,6 +226,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F35400000000000000000003 /* frames.json in Resources */,
+				F35700000000000000000003 /* contract.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

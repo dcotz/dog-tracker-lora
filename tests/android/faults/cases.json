@@ -6,7 +6,8 @@
     "after": "return incoming >= previous",
     "tests": {
       "TrackerFrameTest.lateImportsCannotReplaceDatedPosition": "assertSame(name, accepted, dog.point)",
-      "ProtocolBoundaryTest.radioOnlyReplacementMustAdvanceBothClocks": "assertFalse(old.acceptsPosition(Clock(rx = 130, report = 100)))"
+      "ProtocolBoundaryTest.radioOnlyReplacementMustAdvanceBothClocks": "assertFalse(old.acceptsPosition(Clock(rx = 130, report = 100)))",
+      "TrackerFrameTest.sharedStateAfterEveryPacket": "assertEquals(name, expected, actual)"
     }
   },
   {
@@ -15,7 +16,8 @@
     "before": "if (get(18) == 1L) return null",
     "after": "if (get(18) == 99L) return null",
     "tests": {
-      "TrackerFrameTest.invalidReportsKeepLastPointAndTwoDimensionalFixDropsAltitude": "assertNull(name, Fields(mesh.bytes).point(point.time))"
+      "TrackerFrameTest.invalidReportsKeepLastPointAndTwoDimensionalFixDropsAltitude": "assertNull(name, Fields(mesh.bytes).point(point.time))",
+      "TrackerFrameTest.sharedStateAfterEveryPacket": "assertEquals(name, expected, actual)"
     }
   },
   {
@@ -70,7 +72,8 @@
     "before": "m.packet != 0L && lines.any",
     "after": "m.packet == 0L && lines.any",
     "tests": {
-      "TrackerFrameTest.onlyGroupTextIsRetainedAndReplaysStayIsolatedByChannel": "assertEquals(1, app.store.history(channel.key).size)"
+      "TrackerFrameTest.onlyGroupTextIsRetainedAndReplaysStayIsolatedByChannel": "assertEquals(1, app.store.history(channel.key).size)",
+      "TrackerFrameTest.sharedStateAfterEveryPacket": "assertEquals(name, expected, actual)"
     }
   },
   {

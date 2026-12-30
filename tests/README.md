@@ -1,5 +1,7 @@
 # Cross-component verification
 
+[Cross-platform packet checks](fixtures/README.md#cross-platform-state-sequence) compare the dashboard, Android and iOS after each of 18 synthetic packets.
+
 Use the [shared scenarios and evidence record](SCENARIOS.md) across applications. The automated checks span components. The final sections cover dashboard field checks.
 
 See the [test effectiveness audit](mutations/README.md) for controlled faults and a separate report on branch pushes.
@@ -49,7 +51,7 @@ The radio and desktop suites inject events at the worker boundary. They exercise
 
 ## Dashboard integration
 
-The default local commands and double-click launchers remain dependency-free. CI adds `--dashboard` automatically. To reproduce the expanded run locally, activate a disposable Python 3.12 virtual environment at the repo root and run
+The backend packet contract needs the dashboard requirements including the Meshtastic SDK. The default local commands and double-click launchers remain dependency-free. CI adds `--dashboard` automatically. To reproduce the expanded run locally, activate a disposable Python 3.12 virtual environment at the repo root and run
 
 ```sh
 python -m pip install -r tests/dashboard/requirements.txt
