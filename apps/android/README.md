@@ -71,7 +71,7 @@ From `apps/android`, replace the example path with your private file location.
 
 ## Implementation
 
-One application-scoped Tracker owns Ble, Store, Sensors and Maps. MainActivity uses Android Views and system insets. Profiles, Compass, FieldMap and Messages render the shared state. Domain holds unit and age conversions. Wire is the bounded protobuf subset. There is no desktop, Play Services, account or gateway requirement.
+One application-scoped Tracker owns Ble, Store, Sensors and Maps. [Recovery](app/src/main/java/com/dcotz/dogtracking/Recovery.kt) checks whether a queued retry belongs to the original session and whether the returning handheld matches the interrupted hike. Tracker retains the main-thread callbacks, retry timing, consent calculation and storage writes. MainActivity uses Android Views and system insets. Profiles, Compass, FieldMap and Messages render the shared state. Domain holds unit and age conversions. Wire is the bounded protobuf subset. There is no desktop, Play Services, account or gateway requirement.
 
 Ble serialises CCCD registration, ToRadio writes with response and FromRadio reads. FromNum coalesces into another drain. Closed GATT instances cannot update a later session. The link waits 45 seconds manually or 15 on retry, then setup has 45 seconds and sync 180. Commands use 69420 for fast, 69421 for names and 69422 for full. A matching completion, local ID and empty read gate remote reports. NodeInfo supplies names and handheld cache only. Queued channel texts have separate handling. Read and write failures close the session. Handheld writes do not prove mesh delivery.
 

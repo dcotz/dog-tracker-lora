@@ -40,9 +40,9 @@
   },
   {
     "id": "identity",
-    "file": "Tracker",
-    "before": "old.node != local ||",
-    "after": "false ||",
+    "file": "Recovery",
+    "before": "node == local &&",
+    "after": "true &&",
     "tests": {
       "RecoveryTest.differentHandheldEndsRecovery": "assertFalse(app.ready)"
     }

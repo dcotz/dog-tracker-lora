@@ -80,6 +80,38 @@ class RecoveryTest {
     }
 
     @Test
+    fun retryRequiresOriginalSessionAndSnapshot() {
+        val pending = Recovery(address, radio, FIRMWARE, 1L, false)
+        assertTrue(pending.ownsRetry(7, 7, pending, true))
+        assertFalse(pending.ownsRetry(7, 8, pending, true))
+        assertFalse(pending.ownsRetry(7, 7, pending.copy(), true))
+        assertFalse(pending.ownsRetry(7, 7, null, true))
+        assertFalse(pending.ownsRetry(7, 7, pending, false))
+    }
+
+    @Test
+    fun recoveryRequiresKnownFirmwareModeAndUnchangedSource() {
+        val pending = Recovery(address, radio, FIRMWARE, 0L, true)
+        assertTrue(pending.accepts(address, radio, FIRMWARE, 0L, true))
+        assertFalse(pending.accepts(address, radio, FIRMWARE, 0L, false))
+        assertFalse(pending.accepts(address, radio, "different", 0L, true))
+        assertFalse(pending.copy(firmware = " ").accepts(address, radio, " ", 0L, true))
+        assertFalse(pending.copy(mode = null).accepts(address, radio, FIRMWARE, null, true))
+    }
+
+    @Test
+    fun changedAddressWithSameMeshIdEndsRecovery() {
+        app.hike = 123L
+        app.lost("Signal lost")
+        app.address = "02:00:00:00:00:02"
+        handshake()
+        assertFalse(app.ready)
+        assertNull(app.hike)
+        assertNull(app.recovery)
+        assertTrue(app.status.contains("changed"))
+    }
+
+    @Test
     fun userStopCancelsQueuedReconnect() {
         app.hike = 123L
         app.lost("Signal lost")

@@ -10,16 +10,6 @@ import android.os.Handler
 import android.os.Looper
 import kotlin.math.*
 
-data class Recovery(
-    val address: String,
-    val node: Long,
-    val firmware: String,
-    val mode: Long?,
-    val phone: Boolean,
-    val since: Long = now(),
-    var attempts: Int = 0,
-)
-
 /** Application lifetime session. A hike and all pending commands are deliberately volatile. */
 class Tracker : Application() {
     val maps by lazy { Maps(this) }
@@ -199,16 +189,7 @@ class Tracker : Application() {
         val old = recovery
         val mode = config?.mode()
         val approved = identity in store.consent && firmware == FIRMWARE && mode in listOf(0L, 2L)
-        if (
-            old != null &&
-                (old.address != address ||
-                    old.node != local ||
-                    old.firmware != firmware ||
-                    firmware.isBlank() ||
-                    mode == null ||
-                    mode != old.mode ||
-                    approved != old.phone)
-        ) {
+        if (old != null && !old.accepts(address, local, firmware, mode, approved)) {
             return lost("Handheld or GPS settings changed. Verify before restarting.", false)
         }
         val pendingLegacyRestore = identity in store.restore && identity !in store.receiverCutoffs
@@ -291,7 +272,7 @@ class Tracker : Application() {
             store.note("Reconnect ${old.attempts} • $reason")
             handler.postDelayed(
                 {
-                    if (session == token && recovery === old && hike != null)
+                    if (old.ownsRetry(token, session, recovery, hiking = hike != null))
                         connect(old.address, true)
                 },
                 (old.attempts - 1) * 3000L,
