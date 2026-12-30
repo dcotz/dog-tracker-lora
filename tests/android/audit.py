@@ -55,7 +55,13 @@ def inspect_results(app, expected, case):
                 require(item.tag in ("failure", "system-out", "system-err"), f"{name}: {item.tag}")
                 if item.tag != "failure":
                     continue
-                require(case and name in case["tests"], f"Unexpected failure in {name}")
+                if not case or name not in case["tests"]:
+                    # Preserve the exception and its causal chain. The first Robolectric
+                    # method can also fail during SDK acquisition, before its assertions.
+                    trace = (item.text or "").splitlines()
+                    causes = [line.strip() for line in trace if "Caused by:" in line]
+                    detail = " / ".join(trace[:1] + causes[-3:])[:600]
+                    raise ValueError(f"Unexpected {item.get('type')} in {name}: {detail}")
                 require(item.get("type") in ("java.lang.AssertionError", "org.junit.ComparisonFailure"),
                         f"{name}: {item.get('type')}")
                 stack = item.text or ""
@@ -78,8 +84,9 @@ def inspect_results(app, expected, case):
     return "DETECTED"
 
 
-def exercise(archive, expected, case, timeout):
-    label = case["id"] if case else "baseline"
+def exercise(archive, expected, case, timeout, *, probe=None):
+    OUTPUT.mkdir(exist_ok=True, parents=True)
+    label = f"consent-{probe}" if probe else (case["id"] if case else "baseline")
     with tempfile.TemporaryDirectory(prefix="dog-audit-") as directory:
         archive.extractall(directory)
         app = Path(directory) / "apps/android"
@@ -94,6 +101,8 @@ def exercise(archive, expected, case, timeout):
         wrapper.chmod(0o755)
         command = [str(wrapper), "--console=plain", "--no-build-cache", "--max-workers=2",
                    "--init-script", str(init), ":app:testDebugUnitTest"]
+        if probe:
+            command.extend(["--tests", PACKAGE + "." + expected[0]])
         with (OUTPUT / (label + ".log")).open("wb") as log:
             result = subprocess.run(command, cwd=app, stdout=log, stderr=subprocess.STDOUT,
                                     timeout=timeout)
@@ -102,7 +111,10 @@ def exercise(archive, expected, case, timeout):
         with zipfile.ZipFile(OUTPUT / (label + ".zip"), "w", zipfile.ZIP_DEFLATED) as evidence:
             for xml in results.glob("TEST-*.xml"):
                 evidence.write(xml, xml.name)
-        require(result.returncode == 0, f"Gradle exit {result.returncode}, see {label}.log")
+        if result.returncode:
+            lines = (OUTPUT / (label + ".log")).read_text(encoding="utf-8", errors="replace").splitlines()
+            print("\n".join(lines[-30:]), flush=True)
+            raise ValueError(f"Gradle exit {result.returncode}, see {label}.log")
         return inspect_results(app, expected, case)
 
 

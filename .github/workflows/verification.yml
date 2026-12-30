@@ -1,0 +1,49 @@
+name: Dog Tracker verification
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    uses: ./.github/workflows/regression.yml
+  android:
+    uses: ./.github/workflows/android.yml
+  ios:
+    uses: ./.github/workflows/ios.yml
+  effectiveness:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/effectiveness.yml
+  android_audit:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/android-audit.yml
+  ios_audit:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/ios-audit.yml
+  summary:
+    if: always()
+    needs: [python, android, ios, effectiveness, android_audit, ios_audit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Require fresh evidence for every requested suite
+        env:
+          VERIFY_JOBS: ${{ toJSON(needs) }}
+        run: python3 verify.py ci
+      - name: Save unified report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: verification-${{ github.sha }}-${{ github.run_attempt }}
+          path: test-reports/verification.*
+          if-no-files-found: error
+          retention-days: 30

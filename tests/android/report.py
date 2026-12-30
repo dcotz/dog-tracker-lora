@@ -17,8 +17,10 @@ def inspect_apk():
     """Read the actual packaged manifest and require a verifiable debug build."""
     tools = Path(os.environ["ANDROID_HOME"]) / "build-tools/35.0.0"
     apk = BUILD / "outputs/apk/debug/app-debug.apk"
-    subprocess.run([tools / "apksigner", "verify", apk], check=True)
-    data = subprocess.check_output([tools / "aapt", "dump", "badging", apk], text=True)
+    signer = tools / ("apksigner.bat" if os.name == "nt" else "apksigner")
+    aapt = tools / ("aapt.exe" if os.name == "nt" else "aapt")
+    subprocess.run([signer, "verify", apk], check=True)
+    data = subprocess.check_output([aapt, "dump", "badging", apk], text=True)
     required = ("package: name='com.dcotz.dogtracking'", "sdkVersion:'27'", "application-debuggable")
     for marker in required:
         if marker not in data:
@@ -38,12 +40,17 @@ def main():
         except ET.ParseError:
             errors.append(f"Invalid XML in {path.name}")
             continue
+        if (suite.getroot().tag != "testsuite" or suite.getroot().get("tests") != str(len(suite.findall("testcase")))
+                or any(suite.getroot().get(key) != "0" for key in ("skipped", "failures", "errors"))):
+            errors.append(f"Failed, incomplete or invalid suite in {path.name}")
         for test in suite.iter("testcase"):
             status = next((tag for tag in ("error", "failure", "skipped")
                            if test.find(tag) is not None), "passed")
             cases.append(dict(name=test.get("classname", "") + "." + test.get("name", ""), status=status))
-    if not cases:
-        errors.append("No JVM tests were discovered.")
+    inventory = (ROOT / "tests/android/faults/inventory.txt").read_text(encoding="utf-8").splitlines()
+    expected = ["com.dcotz.dogtracking." + name for name in inventory]
+    if not expected or sorted(set(expected)) != expected or sorted(c["name"] for c in cases) != expected:
+        errors.append("Unexpected JVM inventory. Compare the XML with tests/android/faults/inventory.txt.")
     apk = {}
     try:
         apk = inspect_apk()
@@ -67,8 +74,9 @@ def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     (OUTPUT / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     (OUTPUT / "report.md").write_text(summary, encoding="utf-8")
-    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
-        stream.write(summary)
+    if os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
+            stream.write(summary)
     print(summary)
     return int(not success)
 

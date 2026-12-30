@@ -2,7 +2,7 @@
 
 [Cross-platform packet checks](tests/fixtures/README.md#cross-platform-state-sequence) compare the dashboard, Android and iOS after each of 18 synthetic packets.
 
-[Architecture](docs/ARCHITECTURE.md) · [Tracking behaviour](docs/TRACKING_BEHAVIOUR.md) · [Releases and rollback](docs/RELEASING.md) · [Automated checks and reports](tests/README.md) · [iOS simulator, replay, recovery, messaging and compass](tests/ios/README.md) · [Android build, packet replay and recovery checks](tests/android/README.md) · [iOS fault audit](tests/ios/README.md#controlled-fault-audit) · [Android fault audit](tests/android/README.md#controlled-fault-audit) · [Test effectiveness](tests/mutations/README.md) · [Dashboard integration](tests/README.md#dashboard-integration) · [Synthetic packets](tests/fixtures/README.md) · [Shared verification scenarios](tests/SCENARIOS.md)
+[Architecture](docs/ARCHITECTURE.md) · [Tracking behaviour](docs/TRACKING_BEHAVIOUR.md) · [Releases and rollback](docs/RELEASING.md) · [Unified verification and platform launchers](tests/README.md#unified-verification) · [iOS simulator, replay, recovery, messaging and compass](tests/ios/README.md) · [Android build, packet replay and recovery checks](tests/android/README.md) · [iOS fault audit](tests/ios/README.md#controlled-fault-audit) · [Android fault audit](tests/android/README.md#controlled-fault-audit) · [Test effectiveness](tests/mutations/README.md) · [Dashboard integration](tests/README.md#dashboard-integration) · [Synthetic packets](tests/fixtures/README.md) · [Shared verification scenarios](tests/SCENARIOS.md)
 
 ## Repository layout
 

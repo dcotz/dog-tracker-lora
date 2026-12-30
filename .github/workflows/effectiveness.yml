@@ -1,8 +1,11 @@
 name: Test effectiveness
 
 on:
-  push:
-    branches: ['**']
+  workflow_call:
+    outputs:
+      proof:
+        description: Verified suite identity, count and evidence path
+        value: ${{ jobs.audit.outputs.proof }}
   workflow_dispatch:
 
 permissions:
@@ -10,6 +13,8 @@ permissions:
 
 jobs:
   audit:
+    outputs:
+      proof: ${{ steps.proof.outputs.proof }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -44,3 +49,6 @@ jobs:
             test-reports/audit.json
           if-no-files-found: error
           retention-days: 30
+      - name: Verify effectiveness evidence
+        id: proof
+        run: python3 verify.py --proof effectiveness

@@ -1,5 +1,7 @@
 # Rebuilding a known checkout
 
+See [unified verification](../tests/README.md#unified-verification) for the release checks, setup and combined evidence.
+
 Start from the repository root at the commit you intend to run. Record `git rev-parse HEAD`, OS, CPU architecture and toolchain versions with any results. Use the same commit for each app and its libraries. For rollback see [release checkpoints](RELEASING.md).
 
 ## Python 3.12

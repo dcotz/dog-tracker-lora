@@ -4,7 +4,7 @@ Use the [Android project instructions](../../apps/android/README.md#local-jvm-ch
 
 The hosted Linux runner uses JDK 17, Android SDK 35, Build Tools 35.0.0 and the checked-in wrapper. It runs both Gradle tasks with `--continue` so independent tests can still report a failure if packaging breaks. No release signing settings or device credentials are provided. The hosted debug key is disposable. The job publishes reports only.
 
-[report.py](report.py) is the CI reporting step. It checks the APK signature with apksigner and reads the packaged application ID, debug flag, minimum API and version with aapt. It combines Gradle's outcome with JUnit XML results. A failed build, invalid APK, missing test results, skips or failures fail the job. Download the Android artifact for Markdown and JSON summaries plus available XML and HTML reports. Retention is requested for 30 days. Early setup failures can leave only logs.
+[report.py](report.py) is the CI reporting step. It checks the APK signature with apksigner and reads the packaged application ID, debug flag, minimum API and version with aapt. It combines Gradle's outcome with JUnit XML results. A failed build, invalid APK, missing or duplicated named tests, skips or failures fail the job. Download the Android artifact for Markdown and JSON summaries plus available XML and HTML reports. Retention is requested for 30 days. Early setup failures can leave only logs.
 
 The [starter tests](../../apps/android/app/src/test/java/com/dcotz/dogtracking/DomainSmokeTest.kt) run production Kotlin on the host JVM. Keep framework-dependent tests and field evidence separate. Packaging for API 27 does not establish runtime compatibility, BLE recovery or locked-screen operation. See [field acceptance](../../apps/android/ACCEPTANCE.md).
 
@@ -24,7 +24,7 @@ The [shared contract](../fixtures/README.md#cross-platform-state-sequence) check
 
 From the repository root run `python3 tests/android/audit.py` (Windows PowerShell `py -3 tests/android/audit.py`). Use Python 3.10+, Git, JDK 17 and the SDK described above. Export ANDROID_HOME and allow Gradle and Robolectric dependency downloads. Use a clean development environment without release signing variables. The [workflow](../../.github/workflows/android-audit.yml) runs on each branch push tip and manual dispatch. No device or signing credentials are needed.
 
-The runner reads committed HEAD, excluding uncommitted changes. It expands only the Android project, shared fixtures and panel into a new temporary directory for every run. Gradle dependency caches may be shared. Build outputs and test XML are fresh. The local limit is six minutes per run and 24 minutes overall for Gradle, with a 28-minute CI job limit.
+The runner reads committed HEAD, excluding uncommitted changes. It expands only the Android project, shared fixtures and panel into a new temporary directory for every run. Gradle dependency caches may be shared. Build outputs and test XML are fresh. The local limit is six minutes per run and 24 minutes overall for Gradle, with a 40-minute CI job limit including the consent probe.
 
 The clean baseline must pass all [27 named JVM tests](faults/inventory.txt). The [nine cases](faults/cases.json) independently alter fix ordering, no-fix handling, 2D height, radio time, receiver identity, GPS restoration, paused consent on reconnect, message replay and interrupted submission storage. A temporary Gradle init script allows assertion failures through to the XML scorer. Normal builds are unchanged.
 
@@ -33,3 +33,9 @@ The clean baseline must pass all [27 named JVM tests](faults/inventory.txt). The
 - **INVALID** covers build or setup errors, changed test inventory, skips, missing evidence and unexpected failures. A bad baseline stops the audit.
 
 Only a complete panel of detections passes. Review the Markdown, JSON, logs and compressed XML under `test-reports/android-audit/<run>/` or download the workflow artifact. Update inventory and assertion expectations alongside intentional test changes after reviewing the evidence. These simulated checks do not prove physical recovery or consent revocation after process restart.
+
+### Consent diagnostics
+
+Run `python tests/android/consent_probe.py` to execute the failed-revocation reconnect method in three fresh Git archives. The probe stops on the first error. It runs after the independent Android audit in CI and is separate from the 27-method inventory. Inspect consent logs and compressed XML beside the audit results. Unexpected JVM failures now include the exception type and available causes in the job log. Distinguish SDK download errors from assertion failures before taking action. An isolated pass cannot establish behaviour after process restart.
+
+CI caches wrapper downloads, downloaded Gradle modules and Robolectric SDK artifacts by runner OS and Gradle configuration. Build outputs and test XML are never cached. No test is automatically retried.

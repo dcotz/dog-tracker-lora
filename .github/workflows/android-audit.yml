@@ -1,8 +1,11 @@
 name: Android fault audit
 
 on:
-  push:
-    branches: ['**']
+  workflow_call:
+    outputs:
+      proof:
+        description: Verified suite identity, count and evidence path
+        value: ${{ jobs.audit.outputs.proof }}
   workflow_dispatch:
 
 permissions:
@@ -10,12 +13,22 @@ permissions:
 
 jobs:
   audit:
+    outputs:
+      proof: ${{ steps.proof.outputs.proof }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 28
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Cache downloaded Gradle and Robolectric dependencies only
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches/modules-2/files-2.1
+            ~/.m2/repository/org/robolectric
+          key: android-deps-${{ runner.os }}-${{ hashFiles('apps/android/**/*.gradle', 'apps/android/gradle/wrapper/gradle-wrapper.properties') }}
       - name: Select hosted JDK 17 and Android SDK 35
         run: |
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
@@ -25,6 +38,8 @@ jobs:
           fi
       - name: Run isolated baseline and nine controlled faults
         run: python3 tests/android/audit.py
+      - name: Check consent in three independent clean trees
+        run: python3 tests/android/consent_probe.py
       - name: Publish Android audit evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -33,3 +48,6 @@ jobs:
           path: test-reports/android-audit/
           if-no-files-found: error
           retention-days: 30
+      - name: Verify android_audit evidence
+        id: proof
+        run: python3 verify.py --proof android_audit
