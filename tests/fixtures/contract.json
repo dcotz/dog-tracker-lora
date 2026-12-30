@@ -1,0 +1,253 @@
+{
+  "extra": {
+    "same-id-new-time": "12300d0100002015ffffffff18012218080312140d80969800158096980018503d08f15365900103350b0000003d0af15365",
+    "three-d": "12300d0100002015ffffffff18012218080312140d80969800158096980018503d28f15365900103350d0000003d2af15365",
+    "lost-fix": "12300d0100002015ffffffff18012218080312140d002d3101158096980018503d32f15365900101350e0000003d34f15365",
+    "two-d": "12300d0100002015ffffffff18012218080312140d80c3c901158096980018503d3cf15365900102350f0000003d3ef15365",
+    "same-time": "12300d0100002015ffffffff18012218080312140d005a6202158096980018503d3cf1536590010335100000003d3ef15365",
+    "empty-cell": "12250d0100002015ffffffff1801220d084312090d20f153651202080035290000003d23f15365",
+    "powered": "12250d0100002015ffffffff1801220d084312090d37f1536512020865352a0000003d3af15365",
+    "other-channel": "12260d0100002015ffffffff1802220e0801120a43616666c3a820e2989535330000003d00f15365"
+  },
+  "positions": {
+    "first": [
+      11,
+      0,
+      10000000,
+      0,
+      1699999999,
+      1700000000
+    ],
+    "second": [
+      11,
+      0,
+      10010000,
+      null,
+      1700000004,
+      1700000006
+    ],
+    "stationary": [
+      12,
+      0,
+      10000000,
+      0,
+      1700000029,
+      1700000030
+    ],
+    "high": [
+      13,
+      10000000,
+      10000000,
+      80,
+      1700000040,
+      1700000042
+    ],
+    "flat": [
+      15,
+      30000000,
+      10000000,
+      null,
+      1700000060,
+      1700000062
+    ]
+  },
+  "batteries": {
+    "zero": [
+      0,
+      1700000032,
+      1700000035
+    ],
+    "external": [
+      101,
+      1700000055,
+      1700000058
+    ]
+  },
+  "text": "Caffè ☕",
+  "steps": [
+    {
+      "frame": "first",
+      "a": "first",
+      "b": null,
+      "battery": null,
+      "channels": [
+        0,
+        0
+      ]
+    },
+    {
+      "frame": "replay",
+      "a": "first",
+      "b": null,
+      "battery": null,
+      "channels": [
+        0,
+        0
+      ]
+    },
+    {
+      "frame": "same-id-new-time",
+      "a": "first",
+      "b": null,
+      "battery": null,
+      "channels": [
+        0,
+        0
+      ]
+    },
+    {
+      "frame": "same-id-other-node",
+      "a": "first",
+      "b": "second",
+      "battery": null,
+      "channels": [
+        0,
+        0
+      ]
+    },
+    {
+      "frame": "stationary-new-fix",
+      "a": "stationary",
+      "b": "second",
+      "battery": null,
+      "channels": [
+        0,
+        0
+      ]
+    },
+    {
+      "frame": "dated",
+      "a": "stationary",
+      "b": "second",
+      "battery": null,
+      "channels": [
+        0,
+        0
+      ]
+    },
+    {
+      "frame": "missing-battery",
+      "a": "stationary",
+      "b": "second",
+      "battery": null,
+      "channels": [
+        0,
+        0
+      ]
+    },
+    {
+      "frame": "empty-cell",
+      "a": "stationary",
+      "b": "second",
+      "battery": "zero",
+      "channels": [
+        0,
+        0
+      ]
+    },
+    {
+      "frame": "three-d",
+      "a": "high",
+      "b": "second",
+      "battery": "zero",
+      "channels": [
+        0,
+        0
+      ]
+    },
+    {
+      "frame": "lost-fix",
+      "a": "high",
+      "b": "second",
+      "battery": "zero",
+      "channels": [
+        0,
+        0
+      ]
+    },
+    {
+      "frame": "powered",
+      "a": "high",
+      "b": "second",
+      "battery": "external",
+      "channels": [
+        0,
+        0
+      ]
+    },
+    {
+      "frame": "two-d",
+      "a": "flat",
+      "b": "second",
+      "battery": "external",
+      "channels": [
+        0,
+        0
+      ]
+    },
+    {
+      "frame": "same-time",
+      "a": "flat",
+      "b": "second",
+      "battery": "external",
+      "channels": [
+        0,
+        0
+      ]
+    },
+    {
+      "frame": "undated",
+      "a": "flat",
+      "b": "second",
+      "battery": "external",
+      "channels": [
+        0,
+        0
+      ]
+    },
+    {
+      "frame": "group",
+      "a": "flat",
+      "b": "second",
+      "battery": "external",
+      "channels": [
+        1,
+        0
+      ]
+    },
+    {
+      "frame": "other-channel",
+      "a": "flat",
+      "b": "second",
+      "battery": "external",
+      "channels": [
+        1,
+        1
+      ]
+    },
+    {
+      "frame": "direct",
+      "a": "flat",
+      "b": "second",
+      "battery": "external",
+      "channels": [
+        1,
+        1
+      ]
+    },
+    {
+      "frame": "repeated-text",
+      "a": "flat",
+      "b": "second",
+      "battery": "external",
+      "channels": [
+        1,
+        1
+      ],
+      "backendChannels": [
+        2,
+        1
+      ]
+    }
+  ]
+}

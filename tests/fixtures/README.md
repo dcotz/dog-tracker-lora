@@ -28,3 +28,13 @@ Use the [pinned radio environment](../../libraries/radio/README.md#qt-free-insta
 3. Run `python tests/build_frames.py` to compare with the SDK without writing. Then run `python run_tests.py --fixtures` and `python run_tests.py --all`. Commit source, generated frames and documentation together.
 
 The pairing digest covers the sorted, compact, ASCII-escaped Python JSON representation of the packet, a NUL separator and the raw bytes. The SDK comparison is a separate maintainer check. The default launcher needs only Python.
+
+## Cross-platform state sequence
+
+[contract.json](contract.json) is the single expected state sequence for the [dashboard](../dashboard/test_backend_contract.py), [Android](../../apps/android/app/src/test/java/com/dcotz/dogtracking/TrackerFrameTest.kt) and [iOS](../../apps/ios/DogTrackingTests/PacketReplayTests.swift). Start once with empty state, fictional registered senders A (!20000001) and B (!20000002), receiver !10000001 and two active group slots 1 and 2. Replay all 18 steps in order. Each frame name selects raw FromRadio hex in [frames.json](frames.json) or the contract's eight additional wire examples. The latter are inline test vectors outside the original frame generator. Keep names disjoint and review the expected state independently of the app code.
+
+Each step names the complete expected A and B positions and A battery after the packet. Null means absent. B has no battery report. Position rows are [packet ID, latitude × 10⁷, longitude × 10⁷, MSL metres, fix time, radio RX time]. Battery rows are [level, sample time, radio RX time], with 101 representing external power. Times are Unix seconds. Channels list counts for slots 1 and 2. Every retained group message must match A and the UTF-8 text. Direct messages are excluded.
+
+The sequence includes a duplicate ID with a newer clock, another sender using that ID, stationary progress, older and undated arrivals, missing and zero battery, external power, a 3D fix, no fix, a new 2D fix carrying an unusable height, equal fix time, and same-ID messages on different slots. The final repeated broadcast exposes an existing discrepancy. Mobile suppresses repeats within each retained channel history. The backend appends each arrival. Only that step declares a separate backendChannels expectation. Revisit this exception if the backend changes.
+
+Android runs Tracker.frame on a ready simulated session. iOS supplies the saved history to production decoding, position ordering, profiles and channel transcripts. Python decodes with the official protobuf classes and adapts payloads to Receiver.receive and the SQLite store. Host import time, UI freshness thresholds, setup, alert delivery and physical transports are outside this comparison.

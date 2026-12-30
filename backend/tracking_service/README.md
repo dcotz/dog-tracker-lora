@@ -1,5 +1,7 @@
 # Dog Tracking service 0.2.3
 
+[Cross-platform packet checks](../../tests/fixtures/README.md#cross-platform-state-sequence) compare the dashboard, Android and iOS after each of 18 synthetic packets.
+
 One foreground Python process collects the latest readings even when every browser is closed. Keep the computer awake, the process running and the receiver connected. Closing the terminal, sleep or a power loss interrupts collection. No automatic replay. See the [browser guide and acceptance walk](../../apps/web/README.md).
 
 The [shared radio session](../../libraries/radio/README.md) bounds message submission to 15 seconds. An unconfirmed submission returns HTTP 409 and releases the service’s receiver switch guard. Only confirmed SDK submissions enter outgoing history. A blocked SDK call may still transmit, so never retry automatically.

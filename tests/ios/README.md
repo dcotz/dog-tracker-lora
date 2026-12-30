@@ -16,10 +16,11 @@ Find each result in `test-reports/ios/run-*/` or download the iOS Actions artifa
 
 ## Expected inventory
 
-Expect 42 passes and zero skips. Four timing checks run alongside 11 [packet tests](../../apps/ios/DogTrackingTests/PacketReplayTests.swift). Compare the report count with this inventory when reviewing a run. The Xcode test bundle reads all 19 [shared frames](../fixtures/frames.json) from the repository. Only the test target copies the file.
+Expect 43 passes and zero skips. Four timing checks run alongside 12 [packet tests](../../apps/ios/DogTrackingTests/PacketReplayTests.swift). Compare the report count with this inventory when reviewing a run. The Xcode test bundle reads all 19 [shared frames](../fixtures/frames.json) from the repository. Only the test target copies the file.
 
 | Group | Methods | Expected result |
 | --- | ---: | --- |
+| [Shared contract](../fixtures/README.md#cross-platform-state-sequence) | 1 | Compare both profiles and both channels after each of 18 frames |
 | Parser | 1 | Reject truncated and malformed datagrams, then decode a valid frame |
 | Ordering | 3 | Separate histories by sender, reject duplicate IDs and older, equal or undated replacements, accept a new stationary fix |
 | Coordinates | 2 | Distinguish no fix from malformed envelopes, recover a valid point, clear height for 2D and retain real zero |
@@ -56,7 +57,7 @@ Duplicate suppression is bounded by the last 100 messages per channel. An evicte
 
 Use **Actions → iOS fault audit** on a branch push or manual dispatch, or run `python3 tests/ios/audit.py` from the repository root on macOS with Git, Python 3.10+, Xcode 16 and a compatible iPhone simulator runtime. Prefer hosted runs on slower Macs. The audit uses committed HEAD. Keep the checkout clean so the runner and scheme match the commit.
 
-The [workflow](../../.github/workflows/ios-audit.yml) runs the complete [42-method baseline](faults/inventory.txt) followed by one declared method for each of [eight faults](faults/cases.json). Each run gets separate source, derived data and XCTest evidence on one disposable simulator. Each fault changes one production expression temporarily. No fault is applied to your checkout.
+The [workflow](../../.github/workflows/ios-audit.yml) runs the complete [43-method baseline](faults/inventory.txt) followed by one declared method for each of [eight faults](faults/cases.json). Each run gets separate source, derived data and XCTest evidence on one disposable simulator. Each fault changes one production expression temporarily. No fault is applied to your checkout.
 
 - **DETECTED** requires the named test and expected assertion failure with its specific diagnostic.
 - **SURVIVED** means the targeted test passed despite the change.

@@ -15,15 +15,19 @@ final class PacketReplayTests: XCTestCase {
             .url(forResource: "frames", withExtension: "json"))
         let records = try JSONDecoder().decode([String: Frame].self, from: Data(contentsOf: url))
         for (name, frame) in records {
-            var hex = frame.fromRadioHex[...]
-            var bytes = Data()
-            while !hex.isEmpty {
-                XCTAssertGreaterThanOrEqual(hex.count, 2, name)
-                bytes.append(try XCTUnwrap(UInt8(hex.prefix(2), radix: 16), name))
-                hex = hex.dropFirst(2)
-            }
-            frames[name] = bytes
+            frames[name] = try wireBytes(frame.fromRadioHex)
         }
+    }
+
+    private func wireBytes(_ text: String) throws -> Data {
+        var hex = text[...]
+        var bytes = Data()
+        XCTAssertTrue(hex.count.isMultiple(of: 2))
+        while !hex.isEmpty {
+            bytes.append(try XCTUnwrap(UInt8(hex.prefix(2), radix: 16)))
+            hex = hex.dropFirst(2)
+        }
+        return bytes
     }
 
     private func frame(_ name: String) throws -> Data {
@@ -186,5 +190,84 @@ final class PacketReplayTests: XCTestCase {
         }
         XCTAssertEqual(point?.longitude, 1)
         XCTAssertEqual(try position(data).sender, sender)
+    }
+
+    private struct Contract: Decodable {
+        struct Step: Decodable {
+            let frame: String
+            let a: String
+            let b: String?
+            let battery: String?
+            let channels: [Int]
+        }
+        let extra: [String: String]
+        let positions: [String: [Int?]]
+        let batteries: [String: [Int?]]
+        let text: String
+        let steps: [Step]
+    }
+
+    func testSharedStateAfterEveryPacket() throws {
+        let url = try XCTUnwrap(Bundle(for: PacketReplayTests.self)
+            .url(forResource: "contract", withExtension: "json"))
+        let contract = try JSONDecoder().decode(Contract.self, from: Data(contentsOf: url))
+        XCTAssertEqual(contract.steps.count, 18)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let profiles = TrackerProfiles(root: root, dataAvailable: { true })
+        for node in [sender, sender + 1] {
+            let entry = TrackerProfile(id: node, name: "Demo", tint: .blue)
+            XCTAssertTrue(profiles.save(entry, replacing: nil, live: nil))
+        }
+        var chats = [1, 2].map {
+            ChannelChat(slot: UInt32($0), name: "Demo", receiver: 0x10000001,
+                        fingerprint: "demo", directory: root)
+        }
+
+        func seconds(_ date: Date?) -> Int? { date.map { Int($0.timeIntervalSince1970) } }
+        func projected(_ node: UInt32) -> [Int?]? {
+            guard let last = profiles.profile(for: node)?.last else { return nil }
+            let point = last.point
+            return [last.timing?.packetID.map { Int($0) }, Int((point.latitude * 1e7).rounded()),
+                    Int((point.longitude * 1e7).rounded()), point.msl.map { Int($0) },
+                    seconds(last.timing?.source), seconds(last.timing?.radio)]
+        }
+
+        for (index, step) in contract.steps.enumerated() {
+            let data: Data
+            if let hex = contract.extra[step.frame] {
+                data = try wireBytes(hex)
+            } else {
+                data = try frame(step.frame)
+            }
+            // Supply the saved history and import clock normally provided by the BLE session.
+            let received = epoch.addingTimeInterval(Double(100 + index))
+            switch decode(data) {
+            case let .position(node, point, timing)?:
+                if let point, timing.advancesPosition(over: profiles.profile(for: node)?.last?.timing) {
+                    profiles.record(.init(sender: node, point: point, received: received, timing: timing))
+                }
+            case let .battery(node, level, timing)?:
+                profiles.recordBattery(sender: node, level: level, received: received, timing: timing)
+            case let .text(slot, node, packet, text, rx)?:
+                let channel = try XCTUnwrap(chats.firstIndex { $0.slot == slot })
+                _ = chats[channel].receive(text, sender: node, packet: packet, received: rx, duringSetup: false)
+            case nil:
+                XCTAssertTrue(["missing-battery", "direct"].contains(step.frame), step.frame)
+            default:
+                XCTFail(step.frame)
+            }
+            XCTAssertEqual(projected(sender), contract.positions[step.a], step.frame)
+            XCTAssertEqual(projected(sender + 1), step.b.flatMap { contract.positions[$0] }, step.frame)
+            let cell: [Int?]? = profiles.profile(for: sender)?.battery.map {
+                [Int($0.level), seconds($0.timing?.source), seconds($0.timing?.radio)]
+            }
+            XCTAssertEqual(cell, step.battery.flatMap { contract.batteries[$0] }, step.frame)
+            XCTAssertNil(profiles.profile(for: sender + 1)?.battery)
+            XCTAssertEqual(chats.map { $0.messages.count }, step.channels, step.frame)
+            for chat in chats {
+                XCTAssertTrue(chat.messages.allSatisfy { $0.sender == sender && $0.text == contract.text })
+            }
+        }
     }
 }

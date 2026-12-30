@@ -18,13 +18,15 @@ Robolectric runs the Android-dependent cases on a simulated API 27 framework usi
 
 Use the [normal Gradle commands](../../apps/android/README.md#local-jvm-checks) or append `--tests '*TrackerFrameTest'` to `:app:testDebugUnitTest` to isolate frame replay. Keep the device matrix separate, including hardware connection timing, actual GPS writes, failed storage on-device, background operation and notifications.
 
+The [shared contract](../fixtures/README.md#cross-platform-state-sequence) checks both profiles and both channel histories at each step. The equal-fix, no-fix and replay faults also challenge that comparison.
+
 ## Controlled fault audit
 
 From the repository root run `python3 tests/android/audit.py` (Windows PowerShell `py -3 tests/android/audit.py`). Use Python 3.10+, Git, JDK 17 and the SDK described above. Export ANDROID_HOME and allow Gradle and Robolectric dependency downloads. Use a clean development environment without release signing variables. The [workflow](../../.github/workflows/android-audit.yml) runs on each branch push tip and manual dispatch. No device or signing credentials are needed.
 
 The runner reads committed HEAD, excluding uncommitted changes. It expands only the Android project, shared fixtures and panel into a new temporary directory for every run. Gradle dependency caches may be shared. Build outputs and test XML are fresh. The local limit is six minutes per run and 24 minutes overall for Gradle, with a 28-minute CI job limit.
 
-The clean baseline must pass all [26 named JVM tests](faults/inventory.txt). The [nine cases](faults/cases.json) independently alter fix ordering, no-fix handling, 2D height, radio time, receiver identity, GPS restoration, paused consent on reconnect, message replay and interrupted submission storage. A temporary Gradle init script allows assertion failures through to the XML scorer. Normal builds are unchanged.
+The clean baseline must pass all [27 named JVM tests](faults/inventory.txt). The [nine cases](faults/cases.json) independently alter fix ordering, no-fix handling, 2D height, radio time, receiver identity, GPS restoration, paused consent on reconnect, message replay and interrupted submission storage. A temporary Gradle init script allows assertion failures through to the XML scorer. Normal builds are unchanged.
 
 - **DETECTED** requires the exact declared failing tests and Kotlin assertion statements.
 - **SURVIVED** means all tests passed with the fault present.

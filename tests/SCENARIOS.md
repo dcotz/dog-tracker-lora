@@ -1,5 +1,7 @@
 # Shared verification scenarios
 
+[Cross-platform packet checks](fixtures/README.md#cross-platform-state-sequence) compare the dashboard, Android and iOS after each of 18 synthetic packets.
+
 Use alongside the [behaviour reference](../docs/TRACKING_BEHAVIOUR.md), [Android acceptance matrix](../apps/android/ACCEPTANCE.md), [iPhone guide](../apps/ios/README.md), [Mesh Toolkit guide](../apps/desktop/USER_GUIDE.md) and [web field check](../apps/web/README.md#field-check). These are manual review cases. The [automated report](README.md) covers a subset of related logic. Keep device evidence separate.
 
 [SQLite checks](test_backend_history.py) exercise portions of P06, P06a, P10 and F08. [Dashboard integration](dashboard/README.md) covers portions of F06, P04 and P07 with synthetic traffic and a loopback server. The integration suite also checks password persistence across a service restart, Settings expiry, rejected credentials, interrupted browser streams and message submission with a simulated radio. Use the field scenarios for actual network access, restart with hardware, device rendering and delivery.
