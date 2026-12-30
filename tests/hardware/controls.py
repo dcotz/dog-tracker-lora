@@ -6,6 +6,9 @@ import unittest
 from unittest.mock import patch
 
 import preflight as h
+import mobile
+import bench_server as bench
+import hashlib
 
 
 DEVICE = "A" * 36
@@ -115,7 +118,7 @@ class Controls(unittest.TestCase):
                 patch("preflight.source_build", return_value=("1.0.0", "1")), \
                 patch("preflight.android", return_value=("1.0.0", "1")), \
                 patch("preflight.ios", return_value=("1.0.0", "1")), \
-                patch("preflight.dashboard", return_value=(h.PASS, "ready")), \
+                patch("bench_server.verify", side_effect=ValueError), patch("preflight.dashboard", return_value=(h.PASS, "ready")), \
                 patch("preflight.tablet_sync", return_value=(h.PASS, "ready")) as tablet:
             stat.return_value.st_size = 256
             rows = h.evaluate(Path("example"), True)
@@ -127,6 +130,49 @@ class Controls(unittest.TestCase):
                 rows = h.evaluate(Path("example"), True)
                 tablet.assert_called_once()
                 self.assertIn(("Android BLE Berry", h.SKIP), [(r["check"], r["status"]) for r in rows])
+
+    def test_saved_retry_only(self):
+        raw = (f'<hierarchy><node package="{h.ANDROID}"><node package="{h.ANDROID}" text="Handheld receiver"/>'
+               f'<node package="{h.ANDROID}" text="Disconnected"/><node package="{h.ANDROID}" '
+               'class="android.widget.Button" enabled="true" clickable="true" text="Retry" '
+               'bounds="[10,20][30,60]"/></node></hierarchy>')
+        self.assertEqual(mobile.retry_target(raw), ("20", "40"))
+        for bad in [raw.replace("true", "false"), raw.replace("Retry", "Scan for receivers"),
+                    raw.replace("Disconnected", "Connecting"), raw.replace(h.ANDROID, "other")]:
+            with patch("preflight.foreground"), patch("preflight.screen", return_value=bad), patch("preflight.run") as tap:
+                self.assertEqual(h.probe(lambda: mobile.retry(CONFIG))[0], h.BLOCKED)
+                tap.assert_not_called()
+        with patch("preflight.foreground"), patch("preflight.screen", side_effect=[raw, raw, raw]), \
+                patch("preflight.run") as tap, patch("mobile.time.sleep"):
+            self.assertEqual(h.probe(lambda: mobile.retry(CONFIG))[0], h.BLOCKED)
+            tap.assert_called_once_with("adb", "-s", "sample", "shell", "input", "tap", "20", "40")
+
+    def test_signed_observation_needs_matching_live_peer_and_completed_test(self):
+        node = CONFIG["tiff_node"]
+        log = ("H02_LIVE_" + hashlib.sha256(node.encode()).hexdigest() +
+               "\nTest Case '-[Handheld.Handheld testLivePeer]' passed (1 second).\n** TEST SUCCEEDED **")
+        self.assertEqual(mobile.verdict(log, node)[0], h.PASS)
+        self.assertEqual(mobile.verdict(log, CONFIG["berry_node"])[0], h.FAIL)
+        for bad in ["", log+ "\n" + log, log.replace("passed", "skipped"), log.replace("H02_LIVE", "other"),
+                    log.replace("SUCCEEDED", "FAILED"), log.replace("testLivePeer", "other")]:
+            status, detail = h.probe(lambda: mobile.verdict(bad, node))
+            self.assertEqual(status, h.BLOCKED)
+            self.assertNotIn(node, detail)
+            self.assertNotIn("H02_LIVE", detail)
+
+    def test_listener_identity_rejects_stale_or_modified_receipt(self):
+        live = dict(pid=123, start="now", executable="/example/python")
+        source = bench.digest({"main.py": b"correct"})
+        record = dict(process=live, digest=source, revision="a"*40, port=8000)
+        self.assertEqual(bench.validate(record, live, source, 8000), "a"*40)
+        for change in [dict(process=dict(live, pid=124)), dict(process=dict(live, start="before")),
+                       dict(process=dict(live, executable="other")), dict(port=8001),
+                       dict(digest=bench.digest({"main.py": b"changed"})), dict(revision="invalid")]:
+            with self.assertRaises(ValueError):
+                bench.validate(dict(record, **change), live, source, 8000)
+        with patch("bench_server.listener", return_value=123), patch("bench_server.command", return_value=""):
+            with self.assertRaises(ValueError):
+                bench.verify(8000)
 
     def test_invalid_config_and_missing_device(self):
         self.assertEqual(h.probe(lambda: h.mapping({}))[0], h.BLOCKED)

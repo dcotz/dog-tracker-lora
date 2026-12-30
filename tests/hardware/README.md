@@ -1,8 +1,8 @@
 # H01 · Read-only Mac bench preflight
 
-Run from a clean checkout with Python 3.12, Git, curl, Xcode with devicectl JSON support and Android SDK Platform Tools. No Python packages, AI services, test signing or CI jobs are needed. The runner observes installed metadata and the existing service. It never starts apps, scans Bluetooth, changes GPS, submits messages or opens a Meshtastic connection.
+Run from a clean checkout with Python 3.12, Git, curl, Xcode with devicectl JSON support and Android SDK Platform Tools. No Python packages, AI services, signing or CI jobs are needed for the default checks. The default runner observes installed metadata and the existing service. Extra bench actions require explicit flags.
 
-**Current limit:** the mobile inventories cannot attest the connected BLE peers and the existing dashboard does not expose its running build. Those required rows stay **BLOCKED** even when both installed versions match. Expect exit 2 on today's bench. H01 cannot certify a walk, live sync or a particular binary's source revision.
+**Current limit:** the mobile inventories cannot attest the connected BLE peers and the existing dashboard does not expose its running build. H01 therefore keeps mobile peer rows **BLOCKED**. Only a verified bench launcher can independently identify the backend. Expect exit 2 on today's bench. H01 cannot certify a walk, live sync or a particular binary's source revision.
 
 ## Configure once
 
@@ -57,11 +57,34 @@ export PATH="$HOME/Library/Android/sdk/platform-tools:$PATH"
 python3.12 tests/hardware/preflight.py --sync --config "$HOME/.dog-tracking/h01.json"
 ```
 
-This is a manual, point-in-time observation of established sessions. It never taps Connect, launches an app, changes radio settings or opens a second radio client. Each observation follows the clean checkout, host and mapping checks. The tablet also needs a matching installed build. H02 keeps schema 1, case `H02`, H01's required rows and exit codes. A valid live ID contradicting its assignment is **FAIL**. Incomplete evidence is **BLOCKED**, and unmet prerequisites leave dependent checks **NOT RUN**. A single passing row cannot certify the entire bench.
+Without additional flags this is a manual, point-in-time observation of established sessions. It never taps Connect, launches an app, changes radio settings or opens a second radio client. Each observation follows the clean checkout, host and mapping checks. The tablet also needs a matching installed build. H02 keeps schema 1, case `H02`, H01's required rows and exit codes. A valid live ID contradicting its assignment is **FAIL**. Incomplete evidence is **BLOCKED**, and unmet prerequisites leave dependent checks **NOT RUN**. A single passing row cannot certify the entire bench.
 
 - Android reads current window focus and streams one UI Automator hierarchy via ADB into memory. The app must show Connected, a unique handheld ID in a ready-only text field and an enabled Disconnect button in that section. Saved profile buttons, advertisements and names cannot establish identity. A clipped view or unsupported layout may block the check. No screen dump is saved by the runner.
 - The dashboard must report the expected node and Wi-Fi/TCP endpoint, connected status, no transition and a subscription generation in one local state response. The generation stays private. This confirms the application's ready state and does not prove recent RF delivery.
-- iPhone inventory confirms only device and app metadata. Xcode 16.2 devicectl cannot query the live view hierarchy. Even with a wired matching build, iPhone identity stays **BLOCKED** pending an approved, signed physical UI test reading localID with Disconnect in the Handheld receiver section of the foreground app. A saved name or Bluetooth identifier is insufficient.
-- Backend build stays **BLOCKED** until independent running-revision evidence is available, for example a process-bound build manifest. The checkout SHA, configured version and HTTP success cannot establish this. Expect no overall H02 pass with these gaps.
+- For the iPhone, devicectl confirms metadata only. Use the optional signed observation below for live evidence.
+- Both H01 and H02 check backend provenance separately. An ordinary dashboard launch has no bench receipt and remains **BLOCKED** even if the subscription passes.
 
 Run the synthetic controls above for both cases. They simulate missing and contradictory evidence without accessing a device. Keep raw device and service data private.
+
+## Optional H02 bench actions
+
+Keep the bench attended, unlocked and idle. Confirm the saved tablet receiver is the intended device and open Tracking on both devices. Run either or both flags only when authorised.
+
+```sh
+python3.12 tests/hardware/preflight.py --sync --retry-tablet --signed-ios --config "$HOME/.dog-tracking/h01.json"
+```
+
+- **--retry-tablet** taps the existing saved Retry once only when Tracking is disconnected and the enabled button has stable bounds across two observations. Do not interact during the run. It waits 12 seconds then reads the live ID. It never selects a scan result or accepts pairing. If Retry is disabled, manually connect the intended handheld in Tracking, resolve any pairing yourself and rerun without the flag. An already connected wrong peer fails.
+- **--signed-ios** uses [Handheld](ios/Handheld.swift), an independent physical UI test project with no production target. It uses the app project's team and the configured wired destination. Xcode needs an existing development profile for `com.dcotz.DogTracking.Handheld.xctrunner` and may install its test runner. No automatic registration, trust approval or app launch. Open the connected Handheld receiver section in Tracking before testing. XCTest needs the foreground app, Connected, the local ID after the Bluetooth label and Disconnect together. Off-screen, missing, skipped or ambiguous evidence blocks verification. The wrapper requires a single matching ID digest and the named passing test in a successful run. Allow 180 seconds for Xcode. Keep private Xcode results in the generated local temporary directory off Git. Never share raw logs, screenshots or hashes.
+
+## Backend launch evidence
+
+Use only on the existing trusted-LAN Mac bench. Confirm the private config host and port match the authorised LAN binding. Use the existing dashboard Python environment and default database in `~/.dog-tracking`. Stop its owning service first and ensure it cannot restart. Keep Mesh Toolkit disconnected. Never start two clients.
+
+```sh
+python -IB tests/hardware/bench_server.py launch
+```
+
+[The launcher](bench_server.py) refuses a busy listener or dirty checkout. It creates a fresh private, read-only Git snapshot of the service, radio, web and launcher files, then starts the normal backend in isolated Python with bytecode writes disabled. It uses the normal database lock, existing settings and trusted-LAN access. It does not edit the database configuration. Stop with Ctrl+C when running in the foreground. Wait for complete shutdown before restoring the original service. Each launch retains a private snapshot and receipt under `~/.dog-tracking/bench-*`.
+
+Run H01 or H02 from another terminal. The verifier locates the listening PID, checks its working directory, open receipt, start time, executable, entry point, port and sealed files against the launch commit and current Git archive. Keep the launch commit accessible in local Git history. A different commit with identical verified files can pass and reports the actual launch revision. Missing history, stale receipts or changed source block verification. This is local evidence against accidental drift, not tamper-proof attestation against the Mac account owner. Third-party packages and the Python runtime are outside the source digest.

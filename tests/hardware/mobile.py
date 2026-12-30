@@ -1,0 +1,94 @@
+"""Explicit, bounded bench actions. No app launch, pairing, GPS or settings taps."""
+import hashlib
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+
+import preflight as h
+
+
+def retry_target(raw):
+    # Only the saved-device Retry in an idle Tracking section. Never tap a scan result.
+    xml, end, tail = raw.partition("</hierarchy>")
+    h.require(end and len(raw) <= 2_000_000 and "<!" not in xml and "<" not in tail,
+              "invalid hierarchy")
+    tree = ET.fromstring(xml + end)
+    h.require(tree.tag == "hierarchy" and len(tree) == 1 and
+              all(n.get("package") == h.ANDROID for n in tree.iter("node")), "wrong foreground")
+    rows = h.unique(list(parent)[i+1:] for parent in tree.iter() for i, n in enumerate(parent)
+                    if n.get("text") == "Handheld receiver")
+    h.require(rows and rows[0].get("text", "").startswith("Disconnected") and
+              not any(n.get("text") in ("Disconnect", "Cancel", "Stop scan") for n in tree.iter()),
+              "not idle, check Tracking manually")
+    button = h.unique(n for row in rows for n in row.iter() if n.get("text") == "Retry")
+    h.require(button.get("class") == "android.widget.Button" and
+              button.get("enabled") == button.get("clickable") == "true",
+              "saved Retry unavailable")
+    bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", button.get("bounds", ""))
+    h.require(bounds, "missing button geometry")
+    x, y, right, bottom = map(int, bounds.groups())
+    h.require(right > x and bottom > y, "empty button geometry")
+    return str((x + right)//2), str((y + bottom)//2)
+
+
+def retry(config):
+    serial = config["tablet_serial"]
+    def inspect():
+        h.foreground(serial)
+        return h.screen(serial)
+
+    raw = inspect()
+    if h.probe(lambda: h.tablet_screen(raw, config["berry_node"]))[0] in (h.PASS, h.FAIL):
+        return h.tablet_screen(raw, config["berry_node"])
+    point = retry_target(raw)
+    h.require(point == retry_target(inspect()), "Tracking moved, no tap")
+    h.foreground(serial)
+    h.run("adb", "-s", serial, "shell", "input", "tap", *point)
+    time.sleep(12)
+    return h.tablet_screen(inspect(), config["berry_node"])
+
+
+def verdict(log, expected):
+    # A skipped test may exit zero. Require the actual named assertion and one marker.
+    h.require("** TEST SUCCEEDED **" in log and
+              re.search(r"Test Case .*testLivePeer.* passed", log) and
+              not re.search(r"Test Case .* (skipped|failed)", log), "no completed physical UI observation")
+    digest = h.unique(re.findall(r"(?m)^H02_LIVE_([a-f0-9]{64})\s*$", log))
+    h.require(digest not in {hashlib.sha256(n.encode()).hexdigest() for n in ("!00000000","!ffffffff")},
+              "invalid live ID")
+    if digest != hashlib.sha256(expected.encode()).hexdigest():
+        return h.FAIL, "live iPhone peer differs from assignment"
+    return h.PASS, "connected iPhone handheld ID matches"
+
+
+def iphone(config):
+    device = h.unique(d for d in h.core_device("list", "devices")["devices"]
+                      if d["identifier"] == config["iphone_identifier"])
+    udid = device["hardwareProperties"]["udid"]
+    h.require(device["connectionProperties"]["transportType"] == "wired" and
+              re.fullmatch("[A-Fa-f0-9-]{24,40}", udid), "wired destination unavailable")
+    project = h.ROOT / "apps/ios/DogTracking.xcodeproj/project.pbxproj"
+    team = h.unique(set(re.findall(r"DEVELOPMENT_TEAM = ([A-Z0-9]{10});", project.read_text())))
+    # Keep Xcode artefacts private, outside Git. Never request provisioning updates.
+    directory = tempfile.mkdtemp(prefix="h02-ios-")
+    args = ["xcodebuild", "-project", "tests/hardware/ios/Handheld.xcodeproj",
+            "-scheme", "Handheld", "-destination", "platform=iOS,id=" + udid,
+            "-destination-timeout", "15", "-derivedDataPath", directory,
+            "-parallel-testing-enabled", "NO", "-disableAutomaticPackageResolution",
+            "DEVELOPMENT_TEAM=" + team, "test"]
+    with subprocess.Popen(args, cwd=h.ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, start_new_session=True) as proc:
+        try:
+            output = proc.communicate(timeout=180)[0].decode(errors="replace")
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+            raise h.Missing("physical XCTest timed out") from None
+    h.require("provisioning profile" not in output.lower() or not proc.returncode,
+              "signed UI runner needs a local provisioning profile")
+    h.require(proc.returncode == 0, "XCTest unavailable, check signing, trust and unlock")
+    return verdict(output, config["tiff_node"])
