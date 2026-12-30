@@ -1,6 +1,7 @@
 """One evidence summary for local suites and GitHub reusable workflow results."""
 
 import argparse
+import ci_scope
 import json
 import os
 from pathlib import Path
@@ -195,11 +196,28 @@ def collect(suites, sha, jobs=None):
     return rows
 
 
-def publish(rows, sha, tree, scope):
-    ok = bool(rows) and all(row["status"] == "PASS" for row in rows)
+def scoped_rows(selection, sha, jobs):
+    """Require scheduler agreement and explicit GitHub skips only for excluded jobs."""
+    planned = jobs["scope"]
+    suites = selection["suites"]
+    if (planned["result"] != "success" or json.loads(planned["outputs"]["suites"]) != suites
+            or selection["commit"] != sha):
+        raise ValueError("Missing or inconsistent scope evidence")
+    rows = collect(suites, sha, jobs)
+    for name in ci_scope.ALL:
+        if name not in suites:
+            if jobs[name]["result"] != "skipped":
+                raise ValueError("Unexpected workflow result outside scope: " + name)
+            rows.append(dict(suite=name, status="NOT REQUIRED", path=selection["reason"]))
+    return rows
+
+
+def publish(rows, sha, tree, scope, selection=None):
+    ok = bool(rows) and all(row["status"] in ("PASS", "NOT REQUIRED") for row in rows)
     result = "PASS" if ok else "FAIL"
-    report = dict(commit=sha, tree=tree, scope=scope, result=result, suites=rows)
-    lines = [f"# Verification — {result}", "", f"Commit {sha} · {tree} · {scope}", "",
+    report = dict(commit=sha, tree=tree, scope=scope, result=result, suites=rows, selection=selection)
+    title = selection["mode"] if selection else scope
+    lines = [f"# Verification ({title}) — {result}", "", f"Commit {sha} · {tree} · {scope}", "",
              "| Suite | Result | Verified / expected | Evidence or error |", "|---|---|---|---|"]
     for row in rows:
         detail = row.get("path") or row.get("error", "")
@@ -209,7 +227,7 @@ def publish(rows, sha, tree, scope):
     if scope == "windows":
         lines.append("iOS requires macOS and is outside this run.")
     if scope == "ci":
-        lines.append("See the component artifacts for evidence. Pull requests run normal suites only.")
+        lines.append("Only requested suites count. Before merging, verify the separate candidate receipt.")
     summary = "\n".join(lines) + "\n"
     OUTPUT.mkdir(exist_ok=True)
     (OUTPUT / "verification.md").write_text(summary, encoding="utf-8")
@@ -234,6 +252,7 @@ def main():
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
             stream.write(f"diagnosis={category}\n")
         return 0
+    selection = None
     sha, tree = "unknown", "unknown"
     try:
         sha = git("rev-parse", "HEAD")
@@ -250,7 +269,8 @@ def main():
             return 0
         if args.scope == "ci":
             jobs = json.loads(os.environ["VERIFY_JOBS"])
-            suites = NORMAL if os.environ["GITHUB_EVENT_NAME"] == "pull_request" else NORMAL + AUDITS
+            selection = ci_scope.plan()
+            suites = selection["suites"]
         else:
             jobs = None
             suites = {"normal": NORMAL, "full": NORMAL + AUDITS,
@@ -258,14 +278,14 @@ def main():
                       }.get(args.scope, (args.scope,))
         if tree != "clean" and any(name in AUDITS for name in suites):
             raise ValueError("Fault audits require a clean commit for combined reporting")
-        rows = collect(suites, sha, jobs)
+        rows = scoped_rows(selection, sha, jobs) if selection else collect(suites, sha)
         if git("rev-parse", "HEAD") != sha or (tree == "clean" and git("status", "--porcelain")):
             rows.append(dict(suite="checkout", status="FAIL", error="Checkout changed during verification"))
     except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
         if args.proof:
             raise
         rows = [dict(suite="setup", status="FAIL", error=str(error))]
-    return publish(rows, sha, tree, args.scope)
+    return publish(rows, sha, tree, args.scope, selection)
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@
 
 Use the [shared scenarios and evidence record](SCENARIOS.md) across applications. The automated checks span components. The final sections cover dashboard field checks.
 
-See the [test effectiveness audit](mutations/README.md) for controlled faults and a separate report on branch pushes.
+See the [test effectiveness audit](mutations/README.md) for controlled faults and a separate report during full verification.
 
 ## iOS
 
@@ -35,7 +35,35 @@ For future assertion-only alerts, a separate read-only listener could validate t
 
 ## Unified verification
 
-The [verification workflow](../.github/workflows/verification.yml) calls each suite once per relevant event. Pushes test the pushed tip and run three independent controlled fault audits. Pull requests run the three normal suites against GitHub's proposed merge commit. The full manual workflow runs all six. Individual workflows retain manual dispatch. Rerunning a failed job is explicit. Review previous attempts as well as the latest result.
+### Choosing a check
+
+| Event | Check | Scope |
+|---|---|---|
+| Feature branch push | [Push feedback](../.github/workflows/verification.yml) | Affected normal suites only, plus policy controls |
+| Push to main after merge | Main sanity | Policy controls plus 41 lightweight checks when Python is affected |
+| Draft PR into main marked **Ready for review** | [Candidate gate](../.github/workflows/verification.yml) | Affected normal suites and their fault audits on the proposed merge, then a live candidate check |
+| Actions → Dog Tracker verification → Run workflow | Full manual gate | All six suites at the chosen ref, without a PR receipt |
+
+A branch push checks its tip. Opening, reopening or updating a PR does not launch the heavy jobs. Individual suites retain their manual workflows. No push, manual run or partial report substitutes for candidate evidence.
+
+### Scope rules
+
+[The planner](../ci_scope.py) records the input paths, reason, head, base, Git tree and selected suites in `verification.json`. A push compares the previous tip with the pushed tip, or the merge base with main for a new feature branch. A candidate always compares the current base with the entire proposed merge, including earlier commits. Git reports both paths of a move. Never infer scope from the branch name or just the last commit.
+
+- iOS and Android source, resources, build files and platform tests select their own suite.
+- Desktop, web, backend and shared radio select the Python suite. Its replay tests exercise multiple consumers together and the web browser tests use the backend. The Python fault panel stays intact.
+- Shared packet fixtures, CI and root scripts, multiple platform groups and unknown paths select all platforms. A missing or empty comparison selects all six. Missing or broken planner code blocks the gate.
+- Only allowlisted documentation can omit application suites. Controls still run. Excluded suites show **NOT REQUIRED**. Requested skips, cancellations or missing proofs fail the gate.
+- For release verification always run **Dog Tracker verification → Run workflow** at the release ref and verify all six counts. A scoped PR receipt alone is insufficient.
+
+### Before merging
+
+1. Develop in a draft PR against main. Once the final push passes, click **Ready for review**. For an already open non-draft PR, convert to draft first. This transition can notify reviewers. Do not toggle repeatedly while a current run is active.
+2. Wait for **Dog Tracker verification → Candidate gate** to complete successfully. Follow the run link and copy its numeric run ID. The summary prints the exact recheck command. A failed same-candidate setup can be rerun explicitly. Always inspect earlier attempts.
+3. Immediately before merging, use Python 3.10+ and an authenticated GitHub CLI (`gh auth status`) from the repository root with the reviewed test inventory. Run `python tests/candidate.py PR_NUMBER RUN_ID` with both numbers substituted. This downloads only the verification artifact into temporary storage and compares it with the live PR and main. The command does not merge anything.
+4. Stop on any error. A different head, base, merge SHA or tree, expired or missing evidence, unsuccessful or incomplete run, or a mismatch in the selected inventories requires investigation. Request new evidence for a changed candidate by returning to draft and marking ready again.
+
+The receipt binds the PR number, base and head, merge commit, Git tree, run and attempt. A green historical check is a point-in-time result. Recheck if anything changes. The command cannot lock the branch between the check and the merge. Repository owners can require the **Candidate gate** status with up-to-date branches after rollout. Workflow changes alone do not enforce this policy or protect against someone editing the verifier itself. Review workflow changes independently.
 
 Open **Actions → Dog Tracker verification → Summary**. Download the verification artifact for `verification.md` and `verification.json` and the component artifacts for detailed evidence. Each requested job must succeed and return validated evidence for the checkout SHA and expected inventory. Missing results, skipped checks, setup errors, unexpected test IDs or surviving faults fail verification. A runner cancellation can prevent the summary from being produced. Treat absent evidence as incomplete. No repository protection settings are changed. Workflow check names now include the calling job, so review any external checks that depend on exact names.
 
@@ -75,9 +103,9 @@ Read `test-reports/verification.md` or JSON alongside the component reports. Nor
 
 ## Automated checks
 
-Open [Regression tests](https://github.com/dcotz/dog-tracker-lora/actions/workflows/regression.yml) in GitHub Actions. The [parent workflow](../.github/workflows/verification.yml) calls this suite on branch pushes, PR opening, updates, reopening and marking ready. A push checks its tip. Push each commit separately if each needs its own report. The PR job checks GitHub’s proposed merge commit, so its SHA can differ from the branch run. Merging triggers another push check on main. Actions must be enabled. Fork contributions can require GitHub approval.
+Open [Dog Tracker verification](https://github.com/dcotz/dog-tracker-lora/actions/workflows/verification.yml) for per-push feedback. Push each commit separately if each needs its own report. Actions must be enabled. Fork contributions can require GitHub approval.
 
-Create a feature branch locally and push it after the first new commit to avoid an extra run at the unchanged base SHA. When creating a remote branch through an API, point the new ref directly at the first feature commit when possible. The [macOS queues](ios/README.md#hosted-scheduling) limit simultaneous simulator work across branches without suppressing push, PR or manual checks.
+Create a feature branch locally and push it after the first new commit to avoid an extra run at the unchanged base SHA. When creating a remote branch through an API, point the new ref directly at the first feature commit when possible. The [macOS queues](ios/README.md#hosted-scheduling) limit simultaneous simulator work across branches without replacing earlier pending checks.
 
 Use **Actions → Regression tests → Run workflow**, choose a branch and select **all** or one component. For an earlier run select **Re-run jobs**. Open the run summary for counts and failure details. Download the regression artifact for Markdown and JSON reports. Requested retention is 30 days, subject to repository policy. Setup failures or cancelled jobs may only have logs. The job has read-only repository access, runs on Linux with Python 3.12 and uses hosted Chrome and installs dashboard test dependencies for all, backend and web runs. It needs no credentials, AI or radio. Merge policy stays unchanged.
 

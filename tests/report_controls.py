@@ -7,10 +7,13 @@ import unittest
 import subprocess
 import tempfile
 import zipfile
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
+import os
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import verify
+import candidate
+import ci_scope
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "ios"))
 from run import simulator_list
@@ -56,6 +59,149 @@ class EvidenceChecks(unittest.TestCase):
             rows[-1]["status"] = outcome
             with self.assertRaises(ValueError):
                 verify.validate("android_audit", report, "expected")
+
+
+class CandidateChecks(unittest.TestCase):
+    def setUp(self):
+        self.live = dict(pr=7, base="base", head="feature", merge="merge", tree="tree")
+        self.receipt = dict(self.live, run=88, attempt=1)
+        self.run_info = dict(id=88, run_attempt=1, head_sha="feature", event="pull_request",
+                             status="completed", conclusion="success", path=candidate.WORKFLOW)
+        rows = []
+        for name in verify.NORMAL + verify.AUDITS:
+            count = len(verify.inventory(name))
+            rows.append(dict(suite=name, count=count, expected=count, status="PASS", path="proof"))
+        suites, reason = ci_scope.select("candidate", ["verify.py"])
+        self.report = dict(result="PASS", commit="merge", tree="clean", scope="ci", suites=rows,
+                           selection=dict(mode="candidate", paths=["verify.py"], commit="merge",
+                                          suites=suites, reason=reason))
+
+    def test_only_current_pr_and_attempt(self):
+        candidate.compare(self.run_info, self.receipt, self.live)
+        for key in self.receipt:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                candidate.compare(self.run_info, {**self.receipt, key: "stale"}, self.live)
+        for change in [dict(conclusion="cancelled"), dict(conclusion="failure"), dict(status="queued"),
+                       dict(event="workflow_dispatch"), dict(event="push"), dict(path="fast.yml")]:
+            with self.assertRaises(ValueError):
+                candidate.compare({**self.run_info, **change}, self.receipt, self.live)
+
+    def test_live_parents_must_match_current_main(self):
+        data = {
+            "pulls/7": dict(state="open", draft=False, mergeable=True, merge_commit_sha="merge",
+                            head=dict(sha="feature"), base=dict(ref="main", sha="base")),
+            "git/commits/merge": dict(tree=dict(sha="tree"), parents=[dict(sha="base"), dict(sha="feature")]),
+            "commits/main": dict(sha="base"),
+        }
+        self.assertEqual(candidate.live(7, data.__getitem__), self.live)
+        data["commits/main"]["sha"] = "advanced"
+        with self.assertRaises(ValueError):
+            candidate.live(7, data.__getitem__)
+
+    def test_each_suite_required_even_if_summary_claims_pass(self):
+        candidate.check_report(self.report, "merge")
+        rows = self.report["suites"]
+        for index, row in enumerate(rows):
+            for change in [None, dict(status="FAIL"), dict(status="skipped"), dict(status="cancelled"),
+                           dict(count=0), dict(path="")]:
+                replacement = [] if change is None else [{**row, **change}]
+                altered = rows[:index] + replacement + rows[index + 1:]
+                with self.assertRaises(ValueError):
+                    candidate.check_report(dict(self.report, suites=altered), "merge")
+
+
+class ScopeChecks(unittest.TestCase):
+    def test_impact(self):
+        for path, expected in [
+            ("apps/android/app/build.gradle", "android"), ("tests/android/report.py", "android"),
+            ("apps/ios/DogTrackingTests/ChatCompassTests.swift", "ios"), ("tests/ios/run.py", "ios"),
+            ("libraries/radio/session.py", "python"), ("apps/web/page.js", "python"),
+            ("backend/tracking_service/state.py", "python"), ("apps/desktop/mesh_toolkit.py", "python"),
+        ]:
+            with self.subTest(path=path):
+                self.assertEqual(ci_scope.select("push", [path])[0], [expected])
+                self.assertEqual(ci_scope.select("candidate", [path])[0], [expected, ci_scope.PAIRS[expected]])
+
+    def test_conservative_fallback_and_release(self):
+        for paths in [None, [], ["new/tool"], ["tests/fixtures/frames.json"], ["run_tests.py"],
+                      [".github/workflows/ios.yml"], ["apps/ios/a", "apps/android/b"]]:
+            self.assertEqual(ci_scope.select("candidate", paths)[0], ci_scope.ALL)
+        self.assertEqual(ci_scope.select("manual", ["README.md"])[0], ci_scope.ALL)
+        self.assertEqual(ci_scope.select("candidate", ["docs/README.md", "apps/android/README.md"])[0], [])
+        self.assertEqual(ci_scope.select("main", ["apps/ios/a"])[0], [])
+
+    def test_complete_git_diff_including_moves_and_earlier_commits(self):
+        # Only synthetic files and local commits. Never modify the caller's refs.
+        with tempfile.TemporaryDirectory() as work:
+            def git(*args):
+                return subprocess.check_output(["git", "-c", "user.name=Fixture",
+                                                "-c", "user.email=fixture@example.invalid",
+                                                "-c", "commit.gpgSign=false", *args],
+                                               cwd=work, text=True).strip()
+
+            def commit():
+                git("add", ".")
+                git("commit", "-qm", "fixture")
+                return git("rev-parse", "HEAD")
+
+            git("init", "-q", "-b", "main")
+            root = Path(work)
+            old = root / "apps/ios/fixture"
+            old.parent.mkdir(parents=True)
+            old.write_text("sample")
+            base = commit()
+            git("checkout", "-qb", "feature")
+            new = root / "apps/android/fixture"
+            new.parent.mkdir()
+            old.rename(new)
+            moved = commit()
+            (root / "README.md").write_text("documentation")
+            head = commit()
+            git("checkout", "-q", "main")
+            git("merge", "--no-ff", "-qm", "candidate", head)
+            merge = git("rev-parse", "HEAD")
+            event = root / "event.json"
+            event.write_text(json.dumps(dict(before=moved, pull_request=dict(
+                head=dict(sha=head), base=dict(sha=base)))))
+            with patch.dict(os.environ, GITHUB_EVENT_PATH=str(event), GITHUB_SHA=merge,
+                            GITHUB_EVENT_NAME="pull_request"), patch.object(ci_scope, "git", side_effect=git):
+                plan = ci_scope.plan()
+                self.assertEqual(plan["paths"], ["README.md", "apps/android/fixture", "apps/ios/fixture"])
+                self.assertEqual(plan["suites"], ci_scope.ALL)
+                os.environ.update(GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/main", GITHUB_SHA=head)
+                self.assertEqual(ci_scope.plan()["mode"], "main")
+                self.assertEqual(ci_scope.plan()["suites"], [])
+                os.environ["GITHUB_EVENT_NAME"] = "workflow_dispatch"
+                self.assertEqual(ci_scope.plan()["suites"], ci_scope.ALL)
+
+    def test_selected_android_evidence_cannot_omit_its_audit(self):
+        names, reason = ci_scope.select("candidate", ["apps/android/app/build.gradle"])
+        plan = dict(mode="candidate", commit="sha", suites=names, reason=reason,
+                    paths=["apps/android/app/build.gradle"])
+        jobs = {name: dict(result="skipped") for name in ci_scope.ALL}
+        jobs["scope"] = dict(result="success", outputs=dict(suites=json.dumps(names)))
+        for name in names:
+            evidence = dict(suite=name, count=len(verify.inventory(name)), commit="sha", path="proof")
+            jobs[name] = dict(result="success", outputs=dict(proof=json.dumps(evidence)))
+        rows = verify.scoped_rows(plan, "sha", jobs)
+        report = dict(commit="sha", result="PASS", scope="ci", tree="clean", selection=plan, suites=rows)
+        candidate.check_report(report, "sha")
+        self.assertEqual({r["suite"] for r in rows if r["status"] == "PASS"}, {"android", "android_audit"})
+        jobs["android_audit"]["result"] = "cancelled"
+        report["suites"] = verify.scoped_rows(plan, "sha", jobs)
+        with self.assertRaises(ValueError):
+            candidate.check_report(report, "sha")
+
+    def test_only_declared_exclusions_can_skip(self):
+        plan = dict(suites=["ios"], reason="test", commit="sha")
+        jobs = {name: dict(result="skipped") for name in ci_scope.ALL}
+        jobs["scope"] = dict(result="success", outputs=dict(suites='["ios"]'))
+        rows = verify.scoped_rows(plan, "sha", jobs)
+        self.assertEqual(rows[0]["status"], "FAIL")
+        self.assertTrue(all(row["status"] == "NOT REQUIRED" for row in rows[1:]))
+        jobs["scope"]["outputs"]["suites"] = "[]"
+        with self.assertRaises(ValueError):
+            verify.scoped_rows(plan, "sha", jobs)
 
 
 class RecoveryChecks(unittest.TestCase):
