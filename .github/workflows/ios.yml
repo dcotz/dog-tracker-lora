@@ -41,8 +41,8 @@ jobs:
           retention-days: 30
       - name: Verify ios evidence
         id: proof
-        run: python3 verify.py --proof ios
+        run: python3 scripts/verification/verify.py --proof ios
       - name: Classify failure without changing the result
         if: failure()
         id: diagnose
-        run: python3 verify.py --diagnose ios
+        run: python3 scripts/verification/verify.py --diagnose ios

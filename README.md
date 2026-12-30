@@ -1,5 +1,7 @@
 # LoRa dog tracker
 
+[Verification scripts](scripts/verification/README.md) · The desktop shortcuts stay at the repository root.
+
 [Mac hardware preflight H01](tests/hardware/README.md) runs separately on demand. Missing device, build or receiver evidence blocks acceptance.
 
 [Before merging](tests/README.md#before-merging) · Pushes run Linux-only lightweight checks. Mark a draft PR into main ready for review to run affected ordinary suites. Fault audits require a separate manual request. Recheck the candidate receipt before merging.

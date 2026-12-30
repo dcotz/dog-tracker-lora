@@ -1,7 +1,6 @@
 """One evidence summary for local suites and GitHub reusable workflow results."""
 
 import argparse
-import ci_scope
 import json
 import os
 from pathlib import Path
@@ -12,12 +11,15 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from scripts.verification import ci_scope
+
 OUTPUT = ROOT / "test-reports"
 NORMAL = ("python", "android", "ios")
 AUDITS = ("effectiveness", "android_audit", "ios_audit")
 COMMANDS = {
-    "python": ["run_tests.py", "--all", "--dashboard"],
+    "python": ["scripts/verification/run_tests.py", "--all", "--dashboard"],
     "ios": ["tests/ios/run.py"],
     "effectiveness": ["tests/mutations/audit.py"],
     "android_audit": ["tests/android/audit.py"],

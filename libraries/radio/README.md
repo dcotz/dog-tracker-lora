@@ -165,4 +165,4 @@ The service schedules this optional read when ready and every 60 seconds. It dis
 
 ## Offline regression checks
 
-From the repository root, run `python run_tests.py --radio` to check session ownership, download guards and packet fan-out. The checks also exercise sequential GPS loss and recovery, blocked sends, late replies and a fresh send after timeout. See the [test guide](../../tests/README.md) for reports and hardware coverage limits. Position and telemetry events must advance only their own receipt clocks.
+From the repository root, run `python scripts/verification/run_tests.py --radio` to check session ownership, download guards and packet fan-out. The checks also exercise sequential GPS loss and recovery, blocked sends, late replies and a fresh send after timeout. See the [test guide](../../tests/README.md) for reports and hardware coverage limits. Position and telemetry events must advance only their own receipt clocks.

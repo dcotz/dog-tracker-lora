@@ -28,7 +28,7 @@ jobs:
           persist-credentials: false
       - name: Select affected suites
         id: plan
-        run: python3 ci_scope.py
+        run: python3 scripts/verification/ci_scope.py
       - name: Verify scheduling and reporting controls
         run: python3 tests/report_controls.py
   python:
@@ -74,7 +74,7 @@ jobs:
       - name: Require fresh evidence for every requested suite
         env:
           VERIFY_JOBS: ${{ toJSON(needs) }}
-        run: python3 verify.py ci
+        run: python3 scripts/verification/verify.py ci
       - name: Bind the successful report to the live PR and main tip
         if: github.event_name == 'pull_request'
         env:

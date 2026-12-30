@@ -50,12 +50,12 @@ A push checks only its tip on Linux. It runs scheduling and reporting controls, 
 
 ### Scope rules for candidate verification
 
-[The planner](../ci_scope.py) records the input paths, reason, head, base, Git tree and selected suites in `quick-selection.json` for pushes or the `selection` field of `verification.json` for candidates and manual runs. A push compares the previous tip with the pushed tip, or the merge base with main for a new feature branch. A candidate always compares the current base with the entire proposed merge, including earlier commits. Git reports both paths of a move. Never infer scope from the branch name or just the last commit.
+[The planner](../scripts/verification/ci_scope.py) records the input paths, reason, head, base, Git tree and selected suites in `quick-selection.json` for pushes or the `selection` field of `verification.json` for candidates and manual runs. A push compares the previous tip with the pushed tip, or the merge base with main for a new feature branch. A candidate always compares the current base with the entire proposed merge, including earlier commits. Git reports both paths of a move. Never infer scope from the branch name or just the last commit.
 
 - iOS and Android source, resources, build files and platform tests select their own suite.
 - Desktop, web, backend and shared radio select the Python suite. Its replay tests exercise multiple consumers together and the web browser tests use the backend. The Python fault panel is available separately.
 - Standalone [hardware acceptance](hardware/README.md) lives entirely under `tests/hardware/`. HIL-only changes with recognised docs run policy checks. All ordinary suites are **NOT REQUIRED**. Mixed changes retain the scope of the other files. Physical preflight and synthetic bench controls stay local. Changes to the selector itself still select all ordinary suites.
-- Independent groups combine by union. Android plus desktop selects Android and Python, without iOS. Shared packet fixtures, CI and root scripts and unknown paths select all ordinary platforms. A missing or empty comparison selects all ordinary suites. Missing or broken planner code blocks the gate.
+- Independent groups combine by union. Android plus desktop selects Android and Python, without iOS. Shared packet fixtures, CI and [verification scripts](../scripts/verification/README.md) and unknown paths select all ordinary platforms. A missing or empty comparison selects all ordinary suites. Missing or broken planner code blocks the gate.
 - Only allowlisted documentation can omit application suites. Controls still run. Excluded ordinary suites show **NOT REQUIRED**. Audits show **NOT REQUESTED** unless explicitly selected. Requested skips, cancellations or missing proofs fail the gate.
 - Audits never start automatically, including on test, fixture or release changes. Consider requesting them manually when changing coverage, audited behaviour or preparing a release. Use **Dog Tracker verification → Run workflow → Include controlled fault audits** for all six, or dispatch one audit directly. A requested audit must pass its full inventory.
 
@@ -88,7 +88,7 @@ Windows PowerShell at the repository root
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r tests/dashboard/requirements.txt
 .\.venv\Scripts\python.exe -m playwright install chromium
-.\.venv\Scripts\python.exe verify.py windows
+.\.venv\Scripts\python.exe scripts/verification/verify.py windows
 ```
 
 macOS Terminal at the repository root
@@ -97,10 +97,10 @@ macOS Terminal at the repository root
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r tests/dashboard/requirements.txt
 .venv/bin/python -m playwright install chromium
-.venv/bin/python verify.py full
+.venv/bin/python scripts/verification/verify.py full
 ```
 
-After setup, double-click [Verify Windows.bat](../Verify%20Windows.bat) for Python, Android and their audits or [Verify All.command](../Verify%20All.command) for the full Mac run. Windows explicitly excludes iOS. For individual runs use the same interpreter with `verify.py python`, `verify.py android`, `verify.py ios`, `verify.py effectiveness`, `verify.py android_audit` or `verify.py ios_audit`. Use `verify.py normal` for all three normal suites. Launchers run sequentially. Prefer hosted checks on memory-constrained Macs.
+After setup, double-click [Verify Windows.bat](../Verify%20Windows.bat) for Python, Android and their audits or [Verify All.command](../Verify%20All.command) for the full Mac run. Windows explicitly excludes iOS. For individual runs use the same interpreter with `scripts/verification/verify.py python`, `scripts/verification/verify.py android`, `scripts/verification/verify.py ios`, `scripts/verification/verify.py effectiveness`, `scripts/verification/verify.py android_audit` or `scripts/verification/verify.py ios_audit`. Use `scripts/verification/verify.py normal` for all three normal suites. Launchers run sequentially. Prefer hosted checks on memory-constrained Macs.
 
 Read `test-reports/verification.md` or JSON alongside the component reports. Normal checks include local edits and display tree status. Combined runs containing audits require clean HEAD because the audits use Git archives. A missing tool fails the requested suite. The launchers never install or sign a release. No hardware, radio reception or background operation is verified.
 
@@ -117,12 +117,12 @@ Use **Actions → Regression tests → Run workflow**, choose a branch and selec
 Install Python 3.12 (minimum 3.10). Double-click **Run Tests.bat** on Windows or **Run Tests.command** on macOS. For automation or single components use the terminal in the repository root. Replace `python` with `py -3.12` on Windows or `python3.12` on macOS as needed.
 
 ```sh
-python run_tests.py --all
-python run_tests.py --fixtures
-python run_tests.py --radio
-python run_tests.py --desktop
-python run_tests.py --backend
-python run_tests.py --web
+python scripts/verification/run_tests.py --all
+python scripts/verification/run_tests.py --fixtures
+python scripts/verification/run_tests.py --radio
+python scripts/verification/run_tests.py --desktop
+python scripts/verification/run_tests.py --backend
+python scripts/verification/run_tests.py --web
 ```
 
 Running without arguments selects all. Each run replaces the local ignored `test-reports/report.md` and `test-reports/report.json`. Copy them before the next run to retain them. Local results include working tree edits. The SHA identifies the checkout base, or unknown outside Git. Exit zero means selected checks passed. Failures, errors, skips and inventory mismatches return nonzero. Read the failure details and reproduce with the same component and checkout.
@@ -144,14 +144,14 @@ The backend packet contract needs the dashboard requirements including the Mesht
 ```sh
 python -m pip install -r tests/dashboard/requirements.txt
 python -m playwright install chromium
-python run_tests.py --all --dashboard
+python scripts/verification/run_tests.py --all --dashboard
 ```
 
 Select `--backend --dashboard` for storage and API checks or `--web --dashboard` for the frontend. The backend subset needs the Python packages only. See [dashboard setup and scope](dashboard/README.md). Check the scope line in the report before comparing counts.
 
 ## Extending the suite
 
-Add standard-library `unittest.TestCase` methods named `test_*` in `tests/test_<component>*.py` using one of the five component names. Put dependency-requiring dashboard cases in `tests/dashboard/` under the backend or web prefix. Discovery runs each matching module through the [shared runner](../run_tests.py). Use synthetic data, exercise production functions and avoid real devices, network calls and user directories. Assertion details appear in artifacts and logs. Keep credentials and personal information out of test inputs. When adding a component, update the runner, workflow choices and this guide together.
+Add standard-library `unittest.TestCase` methods named `test_*` in `tests/test_<component>*.py` using one of the five component names. Put dependency-requiring dashboard cases in `tests/dashboard/` under the backend or web prefix. Discovery runs each matching module through the [shared runner](../scripts/verification/run_tests.py). Use synthetic data, exercise production functions and avoid real devices, network calls and user directories. Assertion details appear in artifacts and logs. Keep credentials and personal information out of test inputs. When adding a component, update the runner, workflow choices and this guide together.
 
 ## Web dashboard 0.2.0 guest access
 

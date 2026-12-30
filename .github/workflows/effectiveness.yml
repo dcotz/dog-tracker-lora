@@ -55,8 +55,8 @@ jobs:
           retention-days: 30
       - name: Verify effectiveness evidence
         id: proof
-        run: python3 verify.py --proof effectiveness
+        run: python3 scripts/verification/verify.py --proof effectiveness
       - name: Classify failure without changing the result
         if: failure()
         id: diagnose
-        run: python3 verify.py --diagnose effectiveness
+        run: python3 scripts/verification/verify.py --diagnose effectiveness

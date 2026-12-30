@@ -12,7 +12,7 @@ import sys
 import time
 import unittest
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 COMPONENTS = ("fixtures", "radio", "desktop", "backend", "web")
 REPORTS = ROOT / "test-reports"
 
@@ -98,6 +98,8 @@ def main():
     parser.add_argument("--dashboard", action="store_true", help="Include loopback API and browser tests")
     args = parser.parse_args()
     choice = args.component
+    # Dashboard tests import backend and desktop modules from the checkout.
+    sys.path.insert(0, str(ROOT))
     sys.path.insert(0, str(ROOT / "libraries"))
     sys.path.insert(0, str(ROOT / "apps" / "desktop"))
     start = time.monotonic()

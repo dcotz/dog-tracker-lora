@@ -9,8 +9,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import verify
-import ci_scope
+from scripts.verification import ci_scope, verify
 
 
 REPO = "dcotz/dog-tracker-lora"
