@@ -59,6 +59,11 @@
     "test_web_browser.BrowserTests.test_guest_live_markers_distance_and_independent_battery_age",
     "test_web_browser.BrowserTests.test_interrupted_stream_reconnects_and_receives_new_updates",
     "test_web_browser.BrowserTests.test_mobile_registration_and_relock",
-    "test_web_browser.BrowserTests.test_stale_position_with_recent_rx"
+    "test_web_browser.BrowserTests.test_stale_position_with_recent_rx",
+    "test_web_browser.FeedTests.test_admin_expiry_relocks_view",
+    "test_web_browser.FeedTests.test_initial_state_unavailable",
+    "test_web_browser.FeedTests.test_silent_socket_timeout",
+    "test_web_browser.FeedTests.test_unconfirmed_message_across_reconnect",
+    "test_web_browser.ViewerTests.test_viewer_login_controls_live_socket"
   ]
 }

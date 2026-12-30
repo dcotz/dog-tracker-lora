@@ -1,11 +1,6 @@
 """Exercise dashboard submission through HTTP without starting a radio worker."""
 
-import asyncio
-from concurrent.futures import Future
-from unittest.mock import Mock
-
 from dashboard_host import DashboardCase, PASSWORD, SETUP
-from radio.session import ReceiverSession
 
 
 class MessageTests(DashboardCase):
@@ -15,30 +10,7 @@ class MessageTests(DashboardCase):
         response = self.admin.post("/api/access", data=dict(current=SETUP, replacement=PASSWORD))
         self.assertEqual(response.status, 200)
         self.message = dict(slot=1, generation="current", text="Demo walk")
-        self.reply = Future()
-        self.send = Mock(return_value=self.reply)
-
-        async def attach():
-            # Keep the real Receiver.send, channel state and snapshot. Only the
-            # handoff to the transport is replaced by a controlled SDK outcome.
-            session = ReceiverSession("synthetic", "USB")
-            session._handle("ready", 0x10000001)
-            session._handle("channels", {1: "Example"})
-            session.send_text = self.send
-            self.receiver.session = session
-            self.receiver.sub = session.subscribe()
-            self.receiver.generation = self.message["generation"]
-
-        asyncio.run_coroutine_threadsafe(attach(), self.loop).result(timeout=3)
-        self.addCleanup(self.detach)
-
-    def detach(self):
-        async def release():
-            session = self.receiver.session
-            session.unsubscribe(self.receiver.sub)
-            session.disconnect()
-
-        asyncio.run_coroutine_threadsafe(release(), self.loop).result(timeout=3)
+        self.attach_sender(self.message["generation"])
 
     def messages(self):
         return self.admin.get("/api/state").json()["messages"]

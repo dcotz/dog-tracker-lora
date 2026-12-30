@@ -2,13 +2,14 @@
 
 import os
 import time
+from unittest.mock import patch
 
 from playwright.sync_api import expect
 
 from dashboard_host import DashboardCase, NODE, PASSWORD, PROFILE, SETUP
 
 
-class BrowserTests(DashboardCase):
+class BrowserCase(DashboardCase):
     def setUp(self):
         super().setUp()
         browser = self.playwright.chromium.launch(channel=os.getenv("DASHBOARD_BROWSER") or None)
@@ -30,6 +31,22 @@ class BrowserTests(DashboardCase):
                 }
             };
         """)
+
+    def unlock(self):
+        self.page.locator("#settingsButton").click()
+        self.page.locator("#current").fill(SETUP)
+        self.page.locator("#next").fill(PASSWORD)
+        self.page.locator("#authorize").click()
+        expect(self.page.locator("#profile")).to_be_visible()
+
+    def connected(self, count=1):
+        expect(self.page.locator("#health")).to_have_text("Radio offline", timeout=10000)
+        self.assertEqual(self.page.evaluate("liveSockets.length"), count)
+
+
+class BrowserTests(BrowserCase):
+    def setUp(self):
+        super().setUp()
         self.page.goto(self.url)
         expect(self.page.locator("#link")).to_contain_text("No receiver configured")
 
@@ -129,3 +146,121 @@ class BrowserTests(DashboardCase):
         deliver(92, now - 12)
         expect(card).to_contain_text("Position · Recent report")
         self.assertEqual(self.errors, [])
+
+
+class FeedTests(BrowserCase):
+    def test_silent_socket_timeout(self):
+        page = self.page
+        # Drive the production watchdog at either side of the exact boundary.
+        # Let the first real frame through, then suppress further delivery.
+        page.add_init_script("""
+            window.elapsed = 0;
+            performance.now = () => window.elapsed;
+            const schedule = window.setInterval;
+            window.setInterval = (callback, ms, ...args) => {
+                if (ms === 3000) { window.checkFeed = callback; return 0; }
+                return schedule(callback, ms, ...args);
+            };
+        """)
+        page.goto(self.url)
+        self.connected()
+        page.evaluate("""() => {
+            liveSockets[0].onmessage = null;
+            window.elapsed = 19999;
+            checkFeed();
+        }""")
+        self.assertEqual(page.evaluate("liveSockets[0].readyState"), 1)
+        page.evaluate("() => { window.elapsed = 20000; checkFeed(); }")
+        expect(page.locator("#health")).to_contain_text("Server offline")
+        self.assertNotEqual(page.evaluate("liveSockets[0].readyState"), 1)
+        self.connected(2)
+        admin = self.client()
+        self.assertEqual(admin.post("/api/access", data=dict(current=SETUP, replacement=PASSWORD)).status, 200)
+        self.assertEqual(admin.put("/api/profile?create=true", data=PROFILE).status, 200)
+        expect(page.locator("#nearby")).to_contain_text("Demo")
+        self.assertEqual(page.evaluate("liveSockets.length"), 2)
+
+    def test_initial_state_unavailable(self):
+        page = self.page
+        requests = []
+        page.on("request", lambda req: requests.append(req.url) if req.url.endswith("/api/state") else None)
+        page.route("**/api/state", lambda route: route.abort(), times=1)
+        with page.expect_event("requestfailed", predicate=lambda req: req.url.endswith("/api/state")):
+            page.goto(self.url)
+        self.assertEqual(page.evaluate("liveSockets.length"), 0)
+        self.connected()
+        self.assertEqual(len(requests), 2)
+        expect(page.locator("#link")).to_contain_text("No receiver configured")
+
+    def test_admin_expiry_relocks_view(self):
+        page = self.page
+        page.add_init_script("""
+            const schedule = window.setInterval;
+            window.setInterval = (callback, ms, ...args) => {
+                if (ms === 10000) { window.refreshGrant = callback; return 0; }
+                return schedule(callback, ms, ...args);
+            };
+        """)
+        with patch("backend.tracking_service.access.time") as clock:
+            clock.monotonic.return_value = 1000
+            page.goto(self.url)
+            self.connected()
+            self.unlock()
+            client = page.context.request
+            url = self.url + "/api/profile?create=true"
+            headers = {"Origin": self.url}
+            self.assertEqual(client.put(url, data=PROFILE, headers=headers).status, 200)
+            clock.monotonic.return_value = 1900
+            page.evaluate("refreshGrant()")
+            expect(page.locator("#profile")).to_be_hidden()
+            expect(page.locator("#authorize")).to_have_text("Unlock")
+            self.assertEqual(client.delete(self.url + "/api/profile/" + NODE, headers=headers).status, 403)
+            self.assertIn(NODE, self.client().get("/api/state").json()["profiles"])
+            self.connected()
+
+    def test_unconfirmed_message_across_reconnect(self):
+        self.attach_sender("current")
+        page = self.page
+        posts = []
+        page.on("request", lambda req: posts.append(req.post_data) if
+                req.method == "POST" and req.url.endswith("/api/messages") else None)
+        page.goto(self.url)
+        self.unlock()
+        page.get_by_role("button", name="Messages", exact=True).click()
+        page.locator("#channel").select_option("1")
+        page.locator("#text").fill("Demo walk")
+        with page.expect_request("**/api/messages"):
+            page.locator("#send").click()
+        page.evaluate("liveSockets[0].close()")
+        expect(page.locator("#health")).to_contain_text("Server offline")
+        self.reply.set_exception(ConnectionError("Transmission unconfirmed"))
+        expect(page.locator("#result")).to_contain_text("Transmission unconfirmed")
+        expect(page.locator("#health")).to_have_text("Radio connected", timeout=10000)
+        expect(page.locator("#history")).to_have_text("No messages this session.")
+        self.assertEqual(page.evaluate("liveSockets.length"), 2)
+        self.assertEqual(len(posts), 1)
+        self.send.assert_called_once_with(1, "Demo walk")
+        self.assertEqual(self.client().get("/api/state").json()["messages"], [])
+
+
+class ViewerTests(BrowserCase):
+    token = "demo-viewer"
+
+    def test_viewer_login_controls_live_socket(self):
+        page = self.page
+        page.goto(self.url)
+        login = page.locator("#login")
+        expect(login).to_be_visible()
+        endpoint = self.url + "/api/state"
+        for token, expected in (("wrong", 401), (self.token, 204)):
+            page.locator("#token").fill(token)
+            with page.expect_response("**/api/login") as response:
+                login.locator("button").click()
+            self.assertEqual(response.value.status, expected)
+            if expected == 401:
+                expect(login).to_be_visible()
+                self.assertEqual(page.context.request.get(endpoint).status, 401)
+                self.assertEqual(page.evaluate("liveSockets.length"), 0)
+        self.connected()
+        self.assertEqual(page.context.request.get(endpoint).status, 200)
+        self.assertEqual(page.evaluate("liveSockets[0].readyState"), 1)
