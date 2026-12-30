@@ -296,6 +296,18 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         return submit(fix.message(assistance: assistance), fix: fix, to: id)
     }
 
+    static func shouldAlert(added: Bool, connected: Bool, hiking: Bool) -> Bool {
+        added && connected && hiking
+    }
+
+    /// Reject whitespace, invalid packet parameters and writes larger than the negotiated link.
+    static func messageData(_ text: String, slot: UInt32, hops: UInt32, limit: @autoclosure () -> Int) -> Data? {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let data = MeshProtocol.broadcast(text, channel: slot, hops: hops),
+              data.count <= limit() else { return nil }
+        return data
+    }
+
     private func submit(_ text: String, fix: SharedFix?, to id: UUID) -> String? {
         guard connected, let active, let output, let localID,
               let index = chats.firstIndex(where: { $0.id == id }) else {
@@ -304,9 +316,8 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         guard !gpsBusy else { return "GPS update in progress. Try again shortly." }
         guard !downloadingNodes else { return "Wait for the node download to finish." }
         guard pendingMessage == nil else { return "Wait for the previous write." }
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              let data = MeshProtocol.broadcast(text, channel: chats[index].slot, hops: hops),
-              data.count <= active.maximumWriteValueLength(for: .withResponse) else {
+        guard let data = Self.messageData(text, slot: chats[index].slot, hops: hops,
+                                          limit: active.maximumWriteValueLength(for: .withResponse)) else {
             return "Enter a shorter, non-empty message."
         }
         if let fix {
@@ -339,14 +350,15 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         }
     }
 
+    /// A transport timeout cannot establish delivery over the mesh.
+    static func interruptedStatus(_ reason: String, textResult: String?, positionQueued: Bool) -> String {
+        if let textResult { return "\(textResult) • Position unconfirmed • \(reason)" }
+        if positionQueued { return "Text unconfirmed • Position not sent • \(reason)" }
+        return reason
+    }
+
     private func interruptWrite(_ reason: String) {
-        if let textResult {
-            updateDelivery("\(textResult) • Position unconfirmed • \(reason)")
-        } else if nextPosition != nil {
-            updateDelivery("Text unconfirmed • Position not sent • \(reason)")
-        } else {
-            updateDelivery(reason)
-        }
+        updateDelivery(Self.interruptedStatus(reason, textResult: textResult, positionQueued: nextPosition != nil))
         nextPosition = nil
         textResult = nil
         writeToken = nil
@@ -933,9 +945,9 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
             case .channel(let slot, let name, let fingerprint):
                 chats.removeAll { $0.slot == slot }
                 if let name, let localID {
-                    let key = "\(localID)-\(slot)-\(fingerprint)"
-                    chats.append(retainedChats.removeValue(forKey: key) ??
-                        ChannelChat(slot: slot, name: name, receiver: localID, fingerprint: fingerprint))
+                    let chat = ChannelChat.resume(slot: slot, name: name, receiver: localID,
+                                                  fingerprint: fingerprint, retained: &retainedChats)
+                    chats.append(chat)
                     chats.sort { $0.slot < $1.slot }
                 }
             case .hopLimit(let value):
@@ -949,7 +961,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                                                      received: received, duringSetup: !connected)
                     if added && fetchID != nil { fetchedTexts += 1 }
                     // Only alert after the transcript accepts a new remote broadcast.
-                    if added && connected && hiking {
+                    if Self.shouldAlert(added: added, connected: connected, hiking: hiking) {
                         HikingAlerts.shared.received(chat: chats[index],
                             sender: alertSenderLabel?(sender, shortName(for: sender))
                                 ?? shortName(for: sender) ?? TrackerProfile.label(sender), text: body,

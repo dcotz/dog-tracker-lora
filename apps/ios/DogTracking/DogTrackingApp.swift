@@ -58,6 +58,18 @@ final class HikingAlerts: NSObject, ObservableObject, UNUserNotificationCenterDe
 
     /// Called on the BLE main queue. Use the app state at receipt, since a
     /// SwiftUI scene update may still be pending during a background wake.
+    /// Evaluate eligibility without constructing a notification or querying permissions.
+    static func skipReason(enabled: Bool, blocked: Bool, fetching: Bool, state: UIApplication.State,
+                           backgrounded: Bool, unlocked: @autoclosure () -> Bool) -> String? {
+        guard enabled else { return "Alerts off" }
+        guard !blocked else { return "Permission denied" }
+        guard !fetching else { return "Manual fetch" }
+        guard state == .background || (state == .inactive && (backgrounded || !unlocked())) else {
+            return "Skipped outside background"
+        }
+        return nil
+    }
+
     func received(chat: ChannelChat, sender: String, text: String,
                   fetching: Bool, backgrounded: Bool) {
         let time = Date().formatted(date: .omitted, time: .standard)
@@ -70,12 +82,10 @@ final class HikingAlerts: NSObject, ObservableObject, UNUserNotificationCenterDe
         }
         let prefix = "\(time) • \(phase) • "
         latestRequest = nil
-        guard enabled else { lastDecision = prefix + "Alerts off"; return }
-        guard !blocked else { lastDecision = prefix + "Permission denied"; return }
-        guard !fetching else { lastDecision = prefix + "Manual fetch"; return }
-        guard state == .background || (state == .inactive &&
-            (backgrounded || !UIApplication.shared.isProtectedDataAvailable)) else {
-            lastDecision = prefix + "Skipped outside background"
+        if let reason = Self.skipReason(enabled: enabled, blocked: blocked, fetching: fetching,
+                                        state: state, backgrounded: backgrounded,
+                                        unlocked: UIApplication.shared.isProtectedDataAvailable) {
+            lastDecision = prefix + reason
             return
         }
         let content = UNMutableNotificationContent()

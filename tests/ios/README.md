@@ -16,7 +16,7 @@ Find each result in `test-reports/ios/run-*/` or download the iOS Actions artifa
 
 ## Expected inventory
 
-Expect 29 passes and zero skips. Four timing checks run alongside 11 [packet tests](../../apps/ios/DogTrackingTests/PacketReplayTests.swift). Compare the report count with this inventory when reviewing a run. The Xcode test bundle reads all 19 [shared frames](../fixtures/frames.json) from the repository. Only the test target copies the file.
+Expect 42 passes and zero skips. Four timing checks run alongside 11 [packet tests](../../apps/ios/DogTrackingTests/PacketReplayTests.swift). Compare the report count with this inventory when reviewing a run. The Xcode test bundle reads all 19 [shared frames](../fixtures/frames.json) from the repository. Only the test target copies the file.
 
 | Group | Methods | Expected result |
 | --- | ---: | --- |
@@ -26,7 +26,7 @@ Expect 29 passes and zero skips. Four timing checks run alongside 11 [packet tes
 | Clocks | 2 | Separate GPS, radio and import ages, reject future clocks and keep fallback report time distinct |
 | Other events | 3 | Preserve missing/zero/powered battery semantics, isolate group text from direct messages and distinguish local from remote positions |
 
-The suite calls MeshProtocol.decode, ReportTiming and MeshReceiver.Reading.warning directly. Sender history is supplied by the test. BLE routing, UI transitions and chat deduplication require separate checks.
+The suite calls MeshProtocol.decode, ReportTiming and MeshReceiver.Reading.warning directly. Sender history is supplied by the test. BLE routing, UI transitions and actual notification delivery require separate checks.
 
 ### Storage and recovery
 
@@ -40,3 +40,14 @@ The suite calls MeshProtocol.decode, ReportTiming and MeshReceiver.Reading.warni
 | Hiking health | 2 | Distinguish phone fix (30 s), write and receiver (90 s) thresholds, disconnected, inactive and reconnecting states |
 
 Each store test uses a unique temporary directory. Both the pre-write guard and the error handler consult the same availability closure. The deferred-save check requires that no snapshot reaches disk before simulated unlock. The app defaults still use Application Support and the system protection flag. Tests exercise decisions and a cancelled work item directly. They do not drive CoreBluetooth callbacks, confirm a firmware write, prove actual file protection or verify suspended background execution.
+
+### Messaging and Compass
+
+[ChatCompassTests](../../apps/ios/DogTrackingTests/ChatCompassTests.swift) adds 13 methods.
+
+| Group | Methods | Expected result |
+| --- | ---: | --- |
+| Chat and alerts | 8 | Restore read state, suppress sender/packet repeats while retained, separate channel fingerprints and receivers, reject oversized writes, preserve unknown outcomes and skip ineligible alerts |
+| Compass | 5 | True bearings across the date line, direction wrap, heading freshness and accuracy, distance units and profile colour |
+
+Duplicate suppression is bounded by the last 100 messages per channel. An evicted ID or a missing ID can alert again. Tests use disposable transcripts and pure alert decisions. No notification is posted. Interruption text and restart outcomes are checked directly. Verify the actual 15-second timer, late callbacks, lock-screen presentation, heading sensor and rendered arrow on a physical phone.
