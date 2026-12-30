@@ -1,5 +1,7 @@
 """H03/H04 passive, bounded dashboard observations and optional Android corroboration."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -11,6 +13,7 @@ import xml.etree.ElementTree as ET
 
 import bench_server
 import preflight as h
+import mobile
 
 ROLES = ("tiff", "berry")
 KINDS = {"H03": "position", "H04": "battery"}
@@ -36,6 +39,8 @@ class Window:
         self.config = config
         self.max_age = max_age
         self.seen = set()
+        self.signed = False
+        self.phone_error = "no matching signed Status evidence"
         self.reset()
 
     def reset(self):
@@ -45,6 +50,8 @@ class Window:
         self.notes = {}
         self.proof = {}
         self.tablet = {}
+        self.berry = {kind: [] for kind in KINDS.values()}
+        self.phone = {}
 
     def sample(self, state, now):
         generation = state["receiver"]["generation"]
@@ -65,6 +72,9 @@ class Window:
                     self.notes[key] = "registered sender unavailable"
                     if role == "tiff":
                         self.tablet.pop(kind, None)
+                    else:
+                        self.berry[kind].clear()
+                        self.phone.pop(kind, None)
                     continue
                 row = profile.get(kind)
                 if not isinstance(row, dict):
@@ -95,6 +105,8 @@ class Window:
             self.notes[key] = "baseline, stale or reordered report"
         else:
             self.accepted[key] = row
+            if role == "berry":
+                self.berry[kind].append(row)
             self.proof[key] = f"fresh report at +{now-self.start:.1f}s, source age {now-source:.1f}s, RX age {now-clocks[1]:.1f}s"
 
 
@@ -135,8 +147,79 @@ def matches(text, kind, report, start, before, after):
     if not m or not n:
         return False
     ages = list(map(int, (*m.groups(), n[1])))
-    return (all(0 < age < 60 and before - age - 2 > start for age in ages)
+    return fresh(ages, report, start, before, after)
+
+
+def fresh(ages, report, start, before, after):
+    # A displayed zero is a valid second bucket, but cannot prove a baseline transition alone.
+    return (0 <= after - before <= 5 and start < report["source"] <= after
+            and all(0 <= age < 60 and before - age - 2 > start for age in ages)
             and before - 2 <= report["source"] + ages[2] <= after + 2)
+
+
+def status_evidence(log, window, begin, end):
+    """Correlate independently timed Berry observations inside the current subscription."""
+    passed = re.findall(r"(?m)^Test Case .*testStatus.* passed", log)
+    h.require(len(passed) == 1 and "** TEST SUCCEEDED **" in log
+              and not re.search(r"Test Case .* (skipped|failed)", log), "incomplete Status test")
+    samples = {}
+    for line in log.splitlines():
+        if not line.startswith("H03_ROW_"):
+            continue
+        stamp, local, sender, gps, battery, finish = line[8:].split("|")
+        def token(value):
+            return hashlib.sha256((stamp + value).encode()).hexdigest()
+
+        before, after = int(stamp)/1000, int(finish)/1000
+        if not (begin <= before <= after <= end and window.start and before > window.start):
+            continue
+        if sender != token(window.config["berry_node"]):
+            continue
+        h.require(local == token(window.config["tiff_node"]), "wrong Status handheld")
+        h.require(stamp not in samples, "ambiguous Status row")
+        samples[stamp] = (before, after, gps, battery)
+    h.require(samples, "no matching expanded Status row in window")
+    matches_by_kind = {}
+    for stamp, (before, after, gps, battery) in samples.items():
+        for kind, field in (("position", gps), ("battery", battery)):
+            parts = field.split(",")
+            if len(parts) != (4 if kind == "battery" else 3) or not all(
+                    re.fullmatch(r"[0-9]{1,2}s", p) for p in parts[:3]):
+                continue
+            phone, source, radio = (int(p[:-1]) for p in parts[:3])
+            for report in window.berry[kind]:
+                if not fresh((phone, radio, source), report, window.start, before, after):
+                    continue
+                if after - report["source"] > window.max_age:
+                    continue
+                if kind == "battery":
+                    level = "Powered" if report["powered"] else str(report["level"]) + "%"
+                    if parts[3] != hashlib.sha256((stamp + level).encode()).hexdigest():
+                        continue
+                matches_by_kind[kind] = "connected Status row with matching sample and receipt timing"
+    return matches_by_kind
+
+
+def signed_watch(window, seconds, interval, tablet):
+    expected = h.source_build("apps/ios/DogTracking.xcodeproj/project.pbxproj",
+                              r"MARKETING_VERSION = ([\d.]+);", r"CURRENT_PROJECT_VERSION = (\d+);")
+    status, detail = h.probe(lambda: h.installed(h.ios(window.config["iphone_identifier"]), expected))
+    if status != h.PASS:
+        window.phone_error = detail
+        return watch(window, seconds, interval, tablet)
+    begin = time.time()
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        capture = pool.submit(h.probe, lambda: (h.PASS, mobile.physical_test(window.config, "testStatus")))
+        result = watch(window, seconds, interval, tablet)
+        end = min(begin + seconds, time.time())
+        status, output = capture.result()
+    if status == h.PASS:
+        status, output = h.probe(lambda: (h.PASS, status_evidence(output, window, begin, end)))
+    if status == h.PASS:
+        window.phone = output
+    else:
+        window.phone_error = output
+    return result
 
 
 def corroborate(window, deadline):
@@ -169,7 +252,7 @@ def watch(window, seconds, interval, tablet, read=h.read_state):
                 return result
         elif tablet and time.monotonic() < deadline and any(("tiff", k) in window.accepted and k not in window.tablet for k in KINDS.values()):
             h.probe(lambda: corroborate(window, deadline))
-        if len(window.accepted) == 4 and (not tablet or len(window.tablet) == 2):
+        if not window.signed and len(window.accepted) == 4 and (not tablet or len(window.tablet) == 2):
             break
         time.sleep(max(0, min(interval, deadline-time.monotonic())))
     if not window.start:
@@ -191,7 +274,10 @@ def results(window, kind, prerequisites, tablet):
         rows.append(row("dashboard " + role, (status, detail)))
     rows.append(row("tablet cross-check", (h.PASS, window.tablet[kind]) if kind in window.tablet else
                     (h.BLOCKED, "no matching expanded Status evidence") if tablet else (h.SKIP, "tablet unavailable or not requested")))
-    rows.append(row("iPhone cross-check", (h.BLOCKED, "signed Status observation unavailable")))
+    phone = (h.BLOCKED, window.phone_error) if window.signed else (h.SKIP, "signed Status not requested")
+    if kind in window.phone:
+        phone = h.PASS, window.phone[kind]
+    rows.append(row("iPhone cross-check", phone))
     return rows
 
 
@@ -213,6 +299,7 @@ def main():
     parser.add_argument("--poll", type=int, default=5)
     parser.add_argument("--max-age", type=int, default=60)
     parser.add_argument("--tablet", action="store_true")
+    parser.add_argument("--signed-ios", action="store_true")
     args = parser.parse_args()
     if not (2 <= args.poll < args.seconds <= 3600 and 1 <= args.max_age <= 90):
         parser.error("require 2 <= poll < seconds <= 3600 and max-age 1..90")
@@ -244,7 +331,9 @@ def main():
         checks.append(row("backend build", build()))
         if checks[-1]["status"] == h.PASS:
             tablet = args.tablet and h.probe(device)[0] == h.PASS
-            checks.append(row("subscription", watch(window, args.seconds, args.poll, tablet)))
+            window.signed = args.signed_ios
+            observe = signed_watch if args.signed_ios else watch
+            checks.append(row("subscription", observe(window, args.seconds, args.poll, tablet)))
             if build() == (h.PASS, checks[2]["detail"]):
                 checks.append(row("final listener", (h.PASS, "matching service source")))
             else:

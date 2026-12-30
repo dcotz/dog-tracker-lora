@@ -66,7 +66,7 @@ def verdict(log, expected):
     return h.PASS, "connected iPhone handheld ID matches"
 
 
-def iphone(config):
+def physical_test(config, method):
     device = h.unique(d for d in h.core_device("list", "devices")["devices"]
                       if d["identifier"] == config["iphone_identifier"])
     udid = device["hardwareProperties"]["udid"]
@@ -80,7 +80,7 @@ def iphone(config):
             "-scheme", "Handheld", "-destination", "platform=iOS,id=" + udid,
             "-destination-timeout", "15", "-derivedDataPath", directory,
             "-parallel-testing-enabled", "NO", "-disableAutomaticPackageResolution",
-            "DEVELOPMENT_TEAM=" + team, "test"]
+            "DEVELOPMENT_TEAM=" + team, "-only-testing:Handheld/Handheld/" + method, "test"]
     with subprocess.Popen(args, cwd=h.ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, start_new_session=True) as proc:
         try:
@@ -91,4 +91,8 @@ def iphone(config):
     h.require("provisioning profile" not in output.lower() or not proc.returncode,
               "signed UI runner needs a local provisioning profile")
     h.require(proc.returncode == 0, "XCTest unavailable, check signing, trust and unlock")
-    return verdict(output, config["tiff_node"])
+    return output
+
+
+def iphone(config):
+    return verdict(physical_test(config, "testLivePeer"), config["tiff_node"])
