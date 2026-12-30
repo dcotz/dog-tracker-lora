@@ -59,6 +59,7 @@ def check(component, dashboard):
     if not result.passed and not failures:
         failures.append((component, "No passing checks. Suite missing, empty or entirely skipped."))
     return dict(passed=result.passed, failures=failures, skipped=skipped,
+                assertions=[test.id() for test, _ in result.failures],
                 seconds=round(time.monotonic() - start, 4))
 
 

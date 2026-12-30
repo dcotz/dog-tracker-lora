@@ -38,4 +38,8 @@ Only a complete panel of detections passes. Review the Markdown, JSON, logs and 
 
 Run `python tests/android/consent_probe.py` to execute the failed-revocation reconnect method in three fresh Git archives. The probe stops on the first error. It runs after the independent Android audit in CI and is separate from the 30-method inventory. Inspect consent logs and compressed XML beside the audit results. Unexpected JVM failures now include the exception type and available causes in the job log. Distinguish SDK download errors from assertion failures before taking action. An isolated pass cannot establish behaviour after process restart.
 
-CI caches wrapper downloads, downloaded Gradle modules and Robolectric SDK artifacts by runner OS and Gradle configuration. Build outputs and test XML are never cached. No test is automatically retried.
+### Dependency preflight
+
+Hosted Android normal and audit jobs share one non-cancelling scheduling group across refs, limiting simultaneous cold Maven requests. CI caches wrapper downloads, module artifacts, Gradle resolution metadata and Robolectric SDK artifacts by runner OS and Gradle configuration. Build outputs and test XML are never cached. No test is automatically retried.
+
+Both jobs run [preflight.py](preflight.py) with their report directory name (`android` or `android-audit`). The [Gradle init script](preflight.gradle) resolves the JVM test classpath without running a test task. Only a Maven Central GET or HEAD reporting HTTP 429 permits a second and third setup attempt. Each has a 180-second timeout. Delays are 15 and 30 seconds plus up to 10 seconds of jitter. Inspect `dependencies-*.log` in the job artifact. Other errors, exhausted retries and any later failures block verification. Runtime downloads outside this classpath can still fail.

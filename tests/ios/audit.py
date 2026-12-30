@@ -119,7 +119,7 @@ def main():
         subprocess.run(["git", "archive", "--format=zip", "-o", str(path), sha,
                         "apps/ios", "tests/fixtures", PANEL], cwd=ROOT, check=True)
         with zipfile.ZipFile(path) as archive:
-            _, model, device, runtime = destination()
+            _, model, device, runtime = destination(folder)
             print(model, runtime, flush=True)
             sim = output("xcrun", "simctl", "create", "DogTracking fault audit", device, runtime)
             require(re.fullmatch(r"[a-fA-F0-9-]{36}", sim), "Invalid simulator ID")

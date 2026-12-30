@@ -3,6 +3,9 @@ name: Android fault audit
 on:
   workflow_call:
     outputs:
+      diagnosis:
+        description: Diagnostic only for failed checks
+        value: ${{ jobs.audit.outputs.diagnosis }}
       proof:
         description: Verified suite identity, count and evidence path
         value: ${{ jobs.audit.outputs.proof }}
@@ -14,7 +17,12 @@ permissions:
 jobs:
   audit:
     outputs:
+      diagnosis: ${{ steps.diagnose.outputs.diagnosis }}
       proof: ${{ steps.proof.outputs.proof }}
+    # Avoid simultaneous cold Gradle resolutions across branches and audits.
+    concurrency:
+      group: dog-tracker-android-dependencies
+      queue: max
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -27,8 +35,9 @@ jobs:
           path: |
             ~/.gradle/wrapper/dists
             ~/.gradle/caches/modules-2/files-2.1
+            ~/.gradle/caches/modules-2/metadata-*
             ~/.m2/repository/org/robolectric
-          key: android-deps-${{ runner.os }}-${{ hashFiles('apps/android/**/*.gradle', 'apps/android/gradle/wrapper/gradle-wrapper.properties') }}
+          key: android-deps-v2-${{ runner.os }}-${{ hashFiles('apps/android/**/*.gradle', 'apps/android/gradle/wrapper/gradle-wrapper.properties') }}
       - name: Select hosted JDK 17 and Android SDK 35
         run: |
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
@@ -36,6 +45,9 @@ jobs:
           if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
           fi
+      - name: Resolve Android test dependencies without executing tests
+        id: dependencies
+        run: python3 tests/android/preflight.py android-audit
       - name: Run isolated baseline and nine controlled faults
         run: python3 tests/android/audit.py
       - name: Check consent in three independent clean trees
@@ -51,3 +63,12 @@ jobs:
       - name: Verify android_audit evidence
         id: proof
         run: python3 verify.py --proof android_audit
+      - name: Classify failure without changing the result
+        if: failure()
+        id: diagnose
+        run: |
+          if [[ "${{ steps.dependencies.outcome }}" == "failure" ]]; then
+            echo "diagnosis=SETUP_FAILURE" >> "$GITHUB_OUTPUT"
+          else
+            python3 verify.py --diagnose android_audit
+          fi

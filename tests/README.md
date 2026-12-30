@@ -18,6 +18,21 @@ The separate [controlled fault audit](android/README.md#controlled-fault-audit) 
 
 The [Android workflow](android/README.md) builds the debug APK and runs JVM and simulated API 27 [protocol and recovery checks](android/README.md#protocol-and-recovery) independently of the Python runner. Its report and counts are separate. See [Gradle and Android Studio instructions](../apps/android/README.md#local-jvm-checks).
 
+## Hosted failures and alerts
+
+Only setup retries automatically. The [Android dependency preflight](android/README.md#dependency-preflight) and [simulator discovery](ios/README.md#simulator-discovery) stop before test execution. No assertion, suite, fault trial or whole workflow is automatically rerun by this code. Run `python tests/report_controls.py` from the repository root to inject timeouts, throttling and unrelated errors without contacting external services.
+
+The combined CI report keeps failed rows red. The optional JSON `category` and Markdown detail distinguish these cases.
+
+- `ASSERTION_FAILURE` requires a normal suite's same-commit framework evidence from unittest failures, JUnit assertion types or named XCTest assertion failures.
+- `SETUP_FAILURE` identifies a failed Android dependency preflight or exhausted simulator discovery timeout.
+- `SURVIVING_FAULT` identifies a controlled mutation that escaped detection. The expected failures of deliberately altered code are never counted as normal test assertions.
+- `INCOMPLETE` covers cancellations, missing or rejected evidence and other failures with no positive classification. Check the specific job for build errors, unexpected test exceptions, setup errors or skipped tests. A missing summary is also incomplete. Categories are diagnostic only and cannot turn a failure into a pass.
+
+[GitHub Actions notifications](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs) filter by workflow conclusion. A failed setup can still generate email. A cancellation before runner assignment cannot be fixed by code inside that job. Inspect prior attempts before manually rerunning the affected job.
+
+For future assertion-only alerts, a separate read-only listener could validate the repository, run ID, attempt and SHA of a completed verification report, then notify once per revision and suite with `ASSERTION_FAILURE`. It must treat artifacts as untrusted data and never execute them. Keep incomplete checks visible in Actions. This listener is not installed and native subscriptions are unchanged.
+
 ## Unified verification
 
 The [verification workflow](../.github/workflows/verification.yml) calls each suite once per relevant event. Pushes test the pushed tip and run three independent controlled fault audits. Pull requests run the three normal suites against GitHub's proposed merge commit. The full manual workflow runs all six. Individual workflows retain manual dispatch. Rerunning a failed job is explicit. Review previous attempts as well as the latest result.

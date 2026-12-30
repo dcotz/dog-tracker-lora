@@ -8,6 +8,10 @@ The normal simulator job and the [fault audit](../../.github/workflows/ios-audit
 
 GitHub’s [concurrency rules](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idconcurrency) allow up to 100 waiting jobs per group with `queue: max`. A newer job does not replace older pending work within that limit. This does not reserve a hosted runner or prevent service cancellations. Inspect the job and runner assignment before rerunning an abandoned job on the same revision. Existing runs keep the scheduling rules from their own revision.
 
+### Simulator discovery
+
+Both iOS jobs use the same read-only device listing before creating a simulator. On a 90-second listing timeout, wait 5–10 seconds and list once more. Each timeout writes a `simctl-*.log` in the report folder. A second timeout stops setup. Creation, XCTest, fault trials and cleanup are never retried. No existing simulator is reset or removed by this setup check.
+
 ### Local simulator
 
 On a Mac with Git, Python 3, Xcode 16.2 or newer and an installed iOS simulator runtime, select full Xcode as the developer directory. Check `xcodebuild -version` and `xcrun simctl list devices available`. At least one eligible iPhone simulator must be listed. From the repository root run

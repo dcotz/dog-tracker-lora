@@ -110,6 +110,29 @@ def local(suite, sha):
     return proof(suite, sha, previous)
 
 
+def diagnose(suite, sha, output=OUTPUT):
+    """Explain a failed CI job. This is never proof of success or a retry decision."""
+    if suite in ("ios", "ios_audit") and list((output / suite.replace("_", "-")).glob("*/simctl-2.log")):
+        return "SETUP_FAILURE"
+    paths = list(output.glob(REPORTS[suite]))
+    if len(paths) != 1:
+        return "INCOMPLETE"
+    report = read(paths[0])
+    if report.get("commit") != sha:
+        return "INCOMPLETE"
+    if suite in AUDITS:
+        # Deliberate assertion failures are expected here. Never alert on their text.
+        rows = report.get("runs", report.get("cases", []))
+        return "SURVIVING_FAULT" if any(r["status"].upper() == "SURVIVED" for r in rows) else "INCOMPLETE"
+    if suite == "python":
+        assertions = any(group.get("assertions") for group in report["components"].values())
+    elif suite == "android":
+        assertions = any(t.get("assertion") and t["status"] == "failure" for t in report["tests"])
+    else:
+        assertions = report.get("failed") and report.get("assertions")
+    return "ASSERTION_FAILURE" if assertions else "INCOMPLETE"
+
+
 def collect(suites, sha, jobs=None):
     rows = []
     for suite in suites:
@@ -121,13 +144,19 @@ def collect(suites, sha, jobs=None):
             else:
                 job = jobs[suite]
                 if job["result"] != "success":
-                    raise ValueError("Workflow result " + job["result"])
+                    category = job.get("outputs", {}).get("diagnosis")
+                    if job["result"] != "failure" or category not in (
+                            "ASSERTION_FAILURE", "SETUP_FAILURE", "SURVIVING_FAULT"):
+                        category = "INCOMPLETE"
+                    row["category"] = category
+                    raise ValueError(f"{category} — workflow result {job['result']}")
                 evidence = json.loads(job["outputs"]["proof"])
             if (evidence["suite"] != suite or evidence["commit"] != sha
                     or evidence["count"] != row["expected"]):
                 raise ValueError("Wrong suite, commit or count")
             row.update(status="PASS", count=evidence["count"], path=evidence["path"])
         except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError) as error:
+            row.setdefault("category", "INCOMPLETE")
             row["error"] = str(error)[:350]
         rows.append(row)
     return rows
@@ -164,7 +193,14 @@ def main():
     parser.add_argument("scope", nargs="?", default="normal",
                         choices=["normal", "full", "windows", "ci", *NORMAL, *AUDITS])
     parser.add_argument("--proof", choices=NORMAL + AUDITS, help="Validate a fresh CI job result")
+    parser.add_argument("--diagnose", choices=NORMAL + AUDITS, help="Classify failed hosted checks only")
     args = parser.parse_args()
+    if args.diagnose:
+        category = diagnose(args.diagnose, os.environ["GITHUB_SHA"])
+        print(f"Verification diagnosis — {category}")
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
+            stream.write(f"diagnosis={category}\n")
+        return 0
     sha, tree = "unknown", "unknown"
     try:
         sha = git("rev-parse", "HEAD")

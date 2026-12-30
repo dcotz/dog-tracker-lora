@@ -4,9 +4,17 @@ import json
 from pathlib import Path
 import sys
 import unittest
+import subprocess
+import tempfile
+from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import verify
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "ios"))
+from run import simulator_list
+sys.path.insert(0, str(Path(__file__).resolve().parent / "android"))
+from preflight import resolve
 
 
 class EvidenceChecks(unittest.TestCase):
@@ -47,6 +55,88 @@ class EvidenceChecks(unittest.TestCase):
             rows[-1]["status"] = outcome
             with self.assertRaises(ValueError):
                 verify.validate("android_audit", report, "expected")
+
+
+class RecoveryChecks(unittest.TestCase):
+    throttled = "Could not HEAD 'https://repo.maven.apache.org/maven2/a.jar'. Received status code 429"
+
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.folder = Path(work.name)
+        self.sleep = Mock()
+
+    def simulate(self, messages):
+        def run(command, stdout, **kwargs):
+            self.assertEqual(command[-1], ":app:resolveDebugTestClasspath")
+            self.assertNotIn(":app:testDebugUnitTest", command)
+            message = messages.pop(0)
+            stdout.write(message)
+            return subprocess.CompletedProcess(command, int(bool(message)))
+        resolve(self.folder, run, self.sleep, lambda low, high: 2)
+
+    def test_throttle_then_success(self):
+        self.simulate([self.throttled, self.throttled, ""])
+        self.assertEqual([c.args[0] for c in self.sleep.call_args_list], [17, 32])
+        self.assertEqual(len(list(self.folder.glob("*.log"))), 3)
+
+    def test_exhaustion_blocks_tests(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.simulate([self.throttled] * 3)
+        self.assertEqual(self.sleep.call_count, 2)
+
+    def test_no_retry_on_unrelated_errors(self):
+        for error in ("AssertionError: 429", "Compilation failed", self.throttled.replace("429", "403")):
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.simulate([error])
+        self.sleep.assert_not_called()
+
+    def test_simulator_timeout_then_success(self):
+        query = Mock(side_effect=[subprocess.TimeoutExpired("list", 90), "{}"])
+        self.assertEqual(simulator_list(self.folder, query, self.sleep), "{}")
+        for call in query.call_args_list:
+            self.assertEqual(call.args, ("xcrun", "simctl", "list", "devices", "available", "-j"))
+        self.sleep.assert_called_once()
+
+    def test_simulator_timeout_and_other_errors_fail_closed(self):
+        query = Mock(side_effect=subprocess.TimeoutExpired("list", 90))
+        with self.assertRaises(subprocess.TimeoutExpired):
+            simulator_list(self.folder, query, self.sleep)
+        self.assertEqual(query.call_count, 2)
+        self.assertTrue((self.folder / "simctl-2.log").exists())
+        bad = Mock(side_effect=subprocess.CalledProcessError(1, "list"))
+        with self.assertRaises(subprocess.CalledProcessError):
+            simulator_list(self.folder, bad, self.sleep)
+        bad.assert_called_once()
+
+    def test_mobile_failure_evidence(self):
+        for suite, relative, evidence in [
+            ("android", "android/report.json", {"tests": [{"assertion": True, "status": "failure"}]}),
+            ("ios", "ios/current/report.json", {"assertions": ["testExample"], "failed": 1}),
+        ]:
+            path = self.folder / relative
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps(dict(commit="head", **evidence)))
+            self.assertEqual(verify.diagnose(suite, "head", self.folder), "ASSERTION_FAILURE")
+            self.assertEqual(verify.diagnose(suite, "other", self.folder), "INCOMPLETE")
+        audit = self.folder / "ios-audit/current"
+        audit.mkdir(parents=True)
+        for status, expected in [("DETECTED", "INCOMPLETE"), ("SURVIVED", "SURVIVING_FAULT")]:
+            (audit / "report.json").write_text(json.dumps(dict(commit="head", runs=[dict(status=status)])))
+            self.assertEqual(verify.diagnose("ios_audit", "head", self.folder), expected)
+        (audit / "simctl-2.log").touch()
+        self.assertEqual(verify.diagnose("ios_audit", "head", self.folder), "SETUP_FAILURE")
+
+    def test_failure_classification_is_not_proof(self):
+        report = self.folder / "report.json"
+        report.write_text(json.dumps(dict(commit="head", components={"example": {"assertions": ["test"]}})))
+        self.assertEqual(verify.diagnose("python", "head", self.folder), "ASSERTION_FAILURE")
+        self.assertEqual(verify.diagnose("python", "other", self.folder), "INCOMPLETE")
+        for result, expected in [("failure", "ASSERTION_FAILURE"), ("abandoned", "INCOMPLETE"),
+                                 ("cancelled", "INCOMPLETE"), ("skipped", "INCOMPLETE")]:
+            job = dict(result=result, outputs={"diagnosis": "ASSERTION_FAILURE"})
+            row = verify.collect(["python"], "head", {"python": job})[0]
+            self.assertEqual((row["status"], row["category"]), ("FAIL", expected))
 
 
 if __name__ == "__main__":

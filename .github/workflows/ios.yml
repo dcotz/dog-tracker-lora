@@ -3,6 +3,9 @@ name: iOS simulator and XCTest
 on:
   workflow_call:
     outputs:
+      diagnosis:
+        description: Diagnostic only for failed checks
+        value: ${{ jobs.ios.outputs.diagnosis }}
       proof:
         description: Verified suite identity, count and evidence path
         value: ${{ jobs.ios.outputs.proof }}
@@ -14,6 +17,7 @@ permissions:
 jobs:
   ios:
     outputs:
+      diagnosis: ${{ steps.diagnose.outputs.diagnosis }}
       proof: ${{ steps.proof.outputs.proof }}
     # Share this lane across refs and callers. Keep earlier pending jobs.
     concurrency:
@@ -38,3 +42,7 @@ jobs:
       - name: Verify ios evidence
         id: proof
         run: python3 verify.py --proof ios
+      - name: Classify failure without changing the result
+        if: failure()
+        id: diagnose
+        run: python3 verify.py --diagnose ios
