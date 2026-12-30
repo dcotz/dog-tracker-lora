@@ -158,7 +158,7 @@ def tablet_sync(config):
     return tablet_screen(raw, config["berry_node"])
 
 
-def dashboard(config, sync=False):
+def read_state(config):
     host = ipaddress.IPv4Address(config["host"])
     port = config["port"]
     # A numeric address assigned to this Mac only. No proxy, redirects or credentials.
@@ -171,7 +171,11 @@ def dashboard(config, sync=False):
                f"http://{host}:{port}/api/state")
     payload, _, status = body.rpartition("\n")
     require(status == "200", "dashboard unavailable or access restricted")
-    receiver = json.loads(payload)["receiver"]
+    return json.loads(payload)
+
+
+def dashboard(config, sync=False, *, state=None):
+    receiver = (read_state(config) if state is None else state)["receiver"]
     require(receiver["connected"] is True, "receiver offline or unknown")
     target = receiver["target"]
     if sync:
@@ -329,6 +333,10 @@ def main():
     case = "H02" if args.sync else "H01"
     rows = evaluate(args.config, args.sync, args.retry_tablet, args.signed_ios)
     status, code = outcome(rows)
+    return write_report(case, rows, status, code)
+
+
+def write_report(case, rows, status, code):
     now = datetime.now(timezone.utc)
     revision = rows[0]["detail"] if rows[0]["status"] == PASS else None
     report = dict(schema=1, case=case, utc=now.isoformat(), checkout_sha=revision,
