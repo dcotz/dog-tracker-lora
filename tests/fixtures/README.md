@@ -25,7 +25,7 @@ Use the [pinned radio environment](../../libraries/radio/README.md#qt-free-insta
 
 1. Edit the source cases and set expected outcomes independently. Keep step names unique across files.
 2. Run `python tests/build_frames.py --write` to regenerate the complete wire file using the official protobuf classes. Review the diff, including intentional duplicates and absent fields.
-3. Run `python tests/build_frames.py` to compare with the SDK without writing. Then run `python run_tests.py --fixtures` and `python run_tests.py --all`. Commit source, generated frames and documentation together.
+3. Run `python tests/build_frames.py` to compare with the SDK without writing. Then run `python scripts/verification/run_tests.py --fixtures` and `python scripts/verification/run_tests.py --all`. Commit source, generated frames and documentation together.
 
 The pairing digest covers the sorted, compact, ASCII-escaped Python JSON representation of the packet, a NUL separator and the raw bytes. The SDK comparison is a separate maintainer check. The default launcher needs only Python.
 

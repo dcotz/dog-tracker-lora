@@ -11,7 +11,12 @@ AUDITS = ["effectiveness", "android_audit", "ios_audit"]
 ALL = NORMAL + AUDITS
 
 
+ROOT = Path(__file__).resolve().parents[2]
+
+
 def impact(path):
+    if path.startswith("scripts/verification/"):
+        return "all"
     # This standalone runner is never imported by an application or ordinary suite.
     if path.startswith("tests/hardware/"):
         return "hardware"
@@ -64,7 +69,7 @@ def select(mode, paths):
 
 
 def git(*args):
-    return subprocess.check_output(["git", *args], timeout=60).decode("utf-8")
+    return subprocess.check_output(["git", *args], cwd=ROOT, timeout=60).decode("utf-8")
 
 
 def plan():

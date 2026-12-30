@@ -2,9 +2,9 @@
 cd /d "%~dp0" || exit /b 1
 where py >nul 2>nul
 if errorlevel 1 (
-  python run_tests.py %*
+  python scripts\verification\run_tests.py %*
 ) else (
-  py -3 run_tests.py %*
+  py -3 scripts\verification\run_tests.py %*
 )
 set "result=%errorlevel%"
 pause

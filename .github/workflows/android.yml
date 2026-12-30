@@ -73,7 +73,7 @@ jobs:
           retention-days: 30
       - name: Verify android evidence
         id: proof
-        run: python3 verify.py --proof android
+        run: python3 scripts/verification/verify.py --proof android
       - name: Classify failure without changing the result
         if: failure()
         id: diagnose
@@ -81,5 +81,5 @@ jobs:
           if [[ "${{ steps.dependencies.outcome }}" == "failure" ]]; then
             echo "diagnosis=SETUP_FAILURE" >> "$GITHUB_OUTPUT"
           else
-            python3 verify.py --diagnose android
+            python3 scripts/verification/verify.py --diagnose android
           fi

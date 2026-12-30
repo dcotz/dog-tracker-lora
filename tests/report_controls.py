@@ -11,9 +11,8 @@ from unittest.mock import Mock, patch
 import os
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import verify
 import candidate
-import ci_scope
+from scripts.verification import ci_scope, verify
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "ios"))
 from run import simulator_list
@@ -72,9 +71,9 @@ class CandidateChecks(unittest.TestCase):
             count = len(verify.inventory(name))
             rows.append(dict(suite=name, count=count, expected=count, status="PASS", path="proof"))
         rows.extend(dict(suite=name, status="NOT REQUESTED") for name in verify.AUDITS)
-        suites, reason = ci_scope.select("candidate", ["verify.py"])
+        suites, reason = ci_scope.select("candidate", ["scripts/verification/verify.py"])
         self.report = dict(result="PASS", commit="merge", tree="clean", scope="ci", suites=rows,
-                           selection=dict(mode="candidate", paths=["verify.py"], commit="merge",
+                           selection=dict(mode="candidate", paths=["scripts/verification/verify.py"], commit="merge",
                                           suites=suites, reason=reason))
 
     def test_only_current_pr_and_attempt(self):
@@ -142,7 +141,7 @@ class ScopeChecks(unittest.TestCase):
             ("apps/web/feed.js", ["python"]),
             ("apps/ios/DogTracking/MeshReceiver.swift", ["ios"]),
             ("libraries/radio/session.py", ["python"]),
-            ("ci_scope.py", ci_scope.NORMAL),
+            ("scripts/verification/ci_scope.py", ci_scope.NORMAL),
             ("tests/report_controls.py", ci_scope.NORMAL),
             (".github/workflows/fast.yml", ci_scope.NORMAL),
             ("tests/fixtures/frames.json", ci_scope.NORMAL),
@@ -154,20 +153,38 @@ class ScopeChecks(unittest.TestCase):
         self.assertEqual(ci_scope.select("manual", bench)[0], ci_scope.NORMAL)
         self.assertEqual(ci_scope.select("manual_with_audits", bench)[0], ci_scope.ALL)
 
+    def check_entry_points(self, root):
+        self.assertEqual(verify.ROOT, root)
+        self.assertEqual(ci_scope.ROOT, root)
+        self.assertEqual(verify.OUTPUT, root / "test-reports")
+        self.assertIs(candidate.verify, verify)
+        self.assertIs(candidate.ci_scope, ci_scope)
+        for script in ("run_tests", "verify", "ci_scope"):
+            target = f"scripts/verification/{script}.py"
+            self.assertTrue((root / target).is_file())
+            self.assertEqual(ci_scope.select("candidate", [target])[0], ci_scope.NORMAL)
+        self.assertEqual(verify.COMMANDS["python"][0], "scripts/verification/run_tests.py")
+        launchers = {"Run Tests.command": "run_tests", "Run Tests.bat": "run_tests",
+                     "Verify All.command": "verify", "Verify Windows.bat": "verify"}
+        for filename, script in launchers.items():
+            content = (root / filename).read_text().replace("\\", "/")
+            self.assertIn(f"scripts/verification/{script}.py", content)
+
     def test_push_never_requests_an_expensive_suite(self):
         for mode in ("push", "main"):
-            for paths in [None, [], ["ci_scope.py"], ["apps/ios/app.swift"], ["apps/android/app.gradle"],
+            for paths in [None, [], ["scripts/verification/ci_scope.py"], ["apps/ios/app.swift"], ["apps/android/app.gradle"],
                           ["tests/fixtures/frames.json"], ["apps/web/map.js"], ["new/tool"]]:
                 self.assertEqual(ci_scope.select(mode, paths)[0], [])
         workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
+        self.check_entry_points(workflows.parents[1])
         fast = (workflows / "fast.yml").read_text()
         self.assertNotIn("  push:", (workflows / "verification.yml").read_text())
-        self.assertIn("python3 run_tests.py --all", fast)
+        self.assertIn("python3 scripts/verification/run_tests.py --all", fast)
         for forbidden in ("--dashboard", "macos-", "gradlew", "uses: ./.github/workflows/"):
             self.assertNotIn(forbidden, fast)
 
     def test_conservative_fallback_and_release(self):
-        for paths in [None, [], ["new/tool"], ["tests/fixtures/frames.json"], ["run_tests.py"],
+        for paths in [None, [], ["new/tool"], ["tests/fixtures/frames.json"], ["scripts/verification/run_tests.py"],
                       [".github/workflows/ios.yml"]]:
             self.assertEqual(ci_scope.select("candidate", paths)[0], ci_scope.NORMAL)
         self.assertEqual(ci_scope.select("manual", ["README.md"])[0], ci_scope.NORMAL)

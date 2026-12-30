@@ -48,7 +48,7 @@ jobs:
         env:
           DASHBOARD_BROWSER: chrome
           COMPONENT: ${{ inputs.component || 'all' }}
-        run: python run_tests.py --dashboard --component "$COMPONENT"
+        run: python scripts/verification/run_tests.py --dashboard --component "$COMPONENT"
       - name: Publish summary
         if: always()
         run: |
@@ -71,8 +71,8 @@ jobs:
       - name: Verify python evidence
         id: proof
         if: success() && (inputs.component == '' || inputs.component == 'all')
-        run: python3 verify.py --proof python
+        run: python3 scripts/verification/verify.py --proof python
       - name: Classify failure without changing the result
         if: failure()
         id: diagnose
-        run: python3 verify.py --diagnose python
+        run: python3 scripts/verification/verify.py --diagnose python

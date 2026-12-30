@@ -20,13 +20,13 @@ jobs:
         id: plan
         run: |
           mkdir -p test-reports
-          python3 ci_scope.py | tee test-reports/quick-selection.json
+          python3 scripts/verification/ci_scope.py | tee test-reports/quick-selection.json
         shell: bash
       - name: Verify scheduling and reporting controls
         run: python3 tests/report_controls.py
       - name: Lightweight Python inventory
         if: steps.plan.outputs.light == 'true'
-        run: python3 run_tests.py --all
+        run: python3 scripts/verification/run_tests.py --all
       - name: Summarise lightweight checks only
         if: always()
         run: |

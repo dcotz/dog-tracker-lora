@@ -91,4 +91,4 @@ For maintainers, [index.html](index.html) contains the four views, [style.css](s
 
 ## Automated dashboard verification
 
-See the [integration instructions](../../tests/README.md#dashboard-integration) for the test environment. Run `python run_tests.py --web --dashboard` from the repository root after setup. The browser checks close the live socket and verify that the page reconnects and displays a new synthetic position without a reload. Keep the physical acceptance steps separate. Status checks also verify that a recent radio receipt cannot hide a stale GPS fix.
+See the [integration instructions](../../tests/README.md#dashboard-integration) for the test environment. Run `python scripts/verification/run_tests.py --web --dashboard` from the repository root after setup. The browser checks close the live socket and verify that the page reconnects and displays a new synthetic position without a reload. Keep the physical acceptance steps separate. Status checks also verify that a recent radio receipt cannot hide a stale GPS fix.

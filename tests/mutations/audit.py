@@ -11,13 +11,14 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 REPORTS = ROOT / "test-reports"
-SOURCES = ("apps/desktop", "apps/web", "backend", "libraries/radio", "tests", "run_tests.py")
+RUNNER = "scripts/verification/run_tests.py"
+SOURCES = ("apps/desktop", "apps/web", "backend", "libraries/radio", "tests", RUNNER)
 
 
 def execute(folder, component):
     """Use the ordinary entry point in a new interpreter for every variant."""
     result = subprocess.run(
-        [sys.executable, "run_tests.py", "--dashboard", "--component", component],
+        [sys.executable, RUNNER, "--dashboard", "--component", component],
         cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=150,
         encoding="utf-8", errors="replace",
     )
@@ -113,7 +114,7 @@ def main():
             (REPORTS / "audit.md").write_text(
                 f"# Baseline incomplete at {sha}\n\n{len(names)} assertion failures. No mutations run.\n",
                 encoding="utf-8")
-            raise RuntimeError("Baseline failed or skipped checks. Run python run_tests.py --all --dashboard")
+            raise RuntimeError(f"Baseline failed or skipped checks. Run python {RUNNER} --all --dashboard")
         count = sum(len(group["passed"]) for group in baseline.values())
         print(f"Baseline passed: {count}", flush=True)
         with ThreadPoolExecutor(max_workers=2) as pool:

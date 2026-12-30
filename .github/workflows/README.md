@@ -11,7 +11,7 @@
 | [fast.yml](fast.yml) | Branch pushes, including main after merge | 23 [CI policy and reporting checks](../../tests/report_controls.py) on Linux, plus 41 lightweight Python tests when affected. |
 | [verification.yml](verification.yml) | Mark a draft PR into main **Ready for review**, or run manually | Runs the 23 controls and selects ordinary suites for the proposed merge. Manual runs cover all 138 ordinary tests at the chosen ref, with optional audits. |
 
-[ci_scope.py](../../ci_scope.py) uses the complete base-to-proposed-merge diff for candidate selection. Shared dependencies can select several suites. Unknown paths select all three. [verify.py](../../verify.py) checks the expected test inventories and combines reports. [tests/candidate.py](../../tests/candidate.py) checks that the verification receipt still matches the current PR head, base and merge tree.
+[ci_scope.py](../../scripts/verification/ci_scope.py) uses the complete base-to-proposed-merge diff for candidate selection. Shared dependencies can select several suites. Unknown paths select all three. [verify.py](../../scripts/verification/verify.py) checks the expected test inventories and combines reports. [tests/candidate.py](../../tests/candidate.py) checks that the verification receipt still matches the current PR head, base and merge tree.
 
 ## Ordinary tests
 
