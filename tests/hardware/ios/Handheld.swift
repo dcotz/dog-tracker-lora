@@ -33,7 +33,7 @@ final class Handheld: XCTestCase {
 extension Handheld {
     // Read one accessibility snapshot per sample. Never combine a header from
     // one session with a row from a later redraw or a neighbouring profile.
-    private func statusFields(_ screen: XCUIElementSnapshot, stamp: String) -> [String] {
+    private func statusFields(_ screen: XCUIElementSnapshot, stamp: String, lifecycle: Bool = false) -> [String] {
         var header: [String] = []
         var cells: [[String]] = []
         var status = false
@@ -96,6 +96,20 @@ extension Handheld {
                     parts.append(digest(levels[0]))
                 }
                 values.append(parts.joined(separator: ","))
+            }
+            if lifecycle {
+                // Compare the displayed receipt date separately from its changing age.
+                guard let senderIndex = fields.firstIndex(of: sender[0]), senderIndex > 0,
+                      let index = fields.firstIndex(where: { $0.hasPrefix("Last position") }),
+                      let rx = fields[index...].firstIndex(where: { $0.hasPrefix("Phone RX ") })
+                else { continue }
+                let date = fields[index..<rx].joined(separator: " ")
+                guard date != "Last position", !date.contains("Never received") else { continue }
+                func fingerprint(_ text: String) -> String {
+                    SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+                }
+                values += [fingerprint(fields[senderIndex-1]), fingerprint(date),
+                           fields[rx].contains("Saved") ? "saved" : "current"]
             }
             output.append(values.joined(separator: "|"))
         }
@@ -163,5 +177,44 @@ extension Handheld {
             }
             print("H05_ITEM_\(token)|\(direction)|\(Int(date.timeIntervalSince1970))")
         }
+    }
+}
+
+extension Handheld {
+    func testLifecycleProfile() throws {
+        let app = XCUIApplication(bundleIdentifier: "com.dcotz.DogTracking")
+        guard app.state == .runningForeground else { throw XCTSkip("Open Status") }
+        let stamp = String(Int64(Date().timeIntervalSince1970 * 1000))
+        let rows = statusFields(try app.snapshot(), stamp: stamp, lifecycle: true)
+        let end = Int64(Date().timeIntervalSince1970 * 1000)
+        guard !rows.isEmpty, app.state == .runningForeground else { throw XCTSkip("Need expanded profile") }
+        for row in rows { print("H07_ROW_\(row)|\(end)") }
+    }
+
+    func testLifecycleTracking() throws {
+        let app = XCUIApplication(bundleIdentifier: "com.dcotz.DogTracking")
+        guard app.state == .runningForeground else { throw XCTSkip("Open Tracking") }
+        var labels: [String] = []
+        var buttons: [String] = []
+        func visit(_ node: XCUIElementSnapshot) {
+            if node.elementType == .button { buttons.append(node.label) }
+            if node.elementType == .staticText { labels.append(node.label) }
+            for child in node.children { visit(child) }
+        }
+        visit(try app.snapshot())
+        guard app.state == .runningForeground, buttons.contains("Start Hiking Mode"),
+              !buttons.contains("Stop Hiking Mode"), !buttons.contains("Cancel"),
+              let section = labels.firstIndex(where: { $0.lowercased() == "handheld receiver" }),
+              labels.indices.contains(section + 1) else { throw XCTSkip("Show idle Tracking") }
+        let state = labels[section + 1]
+        if state == "Disconnected", !buttons.contains("Disconnect"), buttons.contains("Scan for receivers") {
+            print("H06_STATE_offline")
+        } else if state == "Connected", buttons.contains("Disconnect"),
+                  let index = labels.firstIndex(where: { $0.hasPrefix("Bluetooth ID • ") }),
+                  labels.indices.contains(index + 1),
+                  labels[index + 1].range(of: "^![0-9a-f]{8}$", options: .regularExpression) != nil {
+            let id = SHA256.hash(data: Data(labels[index + 1].utf8)).map { String(format: "%02x", $0) }.joined()
+            print("H06_STATE_" + id)
+        } else { throw XCTSkip("Unsettled handheld") }
     }
 }
