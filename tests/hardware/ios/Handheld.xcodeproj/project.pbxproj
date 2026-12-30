@@ -1,0 +1,19 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ objectVersion = 56;
+ objects = {
+ 0000000000000000000000A1 = {isa = PBXProject; buildConfigurationList = 0000000000000000000000A2; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; mainGroup = 0000000000000000000000A3; targets = (0000000000000000000000B1,); };
+ 0000000000000000000000A2 = {isa = XCConfigurationList; buildConfigurations = (0000000000000000000000A4,); defaultConfigurationName = Debug; };
+ 0000000000000000000000A3 = {isa = PBXGroup; children = (0000000000000000000000B3,0000000000000000000000B4,); sourceTree = "<group>"; };
+ 0000000000000000000000A4 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SWIFT_VERSION = 5.0; }; };
+ 0000000000000000000000B1 = {isa = PBXNativeTarget; buildConfigurationList = 0000000000000000000000B2; buildPhases = (0000000000000000000000B5,); buildRules = (); dependencies = (); name = Handheld; productName = Handheld; productReference = 0000000000000000000000B4; productType = "com.apple.product-type.bundle.ui-testing"; };
+ 0000000000000000000000B2 = {isa = XCConfigurationList; buildConfigurations = (0000000000000000000000B6,); defaultConfigurationName = Debug; };
+ 0000000000000000000000B3 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Handheld.swift; sourceTree = "<group>"; };
+ 0000000000000000000000B4 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = Handheld.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+ 0000000000000000000000B5 = {isa = PBXSourcesBuildPhase; files = (0000000000000000000000B7,); };
+ 0000000000000000000000B6 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; PRODUCT_NAME = Handheld; PRODUCT_BUNDLE_IDENTIFIER = com.dcotz.DogTracking.Handheld; TARGETED_DEVICE_FAMILY = 1; }; };
+ 0000000000000000000000B7 = {isa = PBXBuildFile; fileRef = 0000000000000000000000B3; };
+ };
+ rootObject = 0000000000000000000000A1;
+}

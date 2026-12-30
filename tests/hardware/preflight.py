@@ -142,12 +142,19 @@ def tablet_screen(raw, expected):
     return peer(identity, expected)
 
 
-def tablet_sync(config):
-    serial = config["tablet_serial"]
+def foreground(serial):
     windows = run("adb", "-s", serial, "shell", "dumpsys", "window", "windows")
     require(any("mCurrentFocus=" in line and ANDROID + "/" in line for line in windows.splitlines()),
             "bring tablet Tracking to foreground")
-    raw = run("adb", "-s", serial, "shell", "-tt", "uiautomator", "dump", "/dev/tty")
+
+
+def screen(serial):
+    return run("adb", "-s", serial, "shell", "-tt", "uiautomator", "dump", "/dev/tty")
+
+
+def tablet_sync(config):
+    foreground(config["tablet_serial"])
+    raw = screen(config["tablet_serial"])
     return tablet_screen(raw, config["berry_node"])
 
 
@@ -223,7 +230,7 @@ def mapping(config):
     return PASS, "distinct receiver roles configured"
 
 
-def evaluate(path, sync=False):
+def evaluate(path, sync=False, retry=False, signed=False):
     rows = []
 
     def record(name, outcome, required=True):
@@ -270,9 +277,13 @@ def evaluate(path, sync=False):
 
         skipped = (SKIP, "check prerequisites and device build")
         record("dashboard receiver", probe(lambda: dashboard(config, True)) if ready() else skipped)
-        record("Android BLE Berry", probe(lambda: tablet_sync(config)) if ready("Android USB") else skipped)
-        record("iOS BLE TIFF", (BLOCKED, "live localID and Disconnect require signed UI evidence")
-               if ready("iOS wired") else skipped)
+        import mobile
+        tablet = mobile.retry if retry else tablet_sync
+        record("Android BLE Berry", probe(lambda: tablet(config)) if ready("Android USB") else skipped)
+        def phone():
+            require(signed, "live localID and Disconnect require signed UI evidence")
+            return mobile.iphone(config)
+        record("iOS BLE TIFF", probe(phone) if ready("iOS wired") else skipped)
     else:
         observe("dashboard receiver", lambda: dashboard(config))
         for name in ("iOS BLE TIFF", "Android BLE Berry"):
@@ -280,9 +291,14 @@ def evaluate(path, sync=False):
 
     # /api/state cannot attest the running build. Never substitute HEAD.
     def backend_build():
-        version = unique(re.findall(r"^# Dog Tracking service ([\d.]+)$",
-                                    (ROOT / "backend/tracking_service/README.md").read_text(), re.M))
-        return BLOCKED, f"expected {version}, running revision unavailable from /api/state"
+        import bench_server
+        require(all(r["status"] == PASS for r in rows if r["check"] in
+                    {"host", "checkout", "mapping", "dashboard receiver"}), "check dashboard prerequisites")
+        try:
+            revision = bench_server.verify(config["port"])
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError, IndexError, TypeError):
+            raise Missing("no verified bench launch for the listening process") from None
+        return PASS, "verified listener and matching source at " + revision
 
     record("backend build", probe(backend_build))
     record("Mesh Toolkit", (NA, "exclusive SARN use reserved for H08"), required=False)
@@ -305,9 +321,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--sync", action="store_true", help="H02 read-only receiver synchronisation")
+    parser.add_argument("--retry-tablet", action="store_true", help="tap saved Retry once on idle Tracking")
+    parser.add_argument("--signed-ios", action="store_true", help="run the dedicated physical UI test")
     args = parser.parse_args()
+    if (args.retry_tablet or args.signed_ios) and not args.sync:
+        parser.error("bench actions require --sync")
     case = "H02" if args.sync else "H01"
-    rows = evaluate(args.config, args.sync)
+    rows = evaluate(args.config, args.sync, args.retry_tablet, args.signed_ios)
     status, code = outcome(rows)
     now = datetime.now(timezone.utc)
     revision = rows[0]["detail"] if rows[0]["status"] == PASS else None
@@ -330,4 +350,5 @@ def main():
 
 
 if __name__ == "__main__":
+    sys.modules["preflight"] = sys.modules[__name__]
     sys.exit(main())
