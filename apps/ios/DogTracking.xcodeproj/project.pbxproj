@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		F35400000000000000000001 /* PacketReplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F35400000000000000000002; };
 		F35500000000000000000001 /* RecoveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F35500000000000000000002; };
+		F35600000000000000000001 /* ChatCompassTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F35600000000000000000002; };
 		F35400000000000000000003 /* frames.json in Resources */ = {isa = PBXBuildFile; fileRef = F35400000000000000000004; };
 		A00000000000000000000013 /* DogTrackingApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000012 /* DogTrackingApp.swift */; };
 		A00000000000000000000019 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000018 /* Assets.xcassets */; };
@@ -44,6 +45,7 @@
 /* Begin PBXFileReference section */
 		F35400000000000000000002 /* PacketReplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PacketReplayTests.swift; sourceTree = "<group>"; };
 		F35500000000000000000002 /* RecoveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveryTests.swift; sourceTree = "<group>"; };
+		F35600000000000000000002 /* ChatCompassTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatCompassTests.swift; sourceTree = "<group>"; };
 		F35400000000000000000004 /* frames.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = frames.json; path = ../../tests/fixtures/frames.json; sourceTree = SOURCE_ROOT; };
 		A00000000000000000000010 /* DogTracking.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DogTracking.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000012 /* DogTrackingApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DogTrackingApp.swift; sourceTree = "<group>"; };
@@ -134,6 +136,7 @@
 				F35300000000000000000002 /* DomainSmokeTests.swift */,
 				F35400000000000000000002 /* PacketReplayTests.swift */,
 				F35500000000000000000002 /* RecoveryTests.swift */,
+				F35600000000000000000002 /* ChatCompassTests.swift */,
 				F35400000000000000000004 /* frames.json */,
 			);
 			path = DogTrackingTests;
@@ -265,6 +268,7 @@
 				F35300000000000000000001 /* DomainSmokeTests.swift in Sources */,
 				F35400000000000000000001 /* PacketReplayTests.swift in Sources */,
 				F35500000000000000000001 /* RecoveryTests.swift in Sources */,
+				F35600000000000000000001 /* ChatCompassTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -6,7 +6,7 @@ See the [test effectiveness audit](mutations/README.md) for controlled faults an
 
 ## iOS
 
-The [iOS workflow](ios/README.md) builds the iPhone app and runs XCTest including shared FromRadio replay, disposable profile storage and hiking recovery decisions on a fresh simulator. See [Product → Test](../apps/ios/README.md#simulator-checks) for an interactive run. The iOS report is separate from the Python and Android counts.
+The [iOS workflow](ios/README.md) builds the iPhone app and runs XCTest including shared FromRadio replay, disposable profile and chat storage, hiking recovery, alert rules and compass calculations on a fresh simulator. See [Product → Test](../apps/ios/README.md#simulator-checks) for an interactive run. The iOS report is separate from the Python and Android counts.
 
 ## Android
 
