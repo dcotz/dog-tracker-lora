@@ -2,6 +2,14 @@
 
 The [iOS workflow](../../.github/workflows/ios.yml) runs for branch push tips, pull requests and manual dispatch. For an ad hoc check, choose **Actions → iOS simulator and XCTest → Run workflow** and select the branch. Review the SHA in the summary. A PR can test a temporary merge commit.
 
+### Hosted scheduling
+
+The normal simulator job and the [fault audit](../../.github/workflows/ios-audit.yml) each have a separate repository-wide concurrency group. One of each can run together. Manual runs and reusable workflow calls use the same groups across branches. A queued check still needs its own runner and its own result for the requested SHA.
+
+GitHub’s [concurrency rules](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idconcurrency) allow up to 100 waiting jobs per group with `queue: max`. A newer job does not replace older pending work within that limit. This does not reserve a hosted runner or prevent service cancellations. Inspect the job and runner assignment before rerunning an abandoned job on the same revision. Existing runs keep the scheduling rules from their own revision.
+
+### Local simulator
+
 On a Mac with Git, Python 3, Xcode 16.2 or newer and an installed iOS simulator runtime, select full Xcode as the developer directory. Check `xcodebuild -version` and `xcrun simctl list devices available`. At least one eligible iPhone simulator must be listed. From the repository root run
 
 ```sh
