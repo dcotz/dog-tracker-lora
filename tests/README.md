@@ -18,9 +18,49 @@ The separate [controlled fault audit](android/README.md#controlled-fault-audit) 
 
 The [Android workflow](android/README.md) builds the debug APK and runs JVM and simulated API 27 [protocol and recovery checks](android/README.md#protocol-and-recovery) independently of the Python runner. Its report and counts are separate. See [Gradle and Android Studio instructions](../apps/android/README.md#local-jvm-checks).
 
+## Unified verification
+
+The [verification workflow](../.github/workflows/verification.yml) calls each suite once per relevant event. Pushes test the pushed tip and run three independent controlled fault audits. Pull requests run the three normal suites against GitHub's proposed merge commit. The full manual workflow runs all six. Individual workflows retain manual dispatch. Rerunning a failed job is explicit. Review previous attempts as well as the latest result.
+
+Open **Actions → Dog Tracker verification → Summary**. Download the verification artifact for `verification.md` and `verification.json` and the component artifacts for detailed evidence. Each requested job must succeed and return validated evidence for the checkout SHA and expected inventory. Missing results, skipped checks, setup errors, unexpected test IDs or surviving faults fail verification. A runner cancellation can prevent the summary from being produced. Treat absent evidence as incomplete. No repository protection settings are changed. Workflow check names now include the calling job, so review any external checks that depend on exact names.
+
+| Suite | Normal inventory | Independent audit |
+| --- | ---: | ---: |
+| [Python including dashboard](python-inventory.json) | 58 | [16](mutations/cases.json) |
+| [Android](android/faults/inventory.txt) | 27 | [9](android/faults/cases.json) |
+| [iOS](ios/faults/inventory.txt) | 43 | [8](ios/faults/cases.json) |
+
+These are 128 distinct regression methods and 33 deliberately selected faults. They are not a line-coverage percentage. Keep the inventories and declared assertions aligned with intentional changes. [Report controls](report_controls.py) exercise rejection of false positives separately.
+
+### Full local launch
+
+Use a clean Git checkout, Python 3.12, JDK 17, Android SDK platform 35 and Build Tools 35.0.0. Set JAVA_HOME and ANDROID_HOME to your installed JDK and SDK. See [Android](android/README.md) and [iOS](ios/README.md) prerequisites. iOS needs a Mac with Xcode 16.2 or newer and an installed iPhone simulator runtime. Keep signing credentials out of the test environment. Allow initial network access for Python packages, Chromium, Gradle and Robolectric.
+
+Windows PowerShell at the repository root
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r tests/dashboard/requirements.txt
+.\.venv\Scripts\python.exe -m playwright install chromium
+.\.venv\Scripts\python.exe verify.py windows
+```
+
+macOS Terminal at the repository root
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r tests/dashboard/requirements.txt
+.venv/bin/python -m playwright install chromium
+.venv/bin/python verify.py full
+```
+
+After setup, double-click [Verify Windows.bat](../Verify%20Windows.bat) for Python, Android and their audits or [Verify All.command](../Verify%20All.command) for the full Mac run. Windows explicitly excludes iOS. For individual runs use the same interpreter with `verify.py python`, `verify.py android`, `verify.py ios`, `verify.py effectiveness`, `verify.py android_audit` or `verify.py ios_audit`. Use `verify.py normal` for all three normal suites. Launchers run sequentially. Prefer hosted checks on memory-constrained Macs.
+
+Read `test-reports/verification.md` or JSON alongside the component reports. Normal checks include local edits and display tree status. Combined runs containing audits require clean HEAD because the audits use Git archives. A missing tool fails the requested suite. The launchers never install or sign a release. No hardware, radio reception or background operation is verified.
+
 ## Automated checks
 
-Open [Regression tests](https://github.com/dcotz/dog-tracker-lora/actions/workflows/regression.yml) in GitHub Actions. The [workflow](../.github/workflows/regression.yml) runs on branch pushes, PR opening, updates, reopening and marking ready. A push checks its tip. Push each commit separately if each needs its own report. The PR job checks GitHub’s proposed merge commit, so its SHA can differ from the branch run. Merging triggers another push check on main. Actions must be enabled. Fork contributions can require GitHub approval.
+Open [Regression tests](https://github.com/dcotz/dog-tracker-lora/actions/workflows/regression.yml) in GitHub Actions. The [parent workflow](../.github/workflows/verification.yml) calls this suite on branch pushes, PR opening, updates, reopening and marking ready. A push checks its tip. Push each commit separately if each needs its own report. The PR job checks GitHub’s proposed merge commit, so its SHA can differ from the branch run. Merging triggers another push check on main. Actions must be enabled. Fork contributions can require GitHub approval.
 
 Use **Actions → Regression tests → Run workflow**, choose a branch and select **all** or one component. For an earlier run select **Re-run jobs**. Open the run summary for counts and failure details. Download the regression artifact for Markdown and JSON reports. Requested retention is 30 days, subject to repository policy. Setup failures or cancelled jobs may only have logs. The job has read-only repository access, runs on Linux with Python 3.12 and uses hosted Chrome and installs dashboard test dependencies for all, backend and web runs. It needs no credentials, AI or radio. Merge policy stays unchanged.
 
@@ -37,7 +77,7 @@ python run_tests.py --backend
 python run_tests.py --web
 ```
 
-Running without arguments selects all. Each run replaces the local ignored `test-reports/report.md` and `test-reports/report.json`. Copy them before the next run to retain them. Local results include working tree edits. The SHA identifies the checkout base, or unknown outside Git. Exit zero means selected checks passed. Failures, errors and empty or entirely skipped components return nonzero. Read the failure details and reproduce with the same component and checkout.
+Running without arguments selects all. Each run replaces the local ignored `test-reports/report.md` and `test-reports/report.json`. Copy them before the next run to retain them. Local results include working tree edits. The SHA identifies the checkout base, or unknown outside Git. Exit zero means selected checks passed. Failures, errors, skips and inventory mismatches return nonzero. Read the failure details and reproduce with the same component and checkout.
 
 | Component | Automated coverage |
 |---|---|

@@ -5,18 +5,43 @@ import os
 from pathlib import Path
 import plistlib
 import re
+import signal
 import subprocess
 import sys
 import tempfile
 
+
+from results import score
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = ROOT / "apps/ios/DogTracking.xcodeproj"
 SCHEME = ["xcodebuild", "-project", str(PROJECT), "-scheme", "DogTracking"]
 
 
+def xcode(command, *, timeout, **kwargs):
+    """Bound xcodebuild and its child processes, including interrupted local runs."""
+    with subprocess.Popen(command, start_new_session=True, **kwargs) as process:
+        try:
+            code = process.wait(timeout=timeout)
+        except BaseException:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            raise
+    return subprocess.CompletedProcess(command, code)
+
+
+def cleanup(sim):
+    """Always attempt deletion of just the disposable device, even on shutdown timeout."""
+    try:
+        subprocess.run(["xcrun", "simctl", "shutdown", sim], capture_output=True, timeout=45)
+    finally:
+        subprocess.run(["xcrun", "simctl", "delete", sim], check=True, timeout=60)
+
+
 def output(*args):
-    return subprocess.check_output(args, cwd=ROOT, text=True).strip()
+    return subprocess.check_output(args, cwd=ROOT, text=True, timeout=90).strip()
 
 
 def destination():
@@ -52,7 +77,7 @@ def run(folder, info):
                        f"platform=iOS Simulator,id={sim}", "-derivedDataPath", derived,
                        "-parallel-testing-enabled", "NO", "-resultBundlePath", str(bundle),
                        "-quiet", "build", "test"]
-            result = subprocess.run(command, cwd=ROOT)
+            result = xcode(command, cwd=ROOT, timeout=18 * 60)
             info["exit"] = result.returncode
             app = Path(derived) / "Build/Products/Debug-iphonesimulator/DogTracking.app"
             if (app / "Info.plist").is_file():
@@ -67,8 +92,13 @@ def run(folder, info):
                 summary = json.loads(raw)
                 info.update(passed=summary["passedTests"], total=summary["totalTestCount"],
                             failed=summary["failedTests"], skipped=summary["skippedTests"])
-                if summary["result"] != "Passed" or not info["total"] or info["passed"] != info["total"]:
-                    raise RuntimeError("XCTest did not pass every check. Inspect Tests.xcresult.")
+                tree = json.loads(output("xcrun", "xcresulttool", "get", "test-results", "tests",
+                                         "--path", str(bundle)))
+                expected = (ROOT / "tests/ios/faults/inventory.txt").read_text(encoding="utf-8").splitlines()
+                if not expected or sorted(set(expected)) != expected:
+                    raise ValueError("Invalid iOS inventory")
+                score(summary, tree, result.returncode, expected, None)
+                info["inventory"] = expected
             else:
                 raise RuntimeError("Xcode did not produce Tests.xcresult")
             result.check_returncode()
@@ -76,8 +106,7 @@ def run(folder, info):
                 raise RuntimeError("Unexpected app identity or minimum iOS version")
     finally:
         # Only the new UDID created above belongs to this run.
-        subprocess.run(["xcrun", "simctl", "shutdown", sim], check=False, capture_output=True)
-        subprocess.run(["xcrun", "simctl", "delete", sim], check=True)
+        cleanup(sim)
 
 
 def main():
@@ -88,11 +117,11 @@ def main():
     try:
         run(folder, info)
         info["result"] = "PASS"
-    except (OSError, ValueError, KeyError, RuntimeError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
         info["error"] = str(error)
 
     lines = ["# iOS simulator checks", ""]
-    lines.extend(f"- **{key}** {str(value).replace(chr(10), ' ')}" for key, value in info.items())
+    lines.extend(f"- **{key}** {str(value).replace(chr(10), ' ')}" for key, value in info.items() if key != "inventory")
     lines.extend(["", "Simulator only. No physical radio, device installation or release signing."])
     report = "\n".join(lines) + "\n"
     (folder / "report.md").write_text(report, encoding="utf-8")

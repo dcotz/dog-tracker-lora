@@ -1,10 +1,11 @@
 name: iOS simulator and XCTest
 
 on:
-  push:
-    branches: ['**']
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_call:
+    outputs:
+      proof:
+        description: Verified suite identity, count and evidence path
+        value: ${{ jobs.ios.outputs.proof }}
   workflow_dispatch:
 
 permissions:
@@ -12,6 +13,8 @@ permissions:
 
 jobs:
   ios:
+    outputs:
+      proof: ${{ steps.proof.outputs.proof }}
     runs-on: macos-15
     timeout-minutes: 25
     steps:
@@ -28,3 +31,6 @@ jobs:
           path: test-reports/ios/
           if-no-files-found: error
           retention-days: 30
+      - name: Verify ios evidence
+        id: proof
+        run: python3 verify.py --proof ios

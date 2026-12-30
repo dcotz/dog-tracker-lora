@@ -1,5 +1,7 @@
 # Test effectiveness audit
 
+See [unified verification](../README.md#unified-verification) for the fault checks, setup and combined evidence.
+
 The [iOS audit](../ios/README.md#controlled-fault-audit) exercises eight Swift faults. The [Android audit](../android/README.md#controlled-fault-audit) uses a separate Kotlin panel and JVM reports.
 
 The [workflow](../../.github/workflows/effectiveness.yml) runs on branch pushes and manual dispatch. The ordinary regression workflow still checks pull request merges. Both have separate reports. For a local audit install the [dashboard test environment](../README.md#dashboard-integration) and run `python tests/mutations/audit.py` from the repository root with Git available.

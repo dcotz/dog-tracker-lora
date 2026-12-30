@@ -1,5 +1,7 @@
 # Dog Tracking for iPhone
 
+See [unified verification](../../tests/README.md#unified-verification) for the iOS checks, setup and combined evidence.
+
 [Cross-platform packet checks](../../tests/fixtures/README.md#cross-platform-state-sequence) compare the dashboard, Android and iOS after each of 18 synthetic packets.
 
 **1.3.1 (build 41)** · Installation and technical guide · iPhone running iOS 16 or later

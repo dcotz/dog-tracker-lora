@@ -1,5 +1,7 @@
 # Dog Tracking for Android
 
+See [unified verification](../../tests/README.md#unified-verification) for the Android checks, setup and combined evidence.
+
 [Cross-platform packet checks](../../tests/fixtures/README.md#cross-platform-state-sequence) compare the dashboard, Android and iOS after each of 18 synthetic packets.
 
 Native Kotlin field preview **0.1.4 (5)**, minimum SDK 27. The reference tablet is the Samsung Galaxy Tab A SM-T580 running Android 8.1. Davide reported a successful initial run of Dog Tracking on the tablet. See the field checklist for the outstanding device checks.

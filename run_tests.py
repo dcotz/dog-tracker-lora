@@ -45,10 +45,17 @@ def check(component, dashboard):
     if dashboard and component in ("backend", "web"):
         directory = ROOT / "tests" / "dashboard"
         suite.addTests(unittest.TestLoader().discover(str(directory), pattern=f"test_{component}*.py"))
+    inventory = json.loads((ROOT / "tests/python-inventory.json").read_text(encoding="utf-8"))
+    names = inventory["light"] + (inventory["dashboard"] if dashboard else [])
+    expected = sorted(name for name in names if name.startswith(f"test_{component}"))
     result = unittest.TextTestRunner(verbosity=2, resultclass=Results).run(suite)
     failures = [(test.id(), detail) for test, detail in result.failures + result.errors]
     failures.extend((test.id(), "Unexpected success") for test in result.unexpectedSuccesses)
     skipped = [(test.id(), reason) for test, reason in result.skipped + result.expectedFailures]
+    # Negative controls deliberately fail assertions. Their scorer separately
+    # reconstructs the inventory using parent IDs for failed subtests.
+    if not failures and sorted(result.passed) != expected:
+        failures.append((component, "Missing, extra or duplicated tests against python-inventory.json"))
     if not result.passed and not failures:
         failures.append((component, "No passing checks. Suite missing, empty or entirely skipped."))
     return dict(passed=result.passed, failures=failures, skipped=skipped,
@@ -60,7 +67,7 @@ def summary(report):
     lines = [
         f"# Dog Tracker regression checks - {report['result']}",
         "",
-        f"Branch `{branch}` | Commit `{report['commit']}` | {report['trigger']} | {report['started']}",
+        f"Branch `{branch}` | Commit `{report['commit']}` | {report['tree']} | {report['trigger']} | {report['started']}",
         "",
         f"Python {report['python']} | {report['os']} | {report['seconds']} s",
         "",
@@ -102,7 +109,9 @@ def main():
                   python=platform.python_version(), os=platform.system(), components={})
     for name in COMPONENTS if choice == "all" else (choice,):
         report["components"][name] = check(name, report["dashboard"])
-    failed = any(row["failures"] for row in report["components"].values())
+    failed = any(row["failures"] or row["skipped"] for row in report["components"].values())
+    report["tree"] = git("status", "--porcelain") if report["commit"] != "unknown" else None
+    report["tree"] = "unknown" if report["tree"] is None else "dirty" if report["tree"] else "clean"
     report.update(result="FAIL" if failed else "PASS", seconds=round(time.monotonic() - start, 3))
     REPORTS.mkdir(exist_ok=True)
     markdown = summary(report)
