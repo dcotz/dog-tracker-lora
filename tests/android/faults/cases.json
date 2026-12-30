@@ -1,0 +1,85 @@
+[
+  {
+    "id": "equal-fix",
+    "file": "Domain",
+    "before": "return incoming > previous",
+    "after": "return incoming >= previous",
+    "tests": {
+      "TrackerFrameTest.lateImportsCannotReplaceDatedPosition": "assertSame(name, accepted, dog.point)",
+      "ProtocolBoundaryTest.radioOnlyReplacementMustAdvanceBothClocks": "assertFalse(old.acceptsPosition(Clock(rx = 130, report = 100)))"
+    }
+  },
+  {
+    "id": "no-fix",
+    "file": "Wire",
+    "before": "if (get(18) == 1L) return null",
+    "after": "if (get(18) == 99L) return null",
+    "tests": {
+      "TrackerFrameTest.invalidReportsKeepLastPointAndTwoDimensionalFixDropsAltitude": "assertNull(name, Fields(mesh.bytes).point(point.time))"
+    }
+  },
+  {
+    "id": "height",
+    "file": "Wire",
+    "before": "ellipsoid.takeUnless { get(18) == 2L }",
+    "after": "ellipsoid",
+    "tests": {
+      "TrackerFrameTest.newTwoDimensionalFixClearsBothSavedHeights": "assertNull(next.hae)"
+    }
+  },
+  {
+    "id": "radio-clock",
+    "file": "Domain",
+    "before": "candidate > radio)",
+    "after": "candidate >= radio)",
+    "tests": {
+      "ProtocolBoundaryTest.radioOnlyReplacementMustAdvanceBothClocks": "assertFalse(old.acceptsPosition(Clock(rx = 130, radio = 110)))"
+    }
+  },
+  {
+    "id": "identity",
+    "file": "Tracker",
+    "before": "old.node != local ||",
+    "after": "false ||",
+    "tests": {
+      "RecoveryTest.differentHandheldEndsRecovery": "assertFalse(app.ready)"
+    }
+  },
+  {
+    "id": "restore",
+    "file": "Tracker",
+    "before": "restore.remove(identity)",
+    "after": "restore.contains(identity)",
+    "tests": {
+      "RecoveryTest.restoreIntentSurvivesUntilMatchingCompletionConfirmsGpsEnabled": "assertFalse(key in restored.restore)"
+    }
+  },
+  {
+    "id": "revoke",
+    "file": "Tracker",
+    "before": "phone = approved && !gpsPaused",
+    "after": "phone = approved",
+    "tests": {
+      "RecoveryTest.failedRevocationPausesSharingAcrossReconnect": "assertFalse(app.phone)",
+      "RecoveryTest.failedReceiverResetKeepsConsentPaused": "assertFalse(app.phone)"
+    }
+  },
+  {
+    "id": "replay",
+    "file": "Tracker",
+    "before": "m.packet != 0L && lines.any",
+    "after": "m.packet == 0L && lines.any",
+    "tests": {
+      "TrackerFrameTest.onlyGroupTextIsRetainedAndReplaysStayIsolatedByChannel": "assertEquals(1, app.store.history(channel.key).size)"
+    }
+  },
+  {
+    "id": "outcome",
+    "file": "Store",
+    "before": "m.getString(\"state\").replace(\"Sending…\", \"Outcome unknown\")",
+    "after": "m.getString(\"state\")",
+    "tests": {
+      "RecoveryTest.interruptedSubmissionIsNeverRestoredAsSent": "assertEquals(\"Outcome unknown\", Store(app).history(\"demo\").single().state)"
+    }
+  }
+]

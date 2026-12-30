@@ -49,7 +49,7 @@ final class ChatTests: XCTestCase {
         var chat = open()
         XCTAssertFalse(alert(&chat, packet: 1, connected: false))
         XCTAssertEqual(chat.messages.first?.duringSetup, true)
-        XCTAssertFalse(alert(&chat, packet: 1))
+        XCTAssertFalse(alert(&chat, packet: 1), "setup replay")
         XCTAssertFalse(alert(&chat, packet: 2, hiking: false))
         XCTAssertEqual(chat.unread, 2)
         XCTAssertTrue(alert(&chat, packet: 3))
@@ -181,7 +181,7 @@ final class CompassTests: XCTestCase {
         for angle in [-1.0, 360, Double.nan, Double.infinity] { XCTAssertFalse(usable(angle, 0, 0)) }
         XCTAssertFalse(usable(0, -1, 0))
         XCTAssertFalse(usable(0, 30.1, 0))
-        XCTAssertFalse(usable(0, 0, -10))
+        XCTAssertFalse(usable(0, 0, -10), "expired heading")
         XCTAssertFalse(usable(0, 0, 10))
     }
 

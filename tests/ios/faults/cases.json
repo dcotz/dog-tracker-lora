@@ -1,0 +1,74 @@
+[
+  {
+    "id": "equal-fix",
+    "file": "ReportTiming",
+    "before": "return next > previous\n",
+    "after": "return next >= previous\n",
+    "test": "PacketReplayTests/testOlderEqualAndUndatedCannotReplaceDatedFix",
+    "assertion": "XCTAssertFalse",
+    "marker": "same-fix-later-rx"
+  },
+  {
+    "id": "no-fix",
+    "file": "MeshProtocol",
+    "before": "position.integer(18) != 1 else",
+    "after": "position.integer(18) != 4 else",
+    "test": "PacketReplayTests/testInvalidAndNoFixEventsBetweenValidPositions",
+    "assertion": "XCTAssertNil",
+    "marker": "no-fix"
+  },
+  {
+    "id": "height",
+    "file": "MeshProtocol",
+    "before": "if position.integer(18) != 2 {",
+    "after": "if position.integer(18) != 4 {",
+    "test": "PacketReplayTests/testTwoDimensionalFixDropsHeight",
+    "assertion": "XCTAssertNil",
+    "marker": "2D MSL"
+  },
+  {
+    "id": "deferred",
+    "file": "TrackerProfiles",
+    "before": "guard dataAvailable() else",
+    "after": "guard file.isFileURL else",
+    "test": "ProfilePersistenceTests/testUnavailableStorageDefersLatestSnapshotUntilFlush",
+    "assertion": "XCTAssertFalse",
+    "marker": "write before unlock"
+  },
+  {
+    "id": "ownership",
+    "file": "MeshReceiver",
+    "before": "(restore && mode == 0)",
+    "after": "((restore || preference == \"phone\") && mode == 0)",
+    "test": "HikingRecoveryTests/testRestoreOnlyWhenAppOwnsDisabledGPS",
+    "assertion": "XCTAssertEqual",
+    "marker": "restore ownership"
+  },
+  {
+    "id": "identity",
+    "file": "HikeRecovery",
+    "before": "guard device == self.device, node == self.node",
+    "after": "guard node == self.node",
+    "test": "HikingRecoveryTests/testRecoveryRejectsWrongIdentityFirmwareAndMode",
+    "assertion": "XCTAssertFalse",
+    "marker": "changed peripheral"
+  },
+  {
+    "id": "repeat-alert",
+    "file": "MeshReceiver",
+    "before": "added && connected && hiking",
+    "after": "connected && hiking",
+    "test": "ChatTests/testSetupAndNonHikingMessagesDoNotAlert",
+    "assertion": "XCTAssertFalse",
+    "marker": "setup replay"
+  },
+  {
+    "id": "heading",
+    "file": "TrackerCompass",
+    "before": "abs(now.timeIntervalSince(timestamp)) < 10",
+    "after": "abs(now.timeIntervalSince(timestamp)) <= 10",
+    "test": "CompassTests/testHeadingAccuracyAndAge",
+    "assertion": "XCTAssertFalse",
+    "marker": "expired heading"
+  }
+]

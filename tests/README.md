@@ -6,9 +6,13 @@ See the [test effectiveness audit](mutations/README.md) for controlled faults an
 
 ## iOS
 
+See the [iOS fault audit](ios/README.md#controlled-fault-audit) for targeted controls on committed production code.
+
 The [iOS workflow](ios/README.md) builds the iPhone app and runs XCTest including shared FromRadio replay, disposable profile and chat storage, hiking recovery, alert rules and compass calculations on a fresh simulator. See [Product → Test](../apps/ios/README.md#simulator-checks) for an interactive run. The iOS report is separate from the Python and Android counts.
 
 ## Android
+
+The separate [controlled fault audit](android/README.md#controlled-fault-audit) scores the JVM suite against nine temporary production changes.
 
 The [Android workflow](android/README.md) builds the debug APK and runs JVM and simulated API 27 [protocol and recovery checks](android/README.md#protocol-and-recovery) independently of the Python runner. Its report and counts are separate. See [Gradle and Android Studio instructions](../apps/android/README.md#local-jvm-checks).
 

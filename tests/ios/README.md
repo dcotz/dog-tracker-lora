@@ -51,3 +51,15 @@ Each store test uses a unique temporary directory. Both the pre-write guard and 
 | Compass | 5 | True bearings across the date line, direction wrap, heading freshness and accuracy, distance units and profile colour |
 
 Duplicate suppression is bounded by the last 100 messages per channel. An evicted ID or a missing ID can alert again. Tests use disposable transcripts and pure alert decisions. No notification is posted. Interruption text and restart outcomes are checked directly. Verify the actual 15-second timer, late callbacks, lock-screen presentation, heading sensor and rendered arrow on a physical phone.
+
+## Controlled fault audit
+
+Use **Actions → iOS fault audit** on a branch push or manual dispatch, or run `python3 tests/ios/audit.py` from the repository root on macOS with Git, Python 3.10+, Xcode 16 and a compatible iPhone simulator runtime. Prefer hosted runs on slower Macs. The audit uses committed HEAD. Keep the checkout clean so the runner and scheme match the commit.
+
+The [workflow](../../.github/workflows/ios-audit.yml) runs the complete [42-method baseline](faults/inventory.txt) followed by one declared method for each of [eight faults](faults/cases.json). Each run gets separate source, derived data and XCTest evidence on one disposable simulator. Each fault changes one production expression temporarily. No fault is applied to your checkout.
+
+- **DETECTED** requires the named test and expected assertion failure with its specific diagnostic.
+- **SURVIVED** means the targeted test passed despite the change.
+- **INVALID** includes skips, inventory drift, compilation or infrastructure errors, timeouts and unrelated failures. A failed baseline stops the audit.
+
+Inspect replay order, no-fix, 2D altitude, deferred writes, restore ownership, receiver identity, repeat alerts and heading expiry separately. Only a complete set of detections passes. Update the inventory and markers when intentionally changing tests. Review Markdown, JSON, logs and XCTest bundles in `test-reports/ios-audit/<run>/` or the workflow artifact. Allow up to 15 minutes for the baseline and eight per fault within a 36-minute execution budget and 42-minute CI limit. A cancelled runner or missing report provides no passing evidence. This is a targeted assessment, not hardware or exhaustive fault coverage.

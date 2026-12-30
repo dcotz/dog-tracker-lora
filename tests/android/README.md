@@ -17,3 +17,17 @@ The [starter tests](../../apps/android/app/src/test/java/com/dcotz/dogtracking/D
 Robolectric runs the Android-dependent cases on a simulated API 27 framework using private temporary app storage. Test setup supplies connection state. No GATT operation, real service start or device permission is required.
 
 Use the [normal Gradle commands](../../apps/android/README.md#local-jvm-checks) or append `--tests '*TrackerFrameTest'` to `:app:testDebugUnitTest` to isolate frame replay. Keep the device matrix separate, including hardware connection timing, actual GPS writes, failed storage on-device, background operation and notifications.
+
+## Controlled fault audit
+
+From the repository root run `python3 tests/android/audit.py` (Windows PowerShell `py -3 tests/android/audit.py`). Use Python 3.10+, Git, JDK 17 and the SDK described above. Export ANDROID_HOME and allow Gradle and Robolectric dependency downloads. Use a clean development environment without release signing variables. The [workflow](../../.github/workflows/android-audit.yml) runs on each branch push tip and manual dispatch. No device or signing credentials are needed.
+
+The runner reads committed HEAD, excluding uncommitted changes. It expands only the Android project, shared fixtures and panel into a new temporary directory for every run. Gradle dependency caches may be shared. Build outputs and test XML are fresh. The local limit is six minutes per run and 24 minutes overall for Gradle, with a 28-minute CI job limit.
+
+The clean baseline must pass all [26 named JVM tests](faults/inventory.txt). The [nine cases](faults/cases.json) independently alter fix ordering, no-fix handling, 2D height, radio time, receiver identity, GPS restoration, paused consent on reconnect, message replay and interrupted submission storage. A temporary Gradle init script allows assertion failures through to the XML scorer. Normal builds are unchanged.
+
+- **DETECTED** requires the exact declared failing tests and Kotlin assertion statements.
+- **SURVIVED** means all tests passed with the fault present.
+- **INVALID** covers build or setup errors, changed test inventory, skips, missing evidence and unexpected failures. A bad baseline stops the audit.
+
+Only a complete panel of detections passes. Review the Markdown, JSON, logs and compressed XML under `test-reports/android-audit/<run>/` or download the workflow artifact. Update inventory and assertion expectations alongside intentional test changes after reviewing the evidence. These simulated checks do not prove physical recovery or consent revocation after process restart.

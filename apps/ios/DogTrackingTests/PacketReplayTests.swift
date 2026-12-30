@@ -113,7 +113,7 @@ final class PacketReplayTests: XCTestCase {
         XCTAssertEqual(try position(three).point?.msl, 80)
         let flat = try XCTUnwrap(position(frame("equator")).point)
         XCTAssertEqual(flat.latitude, 0)
-        XCTAssertNil(flat.msl)
+        XCTAssertNil(flat.msl, "2D MSL")
         XCTAssertNil(flat.ellipsoid)
         XCTAssertEqual(try position(frame("first")).point?.msl, 0)
     }

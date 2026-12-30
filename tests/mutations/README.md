@@ -1,5 +1,7 @@
 # Test effectiveness audit
 
+The [iOS audit](../ios/README.md#controlled-fault-audit) exercises eight Swift faults. The [Android audit](../android/README.md#controlled-fault-audit) uses a separate Kotlin panel and JVM reports.
+
 The [workflow](../../.github/workflows/effectiveness.yml) runs on branch pushes and manual dispatch. The ordinary regression workflow still checks pull request merges. Both have separate reports. For a local audit install the [dashboard test environment](../README.md#dashboard-integration) and run `python tests/mutations/audit.py` from the repository root with Git available.
 
 The audit reads **committed HEAD**. Uncommitted fixes are excluded. It runs the full dashboard-enabled baseline, then applies each [case](cases.json) to a fresh temporary Git archive and reruns the affected component. Only the local disposable test service is started. No radios or external tiles are used. The original source stays untouched. Allow up to two concurrent test processes plus browser children.
