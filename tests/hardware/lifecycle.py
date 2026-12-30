@@ -403,7 +403,7 @@ def verdict(stages):
     return h.BLOCKED, 2
 
 
-def main():
+def main(argv=None, write=h.write_report):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--case", choices=("H06", "H07"), required=True)
@@ -411,7 +411,7 @@ def main():
     parser.add_argument("--seconds", type=int, default=180, help="per fresh GPS observation window")
     parser.add_argument("--supervised", action="store_true")
     parser.add_argument("--signed-ios", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if not 5 <= args.seconds <= 900 or (args.signed_ios and args.target != "iphone"):
         parser.error("use 5–900 seconds and signed XCTest only for the iPhone target")
     initial = checked(lambda: (h.PASS, args.config.read_bytes()) if args.config.stat().st_size <= 16384
@@ -438,7 +438,7 @@ def main():
     status, code = verdict(stages)
     if any(r["status"] == h.FAIL for r in rows):
         status, code = h.FAIL, 1
-    return h.write_report(args.case, rows, status, code)
+    return write(args.case, rows, status, code)
 
 
 if __name__ == "__main__":
