@@ -172,3 +172,24 @@ For an authorised physical test add `--supervised` in a local interactive termin
 5. On interruption, timeout or failure after the action prompt, follow the restoration prompt and verify the original session before leaving. The runner checks readiness again even on failed cases. If the terminal is lost or restoration is unconfirmed, restore through the original owner and rerun the read-only checks. No unattended rollback is possible.
 
 Separate schema 1 reports retain stage outcomes without profile names, IDs, coordinates or raw process data. Exit 0 requires all six stages, including restoration. Contradictions fail, missing evidence blocks, and dependent stages remain NOT RUN. Run `python3.12 tests/hardware/lifecycle_controls.py -v` for the isolated controls.
+
+## H08 Mesh Toolkit Wi-Fi recording
+
+Use the Mac with a clean checkout, H01 mapping and verified H02 dashboard launcher. Run from the repository root. Start with the read-only ownership check.
+
+```sh
+python3.12 tests/hardware/toolkit.py
+python3.12 tests/hardware/toolkit_controls.py -v
+```
+
+The first command should block at release (exit 2). The second uses fictional packets and the real CSV writer without hardware. For an attended capture, use a Python 3.12 environment with the [radio dependencies](../../libraries/radio/requirements.txt) installed. Confirm exclusive access, a numeric SARN address, no automatic service restart and a way to relaunch **the original dashboard revision** with its original database, port and binding. If any prerequisite is uncertain, leave it running.
+
+```sh
+python3.12 tests/hardware/toolkit.py --supervised --seconds 180
+```
+
+1. Wait for the stop prompt. Stop only the verified dashboard using its normal service controls. Confirm with READY within 90 seconds. The runner checks process exit, listener, database, lock and socket release twice before connecting. Never run another client or supervisor during this window.
+2. Wait for the recording and shutdown. This uses the [desktop recorder](../../apps/desktop/position_logger/position_logger.py) with the production Wi-Fi session, not GUI automation. It checks receiver identity, deduplicated non-MQTT TIFF positions with packet IDs, row values, receipt times, gaps, closure and socket release. A stationary tracker is fine. No eligible packets means BLOCKED. This checks arrival and recording, not GPS fix freshness. Choose 5–900 seconds plus up to 120 seconds for setup and cleanup before worker termination. Temporary CSV data stays local and is removed on normal cleanup.
+3. At the restore prompt relaunch the same verified dashboard, wait for SARN to connect and type READY within 90 seconds. Restoration is checked even after an interruption or failed capture. If ownership is uncertain, never launch a competing client. Check the original service manually if the terminal is lost or restoration is unconfirmed. The runner never controls dashboard processes. Ownership checks are snapshots and cannot prevent a competing external start.
+
+Reports use the H01 directory and exit codes. Only complete evidence including verified restoration can pass. No settings, outbound mesh messages or production data files are requested or modified by the runner.
