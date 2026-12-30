@@ -130,6 +130,30 @@ class ScopeChecks(unittest.TestCase):
         self.assertEqual(ci_scope.select("candidate", ["apps/ios/Example.swift", "libraries/radio/usb.py"])[0],
                          ["python", "ios"])
 
+        bench = ["tests/hardware/preflight.py", "tests/hardware/controls.py",
+                 "tests/hardware/config.example.json", "tests/hardware/README.md",
+                 "README.md", "tests/README.md"]
+        for mode in ("candidate", "main", "push"):
+            suites, reason = ci_scope.select(mode, bench)
+            self.assertEqual(suites, [])
+            self.assertIn("HIL only", reason)
+        for path, expected in [
+            ("apps/android/app/build.gradle", ["android"]),
+            ("apps/web/feed.js", ["python"]),
+            ("apps/ios/DogTracking/MeshReceiver.swift", ["ios"]),
+            ("libraries/radio/session.py", ["python"]),
+            ("ci_scope.py", ci_scope.NORMAL),
+            ("tests/report_controls.py", ci_scope.NORMAL),
+            (".github/workflows/fast.yml", ci_scope.NORMAL),
+            ("tests/fixtures/frames.json", ci_scope.NORMAL),
+            ("tests/hardware-other/tool.py", ci_scope.NORMAL),
+            ("unknown", ci_scope.NORMAL),
+        ]:
+            with self.subTest(mixed=path):
+                self.assertEqual(ci_scope.select("candidate", bench + [path])[0], expected)
+        self.assertEqual(ci_scope.select("manual", bench)[0], ci_scope.NORMAL)
+        self.assertEqual(ci_scope.select("manual_with_audits", bench)[0], ci_scope.ALL)
+
     def test_push_never_requests_an_expensive_suite(self):
         for mode in ("push", "main"):
             for paths in [None, [], ["ci_scope.py"], ["apps/ios/app.swift"], ["apps/android/app.gradle"],
