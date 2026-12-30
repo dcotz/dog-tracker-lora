@@ -2,10 +2,9 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
 import secrets
-import time
 from typing import Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -13,6 +12,7 @@ from . import ROOT
 from .selection import Endpoint, Transport
 from .access import install_access
 from .receiver import Receiver
+from .snapshots import install_snapshots
 from .state import Store
 
 
@@ -98,44 +98,7 @@ def create_app(path, host, password, override, *, alias=None):
         response.set_cookie("dashboard", cookie, httponly=True, samesite="strict")
         return response
 
-    def snapshot():
-        routes = {node: route for node, route in store.tracks.routes.items()
-                  if node in store.profiles or node == radio.local_id}
-        return dict(routes=routes, routeOptions=store.tracks.options,
-                    profiles=store.profiles, observed=radio.observations(), receiver=radio.info(), messages=list(radio.messages))
-
-    @app.get("/api/state")
-    async def state():
-        return dict(snapshot(), now=time.time())
-
-    @app.websocket("/live")
-    async def stream(ws: WebSocket):
-        if not local(ws) or not allowed(ws):
-            await ws.close()
-            return
-        await ws.accept()
-        previous = None
-        heartbeat = 0
-        try:
-            while True:
-                # A slow browser may skip revisions but never holds up the radio.
-                data = snapshot()
-                data["profiles"] = store.profiles.copy()
-                if data != previous or time.monotonic() >= heartbeat:
-                    await ws.send_json(dict(data, now=time.time()))
-                    previous = data
-                    heartbeat = time.monotonic() + 10
-                try:
-                    event = await asyncio.wait_for(ws.receive(), timeout=.4)
-                except asyncio.TimeoutError:
-                    continue
-                if event["type"] == "websocket.disconnect":
-                    return
-                # Commands only use REST. This stream is read-only.
-                await ws.close(code=1008)
-                return
-        except (WebSocketDisconnect, OSError):
-            return
+    install_snapshots(app, store, radio, local, allowed)
 
     @app.put("/api/map-label", dependencies=admin)
     async def map_label(data: MapLabel):

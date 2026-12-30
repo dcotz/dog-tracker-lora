@@ -94,7 +94,22 @@ class AccessTests(DashboardCase):
                 self.fail("Foreign origin accepted")
         self.assertEqual(rejected.exception.response.status_code, 403)
         with connect(url, origin=self.url, open_timeout=3, close_timeout=2) as ws:
-            self.assertEqual(json.loads(ws.recv(timeout=3))["profiles"], {})
+            guest = self.client()
+
+            def check_snapshot():
+                live = json.loads(ws.recv(timeout=3))
+                initial = guest.get("/api/state").json()
+                # The two reads are stamped independently on the server.
+                for snapshot in (live, initial):
+                    self.assertIsInstance(snapshot.pop("now"), (int, float))
+                self.assertEqual(live, initial)
+                return live["profiles"]
+
+            self.assertEqual(check_snapshot(), {})
+            admin = self.admin()
+            self.assertEqual(admin.put("/api/profile?create=true", data=PROFILE).status, 200)
+            self.assertEqual(check_snapshot()[NODE]["name"], PROFILE["name"])
+            self.assertEqual(guest.delete("/api/profile/" + NODE).status, 403)
             ws.send("unexpected command")
             with self.assertRaises(ConnectionClosedError) as closed:
                 ws.recv(timeout=3)

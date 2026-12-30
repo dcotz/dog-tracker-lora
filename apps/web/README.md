@@ -1,4 +1,4 @@
-# Dog Tracking web dashboard · 0.2.3
+# Dog Tracking web dashboard · 0.2.4
 
 The frontend ships with the backend checkout. Use the same commit for both. No npm install is needed. Use the [server setup](../../backend/tracking_service/README.md) to start the dashboard. Open the printed address in a browser. Do not open index.html directly. Every browser uses the same home receiver and shared register. For a second device use the [trusted LAN setup](../../backend/tracking_service/README.md#trusted-lan-access). The address 127.0.0.1 always points to the device running the browser.
 
@@ -87,7 +87,7 @@ These are manual checks to run with real equipment. See [verification status](..
 6. On two disposable profiles, start both tracks and stop one. Check that the other keeps collecting. Select the pair and verify the distance follows the latest markers. Confirm the saved route survives a restart. Clear a test route and verify the other remains. Reducing the history limit affects everyone, so use a separate data folder for destructive checks.
 7. With a valid MapTiler key, check Hybrid on both maps. Confirm that switching layers preserves the draft point and zoom. Remove only disposable profiles.
 
-For maintainers, [index.html](index.html) contains the four views, [style.css](style.css) handles desktop/mobile layout and [app.js](app.js) renders snapshots and sends commands. No frontend compilation step.
+For maintainers, [index.html](index.html) contains the four views, [style.css](style.css) handles desktop/mobile layout and [app.js](app.js) renders snapshots and handles user input. Its native module dependency [feed.js](feed.js) owns same-origin requests, viewer login, the live socket and reconnection. It passes each complete snapshot and its local receipt time to the view. Commands are never retried automatically. Serve both files through the backend. No frontend compilation step.
 
 ## Automated dashboard verification
 

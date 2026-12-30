@@ -7,6 +7,7 @@ import socket
 from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
+from unittest.mock import Mock
 from unittest.mock import patch
 
 from playwright.sync_api import sync_playwright
@@ -91,3 +92,32 @@ class DashboardCase(unittest.TestCase):
             base_url=self.url, storage_state=storage_state, extra_http_headers={"Origin": self.url}, timeout=5000)
         self.addCleanup(client.dispose)
         return client
+
+    def attach_sender(self, generation):
+        """Use a real session with a controllable final radio submission."""
+        from radio.session import ReceiverSession
+
+        self.reply = Future()
+        self.send = Mock(return_value=self.reply)
+
+        async def attach():
+            # Keep the real Receiver.send, channel state and snapshot. Only the
+            # handoff to the transport is replaced by a controlled SDK outcome.
+            session = ReceiverSession("synthetic", "USB")
+            session._handle("ready", 0x10000001)
+            session._handle("channels", {1: "Example"})
+            session.send_text = self.send
+            self.receiver.session = session
+            self.receiver.sub = session.subscribe()
+            self.receiver.generation = generation
+
+        asyncio.run_coroutine_threadsafe(attach(), self.loop).result(timeout=3)
+        self.addCleanup(self.detach_sender)
+
+    def detach_sender(self):
+        async def release():
+            session = self.receiver.session
+            session.unsubscribe(self.receiver.sub)
+            session.disconnect()
+
+        asyncio.run_coroutine_threadsafe(release(), self.loop).result(timeout=3)
