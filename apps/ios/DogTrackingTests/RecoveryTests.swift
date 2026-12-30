@@ -242,6 +242,39 @@ final class HikingRecoveryTests: XCTestCase {
         item.perform()
     }
 
+    func testRetryDelayAndExclusiveLinkGates() {
+        var pending = recovery()
+        func delay(hiking: Bool = true, active: Bool = false, queued: Bool = false,
+                   cancelling: Bool = false, powered: Bool = true) -> TimeInterval? {
+            pending.retryDelay(hiking: hiking, hasActiveLink: active, retryQueued: queued,
+                               cancelling: cancelling, poweredOn: powered)
+        }
+        for (attempt, seconds) in [0.0, 3.0, 6.0, 9.0].enumerated() {
+            pending.attempts = attempt
+            XCTAssertEqual(delay(), seconds)
+        }
+        XCTAssertNil(delay(hiking: false))
+        XCTAssertNil(delay(active: true))
+        XCTAssertNil(delay(queued: true))
+        XCTAssertNil(delay(cancelling: true))
+        XCTAssertNil(delay(powered: false))
+    }
+
+    func testRetryCallbackProtectsNewSessionAndReleasesBlockedWork() {
+        let epoch = UUID()
+        func action(stale: Bool = false, stopped: Bool = false, powered: Bool = true,
+                    active: Bool = false) -> HikeRecovery.RetryAction {
+            HikeRecovery.retryAction(scheduledEpoch: stale ? UUID() : epoch, currentEpoch: epoch,
+                                     pending: stopped ? nil : recovery(), poweredOn: powered, hasActiveLink: active)
+        }
+        XCTAssertEqual(action(stale: true), .ignore)
+        XCTAssertEqual(action(stopped: true), .ignore)
+        XCTAssertEqual(action(stale: true, powered: false), .ignore)
+        XCTAssertEqual(action(powered: false), .release)
+        XCTAssertEqual(action(active: true), .release)
+        XCTAssertEqual(action(), .reconnect)
+    }
+
     private func health(phone: Bool, fixAge: Double?, writeAge: Double? = nil,
                         started: Double? = 100, connected: Bool = true,
                         pending: HikeRecovery? = nil) -> HikingHealth {

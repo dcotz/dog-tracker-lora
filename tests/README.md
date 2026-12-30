@@ -28,9 +28,9 @@ Open **Actions → Dog Tracker verification → Summary**. Download the verifica
 | --- | ---: | ---: |
 | [Python including dashboard](python-inventory.json) | 58 | [16](mutations/cases.json) |
 | [Android](android/faults/inventory.txt) | 27 | [9](android/faults/cases.json) |
-| [iOS](ios/faults/inventory.txt) | 43 | [8](ios/faults/cases.json) |
+| [iOS](ios/faults/inventory.txt) | 45 | [8](ios/faults/cases.json) |
 
-These are 128 distinct regression methods and 33 deliberately selected faults. They are not a line-coverage percentage. Keep the inventories and declared assertions aligned with intentional changes. [Report controls](report_controls.py) exercise rejection of false positives separately.
+These are 130 distinct regression methods and 33 deliberately selected faults. They are not a line-coverage percentage. Keep the inventories and declared assertions aligned with intentional changes. [Report controls](report_controls.py) exercise rejection of false positives separately.
 
 ### Full local launch
 
