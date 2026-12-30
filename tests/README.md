@@ -136,7 +136,7 @@ The radio and desktop suites inject events at the worker boundary. They exercise
 
 ## Dashboard integration
 
-The backend packet contract needs the dashboard requirements including the Meshtastic SDK. The default local commands and double-click launchers remain dependency-free. CI adds `--dashboard` automatically. To reproduce the expanded run locally, activate a disposable Python 3.12 virtual environment at the repo root and run
+The backend packet contract needs the dashboard requirements including the Meshtastic SDK. The lightweight Python checks use only the standard library. Push feedback and main sanity omit browser integration. The full Python CI suite adds `--dashboard` when selected for a merge candidate or requested manually. To reproduce the expanded run locally, activate a disposable Python 3.12 virtual environment at the repo root and run
 
 ```sh
 python -m pip install -r tests/dashboard/requirements.txt

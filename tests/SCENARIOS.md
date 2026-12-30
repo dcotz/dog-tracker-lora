@@ -53,6 +53,8 @@ Use synthetic receiver R = `!10000001`, tracker A = `!20000001`, tracker B = `!2
 
 ## Evidence record
 
+**Device launch check at [PR #67 main](https://github.com/dcotz/dog-tracker-lora/commit/028863f4f7d4f3895395f14595f90bc47fb5e65f)** — Android 0.1.4 (5) and iOS 1.3.1 (41) built, installed and launched on the Galaxy Tab A and iPhone respectively. Davide reported normal initial operation. This check covers startup only. Record Bluetooth recovery, locked-screen tracking and field behaviour separately.
+
 Record one result per scenario and platform. Use **passed**, **failed**, **blocked**, **not run** or **not applicable**. A desk review cannot establish a physical pass. D1 is implemented in Android 0.1.1 and awaits device verification. D2–D5 remain proposals. Record observed behaviour separately from the target.
 
 ```text
