@@ -16,7 +16,7 @@ Find each result in `test-reports/ios/run-*/` or download the iOS Actions artifa
 
 ## Expected inventory
 
-Expect 43 passes and zero skips. Four timing checks run alongside 12 [packet tests](../../apps/ios/DogTrackingTests/PacketReplayTests.swift). Compare the report count with this inventory when reviewing a run. The Xcode test bundle reads all 19 [shared frames](../fixtures/frames.json) from the repository. Only the test target copies the file.
+Expect 45 passes and zero skips. Four timing checks run alongside 12 [packet tests](../../apps/ios/DogTrackingTests/PacketReplayTests.swift). Compare the report count with this inventory when reviewing a run. The Xcode test bundle reads all 19 [shared frames](../fixtures/frames.json) from the repository. Only the test target copies the file.
 
 | Group | Methods | Expected result |
 | --- | ---: | --- |
@@ -31,12 +31,13 @@ The suite calls MeshProtocol.decode, ReportTiming and MeshReceiver.Reading.warni
 
 ### Storage and recovery
 
-[RecoveryTests](../../apps/ios/DogTrackingTests/RecoveryTests.swift) contributes another 14 methods.
+[RecoveryTests](../../apps/ios/DogTrackingTests/RecoveryTests.swift) contributes another 16 methods.
 
 | Group | Methods | Expected result |
 | --- | ---: | --- |
 | Profiles | 4 | Selection and visibility survive reload, legacy dogs remain readable, duplicate identities are rejected, changing ID drops readings, newer 2D fixes clear heights and battery timestamps remain independent |
 | Storage faults | 3 | Corrupt bytes survive, failed writes do not publish, a deferred snapshot flushes on simulated unlock |
+| Retry scheduling | 2 | Check immediate and 3/6/9 second delays, exclusive access, stopped or stale callbacks and radio changes during backoff. Actual dispatch timing and Bluetooth callbacks require a device. |
 | GPS and recovery | 5 | Scope consent to both identifiers, restore only owned GPS changes, consume matching setup completions once, reject mismatched recovery state and cancel pending retries |
 | Hiking health | 2 | Distinguish phone fix (30 s), write and receiver (90 s) thresholds, disconnected, inactive and reconnecting states |
 
@@ -57,7 +58,7 @@ Duplicate suppression is bounded by the last 100 messages per channel. An evicte
 
 Use **Actions → iOS fault audit** on a branch push or manual dispatch, or run `python3 tests/ios/audit.py` from the repository root on macOS with Git, Python 3.10+, Xcode 16 and a compatible iPhone simulator runtime. Prefer hosted runs on slower Macs. The audit uses committed HEAD. Keep the checkout clean so the runner and scheme match the commit.
 
-The [workflow](../../.github/workflows/ios-audit.yml) runs the complete [43-method baseline](faults/inventory.txt) followed by one declared method for each of [eight faults](faults/cases.json). Each run gets separate source, derived data and XCTest evidence on one disposable simulator. Each fault changes one production expression temporarily. No fault is applied to your checkout.
+The [workflow](../../.github/workflows/ios-audit.yml) runs the complete [45-method baseline](faults/inventory.txt) followed by one declared method for each of [eight faults](faults/cases.json). Each run gets separate source, derived data and XCTest evidence on one disposable simulator. Each fault changes one production expression temporarily. No fault is applied to your checkout.
 
 - **DETECTED** requires the named test and expected assertion failure with its specific diagnostic.
 - **SURVIVED** means the targeted test passed despite the change.

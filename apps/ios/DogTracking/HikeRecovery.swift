@@ -26,6 +26,26 @@ struct HikeRecovery {
         hiking && recoverable && !reason.isEmpty && (pending?.attempts ?? 4) < 4
     }
 
+    /// A zero delay runs synchronously. A nil delay leaves resumption to the
+    /// next Bluetooth state or cancellation callback. canRetry owns the limit.
+    func retryDelay(hiking: Bool, hasActiveLink: Bool, retryQueued: Bool,
+                    cancelling: Bool, poweredOn: Bool) -> TimeInterval? {
+        guard hiking, !hasActiveLink, !retryQueued, !cancelling, poweredOn else { return nil }
+        return TimeInterval(attempts * 3)
+    }
+
+    enum RetryAction: Equatable {
+        case ignore, release, reconnect
+    }
+
+    /// A callback from a previous session must never clear a newer work item.
+    /// Current work releases its slot even if Bluetooth changed during backoff.
+    static func retryAction(scheduledEpoch: UUID, currentEpoch: UUID, pending: HikeRecovery?,
+                            poweredOn: Bool, hasActiveLink: Bool) -> RetryAction {
+        guard scheduledEpoch == currentEpoch, pending != nil else { return .ignore }
+        return poweredOn && !hasActiveLink ? .reconnect : .release
+    }
+
     static func cancelRetry(_ work: inout DispatchWorkItem?) {
         work?.cancel()
         work = nil

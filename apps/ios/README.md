@@ -248,6 +248,8 @@ The target merges HikingInfo.plist with generated Info.plist settings for locati
 
 ### Bluetooth recovery in build 40
 
+[HikeRecovery](DogTracking/HikeRecovery.swift) decides when to schedule a retry and whether a delayed callback still belongs to the current session. A stale callback leaves newer queued work alone. A current callback releases its slot even if the radio became unavailable. MeshReceiver remains the sole Bluetooth owner and schedules work on the main queue.
+
 MeshReceiver retains the hike start time and a volatile HikeRecovery snapshot across BLE errors and automatic position write failures or timeouts. One Core Bluetooth request can wait for range indefinitely. Failed attempts retry after 3, 6 and 9 seconds when iOS permits execution. Discovery and sync retain their 45 and 180 second deadlines. An outstanding teardown must complete within 10 seconds of app execution. A fresh sync must match the Bluetooth identifier, mesh ID, firmware, GPS mode, fixed flag and selected source. Missing verification data ends the hike. No interrupted messages or position writes are replayed.
 
 HikingAlerts schedules a local warning at interruption for delivery after 60 seconds and cancels it on successful recovery or Stop. HikeHistory saves 80 recent UTC events under Application Support/HikeDiagnostics, excluded from backup and accessible after first unlock. Consent to resume is in memory only. There is no process restoration after termination.

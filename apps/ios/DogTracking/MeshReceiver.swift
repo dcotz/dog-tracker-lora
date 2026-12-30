@@ -667,13 +667,19 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     /// Keep a single pending request. Never scan for a different radio or
     /// start another write before cancellation of the previous link completes.
     private func resumeLink() {
-        guard let recovery, hiking, active == nil, retryWork == nil,
-              cancelling == nil, central.state == .poweredOn else { return }
+        guard let recovery,
+              let delay = recovery.retryDelay(hiking: hiking, hasActiveLink: active != nil,
+                                             retryQueued: retryWork != nil, cancelling: cancelling != nil,
+                                             poweredOn: central.state == .poweredOn) else { return }
         let token = epoch
         let work = DispatchWorkItem { [weak self] in
-            guard let self, self.epoch == token, self.recovery != nil else { return }
+            guard let self else { return }
+            let action = HikeRecovery.retryAction(scheduledEpoch: token, currentEpoch: self.epoch,
+                                                  pending: self.recovery, poweredOn: self.central.state == .poweredOn,
+                                                  hasActiveLink: self.active != nil)
+            guard action != .ignore else { return }
             self.retryWork = nil
-            guard self.central.state == .poweredOn, self.active == nil else { return }
+            guard action == .reconnect else { return }
             guard let device = self.central.retrievePeripherals(withIdentifiers: [recovery.device]).first else {
                 self.rejectRecovery()
                 return
@@ -683,8 +689,8 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
             self.beginConnection(device, name: self.savedReceiver?.name ?? "Handheld", reconnecting: true)
         }
         retryWork = work
-        if recovery.attempts == 0 { work.perform() }
-        else { DispatchQueue.main.asyncAfter(deadline: .now() + Double(recovery.attempts * 3), execute: work) }
+        if delay == 0 { work.perform() }
+        else { DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work) }
     }
 
     private func rejectRecovery() {
