@@ -52,8 +52,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         guard hiking else { return }
         let interrupted = recovery != nil
         recovery = nil
-        retryWork?.cancel()
-        retryWork = nil
+        HikeRecovery.cancelRetry(&retryWork)
         HikingAlerts.shared.cancelInterruption()
         history.note("Hike stopped")
         hikeStart = nil
@@ -97,8 +96,12 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     private var lastSupply: Date?
     private var lastPositionWrite: Date?
     private var gpsKey: String? {
-        guard let active, let localID, localID != 0, localID != UInt32.max else { return nil }
-        return "gps.\(active.identifier.uuidString).\(localID)"
+        Self.gpsKey(device: active?.identifier, node: localID)
+    }
+
+    static func gpsKey(device: UUID?, node: UInt32?) -> String? {
+        guard let device, let node, node != 0, node != UInt32.max else { return nil }
+        return "gps.\(device.uuidString).\(node)"
     }
     private var preference: String {
         guard let gpsKey else { return "" }
@@ -136,12 +139,17 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         }
     }
 
+    /// Only restore a receiver that this app disabled, including interrupted restores.
+    static func gpsChange(phone: Bool, mode: UInt32, preference: String) -> (restore: Bool, write: Bool) {
+        let restore = preference == "phoneRestore" || (preference == "restore" && mode == 0)
+        return (restore, phone ? mode == 1 : (restore && mode == 0))
+    }
+
     /// Called only after the user confirms a source change for this session.
     func chooseGPS(phone: Bool, session: UUID) {
         guard !hiking, session == chatSession, canChangeGPS, let gpsKey, let settings = gpsSettings,
               let active, let output, let localID else { return }
-        let restore = preference == "phoneRestore" || needsRestore
-        let writeMode = phone ? settings.mode == 1 : (restore && settings.mode == 0)
+        let (restore, writeMode) = Self.gpsChange(phone: phone, mode: settings.mode, preference: preference)
         if writeMode {
             guard let data = settings.change(enabled: !phone, receiver: localID),
                   data.count <= active.maximumWriteValueLength(for: .withResponse) else {
@@ -238,6 +246,13 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     @Published private(set) var downloadingNodes = false
     @Published private(set) var directoryStatus: String?
     private var syncRequest: MeshProtocol.SyncRequest?
+
+    /// Consume the matching completion once. Late replies cannot complete another request type.
+    static func consumeCompletion(_ id: UInt32, pending: inout MeshProtocol.SyncRequest?) -> MeshProtocol.SyncRequest? {
+        guard let request = pending, request.rawValue == id else { return nil }
+        pending = nil
+        return request
+    }
     private var directoryStart: TimeInterval = 0
     private var directoryCount = 0
 
@@ -550,15 +565,15 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
             history.note("Link interrupted • recovery started")
             HikingAlerts.shared.interruption(after: 60)
         }
-        let retry = resume && recovery != nil && (recovery?.attempts ?? 0) < 4
+        let retry = HikeRecovery.canRetry(hiking: hiking, recoverable: recoverable,
+                                          reason: reason, pending: recovery)
         if !retry {
             let failed = hiking && recoverable && !reason.isEmpty
             recovery = nil
             stopHike(reason.isEmpty ? nil : "Hiking ended • Check the link and start again.")
             if failed { HikingAlerts.shared.interruption(after: 1) }
         }
-        retryWork?.cancel()
-        retryWork = nil
+        HikeRecovery.cancelRetry(&retryWork)
         epoch = UUID()
         flushChats()
         signalCharacteristic = nil
@@ -880,11 +895,9 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                 if let id = localID, let name = shortNames[id] { receiverName = name }
                 // A BLE link alone does not establish a usable Meshtastic session.
                 if let original = recovery {
-                    guard peripheral.identifier == original.device, localID == original.node,
-                          !firmware.isEmpty, firmware == original.firmware, let settings = gpsSettings,
-                          settings.mode == original.mode, settings.fixed == original.fixed,
-                          !original.phone || (supportedGPS && settings.mode != 1 && preference.hasPrefix("phone"))
-                    else { return rejectRecovery() }
+                    guard original.accepts(device: peripheral.identifier, node: localID, firmware: firmware,
+                                           settings: gpsSettings, supportedGPS: supportedGPS,
+                                           preference: preference) else { return rejectRecovery() }
                     verifySource()
                     guard usePhone == original.phone else { return rejectRecovery() }
                     recovery = nil
@@ -984,8 +997,7 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
                     watchDirectory()
                 }
             case .complete(let id):
-                if let request = syncRequest, id == request.rawValue {
-                    syncRequest = nil
+                if let request = Self.consumeCompletion(id, pending: &syncRequest) {
                     if request == .nodes {
                         finishDirectoryIfReady()
                     } else {

@@ -61,10 +61,15 @@ final class TrackerProfiles: ObservableObject {
     var items: [TrackerProfile] { snapshot.items }
     var selected: UInt32? { snapshot.selected }
 
-    init() {
+    private let dataAvailable: () -> Bool
+
+    /// Use a private support directory by default. Tests can supply a disposable root
+    /// and exercise deferred saves without changing device protection settings.
+    init(root: URL? = nil, dataAvailable: @escaping () -> Bool = { UIApplication.shared.isProtectedDataAvailable }) {
+        self.dataAvailable = dataAvailable
         do {
             let manager = FileManager.default
-            let support = try manager.url(for: .applicationSupportDirectory, in: .userDomainMask,
+            let support = try root ?? manager.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                           appropriateFor: nil, create: true)
             var directory = support.appendingPathComponent("TrackerProfiles", isDirectory: true)
             try manager.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -161,7 +166,7 @@ final class TrackerProfiles: ObservableObject {
 
     private func commit(_ next: Snapshot) -> Bool {
         guard let file else { return false }
-        guard UIApplication.shared.isProtectedDataAvailable else {
+        guard dataAvailable() else {
             snapshot = next
             pendingSave = true
             return true
@@ -173,7 +178,7 @@ final class TrackerProfiles: ObservableObject {
             warning = nil
             return true
         } catch {
-            if !UIApplication.shared.isProtectedDataAvailable {
+            if !dataAvailable() {
                 snapshot = next
                 pendingSave = true
                 return true
