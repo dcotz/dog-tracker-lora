@@ -1,3 +1,28 @@
+# Local hardware acceptance
+
+Run from the repository root on the Mac with the private H01 mapping described below. No AI, hosted CI or automatic radio transmission is involved. Start with a short read-only run.
+
+```sh
+python3.12 tests/hardware/suite.py --seconds 30
+python3.12 tests/hardware/suite.py H01 H02
+python3.12 tests/hardware/suite.py H03 H04 --seconds 180
+python3.12 tests/hardware/suite_controls.py -v
+```
+
+With no case names the launcher selects all eight. Duplicate names run once. The default configuration is `~/.dog-tracking/h01.json`. Use `--config PATH` to override it. The observation window defaults to 180 seconds (6–900). Run from a clean commit. Keep the dashboard on its verified bench launcher.
+
+| Cases | What to expect |
+| --- | --- |
+| H01 and H02 | Start mobile apps on Tracking. Together they share the stronger live preflight. H01 alone keeps its passive inventory limitations. |
+| H03 and H04 | Show the expanded opposite profile in Status for mobile evidence. One window measures position and battery separately. Only requested outcomes count. |
+| H05 | Blocked by default. See the private plan instructions below. Select one source with `H05 --source dashboard --plan PRIVATE_PATH --signed-ios`. Only the operator presses Send. |
+| H06 and H07 | Blocked by default. For an attended interruption or restart append `--target tablet`, `--target dashboard` or `--target iphone --signed-ios`. This arms **both** if both are selected. |
+| H08 | Checks dashboard ownership only. Use `H08 --handoff` for the attended exclusive recording procedure below. |
+
+Prefer one attended operation at a time. A full invocation can combine those flags, covering one declared message source and lifecycle target. It does not certify every permutation. Use `--signed-ios` only after physical XCTest works. Current CoreDevice launch issues still block that evidence. For H02 and H03 together, switch the tablet from Tracking to Status when the launcher announces H03. Actions recheck their own live safety prerequisites. An incomplete attended case or invalid runner evidence stops later cases. Restore the original bench manually if confirmation is missing.
+
+Each run creates a private `test-reports/hardware/suite-*/` directory with `report.txt` and `report.json`. Both show per-case and individual check outcomes. Raw payloads, identifiers and runner details are omitted. Standalone commands below retain their detailed reports. PASS requires every selected case. FAIL means a contradiction, BLOCKED means insufficient evidence or missing opt-in, and NOT RUN identifies unselected or prevented work. Exit 0 means selected cases passed, 1 a failure, 2 incomplete or invalid arguments and 3 a report error. A read-only full run cannot pass the attended cases.
+
 # H01 · Read-only Mac bench preflight
 
 Run from a clean checkout with Python 3.12, Git, curl, Xcode with devicectl JSON support and Android SDK Platform Tools. No Python packages, AI services, signing or CI jobs are needed for the default checks. The default runner observes installed metadata and the existing service. Extra bench actions require explicit flags.

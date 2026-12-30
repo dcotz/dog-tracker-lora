@@ -292,7 +292,7 @@ def verdict(rows):
     return h.BLOCKED, 2
 
 
-def main():
+def main(argv=None, write=h.write_report):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--seconds", type=int, default=180)
@@ -300,7 +300,7 @@ def main():
     parser.add_argument("--max-age", type=int, default=60)
     parser.add_argument("--tablet", action="store_true")
     parser.add_argument("--signed-ios", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if not (2 <= args.poll < args.seconds <= 3600 and 1 <= args.max_age <= 90):
         parser.error("require 2 <= poll < seconds <= 3600 and max-age 1..90")
     config = {}
@@ -343,7 +343,7 @@ def main():
     for case, kind in KINDS.items():
         rows = results(window, kind, checks, tablet)
         status, code = verdict(rows)
-        codes.append(h.write_report(case, rows, status, code))
+        codes.append(write(case, rows, status, code))
     return 3 if 3 in codes else 1 if 1 in codes else max(codes)
 
 

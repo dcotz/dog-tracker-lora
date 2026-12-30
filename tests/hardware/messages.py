@@ -213,14 +213,14 @@ def exercise(config, spec, source):
     return PASS, pending
 
 
-def main():
+def main(argv=None, write=h.write_report):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--source", choices=ROLES, required=True)
     parser.add_argument("--signed-ios", action="store_true")
     parser.add_argument("--arm", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     def read_config():
         h.require(args.config.stat().st_size <= 16384, "oversized configuration")
@@ -255,7 +255,7 @@ def main():
         status, code = PASS, 0
     else:
         status, code = BLOCKED, 2
-    return h.write_report("H05", rows, status, code)
+    return write("H05", rows, status, code)
 
 
 if __name__ == "__main__":

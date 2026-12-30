@@ -193,12 +193,12 @@ def execute(b, supervised, rows):
         rows["restoration"] = life.checked(lambda: restore(b, original))
 
 
-def main():
+def main(argv=None, write=h.write_report):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=bench.DATA / "h01.json")
     parser.add_argument("--seconds", type=int, default=180)
     parser.add_argument("--supervised", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     signal.signal(signal.SIGTERM, interrupt)
     if not 5 <= args.seconds <= 900:
         parser.error("use 5–900 seconds")
@@ -223,7 +223,7 @@ def main():
         print("Verify original dashboard manually. Never start another client while ownership is uncertain.")
     statuses = {result[0] for result in rows.values()}
     code = 1 if h.FAIL in statuses else 0 if statuses == {h.PASS} else 2
-    return h.write_report("H08", [observe.row(k, v) for k, v in rows.items()],
+    return write("H08", [observe.row(k, v) for k, v in rows.items()],
                           [h.PASS, h.FAIL, h.BLOCKED][code], code)
 
 
