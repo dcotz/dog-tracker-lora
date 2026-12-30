@@ -12,7 +12,10 @@ ALL = NORMAL + AUDITS
 
 
 def impact(path):
-    # Only recognised documentation is safe to omit. Unknown paths, CI, root
+    # This standalone runner is never imported by an application or ordinary suite.
+    if path.startswith("tests/hardware/"):
+        return "hardware"
+    # Unknown paths, CI, root
     # tooling and common replay data deliberately select every platform.
     if path in ("README.md", "tests/SCENARIOS.md") or (
             path.startswith("docs/") and path.endswith(".md")):
@@ -38,6 +41,9 @@ def impact(path):
 
 def select(mode, paths):
     """Return ordered suites and a reason. Policy controls always run, including docs-only."""
+    groups = {impact(path) for path in paths or ()} - {"docs"}
+    if mode in ("push", "main", "candidate") and groups == {"hardware"}:
+        return [], "HIL only — local hardware checks, no application suites"
     if mode in ("push", "main"):
         return [], "Lightweight checks only — no candidate or audit evidence"
     if mode == "manual_with_audits":
@@ -46,7 +52,7 @@ def select(mode, paths):
         return NORMAL, "Manual regression checks"
     if mode != "candidate" or not paths:
         return NORMAL, "Missing or empty comparison"
-    groups = {impact(path) for path in paths} - {"docs"}
+    groups.discard("hardware")
     if not groups:
         return [], "Documentation only"
     # Independent consumers compose by union. A pair of known platforms
