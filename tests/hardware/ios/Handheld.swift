@@ -120,3 +120,48 @@ extension Handheld {
         if !observed { throw XCTSkip("No unambiguous expanded Status row") }
     }
 }
+
+extension Handheld {
+    // A single read of the open chat. No app activation, navigation or submission.
+    func testChannel() throws {
+        let app = XCUIApplication(bundleIdentifier: "com.dcotz.DogTracking")
+        guard app.state == .runningForeground else { throw XCTSkip("Open the assigned chat") }
+        var titles: [String] = []
+        var labels: [String] = []
+        func visit(_ node: XCUIElementSnapshot) {
+            if node.elementType == .navigationBar { titles.append(node.identifier) }
+            if node.elementType == .staticText { labels.append(node.label) }
+            for child in node.children { visit(child) }
+        }
+        visit(try app.snapshot())
+        guard app.state == .runningForeground, titles.count == 1, titles[0].hasPrefix("#"),
+              labels.filter({ $0 == "Group broadcast • Delivery unconfirmed" }).count == 1
+        else { throw XCTSkip("Missing active channel") }
+        func digest(_ value: String) -> String {
+            SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
+        }
+        print("H05_CHAT_" + digest(titles[0]))
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .medium
+        for i in labels.indices where labels[i].range(of: "^TEST H05 [A-F0-9]{24}$", options: .regularExpression) != nil {
+            let token = digest(labels[i])
+            guard i > 0, i + 2 < labels.count, let date = formatter.date(from: labels[i+1]),
+                  date.formatted(date: .abbreviated, time: .standard) == labels[i+1] else {
+                print("H05_ITEM_" + token + "|unknown")
+                continue
+            }
+            let who = labels[i-1].components(separatedBy: " · ").last ?? ""
+            let state = labels[i+2]
+            let direction: String
+            if labels[i-1] == "You" && state == "Sent to handheld" {
+                direction = "sent"
+            } else if who.range(of: "^![0-9a-f]{8}$", options: .regularExpression) != nil && state == "Radio receipt" {
+                direction = digest(who)
+            } else {
+                direction = "unknown"
+            }
+            print("H05_ITEM_\(token)|\(direction)|\(Int(date.timeIntervalSince1970))")
+        }
+    }
+}
