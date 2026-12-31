@@ -403,17 +403,19 @@ def verdict(stages):
 
 def main(argv=None, write=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--config", type=Path, help="override local HIL mapping")
     parser.add_argument("--case", choices=("H06", "H07"), required=True)
     parser.add_argument("--target", choices=("dashboard", "tablet", "iphone"), required=True)
     parser.add_argument("--seconds", type=int, default=180, help="per fresh GPS observation window")
     parser.add_argument("--supervised", action="store_true")
     parser.add_argument("--signed-ios", action="store_true")
     args = parser.parse_args(argv)
+    import private_paths
+    private_paths.configure(parser, args)
     if not 5 <= args.seconds <= 900 or (args.signed_ios and args.target != "iphone"):
         parser.error("use 5–900 seconds and signed XCTest only for the iPhone target")
     if write is None:
-        write = h.new_writer()
+        write = h.new_writer(case=args.case)
     initial = checked(lambda: (h.PASS, args.config.read_bytes()) if args.config.stat().st_size <= 16384
                       else (h.BLOCKED, None))
     rows = h.evaluate(args.config, sync=True, signed=args.signed_ios)

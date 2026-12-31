@@ -21,19 +21,30 @@ def installed_plan(plan):
 
 
 def prepare(source, directory):
-    """Only accept a local, operator-supplied Xcode plan outside the checkout."""
+    """Require the original Xcode plan and a verified private location inside the checkout."""
     import os
     import plistlib
     from pathlib import Path
     import preflight as h
 
-    path = Path(source).expanduser().resolve()
-    h.require(path.is_file() and not path.is_relative_to(h.ROOT) and path.suffix == ".xctestrun"
+    import private_paths
+    path = private_paths.input_path(source)
+    h.require(path.is_file() and path.suffix == ".xctestrun"
               and path.stat().st_uid == os.getuid() and not path.stat().st_mode & 0o022
               and path.stat().st_size <= 1048576, "use a private local Handheld test plan")
     try:
-        plan = installed_plan(plistlib.loads(path.read_bytes()))
-    except (ValueError, KeyError, TypeError, AttributeError, plistlib.InvalidFileException):
+        original = plistlib.loads(path.read_bytes())
+        if path.is_relative_to(h.ROOT):
+            target = original["TestConfigurations"][0]["TestTargets"][0]
+            host = "__TESTROOT__/Debug-iphoneos/Handheld-Runner.app"
+            h.require(target.get("TestHostPath") == host and target.get("ProductModuleName") == "Handheld"
+                      and target.get("IsXCTRunnerHostedTestBundle") is True
+                      and target.get("DependentProductPaths") == [host, host + "/PlugIns/Handheld.xctest"]
+                      and not any(key in target for key in ("UseDestinationArtifacts", "UITargetAppPath",
+                                                           "TestBundleDestinationRelativePath", "UITargetAppBundleIdentifier")),
+                      "original physical Handheld plan required")
+        plan = installed_plan(original)
+    except (ValueError, IndexError, KeyError, TypeError, AttributeError, plistlib.InvalidFileException):
         raise h.Missing("unsupported standalone Handheld test plan") from None
     output = Path(directory) / "installed.xctestrun"
     output.write_bytes(plistlib.dumps(plan))

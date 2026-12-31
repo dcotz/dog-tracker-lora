@@ -325,23 +325,27 @@ def outcome(rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--config", type=Path, help="override local HIL mapping")
     parser.add_argument("--sync", action="store_true", help="H02 read-only receiver synchronisation")
     parser.add_argument("--retry-tablet", action="store_true", help="tap saved Retry once on idle Tracking")
     parser.add_argument("--signed-ios", action="store_true", help="run the dedicated physical UI test")
     args = parser.parse_args()
+    import private_paths
+    private_paths.configure(parser, args)
     if (args.retry_tablet or args.signed_ios) and not args.sync:
         parser.error("bench actions require --sync")
     case = "H02" if args.sync else "H01"
-    write = new_writer()
+    write = new_writer(case=case)
     rows = evaluate(args.config, args.sync, args.retry_tablet, args.signed_ios)
     status, code = outcome(rows)
     return write(case, rows, status, code)
 
 
-def new_writer(*, paired=False):
+def new_writer(*, paired=False, case=None):
     try:
         run = report_paths.reserve(ROOT)
+        if case:
+            run.activate(case)
     except OSError:
         print("Cannot reserve hardware report folder", file=sys.stderr)
         raise SystemExit(3) from None

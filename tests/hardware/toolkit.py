@@ -121,12 +121,16 @@ def child(b, path, pipe):
     with open(os.devnull, "w") as sink:
         for fd in (1, 2):
             os.dup2(sink.fileno(), fd)
+    # Child process only. Keep the production path restriction, bind its CSV
+    # directory to this run's private scratch instead of the desktop user's data.
+    logger.DATA_DIR = path.parent
     pipe.send(life.checked(lambda: record(b, path)))
 
 
 def bounded(b):
     ctx = multiprocessing.get_context("spawn")
-    with tempfile.TemporaryDirectory(prefix="H08-") as directory:
+    import private_paths
+    with tempfile.TemporaryDirectory(prefix="H08-", dir=private_paths.work()) as directory:
         reader, writer = ctx.Pipe(False)
         with reader, writer:
             proc = ctx.Process(target=child, args=(b, Path(directory) / "capture.csv", writer))
@@ -195,10 +199,12 @@ def execute(b, supervised, rows):
 
 def main(argv=None, write=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, default=bench.DATA / "h01.json")
+    parser.add_argument("--config", type=Path, help="override local HIL mapping")
     parser.add_argument("--seconds", type=int, default=180)
     parser.add_argument("--supervised", action="store_true")
     args = parser.parse_args(argv)
+    import private_paths
+    private_paths.configure(parser, args)
     signal.signal(signal.SIGTERM, interrupt)
     if not 5 <= args.seconds <= 900:
         parser.error("use 5–900 seconds")

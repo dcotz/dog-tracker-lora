@@ -3,6 +3,7 @@ import os
 import plistlib
 from pathlib import Path
 import tempfile
+from private_paths import work
 import unittest
 from unittest.mock import patch
 
@@ -40,11 +41,12 @@ class Destination(unittest.TestCase):
     def test_timeout_no_install_or_fallback(self):
         device = dict(identifier="wired", hardwareProperties=dict(udid="a"*24),
                       connectionProperties=dict(transportType="wired"))
-        with tempfile.TemporaryDirectory() as folder:
+        with tempfile.TemporaryDirectory(dir=work()) as folder:
             path = Path(folder)/"fixture.xctestrun"
             path.write_bytes(plistlib.dumps(self.plan))
-            with patch.dict(os.environ, DOG_TRACKING_INSTALLED_XCTESTRUN=str(path)), \
-                    patch.object(mobile.tempfile, "mkdtemp", return_value=folder), \
+            with patch.object(h, "ROOT", Path(folder)/"fixture-repo"), patch.dict(os.environ, DOG_TRACKING_INSTALLED_XCTESTRUN=str(path)), \
+                    patch.object(mobile.report_paths, "evidence", return_value=Path("/fiction")), \
+                    patch.object(mobile.private_paths, "work", return_value=folder), \
                     patch.object(h, "core_device", side_effect=[dict(devices=[device]),
                                  dict(passcodeRequired=False), dict(apps=[dict(bundleIdentifier=d.RUNNER)])]), \
                     patch.object(mobile.subprocess, "Popen") as launch:

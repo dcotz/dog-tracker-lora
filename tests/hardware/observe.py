@@ -207,7 +207,8 @@ def signed_watch(window, seconds, interval, tablet):
         return watch(window, seconds, interval, tablet)
     begin = time.time()
     with ThreadPoolExecutor(max_workers=1) as pool:
-        capture = pool.submit(h.probe, lambda: (h.PASS, mobile.physical_test(window.config, "testStatus")))
+        from contextvars import copy_context
+        capture = pool.submit(copy_context().run, h.probe, lambda: (h.PASS, mobile.physical_test(window.config, "testStatus")))
         result = watch(window, seconds, interval, tablet)
         end = min(begin + seconds, time.time())
         status, output = capture.result()
@@ -292,17 +293,19 @@ def verdict(rows):
 
 def main(argv=None, write=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", required=True, type=Path)
+    parser.add_argument("--config", type=Path, help="override local HIL mapping")
     parser.add_argument("--seconds", type=int, default=180)
     parser.add_argument("--poll", type=int, default=5)
     parser.add_argument("--max-age", type=int, default=60)
     parser.add_argument("--tablet", action="store_true")
     parser.add_argument("--signed-ios", action="store_true")
     args = parser.parse_args(argv)
+    import private_paths
+    private_paths.configure(parser, args)
     if not (2 <= args.poll < args.seconds <= 3600 and 1 <= args.max_age <= 90):
         parser.error("require 2 <= poll < seconds <= 3600 and max-age 1..90")
     if write is None:
-        write = h.new_writer(paired=True)
+        write = h.new_writer(paired=True, case="H03")
     config = {}
 
     def load():

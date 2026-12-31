@@ -6,6 +6,7 @@ import io
 import json
 from pathlib import Path
 import tempfile
+from private_paths import work
 from threading import Barrier
 import unittest
 from unittest.mock import patch
@@ -17,9 +18,12 @@ import suite
 
 class Reports(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
+        temp = tempfile.TemporaryDirectory(dir=work())
         self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name)
+        guard = patch.object(report_paths, "guard")  # Git boundary tested in private_controls.
+        guard.start()
+        self.addCleanup(guard.stop)
+        self.root = Path(temp.name).resolve()
         self.parent = self.root / "test-reports/hardware"
         self.now = datetime.fromisoformat("2026-12-31T23:59:59+02:00")
 

@@ -37,6 +37,81 @@ def inventory(case, args):
     return {"checkout", *toolkit.STAGES}
 
 
+# Only fixed text may leave the evidence parser. Never interpolate a device response.
+GUIDANCE = {
+    "XCTest automation timed out; unlock and check Settings > Developer > Enable UI Automation":
+        "XCTest automation timed out. Unlock the iPhone and check Settings > Developer > Enable UI Automation.",
+    "local HIL configuration requires the original installed Handheld plan":
+        "Provide the trusted original Handheld.xctestrun for the installed runner.",
+    "original physical Handheld plan required": "Use the original device plan, not a prepared copy.",
+    "unlock the wired iPhone": "Unlock the wired iPhone and keep Tracking or Status visible.",
+    "XCTest unavailable, check signing, trust and unlock": "Check the signed runner, device trust and unlock.",
+    "live iPhone peer differs from assignment": "Check the connected handheld against the assigned node.",
+    "no new independently timed GPS packet within observation window":
+        "Check the source fix clock and allow a longer GPS observation window.",
+    "show connected Tracking with hiking inactive": "Open connected Tracking with Hiking Mode stopped.",
+    "physical XCTest timed out": "XCTest timed out. Check the wired connection, unlock and foreground screen.",
+    "incomplete XCTest counts": "XCTest was skipped or incomplete. Check the foreground screen and signed runner.",
+    "expected one passing physical test": "No single passing XCTest. Check the foreground screen and runner.",
+    "live localID and Disconnect require signed UI evidence": "Use --signed-ios with connected Tracking open.",
+    "signed Status not requested": "Use --signed-ios with the opposite profile expanded on Status.",
+    "no matching expanded Status evidence": "Expand the opposite profile on Status and wait for a new report.",
+    "tablet unavailable or not requested": "Check USB debugging, installed build and the tablet Status screen.",
+    "registered sender unavailable": "Check the registered tracker and receiver subscription.",
+    "no accepted report": "Wait for a new tracker report and allow a longer observation window.",
+    "no distinct packet after baseline": "Wait for a different packet ID after the initial reading.",
+    "no live packet ID": "Wait for a live packet with an ID rather than a cached reading.",
+    "invalid or unavailable measurement": "Check the GPS fix or battery measurement on the sender.",
+    "fix, sample or receipt clock unconfirmed": "Check device clocks and source timestamps.",
+    "baseline, stale or reordered report": "Wait for a newer source report and check clock synchronisation.",
+    "no settled baseline": "Check the dashboard subscription and allow a longer observation window.",
+    "no verified bench launch for the listening process": "Check that the dashboard used the verified bench launcher.",
+    "service evidence changed": "Check whether the dashboard restarted during observation.",
+    "attended handoff required": "Read the exclusive handoff procedure before using --handoff.",
+    "check prerequisites and device build": "Check the earlier preflight rows and installed build.",
+    "tool missing": "Check Xcode command line tools and Android platform tools on PATH.",
+    "dirty checkout": "Run from a clean checkout.",
+}
+CHECK_HINTS = {
+    "checkout": "Check Git revision and working tree.",
+    "mapping": "Check private configuration, file permissions and distinct receiver roles.",
+    "host": "Run on the configured Mac.",
+    "Android USB": "Check wired ADB authorisation and tablet build.",
+    "iOS wired": "Check iPhone pairing, unlock and installed build.",
+    "Android BLE Berry": "Open Tracking and verify the connected tablet handheld.",
+    "iOS BLE TIFF": "Verify signed runner, foreground Tracking and connected iPhone handheld.",
+    "dashboard receiver": "Check the active dashboard subscription and assigned Wi-Fi receiver.",
+    "backend build": "Check the verified dashboard listener and source receipt.",
+    "subscription": "Check dashboard connectivity and subscription.",
+    "tablet cross-check": "Verify the expanded Status row and its report ages.",
+    "iPhone cross-check": "Verify signed XCTest and expanded Status with current reports.",
+    "challenge": "Check the private plan, receiver identities and supervised challenge prerequisites.",
+    "dashboard": "Verify the dashboard listener, database, lock and sole Wi-Fi worker.",
+    "release": "Confirm exclusive access before continuing the supervised handoff.",
+    "recording": "Check the recorder session and wait for eligible tracker positions.",
+    "finalisation": "Verify the CSV closed and the receiver socket was released.",
+    "final listener": "Verify the original dashboard and source are still active.",
+    "restoration": "Check original dashboard ownership and receiver before continuing.",
+}
+
+
+def guidance(row):
+    if row["status"] == h.PASS:
+        return "Required evidence verified."
+    if row["detail"] in GUIDANCE:
+        return GUIDANCE[row["detail"]]
+    if row["status"] == h.SKIP:
+        return "Resolve earlier missing prerequisites before retrying."
+    name = row["check"]
+    if name.endswith(" restoration"):
+        return CHECK_HINTS["restoration"]
+    if " submit " in name or " receive " in name:
+        return "Verify the assigned chat, sender and fresh receipt. Do not resend automatically."
+    if name.startswith("dashboard "):
+        return CHECK_HINTS.get(name, "Verify the registered sender and allow time for fresh reports.")
+    return CHECK_HINTS.get(name, "Check the case prerequisites and required evidence in the hardware guide.")
+
+
 def classify(rows, expected, sha):
     """Recompute rather than trusting an exit code. Never copy raw detail into summaries."""
     checks = {}
@@ -68,7 +143,7 @@ def overall(selected, results):
 def options(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cases", nargs="*", metavar="H01..H08", help="default all eight")
-    parser.add_argument("--config", type=Path, default=Path.home()/".dog-tracking/h01.json")
+    parser.add_argument("--config", type=Path, help="override local HIL mapping")
     parser.add_argument("--seconds", type=int, default=180)
     parser.add_argument("--signed-ios", action="store_true")
     parser.add_argument("--source", choices=messages.ROLES, help="H05 attended source, requires --plan")
@@ -76,6 +151,8 @@ def options(argv):
     parser.add_argument("--target", choices=DEVICE, help="supervise selected H06/H07 on this endpoint")
     parser.add_argument("--handoff", action="store_true", help="supervise H08")
     args = parser.parse_args(argv)
+    import private_paths
+    private_paths.configure(parser, args)
     if not set(args.cases) <= set(CASES) or not 6 <= args.seconds <= 900:
         parser.error("choose H01 through H08 and 6–900 seconds")
     args.cases = [c for c in CASES if not args.cases or c in args.cases]
@@ -139,7 +216,8 @@ def run(args, sha, launch=invoke):
             actual, checks = classify(rows, inventory(name, args), sha)
             if actual != status or type(code) is not int or CODES[actual] != code:
                 raise ValueError
-            pending[name] = dict(status=actual, checks=checks)
+            reasons = {row["check"]: guidance(row) for row in rows if row["required"]}
+            pending[name] = dict(status=actual, checks=checks, reasons=reasons)
             return code
 
         print("Checking", *group, flush=True)
@@ -182,6 +260,7 @@ def main(argv=None):
             def guarded(group, options, collect):
                 if valid != h.PASS or h.probe(checked_config) != (valid, original):
                     raise ValueError
+                invocation.activate("H02" if "H02" in group else group[0])
                 return invoke(group, options, collect)
 
             results = run(args, sha, guarded)
@@ -193,7 +272,8 @@ def main(argv=None):
         lines = [heading, f"Selected cases: {status}", checkout]
         for c, result in results.items():
             section = [f"{c} {result['status']} " + result.get("reason", "")]
-            section.extend(f"  {key}: {value}" for key, value in result.get("checks", {}).items())
+            section.extend(f"  {key}: {value} — {result['reasons'][key]}"
+                           for key, value in result.get("checks", {}).items())
             lines.extend(section)
             if c in args.cases:
                 item = dict(invocation.metadata, schema=1, case=c, checkout_sha=sha,

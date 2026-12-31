@@ -11,6 +11,8 @@ import xml.etree.ElementTree as ET
 
 import preflight as h
 import xcproof
+import private_paths
+import report_paths
 
 
 def retry_target(raw):
@@ -71,8 +73,18 @@ def physical_test(config, method):
     udid = device["hardwareProperties"]["udid"]
     h.require(device["connectionProperties"]["transportType"] == "wired" and
               re.fullmatch("[A-Fa-f0-9-]{24,40}", udid), "wired destination unavailable")
-    directory = tempfile.mkdtemp(prefix="h02-ios-")
+    evidence = report_paths.evidence()
+    with tempfile.TemporaryDirectory(prefix="ios-", dir=private_paths.work()) as directory:
+        return _run_test(config, method, udid, directory, evidence)
+
+
+def _run_test(config, method, udid, directory, evidence):
     plan = os.environ.get("DOG_TRACKING_INSTALLED_XCTESTRUN")
+    if plan is None and os.path.lexists(private_paths.base() / "Handheld.xctestrun"):
+        plan = private_paths.base() / "Handheld.xctestrun"
+    if plan is None:
+        h.require(not os.path.lexists(private_paths.base() / "h01.json"),
+                  "local HIL configuration requires the original installed Handheld plan")
     if plan is not None:
         import destination
         identifier = config["iphone_identifier"]
@@ -84,7 +96,7 @@ def physical_test(config, method):
         args = ["xcodebuild", "test-without-building", "-xctestrun", str(prepared),
                 "-destination", "platform=iOS,id=" + udid, "-destination-timeout", "15",
                 "-parallel-testing-enabled", "NO", "-only-testing:Handheld/Handheld/" + method,
-                "-resultBundlePath", str(Path(directory) / "proof.xcresult")]
+                "-resultBundlePath", str(evidence / "proof.xcresult")]
     else:
         project = h.ROOT / "apps/ios/DogTracking.xcodeproj/project.pbxproj"
         team = h.unique(set(re.findall(r"DEVELOPMENT_TEAM = ([A-Z0-9]{10});", project.read_text())))
@@ -94,8 +106,8 @@ def physical_test(config, method):
                 "-destination-timeout", "15", "-derivedDataPath", directory,
                 "-parallel-testing-enabled", "NO", "-disableAutomaticPackageResolution",
                 "DEVELOPMENT_TEAM=" + team, "-only-testing:Handheld/Handheld/" + method, "test"]
-        args.extend(["-resultBundlePath", str(Path(directory) / "proof.xcresult")])
-    with subprocess.Popen(args, cwd=h.ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        args.extend(["-resultBundlePath", str(evidence / "proof.xcresult")])
+    with subprocess.Popen(args, cwd=h.ROOT, env=dict(os.environ, TMPDIR=directory), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, start_new_session=True) as proc:
         try:
             output = proc.communicate(timeout=180)[0].decode(errors="replace")
@@ -108,7 +120,7 @@ def physical_test(config, method):
     h.require("provisioning profile" not in output.lower() or not proc.returncode,
               "signed UI runner needs a local provisioning profile")
     h.require(proc.returncode == 0, "XCTest unavailable, check signing, trust and unlock")
-    return xcproof.read(Path(directory) / "proof.xcresult", method, udid)
+    return xcproof.read(evidence / "proof.xcresult", method, udid)
 
 
 def iphone(config):

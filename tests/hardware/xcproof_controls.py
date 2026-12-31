@@ -1,5 +1,6 @@
 """Synthetic structured XCTest evidence. No device, logs or Xcode required."""
 import subprocess
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
@@ -88,8 +89,10 @@ class Proof(unittest.TestCase):
     def test_failed_build_cannot_consume_result(self):
         device = dict(identifier="wired", hardwareProperties=dict(udid="a"*24),
                       connectionProperties=dict(transportType="wired"))
+        scratch = mobile.private_paths.work()
         with patch.dict(mobile.os.environ, {}, clear=True), patch.object(h, "core_device", return_value=dict(devices=[device])), \
-                patch.object(mobile.tempfile, "mkdtemp", return_value="/fiction"), \
+                patch.object(mobile.report_paths, "evidence", return_value=Path("/fiction")), \
+                patch.object(mobile.private_paths, "work", return_value=scratch), patch.object(mobile.os.path, "lexists", return_value=False), \
                 patch.object(mobile.subprocess, "Popen") as launch, patch.object(x, "read") as read:
             proc = launch.return_value.__enter__.return_value
             proc.communicate.return_value = (b"** TEST SUCCEEDED **", None)
