@@ -301,7 +301,7 @@ def evaluate(path, sync=False, retry=False, signed=False):
             require(signed, "live localID and Disconnect require signed UI evidence")
             import active
             if active.saved.get():
-                active.phone_control(config, "resume")
+                return active.saved_phone(config)
             return mobile.iphone(config)
         record("iOS BLE TIFF", probe(phone) if ready("iOS wired") else skipped)
     else:

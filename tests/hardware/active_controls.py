@@ -24,6 +24,25 @@ class Armed(unittest.TestCase):
         token = active.enabled.set(True)
         self.addCleanup(active.enabled.reset, token)
 
+    def test_saved_iphone_live_match_and_mismatch_are_final(self):
+        for result in (PASS, FAIL):
+            with patch("mobile.iphone", return_value=(result, "peer")), patch("active.phone_control") as action:
+                self.assertEqual(active.saved_phone(CONFIG)[0], result)
+                action.assert_not_called()
+
+    def test_saved_iphone_control_uses_same_mapping_and_rechecks_identity(self):
+        for result in (PASS, FAIL):
+            with patch("mobile.iphone", side_effect=[Missing("offline"), (result, "peer")]) as verify, \
+                    patch("mobile.physical_test") as run, patch("xcproof.payload", return_value="HIL_ACTION_resume"):
+                self.assertEqual(active.saved_phone(CONFIG)[0], result)
+                run.assert_called_once_with(CONFIG, "testBenchControl")
+                self.assertEqual(verify.call_count, 2)
+
+    def test_unconfirmed_iphone_resume_is_blocked(self):
+        with patch("mobile.iphone", side_effect=Missing("offline")), patch("mobile.physical_test"), \
+                patch("xcproof.payload", return_value="HIL_ACTION_launch"):
+            self.assertEqual(probe(lambda: active.saved_phone(CONFIG))[0], BLOCKED)
+
     def test_explicit_scopes(self):
         with patch("sys.stderr"):
             for args in (["--automatic"], ["H05", "--automatic", "--signed-ios"],

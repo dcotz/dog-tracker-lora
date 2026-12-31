@@ -171,13 +171,24 @@ def chat(config, spec):
                    lambda raw: h.require('text="Fetch Messages"' in raw, "channel list unavailable"))
 
 
+def saved_phone(config):
+    import mobile
+    try:
+        # A verified live match or mismatch is final. No action runner is needed.
+        return mobile.iphone(config)
+    except h.Missing:
+        # The signed control independently requires an idle disconnected UI to tap Retry.
+        phone_control(config, "resume")
+        return mobile.iphone(config)
+
+
 def phone_control(config, op):
     import mobile
     import xcproof
     import hashlib
     expected = hashlib.sha256(config["tiff_node"].encode()).hexdigest()
     with command(op, expected):
-        proof = mobile.physical_test(b.config, "testBenchControl")
+        proof = mobile.physical_test(config, "testBenchControl")
         text = xcproof.payload(proof, "testBenchControl")
         h.require("HIL_ACTION_" + op in text.splitlines(), "unconfirmed device action")
 
