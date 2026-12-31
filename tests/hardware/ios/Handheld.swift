@@ -1,3 +1,51 @@
+import Foundation
+
+// Only immutable values cross the snapshot boundary. Never re-resolve an element by index.
+enum TrackingField: Equatable {
+    case text(String)
+    case button(String)
+}
+
+struct HandheldPeer: Equatable {
+    let bluetooth: String
+    let id: String
+
+    static func section(_ fields: [TrackingField]) -> ArraySlice<TrackingField>? {
+        let headers = fields.indices.filter {
+            if case let .text(label) = fields[$0] { return label.lowercased() == "handheld receiver" }
+            return false
+        }
+        guard headers.count == 1, let start = headers.first,
+              let end = fields[(start + 1)...].firstIndex(of: .button("Reset receivers…"))
+        else { return nil }
+        return fields[(start + 1)..<end]
+    }
+
+    static func read(_ fields: [TrackingField]) -> HandheldPeer? {
+        guard let rows = section(fields), rows.first == .text("Connected"),
+              !rows.contains(.button("Cancel")), !rows.contains(.text("Disconnected")),
+              rows.filter({ $0 == .button("Disconnect") }).count == 1,
+              let end = rows.firstIndex(of: .button("Disconnect")) else { return nil }
+        let identifiers = rows[..<end].indices.filter {
+            if case let .text(value) = rows[$0] { return value.hasPrefix("Bluetooth ID • ") }
+            return false
+        }
+        guard identifiers.count == 1, let start = identifiers.first,
+              case let .text(bluetooth) = rows[start],
+              bluetooth.range(of: "^Bluetooth ID • [0-9a-fA-F]{8}$", options: .regularExpression) != nil,
+              start + 2 == end, case let .text(id) = rows[start + 1],
+              id.range(of: "^![0-9a-f]{8}$", options: .regularExpression) != nil,
+              id != "!00000000", id != "!ffffffff" else { return nil }
+        return HandheldPeer(bluetooth: bluetooth, id: id)
+    }
+
+    static func stable(_ before: [TrackingField], _ after: [TrackingField]) -> HandheldPeer? {
+        guard let peer = read(before), peer == read(after) else { return nil }
+        return peer
+    }
+}
+
+#if os(iOS)
 import XCTest
 import CryptoKit
 
@@ -7,25 +55,8 @@ final class Handheld: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: "com.dcotz.DogTracking")
         guard app.state == .runningForeground else { throw XCTSkip("Bring Tracking to foreground") }
-        let elements = app.descendants(matching: .any).allElementsBoundByIndex
-        let labels = elements.map { $0.label }
-        guard let start = labels.firstIndex(where: { $0.lowercased() == "handheld receiver" }),
-              let end = labels[start...].firstIndex(of: "Reset receivers…"),
-              let disconnect = (start..<end).first(where: {
-                  elements[$0].elementType == .button && labels[$0] == "Disconnect"
-              }),
-              labels[start..<disconnect].contains("Connected"),
-              let bluetooth = labels[start..<disconnect].lastIndex(where: { $0.hasPrefix("Bluetooth ID • ") })
-        else { throw XCTSkip("No connected handheld section") }
-        let ids = (bluetooth..<disconnect).filter {
-            elements[$0].elementType == .staticText &&
-            labels[$0].range(of: "^![0-9a-f]{8}$", options: .regularExpression) != nil
-        }
-        guard ids.count == 1, let i = ids.first, app.state == .runningForeground,
-              elements[i].label == labels[i], elements[disconnect].label == "Disconnect" else {
-            throw XCTSkip("Missing, ambiguous or changing receiver identity")
-        }
-        let digest = SHA256.hash(data: Data(labels[i].utf8)).map { String(format: "%02x", $0) }.joined()
+        let peer = try stablePeer(app)
+        let digest = SHA256.hash(data: Data(peer.id.utf8)).map { String(format: "%02x", $0) }.joined()
         print("H02_LIVE_" + digest)
     }
 }
@@ -194,27 +225,46 @@ extension Handheld {
     func testLifecycleTracking() throws {
         let app = XCUIApplication(bundleIdentifier: "com.dcotz.DogTracking")
         guard app.state == .runningForeground else { throw XCTSkip("Open Tracking") }
-        var labels: [String] = []
-        var buttons: [String] = []
+        let fields = try trackingFields(app)
+        guard fields.contains(.button("Start Hiking Mode")),
+              !fields.contains(.button("Stop Hiking Mode")), !fields.contains(.button("Cancel"))
+        else { throw XCTSkip("Show idle Tracking") }
+        if let section = HandheldPeer.section(fields), section.first == .text("Disconnected"),
+           !fields.contains(.button("Disconnect")), section.contains(.button("Scan for receivers")) {
+            print("H06_STATE_offline")
+        } else {
+            let peer = try stablePeer(app, first: fields, idle: true)
+            let id = SHA256.hash(data: Data(peer.id.utf8)).map { String(format: "%02x", $0) }.joined()
+            print("H06_STATE_" + id)
+        }
+    }
+
+    private func trackingFields(_ app: XCUIApplication) throws -> [TrackingField] {
+        guard app.state == .runningForeground else { throw XCTSkip("Open Tracking") }
+        var fields: [TrackingField] = []
         func visit(_ node: XCUIElementSnapshot) {
-            if node.elementType == .button { buttons.append(node.label) }
-            if node.elementType == .staticText { labels.append(node.label) }
+            switch node.elementType {
+            case .staticText: fields.append(.text(node.label))
+            case .button: fields.append(.button(node.label))
+            default: break
+            }
             for child in node.children { visit(child) }
         }
         visit(try app.snapshot())
-        guard app.state == .runningForeground, buttons.contains("Start Hiking Mode"),
-              !buttons.contains("Stop Hiking Mode"), !buttons.contains("Cancel"),
-              let section = labels.firstIndex(where: { $0.lowercased() == "handheld receiver" }),
-              labels.indices.contains(section + 1) else { throw XCTSkip("Show idle Tracking") }
-        let state = labels[section + 1]
-        if state == "Disconnected", !buttons.contains("Disconnect"), buttons.contains("Scan for receivers") {
-            print("H06_STATE_offline")
-        } else if state == "Connected", buttons.contains("Disconnect"),
-                  let index = labels.firstIndex(where: { $0.hasPrefix("Bluetooth ID • ") }),
-                  labels.indices.contains(index + 1),
-                  labels[index + 1].range(of: "^![0-9a-f]{8}$", options: .regularExpression) != nil {
-            let id = SHA256.hash(data: Data(labels[index + 1].utf8)).map { String(format: "%02x", $0) }.joined()
-            print("H06_STATE_" + id)
-        } else { throw XCTSkip("Unsettled handheld") }
+        guard app.state == .runningForeground else { throw XCTSkip("Tracking no longer foreground") }
+        return fields
+    }
+
+    private func stablePeer(_ app: XCUIApplication, first: [TrackingField]? = nil,
+                            idle: Bool = false) throws -> HandheldPeer {
+        let before = try first ?? trackingFields(app)
+        let after = try trackingFields(app)
+        guard let peer = HandheldPeer.stable(before, after),
+              !idle || (after.contains(.button("Start Hiking Mode")) &&
+                        !after.contains(.button("Stop Hiking Mode"))) else {
+            throw XCTSkip("Missing, ambiguous or changing handheld identity")
+        }
+        return peer
     }
 }
+#endif
