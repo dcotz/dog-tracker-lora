@@ -1,4 +1,5 @@
-"""H06/H07 supervised, read-only lifecycle observations. No disconnect or process control."""
+"""H06/H07 manual observations or explicitly armed mobile operations."""
+import active
 import argparse
 from dataclasses import dataclass
 import hashlib
@@ -253,6 +254,9 @@ class Bench:
                         receipts[node, kind] = p[kind]
             verify((self.config["tiff_node"], "position") in receipts, "tracked position missing")
             return Profile(digest(json.dumps(identity, sort_keys=True)), receipts, True)
+        if self.target == "tablet" and active.enabled.get():
+            import navigation
+            navigation.select(self.config, "Status")
         before = time.time()
         if self.target == "tablet":
             return tablet_profile(self.tablet(), self.config, self.window, before, time.time(), retained)
@@ -305,12 +309,18 @@ class Bench:
 def guided(bench_test, case, supervised, stages):
     """Observe one endpoint. READY advances the checklist but cannot satisfy an assertion."""
     b = bench_test
+    auto = active.enabled.get()
+    if auto:
+        h.require(b.target in ("tablet", "iphone") and supervised, "mobile target required")
+        active.tracking(b)
     old = b.session()
-    if b.mobile:
+    if b.mobile and not auto:
         h.require(supervised, "operator required for Status and Tracking transitions")
         prompt("Show Status with the opposite tracker expanded. Do not change any settings.")
     previous = b.fresh(old)
-    if b.mobile:
+    if auto:
+        active.tracking(b)
+    elif b.mobile:
         prompt("Return to idle Tracking with the same connected receiver.")
     verify(b.session() == old, "baseline session changed")
     stages["baseline"] = h.PASS, "verified process, peer, profile and fresh GPS clocks"
@@ -326,23 +336,32 @@ def guided(bench_test, case, supervised, stages):
         action = "Stop only the managed bench dashboard via its owner. Wait for listener exit."
     restore = ("Restore only the original app and handheld. Show idle connected Tracking."
                if b.mobile else "Restore the original dashboard and SARN via its owner. Never start a second client.")
-    prompt("Confirm you can restore the original session. No action yet.")
+    if not auto:
+        prompt("Confirm you can restore the original session. No action yet.")
     verify(b.session() == old, "session changed before interruption")
     h.require(0 <= time.time() - b.window.accepted[b.role, "position"]["fix"] <= 60,
               "fresh baseline expired before action")
+    recovery_attempted = False
     try:
-        prompt(action)
+        if auto:
+            active.interrupt(b, case, old[0])
+        else:
+            prompt(action)
         b.loss(case, old[0])
         stages[stage] = h.PASS, "observed process exit" if case == "H07" else "observed settled offline state"
         stage = "recovery"
         limit = time.monotonic() + 180
-        prompt(restore)
+        if auto:
+            recovery_attempted = True
+            active.recover(b)
+        else:
+            prompt(restore)
         new = b.session()
         transitions(case, old, new)
         h.require(time.monotonic() <= limit, "recovery exceeded 180 seconds")
         stages[stage] = h.PASS, "same assigned peer with expected process and session transition"
         stage = "retention"
-        if b.mobile:
+        if b.mobile and not auto:
             prompt("Show the same expanded Status profile again.")
         retained = b.profile(b.state(), retained=True)
         if case == "H07":
@@ -364,7 +383,11 @@ def guided(bench_test, case, supervised, stages):
             stages[stage] = h.BLOCKED, "observation unavailable"
     finally:
         def restored():
-            if b.mobile or stages["recovery"][0] != h.PASS:
+            if auto:
+                if not recovery_attempted:
+                    active.recover(b)
+                active.tracking(b)
+            elif b.mobile or stages["recovery"][0] != h.PASS:
                 prompt(restore)
             final = b.session()
             if stages["recovery"][0] == h.PASS:

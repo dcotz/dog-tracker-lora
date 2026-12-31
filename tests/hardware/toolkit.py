@@ -1,4 +1,5 @@
-"""H08 attended exclusive Wi-Fi recording. Never control the dashboard process."""
+"""H08 exclusive Wi-Fi recording, attended or explicitly armed via suite."""
+import active
 import argparse
 import csv
 from datetime import datetime, timezone
@@ -159,12 +160,19 @@ def binding(b):
 
 def restore(b, original):
     try:
+        if active.enabled.get() and getattr(b, "release_requested", False) is True and not b.absent():
+            import handoff
+            handoff.wait_for_exit(b)
         if not b.absent():
             verify(b.session() and binding(b) == original, "dashboard binding changed")
             socket_check(b.config, bench.listener(b.port))
             return h.PASS, "original dashboard verified"
         life.ownership(b.config, None)
-        life.prompt("Restore the original dashboard with its verified launcher, database and binding.")
+        if active.enabled.get():
+            import handoff
+            handoff.resume(b)
+        else:
+            life.prompt("Restore the original dashboard with its verified launcher, database and binding.")
         verify(b.session() and binding(b) == original, "dashboard binding changed")
         socket_check(b.config, bench.listener(b.port))
         return h.PASS, "dashboard and sole receiver worker restored"
@@ -182,9 +190,16 @@ def execute(b, supervised, rows):
         rows["release"] = h.BLOCKED, "attended handoff required"
         return
     import meshtastic.tcp_interface  # Fail before requesting any handoff if the SDK is absent.
-    h.require(sys.stdin.isatty() and sys.stdout.isatty(), "interactive terminal required")
+    if active.enabled.get():
+        import handoff
+        identity = handoff.prepare(b, original)
+    else:
+        h.require(sys.stdin.isatty() and sys.stdout.isatty(), "interactive terminal required")
     try:
-        life.prompt("Only with exclusive access and restart instructions, stop the verified dashboard and its supervisor.")
+        if active.enabled.get():
+            handoff.release(b, identity)
+        else:
+            life.prompt("Only with exclusive access and restart instructions, stop the verified dashboard and its supervisor.")
         b.loss("H07", b.original)
         rows["release"] = h.PASS, "dashboard exited and endpoint free"
         rows["recording"] = bounded(b)
@@ -194,7 +209,17 @@ def execute(b, supervised, rows):
         else:
             rows["finalisation"] = h.BLOCKED, "socket released but CSV unverified"
     finally:
-        rows["restoration"] = life.checked(lambda: restore(b, original))
+        if active.enabled.get():
+            # A normal terminal interruption must not also kill restoration.
+            previous = {sig: signal.signal(sig, lambda *_: None)
+                        for sig in (signal.SIGINT, signal.SIGTERM)}
+            try:
+                rows["restoration"] = life.checked(lambda: restore(b, original))
+            finally:
+                for sig, handler in previous.items():
+                    signal.signal(sig, handler)
+        else:
+            rows["restoration"] = life.checked(lambda: restore(b, original))
 
 
 def main(argv=None, write=None):

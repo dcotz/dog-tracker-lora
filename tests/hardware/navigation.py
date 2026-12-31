@@ -12,7 +12,7 @@ TABS = ("Map", "Compass", "Tracking", "Status", "Messages")
 
 def button(raw, target):
     xml, end, tail = raw.partition("</hierarchy>")
-    h.require(target in ("Tracking", "Status") and end and "<" not in tail
+    h.require(target in ("Tracking", "Status", "Messages") and end and "<" not in tail
               and "<!" not in xml and len(raw) <= 2_000_000, "invalid navigation request")
     root = ET.fromstring(xml + end)
     h.require(root.tag == "hierarchy" and len(root) == 1

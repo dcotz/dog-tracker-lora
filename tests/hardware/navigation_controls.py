@@ -18,7 +18,7 @@ class Navigation(unittest.TestCase):
     def test_selects_only_named_tabs(self):
         self.assertEqual(nav.button(tree(), "Tracking"), (60, 110))
         self.assertEqual(nav.button(tree(), "Status"), (80, 110))
-        for name in ("Map", "Messages", "Disconnect"):
+        for name in ("Map", "GPS", "Disconnect"):
             with self.assertRaises(h.Missing):
                 nav.button(tree(), name)
 

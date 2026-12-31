@@ -46,6 +46,11 @@ def prepare(source, directory):
         plan = installed_plan(original)
         import navigation
         env = plan["TestConfigurations"][0]["TestTargets"][0].setdefault("EnvironmentVariables", {})
+        import active
+        env.pop("HIL_ACTION", None)
+        env.pop("HIL_EXPECTED", None)
+        if active.enabled.get() and active.action.get():
+            env["HIL_ACTION"], env["HIL_EXPECTED"] = active.action.get()
         env["HIL_AUTO_TABS"] = "1" if navigation.automatic.get() else "0"
     except (ValueError, IndexError, KeyError, TypeError, AttributeError, plistlib.InvalidFileException):
         raise h.Missing("unsupported standalone Handheld test plan") from None

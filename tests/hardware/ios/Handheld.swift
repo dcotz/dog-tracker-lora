@@ -192,10 +192,64 @@ extension Handheld {
 }
 
 extension Handheld {
-    // A single read of the open chat. No app activation, navigation or submission.
+    // Look up the exact authorised title, never a message preview or a send control.
+    private func openChat(_ app: XCUIApplication) throws {
+        let env = ProcessInfo.processInfo.environment
+        guard env["HIL_ACTION"] == "chat", let title = env["HIL_EXPECTED"] else { return }
+        try selectTab("Messages", in: app)
+        if app.navigationBars[title].exists { return }
+        let cells = app.cells.containing(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", title, title + ", "))
+        let links = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", title, title + ", "))
+        if links.count == 1, links.element.isHittable { links.element.tap() }
+        else if cells.count == 1, cells.element.isHittable { cells.element.tap() }
+        else { throw XCTSkip("No unique chat") }
+        guard app.navigationBars[title].waitForExistence(timeout: 4) else { throw XCTSkip("Chat not open") }
+    }
+
+    func testBenchControl() throws {
+        continueAfterFailure = false
+        let env = ProcessInfo.processInfo.environment
+        guard env["HIL_AUTO_TABS"] == "1", let action = env["HIL_ACTION"],
+              let expected = env["HIL_EXPECTED"], expected.count == 64 else { throw XCTSkip("Not armed") }
+        let app = XCUIApplication(bundleIdentifier: "com.dcotz.DogTracking")
+        if action == "launch" {
+            guard app.state == .notRunning else { throw XCTSkip("Already running") }
+            app.launch()
+        } else {
+            try selectTab("Tracking", in: app)
+            let fields = try trackingFields(app)
+            guard fields.contains(.button("Start Hiking Mode")), !fields.contains(.button("Stop Hiking Mode")) else {
+                throw XCTSkip("Hiking or unavailable")
+            }
+            if action == "resume" {
+                if HandheldPeer.section(fields)?.first == .text("Disconnected") {
+                    let retry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Retry • "))
+                    guard retry.count == 1, retry.element.isHittable, retry.element.isEnabled else {
+                        throw XCTSkip("Saved receiver unavailable")
+                    }
+                    retry.element.tap()
+                }
+            } else {
+                let peer = try stablePeer(app, first: fields, idle: true)
+                let digest = SHA256.hash(data: Data(peer.id.utf8)).map { String(format: "%02x", $0) }.joined()
+                guard digest == expected else { throw XCTSkip("Changed peer") }
+                if action == "terminate" { app.terminate() }
+                else if action == "disconnect" {
+                    let button = app.buttons.matching(identifier: "Disconnect")
+                    guard button.count == 1, button.element.isHittable, button.element.isEnabled else {
+                        throw XCTSkip("Disconnect unavailable")
+                    }
+                    button.element.tap()
+                } else { throw XCTSkip("Unknown action") }
+            }
+        }
+        print("HIL_ACTION_" + action)
+    }
+
     func testChannel() throws {
         let app = XCUIApplication(bundleIdentifier: "com.dcotz.DogTracking")
         guard app.state == .runningForeground else { throw XCTSkip("Open the assigned chat") }
+        try openChat(app)
         var titles: [String] = []
         var labels: [String] = []
         func visit(_ node: XCUIElementSnapshot) {
@@ -240,6 +294,7 @@ extension Handheld {
     func testLifecycleProfile() throws {
         let app = XCUIApplication(bundleIdentifier: "com.dcotz.DogTracking")
         guard app.state == .runningForeground else { throw XCTSkip("Open Status") }
+        try selectTab("Status", in: app)
         let stamp = String(Int64(Date().timeIntervalSince1970 * 1000))
         let rows = statusFields(try app.snapshot(), stamp: stamp, lifecycle: true)
         let end = Int64(Date().timeIntervalSince1970 * 1000)
@@ -250,6 +305,7 @@ extension Handheld {
     func testLifecycleTracking() throws {
         let app = XCUIApplication(bundleIdentifier: "com.dcotz.DogTracking")
         guard app.state == .runningForeground else { throw XCTSkip("Open Tracking") }
+        try selectTab("Tracking", in: app)
         let fields = try trackingFields(app)
         guard fields.contains(.button("Start Hiking Mode")),
               !fields.contains(.button("Stop Hiking Mode")), !fields.contains(.button("Cancel"))

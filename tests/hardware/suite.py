@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import sys
 import report_paths
+import active as automation
 
 import lifecycle
 import messages
@@ -33,6 +34,9 @@ def inventory(case, args):
             f"{args.source} {'submit' if role == args.source else 'receive'} {role}"
             for role in messages.ROLES}
     if case in ("H06", "H07"):
+        if args.target == "both":
+            return {f"{t}: {key}" for t in ("tablet", "iphone")
+                    for key in BASE | DEVICE[t] | {f"{t} {stage}" for stage in lifecycle.STAGES}}
         return BASE | DEVICE[args.target] | {f"{args.target} {s}" for s in lifecycle.STAGES}
     return {"checkout", *toolkit.STAGES}
 
@@ -41,6 +45,9 @@ def inventory(case, args):
 GUIDANCE = {
     "XCTest automation timed out; unlock and check Settings > Developer > Enable UI Automation":
         "XCTest automation timed out. Unlock the iPhone and check Settings > Developer > Enable UI Automation.",
+    "submission unavailable or unconfirmed; never resend": "Check the dashboard session and chat. Do not retry this case.",
+    "receiver did not recover": "Check the saved receiver, power and Bluetooth link before another test.",
+    "start the verified bench on this revision": "Use the same clean revision for both the verified launcher and suite.",
     "local HIL configuration requires the original installed Handheld plan":
         "Provide the trusted original Handheld.xctestrun for the installed runner.",
     "original physical Handheld plan required": "Use the original device plan, not a prepared copy.",
@@ -149,7 +156,9 @@ def options(argv):
     parser.add_argument("--signed-ios", action="store_true")
     parser.add_argument("--source", choices=messages.ROLES, help="H05 attended source, requires --plan")
     parser.add_argument("--plan", type=Path)
-    parser.add_argument("--target", choices=DEVICE, help="supervise selected H06/H07 on this endpoint")
+    parser.add_argument("--connect-saved", action="store_true", help="allow one initial saved Retry on H02")
+    parser.add_argument("--automatic", action="store_true", help="arm selected H05–H08 actions with explicit plan, target or handoff")
+    parser.add_argument("--target", choices=[*DEVICE, "both"], help="supervise selected H06/H07 on this endpoint")
     parser.add_argument("--handoff", action="store_true", help="supervise H08")
     args = parser.parse_args(argv)
     import private_paths
@@ -157,6 +166,19 @@ def options(argv):
     if not set(args.cases) <= set(CASES) or not 6 <= args.seconds <= 900:
         parser.error("choose H01 through H08 and 6–900 seconds")
     args.cases = [c for c in CASES if not args.cases or c in args.cases]
+    if args.connect_saved and (not args.automatic or "H02" not in args.cases or not args.signed_ios):
+        parser.error("--connect-saved requires automatic signed H02")
+    if args.automatic:
+        args.auto_tabs = True
+        if "H05" in args.cases and (args.source != "dashboard" or not args.plan or not args.signed_ios):
+            parser.error("automatic H05 requires --source dashboard --plan FILE --signed-ios")
+        if {"H06", "H07"}.intersection(args.cases) and (args.target not in ("tablet", "iphone", "both")
+                or args.target != "tablet" and not args.signed_ios):
+            parser.error("choose --target tablet, iphone or both and enable signed iOS where used")
+        if "H08" in args.cases and not args.handoff:
+            parser.error("automatic H08 requires --handoff")
+    elif args.target == "both":
+        parser.error("both requires --automatic")
     if bool(args.source) != bool(args.plan) or (args.source and
             ("H05" not in args.cases or not args.signed_ios)):
         parser.error("H05 requires --source, --plan and --signed-ios together")
@@ -176,7 +198,11 @@ def invoke(group, args, write):
     if case in ("H01", "H02"):
         # A live preflight is a superset of inventory. H01 alone stays passive.
         sync = "H02" in group
-        rows = h.evaluate(args.config, sync=sync, signed=sync and args.signed_ios)
+        key = automation.saved.set(sync and args.connect_saved and automation.enabled.get())
+        try:
+            rows = h.evaluate(args.config, sync=sync, signed=sync and args.signed_ios)
+        finally:
+            automation.saved.reset(key)
         status, code = h.outcome(rows)
         for name in group:
             write(name, rows, status, code)
@@ -186,9 +212,36 @@ def invoke(group, args, write):
     if case == "H05":
         return messages.main(common + signed + ["--source", args.source, "--plan", str(args.plan), "--arm"], write)
     if case in ("H06", "H07"):
+        if args.target == "both":
+            return paired(case, timed, write)
         return lifecycle.main(timed + ["--case", case, "--target", args.target, "--supervised"]
                               + (signed if args.target == "iphone" else []), write)
     return toolkit.main(timed + (["--supervised"] if args.handoff else []), write)
+
+
+def paired(case, timed, write):
+    """Preserve both complete inventories. No second disruption after an incomplete first."""
+    rows = []
+    sha = h.checkout()[1]
+    for target in ("tablet", "iphone"):
+        captured = []
+        def collect(name, evidence, status, code):
+            expected = inventory(case, argparse.Namespace(target=target))
+            actual, checks = classify(evidence, expected, sha)
+            if (captured or name != case or actual != status or CODES[status] != code
+                    or checks.keys() != expected):
+                raise ValueError
+            captured.append(code)
+            rows.extend(dict(r, check=target + ": " + r["check"]) for r in evidence)
+            return code
+        command = timed + ["--case", case, "--target", target, "--supervised"]
+        code = lifecycle.main(command + (["--signed-ios"] if target == "iphone" else []), collect)
+        if captured != [code]:
+            raise ValueError
+        if code:
+            break
+    outcome, _ = classify(rows, inventory(case, argparse.Namespace(target="both")), sha)
+    return write(case, rows, outcome, CODES[outcome])
 
 
 def run(args, sha, launch=invoke):
@@ -201,11 +254,11 @@ def run(args, sha, launch=invoke):
         case = group[0]
         if not safe:
             for c in group:
-                results[c] = dict(status=h.SKIP, reason="earlier interruption or unverified restoration")
+                results[c] = dict(status=h.SKIP, reason="earlier prerequisite, interruption or unverified restoration")
             continue
         active = case in ("H05", "H06", "H07") or (case == "H08" and args.handoff)
         if (case == "H05" and not args.source or case in ("H06", "H07") and not args.target
-                or active and not (sys.stdin.isatty() and sys.stdout.isatty())):
+                or active and not getattr(args, "automatic", False) and not (sys.stdin.isatty() and sys.stdout.isatty())):
             results[case] = dict(status=h.BLOCKED, reason="attended opt-in required")
             continue
         pending = {}
@@ -228,6 +281,8 @@ def run(args, sha, launch=invoke):
                 raise ValueError
             for c in group:
                 results[c] = pending[c]
+            if getattr(args, "automatic", False) and "H02" in group and results["H02"]["status"] != h.PASS:
+                safe = False
             if active and results[case]["status"] != h.PASS:
                 safe = False
         except (KeyboardInterrupt, Exception) as error:  # No raw device or SDK exception in reports.
@@ -263,13 +318,22 @@ def main(argv=None):
                     raise ValueError
                 invocation.activate("H02" if "H02" in group else group[0])
                 import navigation
-                token = navigation.automatic.set(options.auto_tabs and group[0] in CASES[:4])
+                token = navigation.automatic.set(options.auto_tabs and (group[0] in CASES[:4] or automation.enabled.get()))
                 try:
                     return invoke(group, options, collect)
                 finally:
                     navigation.automatic.reset(token)
 
-            results = run(args, sha, guarded)
+            try:
+                config = json.loads(original) if valid == h.PASS and getattr(args, "automatic", False) else None
+                if getattr(args, "automatic", False) and not config:
+                    raise ValueError
+                with automation.session(args, config):
+                    results = run(args, sha, guarded)
+            except (Exception, KeyboardInterrupt):
+                results = {c: dict(status=h.BLOCKED if c in args.cases else h.SKIP,
+                                   reason="check active run lock, mapping, plan, password pipe and admin grant")
+                           for c in CASES}
         status = overall(args.cases, results)
         report = dict(schema=1, **invocation.metadata, utc=datetime.now(timezone.utc).isoformat(), checkout_sha=sha, selected=args.cases, status=status,
                       exit_code=CODES[status], cases=results, target=args.target, source=args.source)

@@ -1,6 +1,6 @@
 # Local hardware acceptance
 
-Run from the repository root on the Mac with the private H01 mapping described below. No AI, hosted CI or automatic radio transmission is involved. Start with a short read-only run.
+Run from the repository root on the Mac with the private H01 mapping described below. Runs locally without AI or CI. The default command never transmits. The active mode below can send one private TEST message. Start with a short read-only run.
 
 ```sh
 python3.12 tests/hardware/suite.py --seconds 30
@@ -23,7 +23,7 @@ H02 selects Tracking. H03/H04 share one Status selection and observation window.
 
 Samsung may append ON to the visibility label. Android requires the checked switch on the assigned profile. On iOS the same switch may appear as an enabled wrapper and one enabled nested control. Independent or conflicting switches cannot qualify.
 
-A tab tap cannot satisfy a receiver or freshness check. Missing evidence still blocks acceptance. Without --auto-tabs follow the manual tab instructions below. H05–H08 retain their attended safeguards.
+A tab tap cannot satisfy a receiver or freshness check. Missing evidence still blocks acceptance. Without --auto-tabs follow the manual tab instructions below. H05–H08 remain attended unless you explicitly arm the suite.
 
 | Cases | What to expect |
 | --- | --- |
@@ -36,6 +36,27 @@ A tab tap cannot satisfy a receiver or freshness check. Missing evidence still b
 Prefer one attended operation at a time. A full invocation can combine those flags, covering one declared message source and lifecycle target. It does not certify every permutation. Use `--signed-ios` only after physical XCTest works. A successful runner launch alone cannot establish a live peer. For H02 and H03 together, switch the tablet from Tracking to Status when the launcher announces H03. Actions recheck their own live safety prerequisites. An incomplete attended case or invalid runner evidence stops later cases. Restore the original bench manually if confirmation is missing.
 
 Each suite run creates one private numbered folder with `report.txt` and `report.json` plus a subfolder for each selected case. Both show per-case and individual check outcomes. The JSON `checks` map keeps the original statuses. A parallel `reasons` map gives fixed guidance for each check, also printed in both text reports. Unrecognised diagnostics use a generic hint so private device text never enters suite reports. Raw payloads, identifiers and runner details are omitted. Standalone commands below retain their detailed reports. PASS requires every selected case. FAIL means a contradiction, BLOCKED means insufficient evidence or missing opt-in, and NOT RUN identifies unselected or prevented work. Exit 0 means selected cases passed, 1 a failure, 2 incomplete or invalid arguments and 3 a report error. A read-only full run cannot pass the attended cases.
+
+## One automatic bench run
+
+Use only on an idle, dedicated Mac bench. This mode **sends a real private group TEST message, disconnects and restarts the two mobile apps, then temporarily stops the dashboard**. Do not use it during a hike, while editing, with pending messages or if anyone relies on the dashboard. Opening a chat can mark messages read. Keep other clients and automatic service supervisors off SARN. Do not interact with either device during a run.
+
+1. Use one Python 3.12 environment for both the verified launcher and suite. Install the [backend requirements](../../backend/tracking_service/requirements.txt) with `python -m pip install -r backend/tracking_service/requirements.txt`. Use the same clean Git revision for both processes. Check the launcher mapping in `~/.dog-tracking/h01.json` matches the suite mapping. Follow **Backend launch evidence** below.
+2. Build and install this revision of the standalone Handheld test runner once. Keep its original signed plan private. Both apps must be foreground, unlocked, already paired with the right saved handhelds, on English screens with no dialogs, profiles visible and Hiking off. Approve iOS automation when requested. An older runner cannot execute these actions.
+3. Independently confirm the private channel on all three devices and create a fresh, expiring H05 plan using the example below. For automatic H05 supply the current dashboard password as one line through a pipe. For example, create a dedicated generic password in macOS Keychain Access with service `DogTracking-HIL` and your Mac username as account. Verify access once before unattended use. Do not put credentials in the plan, command line, shell history or reports. The runner does not search Keychain itself. It authenticates once through the verified local dashboard, uses its in-memory 15-minute grant and attempts logout on exit. Missing permission, a locked Keychain or an expired grant can block a run. There is no interactive fallback or automatic resend. The command below authorises one live send with no confirmation during execution. Never use shell tracing.
+
+```sh
+/usr/bin/security find-generic-password -s DogTracking-HIL -a "$USER" -w | \
+  python tests/hardware/suite.py --automatic --signed-ios --connect-saved \
+  --source dashboard --plan test-inputs/hardware/h05.json --target both --handoff
+```
+
+- **H02** optionally taps the saved Retry on an idle, disconnected device. Omit `--connect-saved` to require existing connections. A missing or mismatched live ID blocks further actions. No scanning, pairing, GPS reconfiguration or lock bypass.
+- **H05** selects the planned chats and requires matching peer and channel evidence before one dashboard submission. Both phones must independently show the exact token, sender and timing. A timeout is unconfirmed. Never resend an uncertain challenge. Keep the existing private one-shot reservation even if the run fails. The suite cannot verify encryption keys or prove continuous identity between snapshots.
+- **H06/H07** exercise tablet then iPhone. Disconnect uses the existing UI. Restart uses Android package force-stop and explicit launch, or XCTest terminate and launch. Neither clears data. Only the saved receiver may be retried. Recovery, retention, new traffic and final restoration are checked separately. Interrupted or unproven recovery blocks further actions. The dashboard-only lifecycle variant remains attended.
+- **H08** sends one termination signal to the verified standalone dashboard after ownership checks. It waits for release before recording, then attempts to restore the same source revision, database, binding and sole SARN worker. The replacement runs detached. Sessions and transient state can be lost. If restoration is unconfirmed, check the listener, database and socket ownership before manually relaunching. No script can guarantee restoration after forced process termination or power loss.
+
+To isolate a case use e.g. `python tests/hardware/suite.py H06 --automatic --target tablet`, `python tests/hardware/suite.py H07 --automatic --signed-ios --target iphone` or `python tests/hardware/suite.py H08 --automatic --handoff`. Each command is live. For fictional tests only, use `python tests/hardware/active_controls.py`. Check the numbered report for skipped cases after a failure. Never interpret a partial run as full acceptance.
 
 ## Finding your reports
 
@@ -199,7 +220,7 @@ One invocation writes separate schema 1 reports for H03 and H04 with role labels
 
 ## H05 · Supervised private group message
 
-[H05](messages.py) checks one source and two independent recipients per run. The operator alone uses the normal Send control. The runner never writes to the mesh or submits an HTTP command. It cannot verify channel encryption, membership or keys from a channel name. Do not arm until the owner has independently verified that all three slots refer to the same authorised private group on the owned radios. No public channel, location, assistance or emergency messages.
+[H05](messages.py) checks one source and two independent recipients per run. In standalone mode the operator alone uses Send. Automatic mode uses the authenticated dashboard API once. It cannot verify channel encryption, membership or keys from a channel name. Do not arm until the owner has independently verified that all three slots refer to the same authorised private group on the owned radios. No public channel, location, assistance or emergency messages.
 
 ### Check readiness first
 
@@ -242,7 +263,7 @@ The runner checks visible history and API state at observation time. It cannot p
 
 ## H06 link recovery and H07 restart
 
-[The lifecycle runner](lifecycle.py) observes one endpoint per invocation. It cannot stop a process, tap controls, change settings or start a second radio client. Use only the attended private bench with the verified launcher, a numeric SARN LAN address, the original database, idle hiking and no other radio clients. Preserve the H01 environment and checkout history. Keep TIFF registered on the dashboard and tablet, and Berry on the dashboard and iPhone.
+[The lifecycle runner](lifecycle.py) observes one endpoint per invocation. The standalone mode only observes. The explicitly armed suite can restart mobile processes and select the supported controls. Use only the attended private bench with the verified launcher, a numeric SARN LAN address, the original database, idle hiking and no other radio clients. Preserve the H01 environment and checkout history. Keep TIFF registered on the dashboard and tablet, and Berry on the dashboard and iPhone.
 
 Start with a read-only rehearsal. A rehearsal never requests an interruption and cannot pass the entire case.
 

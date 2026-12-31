@@ -1,4 +1,4 @@
-"""H05 supervised challenge. Only the operator can transmit, via the normal UI."""
+"""H05 manual challenge or an explicitly armed one-shot dashboard submission."""
 import argparse
 from datetime import datetime
 import hashlib
@@ -171,7 +171,12 @@ def prompt(text):
 
 
 def exercise(config, spec, source):
-    prompt("Open the verified private chats on both mobiles and the unlocked dashboard. Type READY within 90s.")
+    import active
+    if active.enabled.get():
+        h.require(source == "dashboard" and active.grant.get() is not None, "missing dashboard unlock")
+        active.chat(config, spec)
+    else:
+        prompt("Open the verified private chats on both mobiles and the unlocked dashboard. Type READY within 90s.")
     token = "TEST H05 " + secrets.token_hex(12).upper()
     serial = config["tablet_serial"]
 
@@ -180,7 +185,8 @@ def exercise(config, spec, source):
         return tablet(h.screen(serial), spec, token)
 
     def ios():
-        return iphone(mobile.physical_test(config, "testChannel"), spec, token)
+        with active.command("chat", f"#{spec['slots']['iphone']} · {spec['channel']}"):
+            return iphone(mobile.physical_test(config, "testChannel"), spec, token)
 
     def web():
         state = h.read_state(config)
@@ -194,7 +200,14 @@ def exercise(config, spec, source):
     reserve(Path.home()/".dog-tracking"/"h05-used", spec["case"], source)
     first = math.ceil(time.time())
     time.sleep(max(0, first-time.time()))
-    print(f"Send this once from {source} only via the approved private chat within 30s. Never retry.\n{token}", flush=True)
+    if active.enabled.get():
+        h.require(web() == (generation, []), "generation changed before submit")
+        try:
+            active.broadcast(spec, generation, token)
+        except Exception:
+            raise h.Missing("submission unavailable or unconfirmed; never resend") from None
+    else:
+        print(f"Send this once from {source} only via the approved private chat within 30s. Never retry.\n{token}", flush=True)
     time.sleep(60)
     last = first + 60
     captures = {"tablet": h.probe(lambda: (PASS, android()))}
@@ -206,7 +219,11 @@ def exercise(config, spec, source):
     if any(status == FAIL for status, _ in pending.values()):
         return PASS, {role: value if value[0] != PASS else (BLOCKED, "final identity check withheld after contradiction")
                       for role, value in pending.items()}
-    prompt("Return both mobiles to Handheld receiver in Tracking. Type READY within 90s.")
+    if active.enabled.get():
+        import navigation
+        navigation.select(config, "Tracking")
+    else:
+        prompt("Return both mobiles to Handheld receiver in Tracking. Type READY within 90s.")
     for outcome, reason in (mobile.iphone(config), h.tablet_sync(config)):
         if outcome != PASS:
             return outcome, reason

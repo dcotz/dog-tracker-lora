@@ -25,7 +25,11 @@ def retry_target(raw):
               all(n.get("package") == h.ANDROID for n in tree.iter("node")), "wrong foreground")
     rows = h.unique(list(parent)[i+1:] for parent in tree.iter() for i, n in enumerate(parent)
                     if n.get("text") == "Handheld receiver")
-    h.require(rows and rows[0].get("text", "").startswith("Disconnected") and
+    import active
+    status = rows[0].get("text", "") if rows else ""
+    offline = status.startswith("Disconnected") or (active.enabled.get()
+              and re.fullmatch(r"Read timed out|Link lost \(\d+\)", status))
+    h.require(offline and
               not any(n.get("text") in ("Disconnect", "Cancel", "Stop scan") for n in tree.iter()),
               "not idle, check Tracking manually")
     button = h.unique(n for row in rows for n in row.iter() if n.get("text") == "Retry")
@@ -83,6 +87,8 @@ def _run_test(config, method, udid, directory, evidence):
     if plan is None and os.path.lexists(private_paths.base() / "Handheld.xctestrun"):
         plan = private_paths.base() / "Handheld.xctestrun"
     if plan is None:
+        import active
+        h.require(not active.enabled.get(), "installed HIL plan required")
         h.require(not os.path.lexists(private_paths.base() / "h01.json"),
                   "local HIL configuration requires the original installed Handheld plan")
     if plan is not None:

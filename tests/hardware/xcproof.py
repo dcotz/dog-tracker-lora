@@ -5,7 +5,7 @@ import re
 
 import preflight as h
 
-PREFIX = {"testLivePeer": "H02_LIVE_", "testStatus": "H03_ROW_", "testChannel": "H05_CHAT_",
+PREFIX = {"testBenchControl": "HIL_ACTION_", "testLivePeer": "H02_LIVE_", "testStatus": "H03_ROW_", "testChannel": "H05_CHAT_",
           "testLifecycleTracking": "H06_STATE_", "testLifecycleProfile": "H07_ROW_"}
 
 

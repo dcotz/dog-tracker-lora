@@ -294,10 +294,14 @@ def evaluate(path, sync=False, retry=False, signed=False):
             import navigation
             if navigation.automatic.get():
                 navigation.select(config, "Tracking")
-            return (mobile.retry if retry else tablet_sync)(config)
+            import active
+            return (mobile.retry if retry or active.saved.get() else tablet_sync)(config)
         record("Android BLE Berry", probe(lambda: tablet(config)) if ready("Android USB") else skipped)
         def phone():
             require(signed, "live localID and Disconnect require signed UI evidence")
+            import active
+            if active.saved.get():
+                active.phone_control(config, "resume")
             return mobile.iphone(config)
         record("iOS BLE TIFF", probe(phone) if ready("iOS wired") else skipped)
     else:
