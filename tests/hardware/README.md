@@ -21,6 +21,8 @@ python3.12 tests/hardware/suite.py H01 H02 H03 H04 --auto-tabs --signed-ios
 
 H02 selects Tracking. H03/H04 share one Status selection and observation window. The apps stay on the last tab. The tablet requires a stable five-button navigation bar. If adb is missing from PATH the runner also checks Android Studio’s default macOS SDK. For iPhone, install the updated signed Handheld test runner once and use its matching original plan. The suite sets HIL_AUTO_TABS only in a disposable plan. An older runner ignores this flag. iOS may still require Touch ID. No automatic provisioning, unlocking, reconnect, visibility changes or permission approvals.
 
+Samsung may append ON to the visibility label. Android requires the checked switch on the assigned profile. On iOS the same switch may appear as an enabled wrapper and one enabled nested control. Independent or conflicting switches cannot qualify.
+
 A tab tap cannot satisfy a receiver or freshness check. Missing evidence still blocks acceptance. Without --auto-tabs follow the manual tab instructions below. H05–H08 retain their attended safeguards.
 
 | Cases | What to expect |

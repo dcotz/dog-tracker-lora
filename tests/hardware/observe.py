@@ -119,13 +119,19 @@ def android_rows(raw, config):
     nodes = list(root.iter("node"))
     h.require(root.tag == "hierarchy" and nodes and all(n.get("package") == h.ANDROID for n in nodes),
               "wrong foreground")
-    labels = [n.get("text", "") for n in nodes if n.get("text")]
+    visible = [n for n in nodes if n.get("text")]
+    labels = [n.get("text", "") for n in visible]
     header = h.unique(i for i, t in enumerate(labels) if re.match(r"Connected(?: • \d+ records)? • Reference:", t))
     h.require(header > 0 and labels[header-1].endswith(" · " + config["berry_node"]),
               "tablet receiver not confirmed")
     start = h.unique(i for i, t in enumerate(labels) if i > header and t.endswith(" · " + config["tiff_node"]))
     fields = labels[start+1:start+4]
-    h.require(len(fields) == 3 and fields[0] == "Show on Map", "expand the assigned profile")
+    h.require(len(fields) == 3, "expand the assigned profile")
+    toggle = visible[start+1]
+    # Samsung API 27 appends the checked state to the accessibility label.
+    h.require(fields[0] in ("Show on Map", "Show on Map ON")
+              and toggle.get("class") == "android.widget.Switch"
+              and toggle.get("checked") == "true", "expand the assigned profile")
     return dict(battery=fields[1], position="" if labels[start+4:start+5] == ["No fix"] else fields[2])
 
 

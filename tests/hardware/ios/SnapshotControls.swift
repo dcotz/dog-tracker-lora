@@ -27,6 +27,12 @@ struct SnapshotControls {
             changed[index] = replacement
             precondition(HandheldPeer.stable(valid, changed) == nil)
         }
-        print("15 snapshot controls passed")
+        precondition(expandedStatus(["toggle:1"]))
+        precondition(expandedStatus(["toggle:1", "toggle:nested:1"]))
+        precondition(!expandedStatus(["toggle:1", "toggle:1"]))
+        precondition(!expandedStatus(["toggle:1", "toggle:nested:0"]))
+        precondition(!expandedStatus(["toggle:0", "toggle:nested:1"]))
+        precondition(!expandedStatus([]))
+        print("21 snapshot controls passed")
     }
 }

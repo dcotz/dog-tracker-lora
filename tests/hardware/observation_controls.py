@@ -170,7 +170,13 @@ class Observations(unittest.TestCase):
                   "Battery • 0%&#10;Phone RX 3s ago · Radio RX 4s ago&#10;Sample 5s ago",
                   "Last position • Saved", "No fix"]
         xml = "<hierarchy>" + "".join(f'<node package="{o.h.ANDROID}" text="{s}"/>' for s in fields) + "</hierarchy>"
+        xml = xml.replace('text="Show on Map"', 'class="android.widget.Switch" checked="true" text="Show on Map"')
         rows = o.android_rows(xml, CONFIG)
+        samsung = xml.replace('Show on Map', 'Show on Map ON')
+        self.assertEqual(o.android_rows(samsung, CONFIG), rows)
+        for bad in (samsung.replace('ON"', 'OFF"'), samsung.replace('true', 'false'),
+                    samsung.replace('widget.Switch', 'widget.TextView')):
+            self.assertEqual(probe(lambda: o.android_rows(bad, CONFIG))[0], BLOCKED)
         self.assertEqual(rows["position"], "")
         def confirmed(text):
             return o.matches(text, "battery", packet(9, 15, "battery"), T, T+20, T+21)

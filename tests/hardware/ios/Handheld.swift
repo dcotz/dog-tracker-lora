@@ -45,6 +45,13 @@ struct HandheldPeer: Equatable {
     }
 }
 
+// A SwiftUI Toggle can expose both a switch wrapper and its nested control.
+// Accept one enabled switch only, with at most one agreeing nested representation.
+func expandedStatus(_ fields: [String]) -> Bool {
+    let states = fields.filter { $0.hasPrefix("toggle:") }
+    return states == ["toggle:1"] || states == ["toggle:1", "toggle:nested:1"]
+}
+
 #if os(iOS)
 import XCTest
 import CryptoKit
@@ -84,7 +91,7 @@ extension Handheld {
         var header: [String] = []
         var cells: [[String]] = []
         var status = false
-        func visit(_ node: XCUIElementSnapshot, cell: Int?) {
+        func visit(_ node: XCUIElementSnapshot, cell: Int?, insideSwitch: Bool = false) {
             var index = cell
             if node.elementType == .cell {
                 cells.append([])
@@ -94,13 +101,14 @@ extension Handheld {
                 status = true
             }
             if node.elementType == .staticText || node.elementType == .switch {
-                let field = node.elementType == .switch ? "toggle:\(node.value as? String ?? "")" : node.label
+                let prefix = insideSwitch ? "toggle:nested:" : "toggle:"
+                let field = node.elementType == .switch ? prefix + "\(node.value as? String ?? "")" : node.label
                 if let index {
                     cells[index].append(field)
                     if let value = node.value as? String, !value.isEmpty { cells[index].append(value) }
                 } else { header.append(field) }
             }
-            for child in node.children { visit(child, cell: index) }
+            for child in node.children { visit(child, cell: index, insideSwitch: insideSwitch || node.elementType == .switch) }
         }
         visit(screen, cell: nil)
         func ids(_ fields: [String]) -> [String] {
@@ -115,7 +123,7 @@ extension Handheld {
         var output: [String] = []
         for fields in cells {
             let sender = ids(fields)
-            guard sender.count == 1, fields.filter({ $0.hasPrefix("toggle:") }) == ["toggle:1"] else { continue }
+            guard sender.count == 1, expandedStatus(fields) else { continue }
             var values = [stamp, digest(local[0]), digest(sender[0])]
             for kind in ["GPS fix", "Sample"] {
                 let isGPS = kind == "GPS fix"
