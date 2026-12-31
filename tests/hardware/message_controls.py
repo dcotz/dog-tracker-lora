@@ -22,9 +22,13 @@ def capture(source):
     return {role: (PASS, [("sent" if role == source else sender, T+2, True)]) for role in m.ROLES}
 
 
+def signed_chat(log, spec, token):
+    return m.iphone(m.mobile.xcproof.Observation("testChannel", log), spec, token)
+
+
 def ios():
     return ("H05_CHAT_" + m.digest("#2 · Fiction") + "\nH05_ITEM_" + m.digest(TOKEN) +
-            f"|{SENDER}|{T+2}\nTest Case '-[Handheld.Handheld testChannel]' passed (1 second).\n** TEST SUCCEEDED **")
+            f"|{SENDER}|{T+2}")
 
 
 def xml():
@@ -80,7 +84,7 @@ class MessageControls(unittest.TestCase):
             self.assertEqual(result["tablet"][0], FAIL)
 
     def test_production_bubble_formats_and_redaction(self):
-        data = dict(iphone=(PASS, m.iphone(ios(), PLAN, TOKEN)), tablet=(PASS, m.tablet(xml(), PLAN, TOKEN)),
+        data = dict(iphone=(PASS, signed_chat(ios(), PLAN, TOKEN)), tablet=(PASS, m.tablet(xml(), PLAN, TOKEN)),
                     dashboard=(PASS, m.dashboard(state(), CONFIG, PLAN, TOKEN)[1]))
         result = m.score("dashboard", CONFIG, data, T, T+60)
         self.assertTrue(all(row[0] == PASS for row in result.values()))
@@ -89,11 +93,11 @@ class MessageControls(unittest.TestCase):
 
     def test_incomplete_or_ambiguous_ios(self):
         log = ios()
-        for bad in [log.replace("passed", "skipped"), log.replace("SUCCEEDED","FAILED"),
+        for bad in ["", log.replace("H05_CHAT_", "other"),
                     log + "\n" + log, log.replace(m.digest("#2 · Fiction"), "bad")]:
-            self.assertEqual(probe(lambda: m.iphone(bad, PLAN, TOKEN))[0], BLOCKED)
-        self.assertFalse(m.iphone(log, PLAN, TOKEN+"X"))
-        self.assertEqual(len(m.iphone(log+"\n"+log.splitlines()[1], PLAN, TOKEN)), 2)
+            self.assertEqual(probe(lambda: signed_chat(bad, PLAN, TOKEN))[0], BLOCKED)
+        self.assertFalse(signed_chat(log, PLAN, TOKEN+"X"))
+        self.assertEqual(len(signed_chat(log+"\n"+log.splitlines()[1], PLAN, TOKEN)), 2)
 
     def test_android_unavailable_catchup_and_wrong_channel(self):
         raw = xml()
@@ -119,8 +123,9 @@ class MessageControls(unittest.TestCase):
         for replay in (True, False):
             first = state() if replay else empty
             with patch("messages.h.read_state", side_effect=[first, empty, state()]), \
-                    patch("messages.mobile.physical_test", side_effect=[ios().splitlines()[0] + "\n" +
-                          "\n".join(ios().splitlines()[2:]), ios()]), \
+                    patch("messages.mobile.physical_test", side_effect=[
+                        m.mobile.xcproof.Observation("testChannel", ios().splitlines()[0]),
+                        m.mobile.xcproof.Observation("testChannel", ios())]), \
                     patch("messages.mobile.iphone", return_value=(PASS, "ready")), \
                     patch("messages.h.tablet_sync", return_value=(PASS, "ready")), \
                     patch("messages.h.foreground"), patch("messages.h.screen", side_effect=[xml().replace(TOKEN, "older"), xml()]), \

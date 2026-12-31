@@ -125,17 +125,14 @@ class Observations(unittest.TestCase):
         stamp = str((T+20)*1000)
         def token(value):
             return hashlib.sha256((stamp + value).encode()).hexdigest()
-        return (f"H03_ROW_{stamp}|{token(local)}|{token(sender)}|{gps}|{sample},{token(level)}|{stamp}\n"
-                "Test Case '-[Handheld.Handheld testStatus]' passed (1 second).\n** TEST SUCCEEDED **")
+        return (f"H03_ROW_{stamp}|{token(local)}|{token(sender)}|{gps}|{sample},{token(level)}|{stamp}\n")
 
     def test_status_identity_skips_and_ambiguity(self):
         good = self.status_log()
         for bad in ("", self.status_log(local=B), self.status_log(sender=A),
-                    good.replace("passed", "skipped"), good.replace("passed", "failed"),
-                    good.replace("testStatus", "testLivePeer"), good.replace("SUCCEEDED", "FAILED"),
                     good.splitlines()[0] + "\n" + good, good.replace("H03_ROW_", "other"),
                     good.replace("|2s,", "|extra|2s,")):
-            status, detail = probe(lambda: (PASS, o.status_evidence(bad, self.w, T, T+30)))
+            status, detail = probe(lambda: (PASS, o.status_evidence(o.mobile.xcproof.Observation("testStatus", bad), self.w, T, T+30)))
             self.assertEqual(status, BLOCKED)
             self.assertNotIn("H03_ROW", detail)
 
@@ -144,7 +141,7 @@ class Observations(unittest.TestCase):
         self.w.sample(state(20, B, position=packet(3, 16),
                             battery=packet(4, 19, "battery")), T+20)
         def evidence(**changes):
-            return o.status_evidence(self.status_log(**changes), self.w, T, T+21)
+            return o.status_evidence(o.mobile.xcproof.Observation("testStatus", self.status_log(**changes)), self.w, T, T+21)
         self.assertEqual(set(evidence()), {"position", "battery"})
         for level in ("1%", "Powered", "Unavailable"):
             self.assertEqual(set(evidence(level=level)), {"position"})

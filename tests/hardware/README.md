@@ -115,6 +115,10 @@ The launcher copies the plan privately and uses Xcode’s UseDestinationArtifact
 
 If XCTest times out enabling automation before the test begins, check the device first. With the iPhone wired and unlocked, check Settings → Developer → Enable UI Automation if available, resolve any trust prompts yourself, then leave Dog Tracking open on Tracking with the connected handheld details visible. Keep the screen awake. Retry only after the prerequisite changes. A launch or skip alone remains BLOCKED.
 
+### Signed XCTest evidence
+
+Both signed launch paths require a successful xcodebuild exit and a fresh private result bundle. The wrapper reads Xcode 16.2 summary, tests and action JSON with xcresulttool. It requires exactly one passing Handheld UI test on the configured physical iPhone, no failures or skips, and the requested method's own markers. Parent log copies cannot establish a result. Missing or contradictory evidence blocks verification. A valid live identity differing from the configured receiver fails. Status, chat and lifecycle checks retain their own payload and timing rules. No console success banner is required. Run the fictional wrapper checks with `python3.12 tests/hardware/xcproof_controls.py`.
+
 ### Tracking snapshot checks
 
 H02 and connected H06/H07 observations read two immutable accessibility snapshots. Keep the full Handheld receiver section available, from its heading through Reset receivers. Both samples must show Connected, the same Bluetooth identifier followed by one live node ID, and the Disconnect button. Saved names and unrelated profile IDs cannot substitute. Missing or changing evidence blocks acceptance. Status and Messages already use immutable snapshots.

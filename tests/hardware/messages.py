@@ -112,8 +112,7 @@ def tablet(raw, spec, token):
 
 
 def iphone(log, spec, token):
-    h.require("** TEST SUCCEEDED **" in log and len(re.findall(r"(?m)^Test Case .*testChannel.* passed", log)) == 1
-              and not re.search(r"Test Case .* (skipped|failed)", log), "incomplete signed chat observation")
+    log = mobile.xcproof.payload(log, "testChannel")
     title = f"#{spec['slots']['iphone']} · {spec['channel']}"
     headers = [line[9:] for line in log.splitlines() if line.startswith("H05_CHAT_")]
     h.require(headers == [digest(title)], "unexpected or ambiguous iPhone channel")
