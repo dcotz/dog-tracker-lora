@@ -19,7 +19,7 @@ With no case names the launcher selects all eight. Duplicate names run once. The
 | H06 and H07 | Blocked by default. For an attended interruption or restart append `--target tablet`, `--target dashboard` or `--target iphone --signed-ios`. This arms **both** if both are selected. |
 | H08 | Checks dashboard ownership only. Use `H08 --handoff` for the attended exclusive recording procedure below. |
 
-Prefer one attended operation at a time. A full invocation can combine those flags, covering one declared message source and lifecycle target. It does not certify every permutation. Use `--signed-ios` only after physical XCTest works. Current CoreDevice launch issues still block that evidence. For H02 and H03 together, switch the tablet from Tracking to Status when the launcher announces H03. Actions recheck their own live safety prerequisites. An incomplete attended case or invalid runner evidence stops later cases. Restore the original bench manually if confirmation is missing.
+Prefer one attended operation at a time. A full invocation can combine those flags, covering one declared message source and lifecycle target. It does not certify every permutation. Use `--signed-ios` only after physical XCTest works. A successful runner launch alone cannot establish a live peer. For H02 and H03 together, switch the tablet from Tracking to Status when the launcher announces H03. Actions recheck their own live safety prerequisites. An incomplete attended case or invalid runner evidence stops later cases. Restore the original bench manually if confirmation is missing.
 
 Each suite run creates one private numbered folder with `report.txt` and `report.json` plus a subfolder for each selected case. Both show per-case and individual check outcomes. Raw payloads, identifiers and runner details are omitted. Standalone commands below retain their detailed reports. PASS requires every selected case. FAIL means a contradiction, BLOCKED means insufficient evidence or missing opt-in, and NOT RUN identifies unselected or prevented work. Exit 0 means selected cases passed, 1 a failure, 2 incomplete or invalid arguments and 3 a report error. A read-only full run cannot pass the attended cases.
 
@@ -119,7 +119,22 @@ DOG_TRACKING_INSTALLED_XCTESTRUN="/absolute/path/to/Handheld_Handheld_iphoneos18
 
 The launcher copies the plan privately and uses Xcode’s UseDestinationArtifacts mode with test-without-building. It does not provision, install or fall back to a build if the supplied plan fails. Bundle presence cannot certify that an installed test binary matches a particular checkout.
 
-On the bench the runner launched but XCTest timed out enabling automation before the test began. With the iPhone wired and unlocked, check Settings → Developer → Enable UI Automation if available, resolve any trust prompts yourself, then leave Dog Tracking open on Tracking with the connected handheld details visible. Keep the screen awake. Retry only after the prerequisite changes. A launch or skip alone remains BLOCKED.
+If XCTest times out enabling automation before the test begins, check the device first. With the iPhone wired and unlocked, check Settings → Developer → Enable UI Automation if available, resolve any trust prompts yourself, then leave Dog Tracking open on Tracking with the connected handheld details visible. Keep the screen awake. Retry only after the prerequisite changes. A launch or skip alone remains BLOCKED.
+
+### Signed XCTest evidence
+
+Both signed launch paths require a successful xcodebuild exit and a fresh private result bundle. The wrapper reads Xcode 16.2 summary, tests and action JSON with xcresulttool. It requires exactly one passing Handheld UI test on the configured physical iPhone, no failures or skips, and the requested method's own markers. Parent log copies cannot establish a result. Missing or contradictory evidence blocks verification. A valid live identity differing from the configured receiver fails. Status, chat and lifecycle checks retain their own payload and timing rules. No console success banner is required. Run the fictional wrapper checks with `python3.12 tests/hardware/xcproof_controls.py`.
+
+### Tracking snapshot checks
+
+H02 and connected H06/H07 observations read two immutable accessibility snapshots. Keep the full Handheld receiver section available, from its heading through Reset receivers. Both samples must show Connected, the same Bluetooth identifier followed by one live node ID, and the Disconnect button. Saved names and unrelated profile IDs cannot substitute. Missing or changing evidence blocks acceptance. Status and Messages already use immutable snapshots.
+
+After changing Handheld.swift, coordinate a new test-only build and installation before physical verification. Reusing an old destination plan cannot update the installed binary. To exercise the selector with fictional data on the Mac without signing or touching a phone, run from the repository root.
+
+```sh
+out=$(mktemp -d)
+xcrun swiftc tests/hardware/ios/Handheld.swift tests/hardware/ios/SnapshotControls.swift -o "$out/check" && "$out/check"
+```
 
 ## Backend launch evidence
 
@@ -207,7 +222,7 @@ python3.12 tests/hardware/lifecycle.py --case H06 --target dashboard --seconds 1
 python3.12 tests/hardware/lifecycle.py --case H07 --target tablet --seconds 180 --config "$HOME/.dog-tracking/h01.json"
 ```
 
-For an authorised physical test add `--supervised` in a local interactive terminal. The operator controls all interventions and restoration. **Do not proceed unless you can restore the original session.** The iPhone target requires `--signed-ios` and working physical XCTest. The installed runner can launch but UI automation remains unverified. Leave this target blocked until resolved. Do not reprovision or repeat a failing launch.
+For an authorised physical test add `--supervised` in a local interactive terminal. The operator controls all interventions and restoration. **Do not proceed unless you can restore the original session.** The iPhone target requires `--signed-ios` and working physical XCTest. The installed runner must contain the current snapshot selector. Leave this target blocked until resolved. Do not reprovision or repeat a failing launch.
 
 1. Start mobile targets on Tracking with Hiking Mode inactive. Follow prompts between Tracking and Status, keeping the opposite profile expanded. READY advances observation only. The initial live packet and post-recovery packet each have their own 5–900 second window. Choose a window longer than the tracker interval. Each prompt allows 90 seconds. The recovery check allows 180 seconds including the restore prompt. Individual bounded tool calls may finish later.
 2. Wait for explicit instructions after the baseline. **H06** uses only the selected app's Disconnect control, then reconnects the original peer. Dashboard Disconnect forgets the endpoint, so have its exact private Wi-Fi selection available first. Wait for the settled offline screen. **H07** closes the app normally or stops the verified dashboard through its existing service owner. Leave it stopped for the process check. If the OS retains the process or the service immediately relaunches, the required exit cannot be proven. Never force-stop, clear storage or change global networking.

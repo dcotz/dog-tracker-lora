@@ -10,6 +10,7 @@ import time
 import xml.etree.ElementTree as ET
 
 import preflight as h
+import xcproof
 
 
 def retry_target(raw):
@@ -54,10 +55,8 @@ def retry(config):
 
 
 def verdict(log, expected):
-    # A skipped test may exit zero. Require the actual named assertion and one marker.
-    h.require("** TEST SUCCEEDED **" in log and
-              re.search(r"Test Case .*testLivePeer.* passed", log) and
-              not re.search(r"Test Case .* (skipped|failed)", log), "no completed physical UI observation")
+    log = xcproof.payload(log, "testLivePeer")
+    h.require(log.count("H02_LIVE_") == 1, "missing or ambiguous live marker")
     digest = h.unique(re.findall(r"(?m)^H02_LIVE_([a-f0-9]{64})\s*$", log))
     h.require(digest not in {hashlib.sha256(n.encode()).hexdigest() for n in ("!00000000","!ffffffff")},
               "invalid live ID")
@@ -95,6 +94,7 @@ def physical_test(config, method):
                 "-destination-timeout", "15", "-derivedDataPath", directory,
                 "-parallel-testing-enabled", "NO", "-disableAutomaticPackageResolution",
                 "DEVELOPMENT_TEAM=" + team, "-only-testing:Handheld/Handheld/" + method, "test"]
+        args.extend(["-resultBundlePath", str(Path(directory) / "proof.xcresult")])
     with subprocess.Popen(args, cwd=h.ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, start_new_session=True) as proc:
         try:
@@ -108,7 +108,7 @@ def physical_test(config, method):
     h.require("provisioning profile" not in output.lower() or not proc.returncode,
               "signed UI runner needs a local provisioning profile")
     h.require(proc.returncode == 0, "XCTest unavailable, check signing, trust and unlock")
-    return output
+    return xcproof.read(Path(directory) / "proof.xcresult", method, udid)
 
 
 def iphone(config):

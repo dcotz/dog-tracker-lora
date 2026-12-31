@@ -159,9 +159,7 @@ def fresh(ages, report, start, before, after):
 
 def status_evidence(log, window, begin, end):
     """Correlate independently timed Berry observations inside the current subscription."""
-    passed = re.findall(r"(?m)^Test Case .*testStatus.* passed", log)
-    h.require(len(passed) == 1 and "** TEST SUCCEEDED **" in log
-              and not re.search(r"Test Case .* (skipped|failed)", log), "incomplete Status test")
+    log = mobile.xcproof.payload(log, "testStatus")
     samples = {}
     for line in log.splitlines():
         if not line.startswith("H03_ROW_"):

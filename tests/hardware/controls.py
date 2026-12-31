@@ -147,15 +147,13 @@ class Controls(unittest.TestCase):
             self.assertEqual(h.probe(lambda: mobile.retry(CONFIG))[0], h.BLOCKED)
             tap.assert_called_once_with("adb", "-s", "sample", "shell", "input", "tap", "20", "40")
 
-    def test_signed_observation_needs_matching_live_peer_and_completed_test(self):
+    def test_signed_observation_needs_matching_live_peer(self):
         node = CONFIG["tiff_node"]
-        log = ("H02_LIVE_" + hashlib.sha256(node.encode()).hexdigest() +
-               "\nTest Case '-[Handheld.Handheld testLivePeer]' passed (1 second).\n** TEST SUCCEEDED **")
-        self.assertEqual(mobile.verdict(log, node)[0], h.PASS)
-        self.assertEqual(mobile.verdict(log, CONFIG["berry_node"])[0], h.FAIL)
-        for bad in ["", log+ "\n" + log, log.replace("passed", "skipped"), log.replace("H02_LIVE", "other"),
-                    log.replace("SUCCEEDED", "FAILED"), log.replace("testLivePeer", "other")]:
-            status, detail = h.probe(lambda: mobile.verdict(bad, node))
+        log = "H02_LIVE_" + hashlib.sha256(node.encode()).hexdigest()
+        self.assertEqual(mobile.verdict(mobile.xcproof.Observation("testLivePeer", log), node)[0], h.PASS)
+        self.assertEqual(mobile.verdict(mobile.xcproof.Observation("testLivePeer", log), CONFIG["berry_node"])[0], h.FAIL)
+        for bad in ["", log + "\n" + log, log.replace("H02_LIVE", "other"), log[:-1]]:
+            status, detail = h.probe(lambda: mobile.verdict(mobile.xcproof.Observation("testLivePeer", bad), node))
             self.assertEqual(status, h.BLOCKED)
             self.assertNotIn(node, detail)
             self.assertNotIn("H02_LIVE", detail)
