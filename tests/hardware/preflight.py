@@ -28,6 +28,12 @@ def require(condition, reason):
 
 
 def run(*args):
+    # GUI-launched shells on macOS often omit Android Studio's platform-tools.
+    if args[0] == "adb":
+        import shutil
+        sdk = Path.home() / "Library/Android/sdk/platform-tools/adb"
+        if not shutil.which("adb") and sdk.is_file():
+            args = (str(sdk), *args[1:])
     try:
         result = subprocess.run(args, cwd=ROOT, timeout=18, capture_output=True,
                                 stdin=subprocess.DEVNULL, check=True)
@@ -284,7 +290,11 @@ def evaluate(path, sync=False, retry=False, signed=False):
         skipped = (SKIP, "check prerequisites and device build")
         record("dashboard receiver", probe(lambda: dashboard(config, True)) if ready() else skipped)
         import mobile
-        tablet = mobile.retry if retry else tablet_sync
+        def tablet(config):
+            import navigation
+            if navigation.automatic.get():
+                navigation.select(config, "Tracking")
+            return (mobile.retry if retry else tablet_sync)(config)
         record("Android BLE Berry", probe(lambda: tablet(config)) if ready("Android USB") else skipped)
         def phone():
             require(signed, "live localID and Disconnect require signed UI evidence")

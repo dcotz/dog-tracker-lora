@@ -144,6 +144,7 @@ def options(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cases", nargs="*", metavar="H01..H08", help="default all eight")
     parser.add_argument("--config", type=Path, help="override local HIL mapping")
+    parser.add_argument("--auto-tabs", action="store_true", help="select Tracking and Status for H02–H04")
     parser.add_argument("--seconds", type=int, default=180)
     parser.add_argument("--signed-ios", action="store_true")
     parser.add_argument("--source", choices=messages.ROLES, help="H05 attended source, requires --plan")
@@ -261,7 +262,12 @@ def main(argv=None):
                 if valid != h.PASS or h.probe(checked_config) != (valid, original):
                     raise ValueError
                 invocation.activate("H02" if "H02" in group else group[0])
-                return invoke(group, options, collect)
+                import navigation
+                token = navigation.automatic.set(options.auto_tabs and group[0] in CASES[:4])
+                try:
+                    return invoke(group, options, collect)
+                finally:
+                    navigation.automatic.reset(token)
 
             results = run(args, sha, guarded)
         status = overall(args.cases, results)

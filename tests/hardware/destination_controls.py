@@ -20,6 +20,22 @@ class Destination(unittest.TestCase):
                            TestHostPath="host", UITargetAppPath="app", DependentProductPaths=["host"])
         self.plan = dict(TestConfigurations=[dict(TestTargets=[self.target])])
 
+    def test_tab_opt_in_only_in_temporary_plan(self):
+        import navigation
+        with tempfile.TemporaryDirectory(dir=work()) as folder:
+            source = Path(folder) / "original.xctestrun"
+            source.write_bytes(plistlib.dumps(self.plan))
+            with patch.object(h, "ROOT", Path(folder)/"fixture-repo"):
+                for value in (False, True, False):
+                    token = navigation.automatic.set(value)
+                    try:
+                        result = plistlib.loads(d.prepare(source, folder).read_bytes())
+                        env = result["TestConfigurations"][0]["TestTargets"][0]["EnvironmentVariables"]
+                        self.assertEqual(env["HIL_AUTO_TABS"], str(int(value)))
+                        self.assertEqual(plistlib.loads(source.read_bytes()), self.plan)
+                    finally:
+                        navigation.automatic.reset(token)
+
     def test_only_installed(self):
         target = d.installed_plan(self.plan)["TestConfigurations"][0]["TestTargets"][0]
         self.assertTrue(target["UseDestinationArtifacts"])

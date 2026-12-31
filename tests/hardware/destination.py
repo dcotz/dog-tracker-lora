@@ -44,6 +44,9 @@ def prepare(source, directory):
                                                            "TestBundleDestinationRelativePath", "UITargetAppBundleIdentifier")),
                       "original physical Handheld plan required")
         plan = installed_plan(original)
+        import navigation
+        env = plan["TestConfigurations"][0]["TestTargets"][0].setdefault("EnvironmentVariables", {})
+        env["HIL_AUTO_TABS"] = "1" if navigation.automatic.get() else "0"
     except (ValueError, IndexError, KeyError, TypeError, AttributeError, plistlib.InvalidFileException):
         raise h.Missing("unsupported standalone Handheld test plan") from None
     output = Path(directory) / "installed.xctestrun"

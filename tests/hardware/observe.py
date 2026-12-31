@@ -334,6 +334,13 @@ def main(argv=None, write=None):
         checks.append(row("backend build", build()))
         if checks[-1]["status"] == h.PASS:
             tablet = args.tablet and h.probe(device)[0] == h.PASS
+            import navigation
+            if tablet and navigation.automatic.get():
+                # Keep the independent dashboard and iPhone checks if navigation is blocked.
+                def navigate():
+                    navigation.select(config, "Status")
+                    return h.PASS, "tab selected"
+                tablet = h.probe(navigate)[0] == h.PASS
             window.signed = args.signed_ios
             observe = signed_watch if args.signed_ios else watch
             checks.append(row("subscription", observe(window, args.seconds, args.poll, tablet)))

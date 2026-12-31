@@ -115,7 +115,7 @@ class Suite(unittest.TestCase):
             config = Path(directory)/"fake.json"
             config.write_text("{}")
             with patch.object(s, "options", return_value=s.argparse.Namespace(
-                    cases=["H02"], config=config, target=None, source=None)):
+                    cases=["H02"], config=config, auto_tabs=True, target=None, source=None)):
                 self.assertEqual(s.main([]), 2)
             files = list(Path(directory).rglob("report.*"))
             self.assertEqual(len(files), 4)

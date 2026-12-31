@@ -50,11 +50,27 @@ import XCTest
 import CryptoKit
 
 final class Handheld: XCTestCase {
-    // The operator opens Tracking. Never launch, activate or tap controls.
+    // Only the disposable test plan opts in. Never launch the app or change profiles.
+    private func selectTab(_ name: String, in app: XCUIApplication) throws {
+        guard ProcessInfo.processInfo.environment["HIL_AUTO_TABS"] == "1" else { return }
+        guard app.state == .runningForeground, app.tabBars.count == 1 else {
+            throw XCTSkip("Foreground tab bar unavailable")
+        }
+        let buttons = app.tabBars.element.buttons.matching(identifier: name)
+        guard buttons.count == 1, buttons.element.isHittable, buttons.element.isEnabled else {
+            throw XCTSkip("Tab unavailable")
+        }
+        if !buttons.element.isSelected { buttons.element.tap() }
+        guard app.state == .runningForeground, buttons.count == 1, buttons.element.isSelected else {
+            throw XCTSkip("Tab selection unconfirmed")
+        }
+    }
+
     func testLivePeer() throws {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: "com.dcotz.DogTracking")
         guard app.state == .runningForeground else { throw XCTSkip("Bring Tracking to foreground") }
+        try selectTab("Tracking", in: app)
         let peer = try stablePeer(app)
         let digest = SHA256.hash(data: Data(peer.id.utf8)).map { String(format: "%02x", $0) }.joined()
         print("H02_LIVE_" + digest)
@@ -149,6 +165,7 @@ extension Handheld {
 
     func testStatus() throws {
         let app = XCUIApplication(bundleIdentifier: "com.dcotz.DogTracking")
+        try selectTab("Status", in: app)
         var observed = false
         for index in 0..<20 {
             guard app.state == .runningForeground else { throw XCTSkip("Open Status in foreground") }

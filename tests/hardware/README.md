@@ -11,6 +11,18 @@ python3.12 tests/hardware/suite_controls.py -v
 
 With no case names the launcher selects all eight. Duplicate names run once. All case runners prefer `test-inputs/hardware/h01.json` and fall back to `~/.dog-tracking/h01.json` when absent. Explicit `--config PATH` takes precedence. Unsafe local inputs stop the run. The observation window defaults to 180 seconds (6–900). Run from a clean commit. Keep the dashboard on its verified bench launcher.
 
+### Automatic tab selection for H01–H04
+
+From the repository root, run once after connecting both handhelds and leaving Dog Tracking in the foreground on both unlocked devices. Keep the opposite profile visible on the map so its Status row is expanded. Close dialogs and leave the screens alone during selection.
+
+```sh
+python3.12 tests/hardware/suite.py H01 H02 H03 H04 --auto-tabs --signed-ios
+```
+
+H02 selects Tracking. H03/H04 share one Status selection and observation window. The apps stay on the last tab. The tablet requires a stable five-button navigation bar. If adb is missing from PATH the runner also checks Android Studio’s default macOS SDK. For iPhone, install the updated signed Handheld test runner once and use its matching original plan. The suite sets HIL_AUTO_TABS only in a disposable plan. An older runner ignores this flag. iOS may still require Touch ID. No automatic provisioning, unlocking, reconnect, visibility changes or permission approvals.
+
+A tab tap cannot satisfy a receiver or freshness check. Missing evidence still blocks acceptance. Without --auto-tabs follow the manual tab instructions below. H05–H08 retain their attended safeguards.
+
 | Cases | What to expect |
 | --- | --- |
 | H01 and H02 | Start mobile apps on Tracking. Together they share the stronger live preflight. H01 alone keeps its passive inventory limitations. |
@@ -171,7 +183,7 @@ After H01 and H02, leave the same dashboard running with both owned handhelds re
 python3.12 tests/hardware/observe.py --tablet --seconds 180 --poll 5 --max-age 60
 ```
 
-[The observer](observe.py) reads the existing local API. It never opens a radio, sends a packet, starts an app or taps a control. Choose a window longer than the expected transmission intervals. Polling is 2 seconds or longer, strictly below the window of at most 3600 seconds. Maximum age is 1–90 seconds. Setup and final provenance checks are separate. In-flight bounded tool calls can finish after the observation deadline. The dashboard exposes latest state only, so intervening packets can be missed.
+[The observer](observe.py) reads the existing local API. It never opens a radio, sends a packet or starts an app. Only the suite with --auto-tabs can select Status. Choose a window longer than the expected transmission intervals. Polling is 2 seconds or longer, strictly below the window of at most 3600 seconds. Maximum age is 1–90 seconds. Setup and final provenance checks are separate. In-flight bounded tool calls can finish after the observation deadline. The dashboard exposes latest state only, so intervening packets can be missed.
 
 - Each subscription starts with a baseline. Loss, malformed snapshots, clock rollback or a new session require a new baseline and fresh observations. Reports identify successful observations during the window, not current tracker availability. A sender's packet ID must be new. Source, radio reception and import clocks must independently advance beyond baseline, within the age limit. Keep device clocks synchronised.
 - H03 requires valid coordinates and a GPS fix timestamp. Stationary coordinates may repeat. A position report time or a fresh radio receipt cannot replace a missing fix. The backend filters no-fix packets, so absence alone cannot diagnose GPS lock.
