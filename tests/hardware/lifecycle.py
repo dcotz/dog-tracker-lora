@@ -68,9 +68,7 @@ def tracking(raw, expected):
 
 def ios_rows(config, method, prefix):
     log = mobile.physical_test(config, method)
-    h.require("** TEST SUCCEEDED **" in log and not re.search(r"Test Case .* (skipped|failed)", log)
-              and len(re.findall(r"(?m)^Test Case .*" + method + ".* passed", log)) == 1,
-              "missing signed observation")
+    log = mobile.xcproof.payload(log, method)
     return [line[len(prefix):] for line in log.splitlines() if line.startswith(prefix)]
 
 
