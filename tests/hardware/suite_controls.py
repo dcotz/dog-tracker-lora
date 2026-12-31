@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import tempfile
+from private_paths import work
 import unittest
 from unittest.mock import patch
 
@@ -93,15 +94,54 @@ class Suite(unittest.TestCase):
         result = s.run(s.options(["H03","H04"]), SHA, pair)
         self.assertEqual([result[c]["status"] for c in ("H03","H04")], [h.BLOCKED,h.PASS])
 
+    @patch.object(s.report_paths, "guard", new=lambda *args: None)
+    def test_blocked_guidance_and_redaction_in_both_reports(self):
+        secret = "arbitrary payload !12345678 48.123456,12.345678"
+        timeout = "XCTest automation timed out; unlock and check Settings > Developer > Enable UI Automation"
+
+        def blocked(group, args, write):
+            rows = evidence("H02", args)
+            for row in rows:
+                row["detail"] = SHA if row["check"] == "checkout" else secret
+                if row["check"] == "iOS BLE TIFF":
+                    row.update(status=h.BLOCKED, detail=timeout)
+                if row["check"] == "Android USB":
+                    row.update(status=h.BLOCKED, detail=timeout + secret)
+            return write("H02", rows, h.BLOCKED, 2)
+
+        with tempfile.TemporaryDirectory(dir=work()) as directory, patch.object(h, "ROOT", Path(directory).resolve()), \
+                patch.object(h, "checkout", return_value=(h.PASS, SHA)), \
+                patch.object(h, "mapping", return_value=(h.PASS, secret)), patch.object(s, "invoke", blocked):
+            config = Path(directory)/"fake.json"
+            config.write_text("{}")
+            with patch.object(s, "options", return_value=s.argparse.Namespace(
+                    cases=["H02"], config=config, target=None, source=None)):
+                self.assertEqual(s.main([]), 2)
+            files = list(Path(directory).rglob("report.*"))
+            self.assertEqual(len(files), 4)
+            for path in files:
+                text = path.read_text()
+                self.assertIn("Enable UI Automation", text)
+                self.assertIn("wired ADB", text)
+                for value in secret.split():
+                    self.assertNotIn(value, text)
+                if path.suffix == ".json":
+                    data = json.loads(text)
+                    case = data["cases"]["H02"] if "cases" in data else data
+                    self.assertEqual(set(case["checks"]), s.SYNC)
+                    self.assertEqual(set(case["reasons"]), s.SYNC)
+                    self.assertEqual(case["status"], h.BLOCKED)
+
+    @patch.object(s.report_paths, "guard", new=lambda *args: None)
     def test_report_failure_and_isolation(self):
-        with tempfile.TemporaryDirectory() as directory, patch.object(h,"ROOT",Path(directory)), \
+        with tempfile.TemporaryDirectory(dir=work()) as directory, patch.object(h,"ROOT",Path(directory).resolve()), \
                 patch.object(h,"checkout",return_value=(h.BLOCKED,"private")):
             for _ in range(2):
                 self.assertEqual(s.main(["H01"]), 2)
-            reports = list(Path(directory).rglob("report.json"))
+            reports = list(Path(directory).glob("test-reports/hardware/*/report.json"))
             self.assertEqual(len(reports),2)
             self.assertFalse(any("private" in p.read_text() for p in reports))
-            with patch.object(Path,"write_text",side_effect=OSError):
+            with patch.object(s.report_paths,"save",side_effect=OSError):
                 self.assertEqual(s.main(["H01"]),3)
 
 

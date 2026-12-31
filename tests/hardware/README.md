@@ -9,7 +9,7 @@ python3.12 tests/hardware/suite.py H03 H04 --seconds 180
 python3.12 tests/hardware/suite_controls.py -v
 ```
 
-With no case names the launcher selects all eight. Duplicate names run once. The default configuration is `~/.dog-tracking/h01.json`. Use `--config PATH` to override it. The observation window defaults to 180 seconds (6–900). Run from a clean commit. Keep the dashboard on its verified bench launcher.
+With no case names the launcher selects all eight. Duplicate names run once. All case runners prefer `test-inputs/hardware/h01.json` and fall back to `~/.dog-tracking/h01.json` when absent. Explicit `--config PATH` takes precedence. Unsafe local inputs stop the run. The observation window defaults to 180 seconds (6–900). Run from a clean commit. Keep the dashboard on its verified bench launcher.
 
 | Cases | What to expect |
 | --- | --- |
@@ -21,11 +21,17 @@ With no case names the launcher selects all eight. Duplicate names run once. The
 
 Prefer one attended operation at a time. A full invocation can combine those flags, covering one declared message source and lifecycle target. It does not certify every permutation. Use `--signed-ios` only after physical XCTest works. A successful runner launch alone cannot establish a live peer. For H02 and H03 together, switch the tablet from Tracking to Status when the launcher announces H03. Actions recheck their own live safety prerequisites. An incomplete attended case or invalid runner evidence stops later cases. Restore the original bench manually if confirmation is missing.
 
-Each run creates a private `test-reports/hardware/suite-*/` directory with `report.txt` and `report.json`. Both show per-case and individual check outcomes. Raw payloads, identifiers and runner details are omitted. Standalone commands below retain their detailed reports. PASS requires every selected case. FAIL means a contradiction, BLOCKED means insufficient evidence or missing opt-in, and NOT RUN identifies unselected or prevented work. Exit 0 means selected cases passed, 1 a failure, 2 incomplete or invalid arguments and 3 a report error. A read-only full run cannot pass the attended cases.
+Each suite run creates one private numbered folder with `report.txt` and `report.json` plus a subfolder for each selected case. Both show per-case and individual check outcomes. The JSON `checks` map keeps the original statuses. A parallel `reasons` map gives fixed guidance for each check, also printed in both text reports. Unrecognised diagnostics use a generic hint so private device text never enters suite reports. Raw payloads, identifiers and runner details are omitted. Standalone commands below retain their detailed reports. PASS requires every selected case. FAIL means a contradiction, BLOCKED means insufficient evidence or missing opt-in, and NOT RUN identifies unselected or prevented work. Exit 0 means selected cases passed, 1 a failure, 2 incomplete or invalid arguments and 3 a report error. A read-only full run cannot pass the attended cases.
+
+## Finding your reports
+
+Look in `test-reports/hardware/`. For example, the first two launches on 31 December create `2026-12-31_run-001/` and `2026-12-31_run-002/`. All commands share one sequence. The date is the Mac’s local date at the start of the run. The counter resets at local midnight, even if an earlier run is still going. An interrupted run can leave an empty or partial folder. Its number stays reserved. Older timestamped and random folders remain unchanged.
+
+Open `report.txt` for the summary. JSON includes the start time with UTC offset, local timezone and UTC timestamps. For a suite, open a selected case such as `H02/report.txt` for its individual results. Standalone H03 and H04 share one invocation and write to `H03/` and `H04/` inside it. Other standalone commands write directly in their numbered folder. Test allocation without devices using `python3.12 tests/hardware/report_controls.py`.
 
 # H01 · Read-only Mac bench preflight
 
-Run from a clean checkout with Python 3.12, Git, curl, Xcode with devicectl JSON support and Android SDK Platform Tools. No Python packages, AI services, signing or CI jobs are needed for the default checks. The default runner observes installed metadata and the existing service. Extra bench actions require explicit flags.
+Run from a clean checkout with Python 3.12, Git, curl, Xcode with devicectl JSON support and Android SDK Platform Tools. No Python packages, AI services, signing or CI jobs are needed for the default checks. The default runner observes installed metadata and the existing service. Run `python3.12 tests/hardware/private_controls.py` for fictional Git, path and plan checks. Extra bench actions require explicit flags.
 
 **Current limit:** the mobile inventories cannot attest the connected BLE peers and the existing dashboard does not expose its running build. H01 therefore keeps mobile peer rows **BLOCKED**. Only a verified bench launcher can independently identify the backend. Expect exit 2 on today's bench. H01 cannot certify a walk, live sync or a particular binary's source revision.
 
@@ -39,12 +45,25 @@ From the repository root in Terminal:
 export PATH="$HOME/Library/Android/sdk/platform-tools:$PATH"
 adb devices -l
 xcrun devicectl list devices
-mkdir -p "$HOME/.dog-tracking"
-cp -n tests/hardware/config.example.json "$HOME/.dog-tracking/h01.json"
-open -e "$HOME/.dog-tracking/h01.json"
+umask 077
+mkdir -p test-inputs/hardware
+git check-ignore -v test-inputs/hardware/h01.json
+cp -n tests/hardware/config.example.json test-inputs/hardware/h01.json
+open -e test-inputs/hardware/h01.json
 ```
 
-Keep the file outside Git. Never paste raw inventories, passwords or keys into reports or issues. Fill in:
+For an existing setup, copy your own mapping instead of the example. Use mode 700 on both directories and 600 on private input files. Never force-add private files. The root `/test-inputs/` rule must be active and the directory absent from both Git’s index and HEAD.
+
+| Local path | Contents |
+| --- | --- |
+| `test-inputs/hardware/h01.json` | Private bench mapping |
+| `test-inputs/hardware/Handheld.xctestrun` | Original trusted device plan matching the installed standalone runner |
+| `test-inputs/hardware/DerivedData/` | Optional private signed build products |
+| `test-inputs/hardware/work/` | Temporary plan copies, H08 scratch CSV and fictional controls, cleaned on exit |
+| `test-reports/hardware/YYYY-MM-DD_run-NNN/H02/evidence/ios-*/proof.xcresult` | Private signed evidence under the observed case |
+| `test-reports/hardware/` | Numbered redacted reports |
+
+H08 binds only its isolated recorder process to its disposable work folder. The desktop app and recordings stay unchanged. Signed observations keep separate evidence bundles inside the case folder. Joint H01/H02 observations use H02. Joint H03/H04 observations use H03, or H04 when selected alone. Never share raw Xcode bundles, which can contain private screen contents. The runner checks both root ignore rules and refuses linked paths or tracked artifacts. The dashboard launcher and database retain their existing home-directory paths. Keep its mapping consistent with the local copy. H05’s one-use reservations also stay shared across checkouts to prevent accidental resends. Keep all private inputs outside version control. Never paste raw inventories, passwords or keys into reports or issues. Fill in:
 
 - `tablet_serial` from the USB ADB row and `iphone_identifier` from the Xcode Identifier column. Match the exact devices, including case.
 - `tiff_node` for iPhone BLE, `berry_node` for tablet BLE and `sarn_node` for the dashboard. Use three distinct lowercase mesh IDs like `!10000001`. These are expected assignments only.
@@ -53,11 +72,11 @@ Keep the file outside Git. Never paste raw inventories, passwords or keys into r
 ## Run and read the results
 
 ```sh
-python3.12 tests/hardware/preflight.py --config "$HOME/.dog-tracking/h01.json"
+python3.12 tests/hardware/preflight.py
 echo $?
 ```
 
-Every invocation writes [ignored](../../.gitignore) `test-reports/hardware/<UTC>/report.txt` and `report.json`. Schema 1 records case, UTC, clean checkout SHA, status, exit code and checks with name, requirement, status and detail. Mobile evidence includes package and expected/installed version and build when available. The SHA identifies the runner checkout only. Unknown or dirty source blocks verification.
+Standalone H01 writes [ignored](../../.gitignore) `test-reports/hardware/YYYY-MM-DD_run-NNN/report.txt` and `report.json`. Schema 1 records case, UTC, clean checkout SHA, status, exit code and checks with name, requirement, status and detail. Mobile evidence includes package and expected/installed version and build when available. The SHA identifies the runner checkout only. Unknown or dirty source blocks verification.
 
 | Result | Meaning |
 | --- | --- |
@@ -79,7 +98,7 @@ Use the same private mapping and prerequisites as H01. Connect the tablet to its
 
 ```sh
 export PATH="$HOME/Library/Android/sdk/platform-tools:$PATH"
-python3.12 tests/hardware/preflight.py --sync --config "$HOME/.dog-tracking/h01.json"
+python3.12 tests/hardware/preflight.py --sync
 ```
 
 Without additional flags this is a manual, point-in-time observation of established sessions. It never taps Connect, launches an app, changes radio settings or opens a second radio client. Each observation follows the clean checkout, host and mapping checks. The tablet also needs a matching installed build. H02 keeps schema 1, case `H02`, H01's required rows and exit codes. A valid live ID contradicting its assignment is **FAIL**. Incomplete evidence is **BLOCKED**, and unmet prerequisites leave dependent checks **NOT RUN**. A single passing row cannot certify the entire bench.
@@ -96,19 +115,19 @@ Run the synthetic controls above for both cases. They simulate missing and contr
 Keep the bench attended, unlocked and idle. Confirm the saved tablet receiver is the intended device and open Tracking on both devices. Run either or both flags only when authorised.
 
 ```sh
-python3.12 tests/hardware/preflight.py --sync --retry-tablet --signed-ios --config "$HOME/.dog-tracking/h01.json"
+python3.12 tests/hardware/preflight.py --sync --retry-tablet --signed-ios
 ```
 
 - **--retry-tablet** taps the existing saved Retry once only when Tracking is disconnected and the enabled button has stable bounds across two observations. Do not interact during the run. It waits 12 seconds then reads the live ID. It never selects a scan result or accepts pairing. If Retry is disabled, manually connect the intended handheld in Tracking, resolve any pairing yourself and rerun without the flag. An already connected wrong peer fails.
-- **--signed-ios** uses [Handheld](ios/Handheld.swift), an independent physical UI test project with no production target. It uses the app project's team and the configured wired destination. Xcode needs an existing development profile for `com.dcotz.DogTracking.Handheld.xctrunner` and may install its test runner. No automatic registration, trust approval or app launch. Open the connected Handheld receiver section in Tracking before testing. XCTest needs the foreground app, Connected, the local ID after the Bluetooth label and Disconnect together. Off-screen, missing, skipped or ambiguous evidence blocks verification. The wrapper requires a single matching ID digest and the named passing test in a successful run. Allow 180 seconds for Xcode. Keep private Xcode results in the generated local temporary directory off Git. Never share raw logs, screenshots or hashes.
+- **--signed-ios** uses [Handheld](ios/Handheld.swift), an independent physical UI test project with no production target. With a local mapping this requires the installed runner and original plan below. Only the legacy configuration without a plan uses the app project's team to build for the configured wired destination. Xcode needs an existing development profile for `com.dcotz.DogTracking.Handheld.xctrunner` and may install its test runner. No automatic registration, trust approval or app launch. Open the connected Handheld receiver section in Tracking before testing. XCTest needs the foreground app, Connected, the local ID after the Bluetooth label and Disconnect together. Off-screen, missing, skipped or ambiguous evidence blocks verification. The wrapper requires a single matching ID digest and the named passing test in a successful run. Allow 180 seconds for Xcode. Keep private Xcode results in the numbered case evidence directory. Never share raw logs, screenshots or hashes.
 
 ### Already installed iPhone runner (Xcode 16.2)
 
-If CoreDevice reports error 1001 about DSTROOT, use the original trusted, local Handheld build-for-testing plan matching the installed signed runner. Keep it outside Git. Only use your own Xcode output. Set the variable for this invocation only.
+If CoreDevice reports error 1001 about DSTROOT, use the original trusted, local Handheld build-for-testing plan matching the installed signed runner. Only use your own Xcode output. With the local mapping, supply the original device plan before using `--signed-ios`. Copy it with mode 600 to `test-inputs/hardware/Handheld.xctestrun` for automatic selection or point the environment variable below at a private original plan. Explicit plans take priority. No installation or provisioning is attempted on this path. A copied destination-only plan is invalid. File checks cannot authenticate the original build or prove the installed runner matches it. Set the variable for this invocation only.
 
 ```sh
 DOG_TRACKING_INSTALLED_XCTESTRUN="/absolute/path/to/Handheld_Handheld_iphoneos18.2-arm64.xctestrun" \
-  python3.12 tests/hardware/preflight.py --sync --signed-ios --config "$HOME/.dog-tracking/h01.json"
+  python3.12 tests/hardware/preflight.py --sync --signed-ios
 ```
 
 The launcher copies the plan privately and uses Xcode’s UseDestinationArtifacts mode with test-without-building. It does not provision, install or fall back to a build if the supplied plan fails. Bundle presence cannot certify that an installed test binary matches a particular checkout.
@@ -126,8 +145,10 @@ H02 and connected H06/H07 observations read two immutable accessibility snapshot
 After changing Handheld.swift, coordinate a new test-only build and installation before physical verification. Reusing an old destination plan cannot update the installed binary. To exercise the selector with fictional data on the Mac without signing or touching a phone, run from the repository root.
 
 ```sh
-out=$(mktemp -d)
+mkdir -p test-inputs/hardware/work
+out=$(mktemp -d test-inputs/hardware/work/snapshot.XXXXXX)
 xcrun swiftc tests/hardware/ios/Handheld.swift tests/hardware/ios/SnapshotControls.swift -o "$out/check" && "$out/check"
+rm -f "$out/check" && rmdir "$out"
 ```
 
 ## Backend launch evidence
@@ -147,7 +168,7 @@ Run H01 or H02 from another terminal. The verifier locates the listening PID, ch
 After H01 and H02, leave the same dashboard running with both owned handhelds registered as trackers. Keep its launch commit available in local Git history. Leave both mobile apps connected to their assigned radios. On the tablet open **Status**, expand the opposite tracker and keep that row and receiver header visible. Use the H01 private configuration and ADB path.
 
 ```sh
-python3.12 tests/hardware/observe.py --config "$HOME/.dog-tracking/h01.json" --tablet --seconds 180 --poll 5 --max-age 60
+python3.12 tests/hardware/observe.py --tablet --seconds 180 --poll 5 --max-age 60
 ```
 
 [The observer](observe.py) reads the existing local API. It never opens a radio, sends a packet, starts an app or taps a control. Choose a window longer than the expected transmission intervals. Polling is 2 seconds or longer, strictly below the window of at most 3600 seconds. Maximum age is 1–90 seconds. Setup and final provenance checks are separate. In-flight bounded tool calls can finish after the observation deadline. The dashboard exposes latest state only, so intervening packets can be missed.
@@ -171,14 +192,14 @@ One invocation writes separate schema 1 reports for H03 and H04 with role labels
 Leave SARN on the existing verified dashboard, the tablet on Berry and the wired iPhone on TIFF. Show **Tracking → Handheld receiver** on both. Use the H01 PATH setup and clean checkout. Run this safe check with each intended source (`dashboard`, `tablet`, `iphone`).
 
 ```sh
-python3.12 tests/hardware/messages.py --config "$HOME/.dog-tracking/h01.json" --source dashboard
+python3.12 tests/hardware/messages.py --source dashboard
 ```
 
 Without the signed test and explicit arming this cannot release a token or pass H05. No signed test is attempted by default. The optional **--signed-ios** flag uses the existing H02 profile and project without requesting provisioning updates. All H02 prerequisites must pass. If trust, pairing, access, evidence or signing is missing, stop.
 
 ### Authorised session only
 
-Create an owner-only file outside Git at `~/.dog-tracking/h05.json` (mode 600). Use the same case ID across all three runs. This fictional example is intentionally inactive.
+Create an owner-only file at `test-inputs/hardware/h05.json` or `~/.dog-tracking/h05.json` (mode 600). Use the same case ID across all three runs. This fictional example is intentionally inactive.
 
 ```json
 {
@@ -193,7 +214,7 @@ Create an owner-only file outside Git at `~/.dog-tracking/h05.json` (mode 600). 
 Use a new random case ID from `python3.12 -c 'import secrets; print(secrets.token_hex(16))'` once per approved session, the independently verified exact channel name and local slot numbers, and a Unix expiry at most one hour ahead. Set `private_verified` to true only after verification. Never include credentials or channel keys. Synchronise clocks, keep the Mac and Android in the same time zone, and ensure English UI labels. The Android parser supports English month-name dates with 12-hour US or 24-hour day-first times. Unrecognised dates block acceptance.
 
 ```sh
-python3.12 tests/hardware/messages.py --config "$HOME/.dog-tracking/h01.json" --plan "$HOME/.dog-tracking/h05.json" --source dashboard --signed-ios --arm
+python3.12 tests/hardware/messages.py --plan test-inputs/hardware/h05.json --source dashboard --signed-ios --arm
 ```
 
 1. Start with Tracking visible. When prompted, open the designated chat on each mobile, keep both drafts empty and select the corresponding dashboard channel. Unlock the dashboard through its normal UI. Only the browser handles credentials. Check the dashboard selector yourself because the state API exposes active slots, not the browser selection. Type READY within 90 seconds.
@@ -212,8 +233,8 @@ The runner checks visible history and API state at observation time. It cannot p
 Start with a read-only rehearsal. A rehearsal never requests an interruption and cannot pass the entire case.
 
 ```sh
-python3.12 tests/hardware/lifecycle.py --case H06 --target dashboard --seconds 180 --config "$HOME/.dog-tracking/h01.json"
-python3.12 tests/hardware/lifecycle.py --case H07 --target tablet --seconds 180 --config "$HOME/.dog-tracking/h01.json"
+python3.12 tests/hardware/lifecycle.py --case H06 --target dashboard --seconds 180
+python3.12 tests/hardware/lifecycle.py --case H07 --target tablet --seconds 180
 ```
 
 For an authorised physical test add `--supervised` in a local interactive terminal. The operator controls all interventions and restoration. **Do not proceed unless you can restore the original session.** The iPhone target requires `--signed-ios` and working physical XCTest. The installed runner must contain the current snapshot selector. Leave this target blocked until resolved. Do not reprovision or repeat a failing launch.

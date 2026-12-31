@@ -3,6 +3,7 @@ from datetime import datetime
 import json
 from pathlib import Path
 import tempfile
+from private_paths import work
 import unittest
 from unittest.mock import patch
 
@@ -144,7 +145,7 @@ class MessageControls(unittest.TestCase):
                     show.assert_called_once()
 
     def test_private_plan_and_durable_one_shot(self):
-        with tempfile.TemporaryDirectory() as folder, patch("messages.time.time", return_value=T):
+        with tempfile.TemporaryDirectory(dir=work()) as folder, patch("messages.time.time", return_value=T), patch.object(m.h, "ROOT", Path(folder)/"fixture-repo"):
             path = Path(folder)/"plan.json"
             for change in [{}, dict(private_verified=False), dict(expires=T), dict(channel="LongFast"),
                            dict(slots={}), dict(unexpected="value")]:

@@ -26,9 +26,10 @@ def digest(text):
 
 
 def plan(path):
+    import private_paths
     h.require(path and not path.is_symlink() and path.is_file() and path.stat().st_size <= 2048
               and path.stat().st_uid == os.getuid() and not path.stat().st_mode & 0o077
-              and not path.resolve().is_relative_to(h.ROOT), "private plan missing or unsafe")
+              and private_paths.input_path(path) == path.resolve(), "private plan missing or unsafe")
     data = json.loads(path.read_text())
     h.require(set(data) == {"case", "channel", "slots", "private_verified", "expires"}
               and data["private_verified"] is True and re.fullmatch("[a-f0-9]{32}", data["case"])
@@ -212,15 +213,19 @@ def exercise(config, spec, source):
     return PASS, pending
 
 
-def main(argv=None, write=h.write_report):
+def main(argv=None, write=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--config", type=Path, help="override local HIL mapping")
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--source", choices=ROLES, required=True)
     parser.add_argument("--signed-ios", action="store_true")
     parser.add_argument("--arm", action="store_true")
     args = parser.parse_args(argv)
+    import private_paths
+    private_paths.configure(parser, args)
 
+    if write is None:
+        write = h.new_writer(case="H05")
     def read_config():
         h.require(args.config.stat().st_size <= 16384, "oversized configuration")
         return PASS, json.loads(args.config.read_text())

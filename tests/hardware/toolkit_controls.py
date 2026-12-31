@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from queue import Queue
 import tempfile
+from private_paths import work
 import time
 from types import SimpleNamespace
 import unittest
@@ -32,7 +33,7 @@ class Toolkit(unittest.TestCase):
                     events.put((time.monotonic(), datetime.now(timezone.utc), packet))
             return True
 
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(dir=work()) as directory:
             path = Path(directory) / "out.csv"
             b = SimpleNamespace(config={"tiff_node": NODE}, seconds=1)
             # Inject events just after capture begins, using the real recorder's stop poll.
@@ -42,7 +43,7 @@ class Toolkit(unittest.TestCase):
                     if path.exists():
                         send()
                     return False
-            with patch.object(t.logger, "CaptureStop", Feed), patch.object(t.life, "owners", return_value=set()):
+            with patch.object(t.logger, "DATA_DIR", path.parent), patch.object(t.logger, "CaptureStop", Feed), patch.object(t.life, "owners", return_value=set()):
                 self.assertEqual(t.capture(b, path, radio), 2)
             radio.unsubscribe.assert_called_once()
             self.assertEqual(len(path.read_bytes().splitlines()), 3)
@@ -52,7 +53,7 @@ class Toolkit(unittest.TestCase):
         sample = (stamp, "1", "2", *["NA"] * 6)
         header = ",".join(t.logger.FIELDS) + "\r\n"
         row = ",".join((stamp, "NA", NODE, "1", *sample[1:])) + "\r\n"
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(dir=work()) as directory:
             path = Path(directory) / "out.csv"
             for text in ("", header, header + row[:-1], header + row * 2, header + row.replace(NODE, "x"),
                          header + row.replace(",1,2,", ",99,2,"), header + row[:-8] + "\r\n"):

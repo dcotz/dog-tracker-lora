@@ -284,3 +284,4 @@ Thumbs.db
 
 # Local automated check results
 /test-reports/
+/test-inputs/
