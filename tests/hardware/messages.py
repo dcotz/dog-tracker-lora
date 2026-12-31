@@ -213,7 +213,7 @@ def exercise(config, spec, source):
     return PASS, pending
 
 
-def main(argv=None, write=h.write_report):
+def main(argv=None, write=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
@@ -222,6 +222,8 @@ def main(argv=None, write=h.write_report):
     parser.add_argument("--arm", action="store_true")
     args = parser.parse_args(argv)
 
+    if write is None:
+        write = h.new_writer()
     def read_config():
         h.require(args.config.stat().st_size <= 16384, "oversized configuration")
         return PASS, json.loads(args.config.read_text())

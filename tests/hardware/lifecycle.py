@@ -403,7 +403,7 @@ def verdict(stages):
     return h.BLOCKED, 2
 
 
-def main(argv=None, write=h.write_report):
+def main(argv=None, write=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--case", choices=("H06", "H07"), required=True)
@@ -414,6 +414,8 @@ def main(argv=None, write=h.write_report):
     args = parser.parse_args(argv)
     if not 5 <= args.seconds <= 900 or (args.signed_ios and args.target != "iphone"):
         parser.error("use 5–900 seconds and signed XCTest only for the iPhone target")
+    if write is None:
+        write = h.new_writer()
     initial = checked(lambda: (h.PASS, args.config.read_bytes()) if args.config.stat().st_size <= 16384
                       else (h.BLOCKED, None))
     rows = h.evaluate(args.config, sync=True, signed=args.signed_ios)

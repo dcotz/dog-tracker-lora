@@ -98,10 +98,10 @@ class Suite(unittest.TestCase):
                 patch.object(h,"checkout",return_value=(h.BLOCKED,"private")):
             for _ in range(2):
                 self.assertEqual(s.main(["H01"]), 2)
-            reports = list(Path(directory).rglob("report.json"))
+            reports = list(Path(directory).glob("test-reports/hardware/*/report.json"))
             self.assertEqual(len(reports),2)
             self.assertFalse(any("private" in p.read_text() for p in reports))
-            with patch.object(Path,"write_text",side_effect=OSError):
+            with patch.object(s.report_paths,"save",side_effect=OSError):
                 self.assertEqual(s.main(["H01"]),3)
 
 

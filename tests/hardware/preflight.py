@@ -10,6 +10,8 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
+import report_paths
+
 ROOT = Path(__file__).resolve().parents[2]
 ANDROID = "com.dcotz.dogtracking"
 IOS = "com.dcotz.DogTracking"
@@ -331,25 +333,39 @@ def main():
     if (args.retry_tablet or args.signed_ios) and not args.sync:
         parser.error("bench actions require --sync")
     case = "H02" if args.sync else "H01"
+    write = new_writer()
     rows = evaluate(args.config, args.sync, args.retry_tablet, args.signed_ios)
     status, code = outcome(rows)
-    return write_report(case, rows, status, code)
+    return write(case, rows, status, code)
 
 
-def write_report(case, rows, status, code):
+def new_writer(*, paired=False):
+    try:
+        run = report_paths.reserve(ROOT)
+    except OSError:
+        print("Cannot reserve hardware report folder", file=sys.stderr)
+        raise SystemExit(3) from None
+
+    def write(case, rows, status, code):
+        return write_report(case, rows, status, code, run=run, paired=paired)
+    return write
+
+
+def write_report(case, rows, status, code, *, run=None, paired=False):
     now = datetime.now(timezone.utc)
     revision = rows[0]["detail"] if rows[0]["status"] == PASS else None
     report = dict(schema=1, case=case, utc=now.isoformat(), checkout_sha=revision,
                   status=status, exit_code=code, checks=rows)
     summary = [f"{case} {status} • {now.isoformat()}"]
     summary.extend(f"{r['check']}: {r['status']} — {r['detail']}" for r in rows)
-    readable = "\n".join(summary) + "\n"
-    print(readable, end="")
     try:
-        folder = ROOT / "test-reports/hardware" / now.strftime("%Y%m%dT%H%M%S%fZ")
-        folder.mkdir(parents=True)
-        (folder / "report.json").write_text(json.dumps(report, indent=2) + "\n")
-        (folder / "report.txt").write_text(readable)
+        run = run or report_paths.reserve(ROOT)
+        folder = run.case_folder(case) if paired else run.folder
+        report.update(run.metadata)
+        summary.insert(0, f"{run.folder.name} • {run.started.isoformat()}")
+        readable = "\n".join(summary) + "\n"
+        print(readable, end="")
+        report_paths.save(folder, report, readable)
         print(folder.relative_to(ROOT))
     except OSError:
         print("Report write failed", file=sys.stderr)

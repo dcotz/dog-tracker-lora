@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import re
 import sys
-import tempfile
+import report_paths
 
 import lifecycle
 import messages
@@ -164,10 +164,8 @@ def run(args, sha, launch=invoke):
 def main(argv=None):
     args = options(argv)
     try:
-        folder = h.ROOT / "test-reports/hardware"
-        folder.mkdir(parents=True, exist_ok=True)
-        out = Path(tempfile.mkdtemp(prefix="suite-", dir=folder))
-        started = datetime.now(timezone.utc).isoformat()
+        invocation = report_paths.reserve(h.ROOT)
+        out = invocation.folder
         status, sha = h.probe(h.checkout)
         if status != h.PASS or not re.fullmatch("[0-9a-f]{40}", sha):
             sha = None
@@ -188,15 +186,22 @@ def main(argv=None):
 
             results = run(args, sha, guarded)
         status = overall(args.cases, results)
-        report = dict(schema=1, started_utc=started, utc=datetime.now(timezone.utc).isoformat(), checkout_sha=sha, selected=args.cases, status=status,
+        report = dict(schema=1, **invocation.metadata, utc=datetime.now(timezone.utc).isoformat(), checkout_sha=sha, selected=args.cases, status=status,
                       exit_code=CODES[status], cases=results, target=args.target, source=args.source)
-        lines = [f"Selected cases: {status}", f"Checkout: {sha}"]
+        heading = f"{out.name} • {invocation.started.isoformat()}"
+        checkout = f"Checkout: {sha}"
+        lines = [heading, f"Selected cases: {status}", checkout]
         for c, result in results.items():
-            lines.append(f"{c} {result['status']} " + result.get("reason", ""))
-            lines.extend(f"  {key}: {value}" for key, value in result.get("checks", {}).items())
+            section = [f"{c} {result['status']} " + result.get("reason", "")]
+            section.extend(f"  {key}: {value}" for key, value in result.get("checks", {}).items())
+            lines.extend(section)
+            if c in args.cases:
+                item = dict(invocation.metadata, schema=1, case=c, checkout_sha=sha,
+                            utc=report["utc"], **result)
+                text = "\n".join([heading, checkout, *section]) + "\n"
+                report_paths.save(invocation.case_folder(c), item, text)
         summary = "\n".join(lines) + "\n"
-        (out / "report.txt").write_text(summary)
-        (out / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+        report_paths.save(out, report, summary)
         print(summary, out.relative_to(h.ROOT))
         return report["exit_code"]
     except OSError:

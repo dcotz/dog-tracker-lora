@@ -193,7 +193,7 @@ def execute(b, supervised, rows):
         rows["restoration"] = life.checked(lambda: restore(b, original))
 
 
-def main(argv=None, write=h.write_report):
+def main(argv=None, write=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=bench.DATA / "h01.json")
     parser.add_argument("--seconds", type=int, default=180)
@@ -202,6 +202,8 @@ def main(argv=None, write=h.write_report):
     signal.signal(signal.SIGTERM, interrupt)
     if not 5 <= args.seconds <= 900:
         parser.error("use 5–900 seconds")
+    if write is None:
+        write = h.new_writer()
     rows = {"checkout": life.checked(h.checkout)}
     rows.update(dict.fromkeys(STAGES, (h.SKIP, "prerequisite not met")))
 

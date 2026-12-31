@@ -21,7 +21,13 @@ With no case names the launcher selects all eight. Duplicate names run once. The
 
 Prefer one attended operation at a time. A full invocation can combine those flags, covering one declared message source and lifecycle target. It does not certify every permutation. Use `--signed-ios` only after physical XCTest works. Current CoreDevice launch issues still block that evidence. For H02 and H03 together, switch the tablet from Tracking to Status when the launcher announces H03. Actions recheck their own live safety prerequisites. An incomplete attended case or invalid runner evidence stops later cases. Restore the original bench manually if confirmation is missing.
 
-Each run creates a private `test-reports/hardware/suite-*/` directory with `report.txt` and `report.json`. Both show per-case and individual check outcomes. Raw payloads, identifiers and runner details are omitted. Standalone commands below retain their detailed reports. PASS requires every selected case. FAIL means a contradiction, BLOCKED means insufficient evidence or missing opt-in, and NOT RUN identifies unselected or prevented work. Exit 0 means selected cases passed, 1 a failure, 2 incomplete or invalid arguments and 3 a report error. A read-only full run cannot pass the attended cases.
+Each suite run creates one private numbered folder with `report.txt` and `report.json` plus a subfolder for each selected case. Both show per-case and individual check outcomes. Raw payloads, identifiers and runner details are omitted. Standalone commands below retain their detailed reports. PASS requires every selected case. FAIL means a contradiction, BLOCKED means insufficient evidence or missing opt-in, and NOT RUN identifies unselected or prevented work. Exit 0 means selected cases passed, 1 a failure, 2 incomplete or invalid arguments and 3 a report error. A read-only full run cannot pass the attended cases.
+
+## Finding your reports
+
+Look in `test-reports/hardware/`. For example, the first two launches on 31 December create `2026-12-31_run-001/` and `2026-12-31_run-002/`. All commands share one sequence. The date is the Mac’s local date at the start of the run. The counter resets at local midnight, even if an earlier run is still going. An interrupted run can leave an empty or partial folder. Its number stays reserved. Older timestamped and random folders remain unchanged.
+
+Open `report.txt` for the summary. JSON includes the start time with UTC offset, local timezone and UTC timestamps. For a suite, open a selected case such as `H02/report.txt` for its individual results. Standalone H03 and H04 share one invocation and write to `H03/` and `H04/` inside it. Other standalone commands write directly in their numbered folder. Test allocation without devices using `python3.12 tests/hardware/report_controls.py`.
 
 # H01 · Read-only Mac bench preflight
 
@@ -57,7 +63,7 @@ python3.12 tests/hardware/preflight.py --config "$HOME/.dog-tracking/h01.json"
 echo $?
 ```
 
-Every invocation writes [ignored](../../.gitignore) `test-reports/hardware/<UTC>/report.txt` and `report.json`. Schema 1 records case, UTC, clean checkout SHA, status, exit code and checks with name, requirement, status and detail. Mobile evidence includes package and expected/installed version and build when available. The SHA identifies the runner checkout only. Unknown or dirty source blocks verification.
+Standalone H01 writes [ignored](../../.gitignore) `test-reports/hardware/YYYY-MM-DD_run-NNN/report.txt` and `report.json`. Schema 1 records case, UTC, clean checkout SHA, status, exit code and checks with name, requirement, status and detail. Mobile evidence includes package and expected/installed version and build when available. The SHA identifies the runner checkout only. Unknown or dirty source blocks verification.
 
 | Result | Meaning |
 | --- | --- |

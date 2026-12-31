@@ -292,7 +292,7 @@ def verdict(rows):
     return h.BLOCKED, 2
 
 
-def main(argv=None, write=h.write_report):
+def main(argv=None, write=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--seconds", type=int, default=180)
@@ -303,6 +303,8 @@ def main(argv=None, write=h.write_report):
     args = parser.parse_args(argv)
     if not (2 <= args.poll < args.seconds <= 3600 and 1 <= args.max_age <= 90):
         parser.error("require 2 <= poll < seconds <= 3600 and max-age 1..90")
+    if write is None:
+        write = h.new_writer(paired=True)
     config = {}
 
     def load():
