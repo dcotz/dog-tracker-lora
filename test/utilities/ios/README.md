@@ -85,7 +85,17 @@ Open the repository root in VS Code and select `venv/bin/python` with **Python: 
 venv/bin/python -m unittest discover -s test/ios -t . -p 'test_*.py' -v
 ```
 
-These are local unit tests; they do not build the iOS app or connect to a phone.
+The suite includes `test/ios/test_ios_receiver_workflow.py`, which runs the full workflow against the configured iPhone and receiver. **Running all tests performs real device actions**: it may build/install the app, connect or disconnect a receiver, navigate to Map, and close the app. It requires macOS, Xcode, a connected iPhone, and `test/setup-parameters.json`.
+
+To run only the device-independent unit tests:
+
+```sh
+venv/bin/python -m unittest \
+  test.ios.test_build_install \
+  test.ios.test_connect_receiver \
+  test.ios.test_receiver_workflow \
+  -v
+```
 
 ## Navigate to a tab
 
