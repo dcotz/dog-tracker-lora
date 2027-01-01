@@ -19,14 +19,16 @@ CASES = tuple(f"H{i:02}" for i in range(1, 9))
 BASE = {"checkout", "mapping", "host", "dashboard receiver", "backend build"}
 DEVICE = {"tablet": {"Android USB", "Android BLE Berry"},
           "iphone": {"iOS wired", "iOS BLE TIFF"}, "dashboard": set()}
-SYNC = BASE | DEVICE["tablet"] | DEVICE["iphone"]
+SYNC = h.INVENTORY | h.LIVE
 WINDOW = {"checkout", "mapping", "backend build", "subscription", "final listener",
           "dashboard tiff", "dashboard berry", "tablet cross-check", "iPhone cross-check"}
 CODES = {h.PASS: 0, h.FAIL: 1, h.BLOCKED: 2}
 
 
 def inventory(case, args):
-    if case in ("H01", "H02"):
+    if case == "H01":
+        return h.INVENTORY
+    if case == "H02":
         return SYNC
     if case in observe.KINDS:
         return WINDOW
@@ -89,7 +91,7 @@ CHECK_HINTS = {
     "Android BLE Berry": "Open Tracking and verify the connected tablet handheld.",
     "iOS BLE TIFF": "Verify signed runner, foreground Tracking and connected iPhone handheld.",
     "dashboard receiver": "Check the active dashboard subscription and assigned Wi-Fi receiver.",
-    "backend build": "Check the verified dashboard listener and source receipt.",
+    "backend build": "Check the dashboard API, verified listener and source receipt.",
     "subscription": "Check dashboard connectivity and subscription.",
     "tablet cross-check": "Verify the expanded Status row and its report ages.",
     "iPhone cross-check": "Verify signed XCTest and expanded Status with current reports.",
@@ -125,7 +127,7 @@ def classify(rows, expected, sha):
     checks = {}
     for row in rows:
         key, status = row["check"], row["status"]
-        if key == "Mesh Toolkit" and expected == SYNC and status == h.NA and row["required"] is False:
+        if key == "Mesh Toolkit" and expected in (h.INVENTORY, SYNC) and status == h.NA and row["required"] is False:
             continue
         if (key not in expected or key in checks or row["required"] is not True
                 or status not in (*CODES, h.SKIP) or not isinstance(row["detail"], str)
@@ -204,10 +206,14 @@ def invoke(group, args, write):
             rows = h.evaluate(args.config, sync=sync, signed=sync and args.signed_ios)
         finally:
             automation.saved.reset(key)
-        status, code = h.outcome(rows)
+        # Score shared evidence once per contract. Never infer scope from missing rows.
+        statuses = {}
         for name in group:
-            write(name, rows, status, code)
-        return code
+            evidence = rows if name == "H02" else [r for r in rows if r["check"] not in h.LIVE]
+            status, code = h.outcome(evidence, sync=name == "H02")
+            write(name, evidence, status, code)
+            statuses[name] = {"status": status}
+        return CODES[overall(group, statuses)]
     if case in observe.KINDS:
         return observe.main(timed + ["--tablet"] + signed, write)
     if case == "H05":

@@ -243,6 +243,10 @@ def mapping(config):
     return PASS, "distinct receiver roles configured"
 
 
+INVENTORY = {"checkout", "mapping", "host", "Android USB", "iOS wired", "backend build"}
+LIVE = {"dashboard receiver", "iOS BLE TIFF", "Android BLE Berry"}
+
+
 def evaluate(path, sync=False, retry=False, signed=False):
     rows = []
 
@@ -285,6 +289,16 @@ def evaluate(path, sync=False, retry=False, signed=False):
     mobile("iOS wired", IOS, lambda: ios(config["iphone_identifier"]),
            "apps/ios/DogTracking.xcodeproj/project.pbxproj",
            r"MARKETING_VERSION = ([\d.]+);", r"CURRENT_PROJECT_VERSION = (\d+);")
+    def api():
+        require(all(r["status"] == PASS for r in rows if r["check"] in
+                    {"host", "checkout", "mapping"}), "check dashboard prerequisites")
+        state = read_state(config)
+        require(isinstance(state, dict) and isinstance(state.get("receiver"), dict)
+                and isinstance(state.get("profiles"), dict), "dashboard API unavailable")
+        return PASS, state
+
+    emit("Checking local dashboard API")
+    api_status, snapshot = probe(api)
     if sync:
         prerequisites = {r["check"]: r["status"] for r in rows}
 
@@ -292,7 +306,8 @@ def evaluate(path, sync=False, retry=False, signed=False):
             return all(prerequisites[key] == PASS for key in ("checkout", "mapping", "host", *names))
 
         skipped = (SKIP, "check prerequisites and device build")
-        record("dashboard receiver", probe(lambda: dashboard(config, True)) if ready() else skipped)
+        record("dashboard receiver", probe(lambda: dashboard(config, True, state=snapshot))
+               if ready() and api_status == PASS else skipped)
         import mobile
         def tablet(config):
             import navigation
@@ -310,16 +325,11 @@ def evaluate(path, sync=False, retry=False, signed=False):
             return mobile.iphone(config)
         emit("iPhone · checking live ID. Keep unlocked and approve UI Automation if prompted.")
         record("iOS BLE TIFF", probe(phone) if ready("iOS wired") else skipped)
-    else:
-        observe("dashboard receiver", lambda: dashboard(config))
-        for name in ("iOS BLE TIFF", "Android BLE Berry"):
-            record(name, (BLOCKED, "no passive peer identity in app inventory"))
 
-    # /api/state cannot attest the running build. Never substitute HEAD.
+    # Service provenance is independent of the radio's current connection state.
     def backend_build():
         import bench_server
-        require(all(r["status"] == PASS for r in rows if r["check"] in
-                    {"host", "checkout", "mapping", "dashboard receiver"}), "check dashboard prerequisites")
+        require(api_status == PASS, "dashboard API unavailable")
         try:
             revision = bench_server.verify(config["port"])
         except (OSError, subprocess.SubprocessError, ValueError, KeyError, IndexError, TypeError):
@@ -332,10 +342,9 @@ def evaluate(path, sync=False, retry=False, signed=False):
     return rows
 
 
-def outcome(rows):
+def outcome(rows, *, sync=True):
     required = [row["status"] for row in rows if row["required"]]
-    expected = {"checkout", "mapping", "host", "Android USB", "iOS wired", "dashboard receiver",
-                "iOS BLE TIFF", "Android BLE Berry", "backend build"}
+    expected = INVENTORY | LIVE if sync else INVENTORY
     if FAIL in required:
         return FAIL, 1
     if (len(required) != len(expected) or {r["check"] for r in rows if r["required"]} != expected
@@ -358,7 +367,7 @@ def main():
     case = "H02" if args.sync else "H01"
     write = new_writer(case=case)
     rows = evaluate(args.config, args.sync, args.retry_tablet, args.signed_ios)
-    status, code = outcome(rows)
+    status, code = outcome(rows, sync=args.sync)
     return write(case, rows, status, code)
 
 

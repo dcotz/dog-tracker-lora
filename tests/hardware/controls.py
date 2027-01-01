@@ -118,6 +118,7 @@ class Controls(unittest.TestCase):
                 patch("preflight.source_build", return_value=("1.0.0", "1")), \
                 patch("preflight.android", return_value=("1.0.0", "1")), \
                 patch("preflight.ios", return_value=("1.0.0", "1")), \
+                patch("preflight.read_state", return_value={"receiver": {}, "profiles": {}}), \
                 patch("bench_server.verify", side_effect=ValueError), patch("preflight.dashboard", return_value=(h.PASS, "ready")), \
                 patch("preflight.tablet_sync", return_value=(h.PASS, "ready")) as tablet:
             stat.return_value.st_size = 256
@@ -188,16 +189,16 @@ class Controls(unittest.TestCase):
                 patch.object(Path, "stat") as stat:
             stat.return_value.st_size = 100
             rows = h.evaluate(Path("unused"))
-            self.assertEqual(h.outcome(rows), (h.BLOCKED, 2))
+            self.assertEqual(h.outcome(rows, sync=False), (h.BLOCKED, 2))
             self.assertNotIn("SYNTHETIC_RAW_MARKER", json.dumps(rows))
             self.assertNotIn(DEVICE, json.dumps(rows))
         complete = [dict(r, status=h.PASS) if r["required"] else r for r in rows]
-        self.assertEqual(h.outcome(complete), (h.PASS, 0))
+        self.assertEqual(h.outcome(complete, sync=False), (h.PASS, 0))
         for status in (h.SKIP, h.NA, h.BLOCKED, "unknown"):
-            self.assertEqual(h.outcome([dict(complete[0], status=status)] + complete[1:]), (h.BLOCKED, 2))
-        self.assertEqual(h.outcome(complete[1:]), (h.BLOCKED, 2))
+            self.assertEqual(h.outcome([dict(complete[0], status=status)] + complete[1:], sync=False), (h.BLOCKED, 2))
+        self.assertEqual(h.outcome(complete[1:], sync=False), (h.BLOCKED, 2))
         self.assertEqual(h.mapping(dict(CONFIG, berry_node=CONFIG["tiff_node"]))[0], h.FAIL)
-        self.assertEqual(h.outcome([dict(complete[0], status=h.FAIL)] + complete[1:]), (h.FAIL, 1))
+        self.assertEqual(h.outcome([dict(complete[0], status=h.FAIL)] + complete[1:], sync=False), (h.FAIL, 1))
 
 
 if __name__ == "__main__":

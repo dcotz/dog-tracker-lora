@@ -294,7 +294,7 @@ class Console:
             "Choose a test or run the suite. Evidence appears here as the runner checks each device."
         )
         self.write(
-            "H01 alone checks inventory only. H02 verifies connected receivers. H03 and H04 share one listening window."
+            "H01 checks devices, builds and backend. H02 also verifies live receivers. H03 and H04 share one listening window."
         )
         self.write("H05 sends a real message. H06–08 interrupt connections or apps.", "attention")
         root.protocol("WM_DELETE_WINDOW", self.close)

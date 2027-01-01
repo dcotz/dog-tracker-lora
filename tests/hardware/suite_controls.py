@@ -24,6 +24,45 @@ def green(group, args, write):
 
 
 class Suite(unittest.TestCase):
+    def test_h01_offline_receiver_and_verified_backend(self):
+        from controls import CONFIG
+        with tempfile.TemporaryDirectory(dir=work()) as folder:
+            path = Path(folder) / "mapping.json"
+            path.write_text(json.dumps(CONFIG))
+            with patch("preflight.platform.system", return_value="Darwin"), \
+                    patch.object(h, "checkout", return_value=(h.PASS, SHA)), \
+                    patch.object(h, "source_build", return_value=("1.0.0", "1")), \
+                    patch.object(h, "android", return_value=("1.0.0", "1")), \
+                    patch.object(h, "ios", return_value=("1.0.0", "1")), \
+                    patch.object(h, "read_state", return_value={"receiver": {"connected": False}, "profiles": {}}) as api, \
+                    patch("bench_server.verify", return_value=SHA) as verify, \
+                    patch.object(h, "tablet_sync") as tablet, patch("mobile.iphone") as phone:
+                rows = h.evaluate(path)
+                self.assertEqual(h.outcome(rows, sync=False), (h.PASS, 0))
+                self.assertEqual(h.outcome(rows, sync=True), (h.BLOCKED, 2))
+                self.assertFalse(h.LIVE.intersection(r["check"] for r in rows))
+                tablet.assert_not_called()
+                phone.assert_not_called()
+                verify.side_effect = ValueError
+                self.assertEqual(h.outcome(h.evaluate(path), sync=False), (h.BLOCKED, 2))
+                verify.side_effect = None
+                api.return_value = {}
+                self.assertEqual(h.outcome(h.evaluate(path), sync=False), (h.BLOCKED, 2))
+
+    def test_shared_preflight_scores_inventory_and_live_independently(self):
+        args = s.options(["H01", "H02"])
+        for check in h.LIVE:
+            for status in (h.FAIL, h.BLOCKED, h.PASS):
+                rows = evidence("H02", args)
+                next(r for r in rows if r["check"] == check)["status"] = status
+                with patch.object(h, "evaluate", return_value=rows) as evaluate:
+                    results = s.run(args, SHA)
+                evaluate.assert_called_once()
+                self.assertEqual(results["H01"]["status"], h.PASS)
+                self.assertEqual(set(results["H01"]["checks"]), h.INVENTORY)
+                self.assertEqual(results["H02"]["status"], status)
+                self.assertEqual(s.overall(args.cases, results), status)
+
     def test_default_no_actions_or_duplicate_work(self):
         calls = []
         def record(group, args, write):
