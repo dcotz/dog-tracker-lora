@@ -1,5 +1,6 @@
 """H05 manual challenge or an explicitly armed one-shot dashboard submission."""
 import argparse
+from hil_progress import emit
 from datetime import datetime
 import hashlib
 import json
@@ -30,7 +31,10 @@ def plan(path):
     h.require(path and not path.is_symlink() and path.is_file() and path.stat().st_size <= 2048
               and path.stat().st_uid == os.getuid() and not path.stat().st_mode & 0o077
               and private_paths.input_path(path) == path.resolve(), "private plan missing or unsafe")
-    data = json.loads(path.read_text())
+    return validate_plan(json.loads(path.read_text()))
+
+
+def validate_plan(data):
     h.require(set(data) == {"case", "channel", "slots", "private_verified", "expires"}
               and data["private_verified"] is True and re.fullmatch("[a-f0-9]{32}", data["case"])
               and type(data["expires"]) is int and time.time() < data["expires"] <= time.time()+3600,
@@ -203,11 +207,13 @@ def exercise(config, spec, source):
     if active.enabled.get():
         h.require(web() == (generation, []), "generation changed before submit")
         try:
+            emit("Submitting one private TEST message. Do not retry.")
             active.broadcast(spec, generation, token)
         except Exception:
             raise h.Missing("submission unavailable or unconfirmed; never resend") from None
     else:
         print(f"Send this once from {source} only via the approved private chat within 30s. Never retry.\n{token}", flush=True)
+    emit("Waiting 60s for independent receipts on both devices")
     time.sleep(60)
     last = first + 60
     captures = {"tablet": h.probe(lambda: (PASS, android()))}

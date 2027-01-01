@@ -2,7 +2,7 @@
 
 [Verification scripts](scripts/verification/README.md) · The desktop shortcuts stay at the repository root.
 
-[Mac hardware preflight H01](tests/hardware/README.md) runs separately on demand. Missing device, build or receiver evidence blocks acceptance. Keep local test inputs in ignored `test-inputs/` and results in ignored `test-reports/`. Hardware mappings belong in `test-inputs/hardware/`. Never commit private inputs or captured evidence.
+[Mac hardware test dashboard and H01–H08 guide](tests/hardware/README.md) covers the local, on-demand suite. Missing device, build or receiver evidence blocks acceptance. Keep local test inputs in ignored `test-inputs/` and results in ignored `test-reports/`. Hardware mappings belong in `test-inputs/hardware/`. Never commit private inputs or captured evidence.
 
 [Before merging](tests/README.md#before-merging) · Pushes run Linux-only lightweight checks. Mark a draft PR into main ready for review to run affected ordinary suites. Fault audits require a separate manual request. Recheck the candidate receipt before merging.
 

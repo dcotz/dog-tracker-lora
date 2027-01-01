@@ -1,6 +1,6 @@
 # Cross-component verification
 
-[Mac hardware preflight H01](hardware/README.md) runs separately on demand. Missing device, build or receiver evidence blocks acceptance.
+[Mac hardware test dashboard and H01–H08 guide](hardware/README.md) covers the local, on-demand suite. Missing device, build or receiver evidence blocks acceptance.
 
 [Cross-platform packet checks](fixtures/README.md#cross-platform-state-sequence) compare the dashboard, Android and iOS after each of 18 synthetic packets.
 

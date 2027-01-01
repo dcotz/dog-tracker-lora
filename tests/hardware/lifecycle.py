@@ -1,6 +1,7 @@
 """H06/H07 manual observations or explicitly armed mobile operations."""
 import active
 import argparse
+from hil_progress import emit
 from dataclasses import dataclass
 import hashlib
 import ipaddress
@@ -309,6 +310,7 @@ class Bench:
 def guided(bench_test, case, supervised, stages):
     """Observe one endpoint. READY advances the checklist but cannot satisfy an assertion."""
     b = bench_test
+    emit(f"{b.target} · checking profile, receiver and fresh GPS baseline")
     auto = active.enabled.get()
     if auto:
         h.require(b.target in ("tablet", "iphone") and supervised, "mobile target required")
@@ -344,6 +346,7 @@ def guided(bench_test, case, supervised, stages):
     recovery_attempted = False
     try:
         if auto:
+            emit(f"{b.target} · requesting disconnect" if case == "H06" else f"{b.target} · stopping app")
             active.interrupt(b, case, old[0])
         else:
             prompt(action)
@@ -353,6 +356,7 @@ def guided(bench_test, case, supervised, stages):
         limit = time.monotonic() + 180
         if auto:
             recovery_attempted = True
+            emit(f"{b.target} · restoring the original session and checking for new traffic")
             active.recover(b)
         else:
             prompt(restore)

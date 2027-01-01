@@ -1,5 +1,6 @@
 """Explicit, bounded bench actions. No app launch, pairing, GPS or settings taps."""
 import hashlib
+from hil_progress import emit
 import os
 from pathlib import Path
 import re
@@ -56,6 +57,7 @@ def retry(config):
     h.require(point == retry_target(inspect()), "Tracking moved, no tap")
     h.foreground(serial)
     h.run("adb", "-s", serial, "shell", "input", "tap", *point)
+    emit("Tablet · saved Retry tapped. Waiting for Bluetooth sync")
     time.sleep(12)
     return h.tablet_screen(inspect(), config["berry_node"])
 
@@ -95,6 +97,8 @@ def _run_test(config, method, udid, directory, evidence):
         import destination
         identifier = config["iphone_identifier"]
         lock = h.core_device("device", "info", "lockState", "--device", identifier)
+        if lock.get("passcodeRequired") is not False:
+            emit("Unlock the iPhone, then rerun the blocked check.", "attention")
         h.require(lock.get("passcodeRequired") is False, "unlock the wired iPhone")
         apps = h.core_device("device", "info", "apps", "--device", identifier)["apps"]
         h.unique(app for app in apps if app.get("bundleIdentifier") == destination.RUNNER)

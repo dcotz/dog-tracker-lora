@@ -1,5 +1,6 @@
 """H03/H04 passive, bounded dashboard observations and optional Android corroboration."""
 import argparse
+from hil_progress import emit
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
@@ -104,6 +105,7 @@ class Window:
         elif not all(t > old and now - t <= self.max_age for t, old in zip(clocks, previous)):
             self.notes[key] = "baseline, stale or reordered report"
         else:
+            emit(f"Fresh {kind} · {role} · source age {now-source:.1f}s · RX age {now-clocks[1]:.1f}s", "check")
             self.accepted[key] = row
             if role == "berry":
                 self.berry[kind].append(row)
@@ -349,6 +351,7 @@ def main(argv=None, write=None):
                 tablet = h.probe(navigate)[0] == h.PASS
             window.signed = args.signed_ios
             observe = signed_watch if args.signed_ios else watch
+            emit(f"Watching for new GPS and battery reports for {args.seconds}s. Keep opposite profiles expanded on Status.")
             checks.append(row("subscription", observe(window, args.seconds, args.poll, tablet)))
             if build() == (h.PASS, checks[2]["detail"]):
                 checks.append(row("final listener", (h.PASS, "matching service source")))

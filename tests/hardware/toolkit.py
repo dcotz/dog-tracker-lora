@@ -1,6 +1,7 @@
 """H08 exclusive Wi-Fi recording, attended or explicitly armed via suite."""
 import active
 import argparse
+from hil_progress import emit
 import csv
 from datetime import datetime, timezone
 import json
@@ -197,11 +198,13 @@ def execute(b, supervised, rows):
         h.require(sys.stdin.isatty() and sys.stdout.isatty(), "interactive terminal required")
     try:
         if active.enabled.get():
+            emit("Releasing the verified dashboard and its Wi-Fi receiver")
             handoff.release(b, identity)
         else:
             life.prompt("Only with exclusive access and restart instructions, stop the verified dashboard and its supervisor.")
         b.loss("H07", b.original)
         rows["release"] = h.PASS, "dashboard exited and endpoint free"
+        emit("Recording positions and checking CSV finalisation")
         rows["recording"] = bounded(b)
         life.ownership(b.config, None)
         if rows["recording"][0] == h.PASS:
@@ -214,6 +217,7 @@ def execute(b, supervised, rows):
             previous = {sig: signal.signal(sig, lambda *_: None)
                         for sig in (signal.SIGINT, signal.SIGTERM)}
             try:
+                emit("Restoring dashboard and checking exclusive ownership")
                 rows["restoration"] = life.checked(lambda: restore(b, original))
             finally:
                 for sig, handler in previous.items():

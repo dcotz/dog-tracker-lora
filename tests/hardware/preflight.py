@@ -1,5 +1,6 @@
 """H01 metadata or H02 live receiver checks (--sync): read installed app metadata and the existing local dashboard."""
 import argparse
+from hil_progress import emit
 from datetime import datetime, timezone
 import ipaddress
 import json
@@ -247,6 +248,8 @@ def evaluate(path, sync=False, retry=False, signed=False):
 
     def record(name, outcome, required=True):
         status, detail = outcome
+        if required:
+            emit(f"{name} · {status}", "check" if status == PASS else "attention")
         rows.append(dict(check=name, status=status, detail=detail, required=required))
         return status
 
@@ -276,6 +279,7 @@ def evaluate(path, sync=False, retry=False, signed=False):
         observe(name, compare)
         rows[-1]["evidence"] = evidence
 
+    emit("Checking USB access and installed application builds")
     mobile("Android USB", ANDROID, lambda: android(config["tablet_serial"]),
            "apps/android/app/build.gradle", r"versionName '([^']+)'", r"versionCode (\d+)")
     mobile("iOS wired", IOS, lambda: ios(config["iphone_identifier"]),
@@ -296,6 +300,7 @@ def evaluate(path, sync=False, retry=False, signed=False):
                 navigation.select(config, "Tracking")
             import active
             return (mobile.retry if retry or active.saved.get() else tablet_sync)(config)
+        emit("Tablet · opening Tracking and checking live receiver ID")
         record("Android BLE Berry", probe(lambda: tablet(config)) if ready("Android USB") else skipped)
         def phone():
             require(signed, "live localID and Disconnect require signed UI evidence")
@@ -303,6 +308,7 @@ def evaluate(path, sync=False, retry=False, signed=False):
             if active.saved.get():
                 return active.saved_phone(config)
             return mobile.iphone(config)
+        emit("iPhone · checking live ID. Keep unlocked and approve UI Automation if prompted.")
         record("iOS BLE TIFF", probe(phone) if ready("iOS wired") else skipped)
     else:
         observe("dashboard receiver", lambda: dashboard(config))
@@ -320,6 +326,7 @@ def evaluate(path, sync=False, retry=False, signed=False):
             raise Missing("no verified bench launch for the listening process") from None
         return PASS, "verified listener and matching source at " + revision
 
+    emit("Verifying dashboard process and running source")
     record("backend build", probe(backend_build))
     record("Mesh Toolkit", (NA, "exclusive SARN use reserved for H08"), required=False)
     return rows

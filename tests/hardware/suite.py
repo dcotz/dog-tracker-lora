@@ -1,5 +1,6 @@
 """Local H01–H08 launcher. No action flags means observation only."""
 import argparse
+from hil_progress import emit
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -271,9 +272,13 @@ def run(args, sha, launch=invoke):
             if actual != status or type(code) is not int or CODES[actual] != code:
                 raise ValueError
             reasons = {row["check"]: guidance(row) for row in rows if row["required"]}
+            if name in group:
+                for key, value in checks.items():
+                    emit(f"{name} · {key} · {value} · {reasons[key]}", "check" if value == h.PASS else "attention")
             pending[name] = dict(status=actual, checks=checks, reasons=reasons)
             return code
 
+        emit(" ".join(group), "running")
         print("Checking", *group, flush=True)
         try:
             code = launch(group, args, collect)
@@ -292,6 +297,8 @@ def run(args, sha, launch=invoke):
                                   else "missing, inconsistent or unavailable runner evidence")
             if active:
                 print("Check original bench restoration before continuing.")
+        for key in group:
+            emit(key + " " + results[key]["status"], "case")
     return results
 
 
@@ -300,6 +307,7 @@ def main(argv=None):
     try:
         invocation = report_paths.reserve(h.ROOT)
         out = invocation.folder
+        emit(out.name, "folder")
         status, sha = h.probe(h.checkout)
         if status != h.PASS or not re.fullmatch("[0-9a-f]{40}", sha):
             sha = None

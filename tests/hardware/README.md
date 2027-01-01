@@ -1,5 +1,18 @@
 # Local hardware acceptance
 
+## Mac dashboard
+
+Double-click **[Hardware Tests.command](Hardware%20Tests.command)** here in Finder, or run `python3.12 -B tests/hardware/dashboard.py` from the repository root. The window runs locally. No server, radio or test starts when you open it. Use a clean checkout and Python 3.12 with Tk (`python3.12 -m tkinter` opens a sample window). For H08 and Run all use the same Python environment and revision as the verified bench service with the [backend requirements](../../backend/tracking_service/requirements.txt) installed. To choose another interpreter, run `HIL_PYTHON="/path/to/venv/bin/python" "tests/hardware/Hardware Tests.command"`.
+
+1. **Bench setup** maps the iPhone CoreDevice UUID and Android ADB serial to expected Meshtastic node IDs. Enter three distinct IDs in `!1234abcd` format. Enter the dashboard Mac’s local IPv4 and HTTP port and the Wi-Fi radio’s IPv4 and TCP port. Save writes only the ignored `test-inputs/hardware/h01.json` in this checkout, replacing it after confirmation. It does not pair devices, change the dashboard service or modify the radios. Keep the bench launcher's mapping consistent. The report names TIFF, Berry and SARN denote the iPhone, tablet and dashboard roles respectively.
+2. Connect and unlock the phones, open Dog Tracking and expand each opposite profile on Status. Use the installed signed test plan below. Start with **Observe H01–04**, leaving **Retry saved radio** unchecked for passive connections. H01 alone checks inventory and cannot pass the two live identity checks. H02 verifies them. H03 and H04 share a listening window. Use **Run** on any row for a single verdict.
+3. **Window** sets the individual observation or recording window, 6–900 seconds. It is not a total suite deadline. Choose one or both mobile targets for H06/H07. Window and target persist in ignored `console.json` after launch. Retry resets to off when the window opens.
+4. For H05 or **Run all 8**, verify the private group independently and use **Message plan** to create a one-use `h05.json` valid for about 58 minutes. Follow the Keychain instructions below first. Only the Keychain command supplies the password directly to the suite through a pipe. Never renew a plan to repeat an uncertain submission. Confirm the listed live actions once at launch. They include a real message, app interruptions and temporary service downtime. Run all requires all prerequisites up front.
+5. Watch **Live evidence** for timestamps, progress, fresh packet ages and check results. If prompted, unlock the device or approve automation locally. After a blocked case fix the prerequisite before rerunning. The console cannot bypass a lock or detect every OS prompt. **Stop safely** requests interruption once. Wait for cleanup and confirm restoration before closing. Do not force quit.
+6. **View report** opens this run’s saved text. **All reports** opens the numbered folders in Finder. Progress alone never establishes a pass. Missing, stale or inconsistent report evidence gives an incomplete result. Keep reports private.
+
+## Command line
+
 Run from the repository root on the Mac with the private H01 mapping described below. Runs locally without AI or CI. The default command never transmits. The active mode below can send one private TEST message. Start with a short read-only run.
 
 ```sh
