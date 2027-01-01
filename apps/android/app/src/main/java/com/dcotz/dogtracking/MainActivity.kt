@@ -14,6 +14,7 @@ import kotlin.math.*
 const val TEAL = 0xff00685f.toInt()
 const val WARN = 0xffad4900.toInt()
 const val INK = 0xff162e3e.toInt()
+const val OPEN_TAB_ACTION = "com.dcotz.dogtracking.OPEN_TAB"
 val palette =
     linkedMapOf(
         "Blue" to "#007AFF",
@@ -170,7 +171,12 @@ class MainActivity : Activity() {
 
     private fun deliver(i: Intent) {
         val key = i.action ?: return
-        if (key == "tracking") show(2)
+        if (key == OPEN_TAB_ACTION) {
+            val index =
+                listOf("map", "compass", "tracking", "status", "messages")
+                    .indexOf(i.getStringExtra("tab")?.trim()?.lowercase())
+            if (index >= 0) show(index) else toast("Unknown tab.")
+        } else if (key == "tracking") show(2)
         else if (key.contains("/") && i.component?.className == javaClass.name) {
             show(4)
             route = key

@@ -42,6 +42,8 @@ Run the platform-specific script from the repository root. Each builds from the 
 - Android: `python3 scripts/android/build_install.py`
 - iOS: `python3 scripts/ios/build_install.py`
 
+See the platform-specific [Android script README](../scripts/android/README.md) and [iOS script README](../scripts/ios/README.md) for all available operations and device-selection examples.
+
 Each script installs to one available device. If multiple devices are available, it prompts for a selection; non-interactive runs can specify `--device SERIAL` for Android or `--device UDID` for iOS. If no device is available, Android still builds its debug APK and iOS builds an unsigned Simulator app, then skips installation.
 
 Android installation needs Android SDK Platform Tools, an authorized device with USB debugging enabled, and the Android build prerequisites above. The Android script passes a detected SDK directory to Gradle as `ANDROID_HOME` when the variable is missing. iPhone installation needs macOS with Xcode, a trusted device with Developer Mode enabled, and working Xcode development signing for the selected device. After successful installation, each script launches its app on the selected device. Android build output remains at `apps/android/app/build/outputs/apk/debug/app-debug.apk`; Xcode build products are kept at `~/Library/Developer/Xcode/DerivedData/DogTrackingBuildInstall`, outside the checkout.
@@ -52,3 +54,17 @@ To launch an app that is already installed without building or reinstalling:
 - iOS: `python3 scripts/ios/launch.py`
 
 These launch the installed version as-is and do not compare it with the version in the checkout. They prompt if multiple devices are available; use the same `--device` options above for non-interactive runs. The app must already be installed on the selected device.
+
+To close the app without uninstalling it:
+
+- Android: `python3 scripts/android/close.py`
+- iOS: `python3 scripts/ios/close.py`
+
+These stop only the app process on the selected device; they do not build, install, or uninstall it. They prompt if multiple devices are available; pass `--device SERIAL` for Android or `--device UDID` for iOS in non-interactive runs. If the iOS app is not running, the script reports that and exits without terminating another process.
+
+To open a specific tab in the installed app:
+
+- Android: `python3 scripts/android/navigate.py --tab compass`
+- iOS: `python3 scripts/ios/navigate.py --tab compass`
+
+Replace `compass` with `map`, `tracking`, `status`, or `messages`. These scripts do not build or install the app; run the corresponding `build_install.py` once to install the app-side navigation support, then use `navigate.py` as often as needed.

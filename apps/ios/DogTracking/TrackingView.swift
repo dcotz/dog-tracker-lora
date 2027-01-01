@@ -8,7 +8,7 @@ struct TrackingView: View {
 
     @StateObject private var phone = PhoneLocation()
     @Environment(\.scenePhase) private var phase
-    private enum Tab: Hashable { case map, compass, tracking, status, messages }
+    private enum Tab: String, Hashable { case map, compass, tracking, status, messages }
     @ObservedObject private var alerts = HikingAlerts.shared
     @State private var chatPath: [UUID] = []
     @State private var tab = Tab.map
@@ -54,6 +54,7 @@ struct TrackingView: View {
                 .tabItem { Label("Messages", systemImage: "bubble.left.and.bubble.right") }
                 .badge(radio.chats.reduce(0) { $0 + $1.unread })
         }
+        .onOpenURL(perform: navigate)
         .onChange(of: radio.hiking) { _ in updateLocation() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
             flushReadings()
@@ -109,6 +110,15 @@ struct TrackingView: View {
         .onReceive(radio.positions) { reading in
             profiles.record(reading)
         }
+    }
+
+    private func navigate(to url: URL) {
+        guard url.scheme?.lowercased() == "dogtracking",
+              url.host?.lowercased() == "tab",
+              let name = url.pathComponents.dropFirst().first?.lowercased(),
+              let destination = Tab(rawValue: name) else { return }
+        chatPath = []
+        tab = destination
     }
 
     private func openAlert() {
