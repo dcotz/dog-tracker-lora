@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Callable, NamedTuple, Sequence, TypeVar
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 IOS_DIR = ROOT / "apps" / "ios"
 IOS_PROJECT = IOS_DIR / "DogTracking.xcodeproj"
 IOS_SCHEME = "DogTracking"

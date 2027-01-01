@@ -39,8 +39,8 @@ By default uv prefers existing pins. Use `--upgrade-package NAME` on the owning 
 
 Run the platform-specific script from the repository root. Each builds from the current checkout without switching branches or fetching changes.
 
-- Android: `python3 scripts/build_install_android.py`
-- iOS: `python3 scripts/build_install_ios.py`
+- Android: `python3 scripts/android/build_install.py`
+- iOS: `python3 scripts/ios/build_install.py`
 
 Each script installs to one available device. If multiple devices are available, it prompts for a selection; non-interactive runs can specify `--device SERIAL` for Android or `--device UDID` for iOS. If no device is available, Android still builds its debug APK and iOS builds an unsigned Simulator app, then skips installation.
 
