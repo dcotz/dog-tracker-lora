@@ -33,7 +33,7 @@ jobs:
       - name: Assemble Dog Tracking with the project wrapper
         working-directory: apps/android
         run: bash ./gradlew :app:assembleDebug --stacktrace --console=plain
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dog-tracking-debug
           path: apps/android/app/build/outputs/apk/debug/app-debug.apk
@@ -48,7 +48,7 @@ jobs:
     env:
       ANDROID_AVD_HOME: /home/runner/.android/avd
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: dog-tracking-debug
       - name: Prepare Android 8.1 virtual device
