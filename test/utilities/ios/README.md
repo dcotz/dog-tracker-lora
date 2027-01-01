@@ -39,6 +39,28 @@ python3 test/utilities/ios/close.py
 
 Both support the same `--device UDID` option. Launch starts the installed app without building or installing. Close terminates its running process without uninstalling it.
 
+## Scan for and connect to a receiver
+
+```sh
+python3 test/utilities/ios/connect_receiver.py --device 00008030-00091CCE11A3802E
+```
+
+The script opens the Tracking tab with `navigate.py`, asks the iPhone app to scan, retrieves the results, and prompts you to choose a receiver in the terminal. It then asks the app to connect to the selected receiver. Scanning can take up to 15 seconds. The iPhone must have Bluetooth enabled and permission granted, and this command needs an interactive terminal. If a receiver is already connected, disconnect it in the app before scanning. Check the Tracking tab for the connection result.
+
+Install the current app build on the iPhone first:
+
+```sh
+python3 test/utilities/ios/build_install.py --device 00008030-00091CCE11A3802E
+```
+
+## Disconnect from a receiver
+
+```sh
+python3 test/utilities/ios/disconnect_receiver.py --device 00008030-00091CCE11A3802E
+```
+
+The updated app build must be installed first. The script opens the Tracking tab and disconnects the active receiver if one is connected. This also stops Hiking Mode, but does not clear the saved receiver, so it remains available for Retry.
+
 ## Navigate to a tab
 
 ```sh
