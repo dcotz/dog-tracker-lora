@@ -165,6 +165,7 @@ def worker():
 if __name__ == "__main__" and sys.argv[1:2] == ["--worker"]:
     raise SystemExit(worker())
 
+import bench_setup
 import tkinter as tk
 from tkinter import ttk, messagebox
 from tkinter.scrolledtext import ScrolledText
@@ -198,6 +199,7 @@ class Console:
                 pass  # Optional preferences never arm tests or enable Retry.
         top = tk.Frame(root, bg=NAVY, padx=22, pady=17)
         top.pack(fill="x")
+        self.button(top, "Run backend", self.backend).pack(side="right", padx=6)
         self.button(top, "Message plan", self.plan).pack(side="right")
         self.button(top, "Bench setup", self.setup).pack(side="right")
         self.button(
@@ -371,6 +373,38 @@ class Console:
 
         ttk.Button(form, text="Save one-use plan", command=save).grid(row=6, columnspan=2, pady=12)
 
+    def backend(self):
+        if self.busy:
+            return
+        try:
+            cfg = json.loads(private_paths.config().read_text())
+            validate({k: str(v) for k, v in cfg.items()})
+            if cfg["host"] not in bench_setup.addresses():
+                raise ValueError
+        except Exception:
+            messagebox.showerror("Run backend", "Check the saved mapping and this Mac’s local IPv4 in Bench setup.")
+            return
+        if not messagebox.askokcancel("Run backend",
+                f"Check or start the trusted-LAN service on http://{cfg['host']}:{cfg['port']}/? "
+                "Local viewers can see positions. The backend stays running after you close this window. "
+                "Keep other receiver clients closed.", default="cancel"):
+            return
+        self.busy = True
+        self.started = time.monotonic()
+        self.proc = None
+        self.title.configure(text="Checking backend")
+        for button in self.buttons + self.options:
+            button.configure(state="disabled")
+
+        def launch():
+            try:
+                result = bench_setup.start(cfg, lambda text: self.events.put(("step", text)))
+            except Exception:
+                result = False, ("Backend not verified. Check the port, clean checkout, database, "
+                                 "Wi-Fi receiver and competing clients. A service may still be running.")
+            self.events.put(("backend", result))
+        threading.Thread(target=launch, daemon=False).start()
+
     def setup(self):
         try:
             path = private_paths.config()
@@ -398,11 +432,77 @@ class Console:
             text="Use ! plus eight lowercase hex digits. These assignments do not pair radios.",
         ).grid(row=1, columnspan=2, pady=10)
         fields = {}
+        choices = {}
         for i, (key, label) in enumerate(FIELDS.items(), 2):
             ttk.Label(form, text=label).grid(row=i, column=0, sticky="w")
-            fields[key] = ttk.Entry(form, width=40)
+            if key in ("iphone_identifier", "tablet_serial", "host", "sarn_host"):
+                fields[key] = ttk.Combobox(form, width=42)
+            else:
+                fields[key] = ttk.Entry(form, width=42)
             fields[key].insert(0, str(data.get(key, "")))
             fields[key].grid(row=i, column=1, pady=4)
+
+        destination = private_paths.base() / "h01.json"
+        ttk.Label(form, text="Saved to " + str(destination), wraplength=560).grid(
+            row=11, columnspan=2, sticky="w", pady=6)
+        hint = ttk.Label(form, wraplength=560)
+        hint.grid(row=12, columnspan=2, sticky="w")
+        buttons = ttk.Frame(form)
+        buttons.grid(row=13, columnspan=2, sticky="w")
+        pending = queue.Queue()
+        sources = {"iphone_identifier": ("iPhone", bench_setup.iphones),
+                   "tablet_serial": ("USB", bench_setup.tablets),
+                   "host": ("Mac", bench_setup.addresses)}
+
+        def load(key, provider):
+            try:
+                items = provider()
+            except Exception:
+                items = None
+            pending.put((key, items))
+
+        def refresh(wifi=False):
+            providers = {"sarn_host": ("Wi-Fi", bench_setup.radios)} if wifi else sources
+            for b in buttons.winfo_children():
+                b.configure(state="disabled")
+            hint.configure(text="Looking for local announcements…" if wifi else
+                           "Discovering devices… Unlock and trust the Mac if prompted.")
+            remaining = set(providers)
+            summary = []
+
+            def collect():
+                if not win.winfo_exists():
+                    return
+                while not pending.empty():
+                    key, items = pending.get_nowait()
+                    remaining.remove(key)
+                    label = providers[key][0]
+                    summary.append(f"{label}: {len(items)}" if items is not None else f"{label}: tool unavailable")
+                    choices[key] = items or {}
+                    fields[key].configure(values=list(choices[key]))
+                if remaining:
+                    win.after(150, collect)
+                else:
+                    for b in buttons.winfo_children():
+                        b.configure(state="normal")
+                    hint.configure(text="   ·   ".join(summary) + "   —   Choose a device from its dropdown.")
+            for key, (_, provider) in providers.items():
+                threading.Thread(target=load, args=(key, provider), daemon=True).start()
+            collect()
+
+        def select(key):
+            value = choices[key][fields[key].get()]
+            if key == "sarn_host":
+                value, port = value
+                fields["sarn_port"].delete(0, "end")
+                fields["sarn_port"].insert(0, str(port))
+            fields[key].set(value)
+
+        for key in (*sources, "sarn_host"):
+            fields[key].bind("<<ComboboxSelected>>", lambda event, k=key: select(k))
+        ttk.Button(buttons, text="Refresh devices", command=refresh).pack(side="left")
+        ttk.Button(buttons, text="Find Wi-Fi radios", command=lambda: refresh(True)).pack(side="left")
+        refresh()
 
         def save():
             try:
@@ -427,7 +527,7 @@ class Console:
             )
 
         ttk.Button(form, text="Save mapping", command=save).grid(
-            row=12, column=1, sticky="e", pady=12
+            row=13, column=1, sticky="e", pady=12
         )
 
     def start(self, cases):
@@ -574,7 +674,16 @@ class Console:
         try:
             while not self.events.empty():
                 kind, text = self.events.get_nowait()
-                if kind == "process":
+                if kind == "backend":
+                    ok, message = text
+                    self.busy = False
+                    for button in self.buttons + self.options:
+                        button.configure(state="normal")
+                    self.options[1].configure(state="readonly")
+                    self.title.configure(text="Backend ready" if ok else "Backend not verified")
+                    self.notice.configure(text=message)
+                    self.write(message, "check" if ok else "attention")
+                elif kind == "process":
                     self.proc = text
                     self.stop.configure(state="normal")
                 elif kind == "folder":
