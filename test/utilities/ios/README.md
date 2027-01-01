@@ -61,6 +61,14 @@ python3 test/utilities/ios/disconnect_receiver.py --device 00008030-00091CCE11A3
 
 The updated app build must be installed first. The script opens the Tracking tab and disconnects the active receiver if one is connected. This also stops Hiking Mode, but does not clear the saved receiver, so it remains available for Retry.
 
+## Check receiver connection
+
+```sh
+python3 test/utilities/ios/check_receiver_connection.py --device 00008030-00091CCE11A3802E
+```
+
+The script reports whether Dog Tracking is running and connected to a receiver. It does not launch the app if it is not already running. Install the updated app build first.
+
 ## Navigate to a tab
 
 ```sh

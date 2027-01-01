@@ -166,8 +166,9 @@ def main() -> int:
         failures.append("iPhone selection")
 
     if device:
-        destination = f"id={device.udid}"
+        destination = "generic/platform=iOS"
         product_directory = "Debug-iphoneos"
+        print("Building the iOS app independently of the selected iPhone.")
     else:
         destination = "generic/platform=iOS Simulator"
         product_directory = "Debug-iphonesimulator"

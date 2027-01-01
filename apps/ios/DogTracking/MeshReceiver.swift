@@ -15,6 +15,14 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         let error: String?
     }
 
+    private struct ConnectionStatusResponse: Codable {
+        let requestID: String
+        let connected: Bool
+        let receiverName: String?
+        let receiverID: String?
+        let status: String
+    }
+
     struct Reading: Codable {
         let sender: UInt32
         let point: TrackerPosition
@@ -629,6 +637,25 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
             try JSONEncoder().encode(response).write(to: url, options: .atomic)
         } catch {
             status = "Could not save receiver scan results: \(error.localizedDescription)"
+        }
+    }
+
+    func exportConnectionStatus(requestID: String) {
+        guard !requestID.isEmpty else { return }
+        do {
+            let directory = try FileManager.default.url(for: .applicationSupportDirectory,
+                in: .userDomainMask, appropriateFor: nil, create: true)
+            let url = directory.appendingPathComponent("receiver-connection-status.json")
+            let response = ConnectionStatusResponse(
+                requestID: requestID,
+                connected: connected,
+                receiverName: connected ? receiverName : nil,
+                receiverID: connected ? active?.identifier.uuidString : nil,
+                status: status
+            )
+            try JSONEncoder().encode(response).write(to: url, options: .atomic)
+        } catch {
+            storageWarning = "Could not export connection status: \(error.localizedDescription)"
         }
     }
 

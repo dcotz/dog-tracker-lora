@@ -136,6 +136,10 @@ struct TrackingView: View {
             chatPath = []
             tab = .tracking
             radio.disconnect()
+        case "connection-status":
+            let requestID = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "request" })?.value ?? ""
+            radio.exportConnectionStatus(requestID: requestID)
         default:
             return
         }
