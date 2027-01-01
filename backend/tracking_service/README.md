@@ -1,6 +1,6 @@
 # Dog Tracking service 0.2.5
 
-[Cross-platform packet checks](../../tests/fixtures/README.md#cross-platform-state-sequence) compare the dashboard, Android and iOS after each of 18 synthetic packets.
+See the [testing status](../../docs/TESTING.md) for the rebuilding of automated verification.
 
 One foreground Python process collects the latest readings even when every browser is closed. Keep the computer awake, the process running and the receiver connected. Closing the terminal, sleep or a power loss interrupts collection. No automatic replay. See the [browser guide and acceptance walk](../../apps/web/README.md).
 
@@ -111,11 +111,11 @@ Visit http://192.168.1.20:8000 from each device and enter that token. Keep it pr
 - [HTTP service](server.py) serves [static browser assets](../../apps/web/README.md), GET /api/state, GET /api/discover/{wifi|usb|ble}, PUT /api/receiver (transport, address, port), DELETE /api/receiver, PUT /api/profile?create=true (omit flag for edits), DELETE /api/profile/{node} and POST /api/messages (slot, text, generation). Session access via POST /api/login using a raw token and HttpOnly SameSite cookie when enabled. Mutations and sockets require the exact same origin.
 - Compared to [Atlas's master design](https://chatgpt.com/space/page_f080d6c201b08191a81618dd63ee8de1), this first deployment uses a PC or Mac with one selectable transport rather than fixed Pi/BLE. WebSocket /live replaces SSE by agreement. It sends full snapshots on change plus a 10-second heartbeat. Slow or resumed browsers resynchronise with current state. REST adds channel submission. Local shared access precedes VPN deployment. Browsers have no locked-screen guarantees.
 
-The [Python 3.12 lock](requirements-py312.txt) includes Meshtastic 2.7.11, FastAPI 0.170.1, Uvicorn 0.58.0 and websockets 15.0.1. See [build guidance](../../docs/BUILDS.md) for updates. See [verification status and physical acceptance](../../tests/README.md).
+The [Python 3.12 lock](requirements-py312.txt) includes Meshtastic 2.7.11, FastAPI 0.170.1, Uvicorn 0.58.0 and websockets 15.0.1. See [build guidance](../../docs/BUILDS.md) for updates. See the [testing status](../../docs/TESTING.md) and [manual browser checks](../../apps/web/README.md#field-check).
 
-## Automated dashboard verification
+## Verification status
 
-See the [integration instructions](../../tests/README.md#dashboard-integration) for the test environment. Run `python scripts/verification/run_tests.py --backend --dashboard` from the repository root after setup. The temporary server checks credentials, 15-minute grant expiry, password persistence and message submission with simulated success, failure and receiver changes. Keep the physical acceptance steps separate. SQLite checks cover RX-only ordering and queued positions from before Track or Resume.
+The automated service and browser suite is being replaced. Authentication, grant expiry, persistence, message outcomes and receiver changes remain behaviours to verify. Keep local software checks separate from physical acceptance; see the [testing status](../../docs/TESTING.md).
 
 ### Failed requests
 

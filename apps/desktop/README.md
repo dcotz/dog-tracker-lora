@@ -128,6 +128,6 @@ In 1.6.0, [Monitor](radio_monitor/README.md) can filter by Text message, Node in
 
 For Wi-Fi discovery, follow the [LAN guide](ui/README.md#wi-fi-on-a-local-network). Both desktop windows show Wi-Fi refresh and connection setup progress in **Radio → Connection diagnostics**. The command-line recorder still accepts USB or BLE only.
 
-## Offline regression checks
+## Verification status
 
-From the repository root, run `python scripts/verification/run_tests.py --desktop` to check console formatting and CSV recording. The checks include recording during a stalled send and a simulated write error affecting one independent CSV. See the [test guide](../../tests/README.md) for reports and hardware coverage limits.
+The previous automated checks are being replaced. The manual checks above remain useful acceptance scenarios for Mesh Toolkit. See the [testing status](../../docs/TESTING.md).

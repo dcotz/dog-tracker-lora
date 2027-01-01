@@ -1,8 +1,6 @@
 # Dog Tracking for iPhone
 
-See [unified verification](../../tests/README.md#unified-verification) for the iOS checks, setup and combined evidence.
-
-[Cross-platform packet checks](../../tests/fixtures/README.md#cross-platform-state-sequence) compare the dashboard, Android and iOS after each of 18 synthetic packets.
+See the [testing status](../../docs/TESTING.md). The previous automated suite is being replaced; normal application build and device launch remain separate.
 
 **1.3.2 (build 42)** · Installation and technical guide · iPhone running iOS 16 or later
 
@@ -54,13 +52,9 @@ open apps/ios/DogTracking.xcodeproj
 
 In an existing checkout with the new layout, run the same `open` command from the repository root. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
 
-## Simulator checks
+## Verification status
 
-For the separate [controlled fault audit](../../tests/ios/README.md#controlled-fault-audit) use `python3 tests/ios/audit.py` on a Mac with Xcode 16 and an available iPhone simulator runtime.
-
-Open `DogTracking.xcodeproj`, select the shared **DogTracking** scheme and an iPhone Simulator, then choose **Product → Test** (⌘U). Inspect DogTrackingTests in the Test navigator or open the Report navigator for a failed run. Select a simulator with disposable app state. The tests use the app as their host. No physical handheld is required. Chat and recovery tests use temporary directories and synthetic receiver state. Alert eligibility and compass calculations run without posting notifications or reading a physical heading. They exercise configuration decisions without writing to a handheld. Keep the repository layout intact because the test target bundles [shared synthetic packets](../../tests/fixtures/frames.json) for [replay checks](../../tests/ios/README.md).
-
-To run the same scripted checks as GitHub Actions, use `python3 tests/ios/run.py` from the repository root on a Mac. See [simulator setup and results](../../tests/ios/README.md). The test bundle is excluded from normal Run and Archive actions. Keep the device checks below separate.
+The previous XCTest target, shared test fixtures and CI workflows have been removed from this branch. No replacement iOS automated suite is yet specified or runnable. Use the normal DogTracking scheme for application builds, and keep physical device checks separate. See the [build guide](../../docs/BUILDS.md).
 
 ## Sign and run
 

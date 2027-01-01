@@ -2,23 +2,23 @@
 
 [Agreed specification](https://chatgpt.com/space/page_35aa5b4c61d88191afbb57ac3e5ba2df) · [Build 39](https://github.com/dcotz/dog-tracker-lora/tree/25ceb24c6e9047e1c7b203651af1ffaf64180d6a/AppleApp/DogTracking) · [Build 40](https://github.com/dcotz/dog-tracker-lora/tree/681ea5ebabb9e20d4976d6d9d461c0da658f3340/apps/ios) · [User guide](USER_GUIDE.md)
 
-[Automated coverage](../../tests/android/README.md#protocol-and-recovery) includes frame replay, private storage and simulated reconnect decisions. Keep the device results below separate.
+The [testing reset](../../docs/TESTING.md) is in progress. This document retains the manual acceptance checklist; record observed device results separately from automated coverage.
 
 ## Build 6 toolchain check
 
-Check the [debug build and JVM report](../../tests/android/README.md) for the candidate commit. The packaged minimum API check alone cannot establish that the app runs on the tablet.
+Build the exact candidate using the [Android build instructions](README.md#build-and-run). The packaged minimum API check alone cannot establish that the app runs on the tablet.
 
 Sync from a clean checkout with JDK 17 and SDK 35. Build Debug, upgrade over build 5 with the same signing key and verify saved profiles, connection and map on API 27.
 
 ## Settings failure checks for build 4
 
-The API 27 tests cover failed GPS consent, revocation and reset writes in a disposable sandbox. They also check that the latest 2D fix clears both saved heights. On the tablet, verify the displayed altitude difference becomes unavailable after a 3D to 2D transition.
+Verify failed GPS consent, revocation and reset writes using disposable state. Check that the latest 2D fix clears both saved heights, and on the tablet verify the displayed altitude difference becomes unavailable after a 3D to 2D transition.
 
-Use [F07](../../tests/SCENARIOS.md) on a disposable installation. Check profile editing, visibility and selection after a failed write. Confirm a later incoming report cannot commit the rejected edits. Upgrade from build 3 and check saved profiles, remembered receiver and pending restoration. Verify successful Phone and Receiver changes through radio reboot and app restart.
+Use a disposable installation for the failed-settings-write checks. Check profile editing, visibility and selection after a failed write. Confirm a later incoming report cannot commit the rejected edits. Upgrade from build 3 and check saved profiles, remembered receiver and pending restoration. Verify successful Phone and Receiver changes through radio reboot and app restart.
 
 ## Decisions against the pinned version
 
-- Build 3 aligns remote position ordering with iPhone build 41 and web 0.2.2. Check [P06 and P06a](../../tests/SCENARIOS.md) before and after restarting with saved profiles.
+- Build 3 aligns remote position ordering with iPhone build 41 and web 0.2.2. Check the [remote position ordering rules](../../docs/TRACKING_BEHAVIOUR.md#remote-position-ordering), including older, equal, duplicate and undated reports, before and after restarting with saved profiles.
 
 - The five tabs, explicit GPS change, permissions, independent clocks, chat limits and thresholds follow iPhone 1.2.0 build 39.
 - Adopted three changes from iPhone 1.3.0 build 40. A paw replaces the dog dot. Hidden profiles collapse in Status. An unexpected Bluetooth interruption during a user-started hike attempts the same device up to four times, verifying the mesh identity, firmware and GPS configuration before resuming. Stop cancels retries. An interrupted message is never resent. The Android link attempt has a 15-second deadline, so a long outage can require a manual restart sooner than on iPhone. Connection history stores up to 80 local events. The alert switch also covers unresolved interruptions.

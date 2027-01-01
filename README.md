@@ -1,14 +1,8 @@
 # LoRa dog tracker
 
-[Verification scripts](scripts/verification/README.md) · The desktop shortcuts stay at the repository root.
+**Testing reset:** The `testing_infrastructure` branch is rebuilding software verification, hardware acceptance and CI from first principles. See the [testing status and rebuild principles](docs/TESTING.md). The normal application launchers and production functionality are unchanged.
 
-[Mac hardware preflight H01](tests/hardware/README.md) runs separately on demand. Missing device, build or receiver evidence blocks acceptance. Keep local test inputs in ignored `test-inputs/` and results in ignored `test-reports/`. Hardware mappings belong in `test-inputs/hardware/`. Never commit private inputs or captured evidence.
-
-[Before merging](tests/README.md#before-merging) · Pushes run Linux-only lightweight checks. Mark a draft PR into main ready for review to run affected ordinary suites. Fault audits require a separate manual request. Recheck the candidate receipt before merging.
-
-[Cross-platform packet checks](tests/fixtures/README.md#cross-platform-state-sequence) compare the dashboard, Android and iOS after each of 18 synthetic packets.
-
-[Architecture](docs/ARCHITECTURE.md) · [Tracking behaviour](docs/TRACKING_BEHAVIOUR.md) · [Releases and rollback](docs/RELEASING.md) · [Unified verification and platform launchers](tests/README.md#unified-verification) · [iOS simulator, replay, recovery, messaging and compass](tests/ios/README.md) · [Android build, packet replay and recovery checks](tests/android/README.md) · [iOS fault audit](tests/ios/README.md#controlled-fault-audit) · [Android fault audit](tests/android/README.md#controlled-fault-audit) · [Test effectiveness](tests/mutations/README.md) · [Dashboard integration](tests/README.md#dashboard-integration) · [Synthetic packets](tests/fixtures/README.md) · [Shared verification scenarios](tests/SCENARIOS.md)
+[Architecture](docs/ARCHITECTURE.md) · [Tracking behaviour](docs/TRACKING_BEHAVIOUR.md) · [Releases and rollback](docs/RELEASING.md) · [Reproducible builds](docs/BUILDS.md)
 
 ## Repository layout
 
@@ -30,7 +24,7 @@ The host collects reports while browsers are closed. Map, Status and Messages sh
 
 Use [trusted LAN access](backend/tracking_service/README.md#trusted-lan-access) for a second device. After first setup, stop the local server with Ctrl+C. Double-click **Start Dashboard.bat** (Windows) or **Start Dashboard.command** (Mac) for guest viewing. Try http://dogtracker.local:8000 on devices with local name resolution. On Mac the launcher uses Bonjour. The terminal QR uses the current IP for clients that cannot resolve `.local`. Anyone with network access can read locations, saved tracks and messages. Unlock Settings to change shared data or broadcast. HTTP is unencrypted. Keep the service private. [Pi deployment and remote access](deployment/raspberry_pi/README.md) remain future work.
 
-See the [acceptance checklist](tests/README.md) for the distinction between simulated and physical checks.
+See the [web dashboard's manual acceptance checks](apps/web/README.md#field-check) and [testing status](docs/TESTING.md).
 
 ## Dog Tracking for iPhone
 

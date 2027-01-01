@@ -1,8 +1,6 @@
 # Dog Tracking for Android
 
-See [unified verification](../../tests/README.md#unified-verification) for the Android checks, setup and combined evidence.
-
-[Cross-platform packet checks](../../tests/fixtures/README.md#cross-platform-state-sequence) compare the dashboard, Android and iOS after each of 18 synthetic packets.
+See the [testing status](../../docs/TESTING.md). The previous automated suite is being replaced; the app's normal build and device launch remain separate.
 
 Native Kotlin field preview **0.1.5 (6)**, minimum SDK 27. The reference tablet is the Samsung Galaxy Tab A SM-T580 running Android 8.1. Davide reported a successful initial run of Dog Tracking on the tablet. See the field checklist for the outstanding device checks.
 
@@ -21,27 +19,9 @@ The [Android Studio compatibility table](https://developer.android.com/build/rel
 
 Kotlin 2.3.21 supports the pinned Gradle and AGP versions in the [Kotlin compatibility matrix](https://kotlinlang.org/docs/gradle-configure-project.html). Use a full JDK 17 with `javac` installed. Check `./gradlew --version` and the IDE Gradle JDK separately. The [wrapper](gradle/wrapper/gradle-wrapper.properties) verifies its distribution checksum. See [build guidance](../../docs/BUILDS.md) before upgrading plugins.
 
-## Local JVM checks
+## Verification status
 
-For a separate test effectiveness check, run `python3 tests/android/audit.py` at the repository root. See the [fault panel and prerequisites](../../tests/android/README.md#controlled-fault-audit).
-
-Use the toolchain above. In Android Studio select the debug variant, open [DomainSmokeTest](app/src/test/java/com/dcotz/dogtracking/DomainSmokeTest.kt) and run the class using the gutter icon. No tablet is required. Run the full test package to include protocol and recovery checks. Gradle resolves JUnit 4.13.2 and Robolectric 4.14.1 for tests only. Allow Maven Central access on the first run for the simulated API 27 framework. Keep the repository layout intact so the shared fixture resources resolve. See [coverage and limitations](../../tests/android/README.md#protocol-and-recovery).
-
-To reproduce the build and JVM tasks in a terminal, start in `apps/android`.
-
-**Windows PowerShell**
-
-```powershell
-.\gradlew.bat --continue :app:assembleDebug :app:testDebugUnitTest
-```
-
-**macOS or Linux**
-
-```sh
-./gradlew --continue :app:assembleDebug :app:testDebugUnitTest
-```
-
-Open `app/build/reports/tests/testDebugUnitTest/index.html` for per-test results. XML is in `app/build/test-results/testDebugUnitTest/`. The [Android CI job](../../tests/android/README.md) also inspects the packaged debug APK. Follow [field acceptance](ACCEPTANCE.md) on the tablet separately.
+The previous JVM tests, shared test fixtures and CI workflows have been removed from this branch. No replacement Android automated suite is yet specified or runnable. Use the normal debug build and [manual field checklist](ACCEPTANCE.md) when validating the application. Do not treat a successful build as device acceptance.
 
 ## Optional release signing
 
@@ -89,7 +69,7 @@ State uses private no-backup AtomicFiles. The profile and chat snapshot includes
 
 [Store.commitSettings](app/src/main/java/com/dcotz/dogtracking/Store.kt) stages edits on the main thread using a separate settings copy. Replace profile entries when editing them. Live reading objects remain shared. The version-1 JSON layout is unchanged. Settings writes sync the file and verify the bytes after AtomicFile finishes before publishing the copy. An unverifiable result blocks further writes in this process to protect the on-disk state. Ordinary chat and reading saves skip the extra read.
 
-[Tracker](app/src/main/java/com/dcotz/dogtracking/Tracker.kt) prepares a GPS command before committing consent, restoration responsibility and the receiver cutoff together. It issues the command only after success. A pending restoration survives until the matching receiver reports enabled GPS and that update saves. A failed connection snapshot closes the link. A failed source change suspends the affected identity across reconnects in this process. A failed reset disconnects and pauses previously consenting identities. A process restart reads the last durable state. See [failed saves](USER_GUIDE.md#if-settings-cannot-be-saved) and [F07](../../tests/SCENARIOS.md).
+[Tracker](app/src/main/java/com/dcotz/dogtracking/Tracker.kt) prepares a GPS command before committing consent, restoration responsibility and the receiver cutoff together. It issues the command only after success. A pending restoration survives until the matching receiver reports enabled GPS and that update saves. A failed connection snapshot closes the link. A failed source change suspends the affected identity across reconnects in this process. A failed reset disconnects and pauses previously consenting identities. A process restart reads the last durable state. See [failed saves](USER_GUIDE.md#if-settings-cannot-be-saved).
 
 ## Protocol and platform references
 

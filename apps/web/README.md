@@ -77,7 +77,7 @@ Incoming channel text uses profile names or known short names and IDs. No direct
 
 ## Field check
 
-These are manual checks to run with real equipment. See [verification status](../../tests/README.md) for what has been simulated.
+These are manual checks to run with real equipment. See the [testing status](../../docs/TESTING.md) for the automated testing rebuild.
 
 1. Launch with SARN over Wi-Fi. Open the same server on a computer and phone using the LAN instructions. Register Berry and Tiffany, check that the second device is read-only, then unlock it and edit a colour.
 2. Compare two successive reports with Status. Confirm one moving marker per ID, independent battery updates and honest missing fields. Close all browsers for one update and reopen.
@@ -89,6 +89,6 @@ These are manual checks to run with real equipment. See [verification status](..
 
 For maintainers, [index.html](index.html) contains the four views, [style.css](style.css) handles desktop/mobile layout and [app.js](app.js) renders snapshots and handles user input. Its native module dependency [feed.js](feed.js) owns same-origin requests, viewer login, the live socket and reconnection. It passes each complete snapshot and its local receipt time to the view. Commands are never retried automatically. Serve both files through the backend. No frontend compilation step.
 
-## Automated dashboard verification
+## Verification status
 
-See the [integration instructions](../../tests/README.md#dashboard-integration) for the test environment. Run `python scripts/verification/run_tests.py --web --dashboard` from the repository root after setup. The browser checks close the live socket and verify that the page reconnects and displays a new synthetic position without a reload. Keep the physical acceptance steps separate. Status checks also verify that a recent radio receipt cannot hide a stale GPS fix.
+The automated dashboard suite is being replaced. The [testing status](../../docs/TESTING.md) distinguishes software checks from physical acceptance. Browser reconnection, GPS freshness and display behaviour remain candidates for the new test specifications.
