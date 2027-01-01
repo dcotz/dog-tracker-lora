@@ -1,8 +1,6 @@
 # Dog Tracking service 0.2.5
 
-[Cross-platform packet checks](../../tests/fixtures/README.md#cross-platform-state-sequence) compare the dashboard, Android and iOS after each of 18 synthetic packets.
-
-One foreground Python process collects the latest readings even when every browser is closed. Keep the computer awake, the process running and the receiver connected. Closing the terminal, sleep or a power loss interrupts collection. No automatic replay. See the [browser guide and acceptance walk](../../apps/web/README.md).
+One foreground Python process collects the latest readings even when every browser is closed. Keep the computer awake, the process running and the receiver connected. Closing the terminal, sleep or a power loss interrupts collection. No automatic replay. See the [browser guide](../../apps/web/README.md).
 
 The [shared radio session](../../libraries/radio/README.md) bounds message submission to 15 seconds. An unconfirmed submission returns HTTP 409 and releases the service’s receiver switch guard. Only confirmed SDK submissions enter outgoing history. A blocked SDK call may still transmit, so never retry automatically.
 
@@ -10,21 +8,25 @@ The [shared radio session](../../libraries/radio/README.md) bounds message submi
 
 Use a checkout containing the dashboard launchers. For a new checkout run `git clone https://github.com/dcotz/dog-tracker-lora.git` and `cd dog-tracker-lora`. Use Python 3.12 from the repository root. No Qt, Node.js, Pi or separate web server. Start without a receiver flag and use **Settings → Home receiver** to choose or switch radios. A fresh installation starts disconnected. Subsequent launches restore the saved choice. Stop with Ctrl+C to change server binding.
 
-Windows PowerShell
+Create one Python 3.12 virtual environment for this checkout and name it whatever fits your workflow. The directory name is local to your machine and is not required by the project. Activate it or use its Python executable directly.
+
+Windows PowerShell:
 
 ```powershell
-py -3.12 -m venv .web-env
-.\.web-env\Scripts\python.exe -m pip install -r backend/tracking_service/requirements-py312.txt
-.\.web-env\Scripts\python.exe -m backend.tracking_service
+py -3.12 -m venv <environment-directory>
+& ".\<environment-directory>\Scripts\python.exe" -m pip install -r backend/tracking_service/requirements-py312.txt
+& ".\<environment-directory>\Scripts\python.exe" -m backend.tracking_service
 ```
 
-macOS or Linux
+macOS or Linux:
 
 ```sh
-python3.12 -m venv .web-env
-.web-env/bin/python -m pip install -r backend/tracking_service/requirements-py312.txt
-.web-env/bin/python -m backend.tracking_service
+python3.12 -m venv <environment-directory>
+"<environment-directory>/bin/python" -m pip install -r backend/tracking_service/requirements-py312.txt
+"<environment-directory>/bin/python" -m backend.tracking_service
 ```
+
+Replace `<environment-directory>` with a name such as `venv`, `.venv`, or any other name you choose. Keep the environment private and out of Git.
 
 Open http://127.0.0.1:8000 on that computer. Use the exact numeric address printed by the server. Default loopback mode rejects host aliases including localhost. For the examples below use the same environment's Python executable in place of `python`, or activate the environment first.
 
@@ -64,16 +66,16 @@ For SARN use its Wi-Fi screen or discovery result. The host and radio must be on
 
 ### One-click guest viewing
 
-1. Run the first two setup commands under **First launch** once. If you already have .web-env, repeat the pip install command to update dependencies. Stop any running server.
+1. Run the setup commands under **First launch** once. Repeat the pip install command in the same environment when dependencies change. Stop any running server.
 2. On trusted home Wi-Fi only, double-click [Start Dashboard.bat](../../Start%20Dashboard.bat) on Windows or [Start Dashboard.command](../../Start%20Dashboard.command) on Mac in the repository root. If needed, run `chmod +x "Start Dashboard.command"` on Mac. Choose your home adapter if prompted. The launcher opens the direct IP in your browser. Keep the terminal open.
 3. Set the password before showing anyone the terminal. Share only the QR or http://dogtracker.local:8000. Everyone who can reach the server can see locations, routes, receiver details and messages. Use the existing receiver password to edit or transmit. HTTP is unencrypted. Never forward the port. Restrict inbound TCP 8000 to your trusted subnet and allow local multicast UDP 5353 for mDNS.
 4. Stop with Ctrl+C. Restart after an IP or network change to re-advertise the current address. Run one advertiser per LAN. If multicast or .local resolution fails, use the printed IP. Isolated guests may be unable to reach either address.
 
-The launchers use `python -m backend.tracking_service --trusted-lan` in .web-env. [LAN helper](lan.py) lists private IPv4 addresses with ifaddr, encodes the current numeric HTTP address and port in the QR and advertises the HTTP service on the selected interface. On macOS the system Bonjour helper (`/usr/bin/dns-sd -P`) registers both the hostname and the service for the lifetime of the launcher. Stop with Ctrl+C to release both. This leaves the Mac’s computer name unchanged. If the helper cannot start or exits during startup, the service tries Python zeroconf, also used on Windows. Both dogtracker.local and dogtracker.local. are accepted when advertised, each with its own same-origin checks. Multicast restrictions can still prevent discovery. To specify the adapter append `--bind 192.168.1.20` using your computer's own address. Guest mode refuses a nonempty DOG_TRACKER_TOKEN. Remove it only if you intend guest viewing.
+The launchers run `python -m backend.tracking_service --trusted-lan` with an available project environment or an activated Python environment. [LAN helper](lan.py) lists private IPv4 addresses with ifaddr, encodes the current numeric HTTP address and port in the QR and advertises the HTTP service on the selected interface. On macOS the system Bonjour helper (`/usr/bin/dns-sd -P`) registers both the hostname and the service for the lifetime of the launcher. Stop with Ctrl+C to release both. This leaves the Mac’s computer name unchanged. If the helper cannot start or exits during startup, the service tries Python zeroconf, also used on Windows. Both dogtracker.local and dogtracker.local. are accepted when advertised, each with its own same-origin checks. Multicast restrictions can still prevent discovery. To specify the adapter append `--bind 192.168.1.20` using your computer's own address. Guest mode refuses a nonempty DOG_TRACKER_TOKEN. Remove it only if you intend guest viewing.
 
 ### Troubleshooting guest access
 
-- **Missing qrcode or ifaddr** — Rerun the pip install command in [First launch](#first-launch) with the repository’s `.web-env` Python, then reopen the launcher.
+- **Missing qrcode or ifaddr** — Rerun the pip install command in [First launch](#first-launch) with the repository environment’s Python executable, then reopen the launcher.
 - **Only 127.0.0.1 works** — Stop the local process with Ctrl+C and use the guest launcher. In LAN mode use the printed LAN address even on the host computer.
 - **IP works but the name fails** — Enter `http://dogtracker.local:8000` including HTTP and the port. HTTPS is unsupported. A successful lookup on the host cannot confirm discovery on another device. Use the numeric QR if the client cannot resolve the name.
 - **Neither address works** — Check the process is running, the selected adapter belongs to your home network and the client can reach the host. Guest Wi-Fi isolation can block connections even on the same network. Avoid changing managed security policies.
@@ -87,7 +89,7 @@ PowerShell
 ```powershell
 $env:DOG_TRACKER_TOKEN = [guid]::NewGuid().ToString("N")
 $env:DOG_TRACKER_TOKEN
-.\.web-env\Scripts\python.exe -m backend.tracking_service --bind 192.168.1.20
+python -m backend.tracking_service --bind 192.168.1.20
 ```
 
 macOS/Linux
@@ -95,7 +97,7 @@ macOS/Linux
 ```sh
 export DOG_TRACKER_TOKEN="$(openssl rand -hex 24)"
 echo "$DOG_TRACKER_TOKEN"
-.web-env/bin/python -m backend.tracking_service --bind 192.168.1.20
+python -m backend.tracking_service --bind 192.168.1.20
 ```
 
 The token examples generate a new value each time you run them. The host address and token environment variable apply to the server process. Use the same terminal for launch and keep the token out of Git. The browser connects to the computer on port 8000. Only the computer connects to the radio on its own endpoint, typically TCP 4403 for Wi-Fi.
@@ -105,17 +107,12 @@ Visit http://192.168.1.20:8000 from each device and enter that token. Keep it pr
 ## Architecture and data
 
 - [Launcher](__main__.py) owns endpoint selection and one Uvicorn process. [Receiver](receiver.py) attaches one lossless subscription to the [shared Radio Manager](../../libraries/radio/README.md), consumes FIFO packet snapshots and releases before shutdown. No radio setting writes. The service requests a read-only SDK snapshot on connection and every 60 seconds. getMyNodeInfo() reads the SDK cache, without a mesh request or guarantee of new sensor data. The API check timestamp is independent of packet arrival and GPS time. Unregistered reports remain in memory for registration. Only registered profiles and the selected receiver contribute readings to browser snapshots. Do not run multiple workers against one radio or database.
-- [Position ordering](../../docs/TRACKING_BEHAVIOUR.md#remote-position-ordering) also gates route updates. A repeated latest packet or equal source time cannot append a point. Battery ordering stays independent.
 - [Store](state.py) validates each registered sender on the event loop. SQLite holds one JSON record per node in `~/.dog-tracking/dashboard.sqlite3` (Windows user home too). Use `--data-dir` to choose another private folder outside the repo. Data is plaintext. Stop before backing up. The [route store](tracks.py) retains opt-in routes and recording flags by node ID in SQLite. The global limit defaults to 100 positions per node (1–1,000). Lowering it immediately trims stopped and active routes. Stop keeps existing points. Clear deletes points without changing the recording flag. The active receiver in Manual only mode does not append GPS points. Cached reads never append points. Chat stays in memory. POST /api/routes/{node}/{start|stop|clear} controls each route. PUT /api/route-options sets the shared limit and fade preference. Snapshots include routes for registered trackers and the current receiver. All viewers can read tracks. Control requires a settings grant. Protect access to the data folder and network. Profile removal deletes the current record and route, without guaranteeing forensic erasure.
 - [Snapshot delivery](snapshots.py) builds the same state for GET /api/state and the read-only /live socket. The HTTP middleware protects the first read. The socket checks origin and viewer access before accepting the upgrade. Each client receives changes or a heartbeat after ten seconds.
 - [HTTP service](server.py) serves [static browser assets](../../apps/web/README.md), GET /api/state, GET /api/discover/{wifi|usb|ble}, PUT /api/receiver (transport, address, port), DELETE /api/receiver, PUT /api/profile?create=true (omit flag for edits), DELETE /api/profile/{node} and POST /api/messages (slot, text, generation). Session access via POST /api/login using a raw token and HttpOnly SameSite cookie when enabled. Mutations and sockets require the exact same origin.
 - Compared to [Atlas's master design](https://chatgpt.com/space/page_f080d6c201b08191a81618dd63ee8de1), this first deployment uses a PC or Mac with one selectable transport rather than fixed Pi/BLE. WebSocket /live replaces SSE by agreement. It sends full snapshots on change plus a 10-second heartbeat. Slow or resumed browsers resynchronise with current state. REST adds channel submission. Local shared access precedes VPN deployment. Browsers have no locked-screen guarantees.
 
-The [Python 3.12 lock](requirements-py312.txt) includes Meshtastic 2.7.11, FastAPI 0.170.1, Uvicorn 0.58.0 and websockets 15.0.1. See [build guidance](../../docs/BUILDS.md) for updates. See [verification status and physical acceptance](../../tests/README.md).
-
-## Automated dashboard verification
-
-See the [integration instructions](../../tests/README.md#dashboard-integration) for the test environment. Run `python scripts/verification/run_tests.py --backend --dashboard` from the repository root after setup. The temporary server checks credentials, 15-minute grant expiry, password persistence and message submission with simulated success, failure and receiver changes. Keep the physical acceptance steps separate. SQLite checks cover RX-only ordering and queued positions from before Track or Resume.
+The [Python 3.12 lock](requirements-py312.txt) includes Meshtastic 2.7.11, FastAPI 0.170.1, Uvicorn 0.58.0 and websockets 15.0.1. See [build guidance](../../docs/BUILDS.md) for updates.
 
 ### Failed requests
 

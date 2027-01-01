@@ -1,0 +1,129 @@
+# Only Android source/build inputs and this workflow trigger the two checks.
+# The emulator installs the build job's debug APK. No release keys or radio needed.
+name: Android app build and run
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'apps/android/**'
+      - '!apps/android/**/*.md'
+      - '!apps/android/**/.gitignore'
+      - '.github/workflows/android-startup.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Dog Tracking app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            apps/android/**/*.gradle
+            apps/android/gradle.properties
+            apps/android/gradle/wrapper/gradle-wrapper.properties
+      - name: Build Dog Tracking app as debug APK
+        working-directory: apps/android
+        run: bash ./gradlew :app:assembleDebug --stacktrace --console=plain
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dog-tracking-built-android-app
+          path: apps/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  launch:
+    name: Run Dog Tracking app in Android Emulator
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dog-tracking-built-android-app
+      - name: Prepare Android 8.1 emulator
+        run: |
+          mkdir -p "$ANDROID_AVD_HOME"
+          sudo chown "$USER" /dev/kvm
+          image='system-images;android-27;default;x86_64'
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platform-tools" "emulator" "$image"
+          echo no | avdmanager create avd -n smoke -k "$image" -p "$ANDROID_AVD_HOME/smoke.avd"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx smoke
+      - name: Install, run and verify Dog Tracking app
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_SERIAL=emulator-5554
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ADB="$ANDROID_HOME/platform-tools/adb"
+          "$ADB" start-server
+          "$ANDROID_HOME/emulator/emulator" -avd smoke -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -accel on &
+          emulator_pid=$!
+          trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
+          booted=false
+          for _ in $(seq 1 120); do
+            if "$ADB" shell getprop sys.boot_completed 2>/dev/null | grep -q "^1"; then
+              booted=true
+              break
+            fi
+            kill -0 "$emulator_pid" 2>/dev/null || { echo "Emulator exited before boot completed"; exit 1; }
+            sleep 2
+          done
+          test "$booted" = true
+          "$ADB" shell input keyevent 82
+          test "$("$ADB" shell getprop ro.build.version.sdk | tr -d '\r')" = 27
+          "$ADB" install app-debug.apk
+          package=com.dcotz.dogtracking
+          "$ADB" logcat -c
+          trap '"$ADB" logcat -b crash -d || true' ERR
+          timeout 45 "$ADB" shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$package/.MainActivity" | tee launch.txt
+          grep -q '^Status: ok' launch.txt
+          pid=$("$ADB" shell pidof "$package")
+          test -n "$pid"
+          sleep 10
+          test "$("$ADB" shell pidof "$package")" = "$pid"
+          "$ADB" shell dumpsys activity activities | grep -E 'mResumedActivity:.*com\.dcotz\.dogtracking/\.MainActivity[ }]'
+          echo "Dog Tracking stayed in the foreground on API 27."
+
+  summary:
+    name: Report Android app build and run result
+    if: always()
+    needs: [build, launch]
+    runs-on: ubuntu-24.04
+    env:
+      BUILD_RESULT: ${{ needs.build.result }}
+      LAUNCH_RESULT: ${{ needs.launch.result }}
+    steps:
+      - name: Write workflow run summary
+        shell: bash
+        run: |
+          if [[ "$BUILD_RESULT" == "success" && "$LAUNCH_RESULT" == "success" ]]; then
+            result=SUCCESS
+          else
+            result=FAILURE
+          fi
+
+          {
+            echo "# Android app build and run: $result"
+            echo
+            echo "| Stage | Result |"
+            echo "|---|---|"
+            echo "| Build Dog Tracking app | $BUILD_RESULT |"
+            echo "| Run Dog Tracking app in Android Emulator | $LAUNCH_RESULT |"
+            echo
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Emulator: Android API 27 (Android 8.1), x86_64"
+            echo "- Artifact: \`dog-tracking-built-android-app\`"
+            echo "- [Open workflow logs]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+          } >> "$GITHUB_STEP_SUMMARY"

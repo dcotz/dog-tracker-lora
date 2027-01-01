@@ -75,20 +75,5 @@ Unlock Settings to write. Choose an enabled channel, confirm its name and type u
 
 Incoming channel text uses profile names or known short names and IDs. No direct messages. Up to 100 entries across channels are held in memory and cleared on a new receiver session or server restart.
 
-## Field check
-
-These are manual checks to run with real equipment. See [verification status](../../tests/README.md) for what has been simulated.
-
-1. Launch with SARN over Wi-Fi. Open the same server on a computer and phone using the LAN instructions. Register Berry and Tiffany, check that the second device is read-only, then unlock it and edit a colour.
-2. Compare two successive reports with Status. Confirm one moving marker per ID, independent battery updates and honest missing fields. Close all browsers for one update and reopen.
-3. On a suitable private channel exchange a harmless test with a second radio. Confirm both browsers see it and verify actual reception separately.
-4. Interrupt the receiver link. Check offline state and disabled sending, then restore and wait for reconnection. Stop and restart the server with the same data folder. Check profiles, last readings and original ages survive. Check USB and BLE separately with only one active client.
-5. Set a receiver point, switch through all three sources and restart. Check that a second locked browser cannot switch radios. Compare API check age with GPS and battery ages after a minute.
-6. On two disposable profiles, start both tracks and stop one. Check that the other keeps collecting. Select the pair and verify the distance follows the latest markers. Confirm the saved route survives a restart. Clear a test route and verify the other remains. Reducing the history limit affects everyone, so use a separate data folder for destructive checks.
-7. With a valid MapTiler key, check Hybrid on both maps. Confirm that switching layers preserves the draft point and zoom. Remove only disposable profiles.
-
 For maintainers, [index.html](index.html) contains the four views, [style.css](style.css) handles desktop/mobile layout and [app.js](app.js) renders snapshots and handles user input. Its native module dependency [feed.js](feed.js) owns same-origin requests, viewer login, the live socket and reconnection. It passes each complete snapshot and its local receipt time to the view. Commands are never retried automatically. Serve both files through the backend. No frontend compilation step.
 
-## Automated dashboard verification
-
-See the [integration instructions](../../tests/README.md#dashboard-integration) for the test environment. Run `python scripts/verification/run_tests.py --web --dashboard` from the repository root after setup. The browser checks close the live socket and verify that the page reconnects and displays a new synthetic position without a reload. Keep the physical acceptance steps separate. Status checks also verify that a recent radio receipt cannot hide a stale GPS fix.

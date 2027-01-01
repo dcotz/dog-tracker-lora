@@ -163,6 +163,3 @@ A ready session's `sample_local()` schedules a read of the SDK's getMyNodeInfo c
 
 The service schedules this optional read when ready and every 60 seconds. It distinguishes missing battery, 0–100 percent and the external-power sentinel above 100. Cached samples are excluded from route history. Desktop clients need no changes to use their existing packet subscriptions.
 
-## Offline regression checks
-
-From the repository root, run `python scripts/verification/run_tests.py --radio` to check session ownership, download guards and packet fan-out. The checks also exercise sequential GPS loss and recovery, blocked sends, late replies and a fresh send after timeout. See the [test guide](../../tests/README.md) for reports and hardware coverage limits. Position and telemetry events must advance only their own receipt clocks.

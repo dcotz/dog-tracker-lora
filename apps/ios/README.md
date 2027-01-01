@@ -1,9 +1,5 @@
 # Dog Tracking for iPhone
 
-See [unified verification](../../tests/README.md#unified-verification) for the iOS checks, setup and combined evidence.
-
-[Cross-platform packet checks](../../tests/fixtures/README.md#cross-platform-state-sequence) compare the dashboard, Android and iOS after each of 18 synthetic packets.
-
 **1.3.2 (build 42)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
@@ -14,7 +10,7 @@ The iPhone connects to a handheld receiver via Bluetooth LE. The handheld receiv
 
 [ReportTiming.swift](DogTracking/ReportTiming.swift) keeps optional source and radio dates alongside the existing phone receipt date. Older protected profiles decode with missing timing. MeshProtocol reads fixed32 Position.timestamp (7), Telemetry.time (1) and MeshPacket.rx_time (7). Position.time (4) is a device clock, not evidence of a GPS fix. Reject clocks before 2020 or over 30 seconds ahead of import. A plausible but wrong clock can still mislead.
 
-Remote positions follow the [shared ordering rules](../../docs/TRACKING_BEHAVIOUR.md#remote-position-ordering). Optional report time and packet ID fields preserve compatibility with older profiles. Check the selected live position and saved profile before publishing. Startup replay remains excluded. Battery reports have no position timeout.
+Remote positions preserve optional report time and packet ID fields for compatibility with older profiles. Check the selected live position and saved profile before publishing. Startup replay remains excluded. Battery reports have no position timeout.
 
 Tracking and Map evaluate HikingHealth when displayed. No background polling is added. The last successful automatic phone supply is retained separately from the 60-second rate gate. Invalid or missing fixes cannot erase that acknowledgement. The 90-second overdue warning allows 30 seconds beyond the nominal interval. A new hike can use the current connection's last write. A source change or disconnect resets that history. Receiver health depends on its own timestamp and fix, independent of mesh traffic.
 
@@ -23,12 +19,6 @@ Tracking and Map evaluate HikingHealth when displayed. No background polling is 
 Use the same decision order on Map, Compass and Status. Show **Stale GPS fix** first, then **Stale radio report**, then **Stale report** for phone receipt. Each threshold is inclusive at 90 seconds. If none applies and GPS time is missing, show **Fix time unknown**. For example, a five-second-old phone receipt with an eight-minute-old fix must keep its five-second receipt label and warn immediately. Measure the receiver origin separately. A current origin and a stale target can coexist with a healthy hike.
 
 For Android parity, keep these decisions independent of screen redraws and the operating system’s background scheduling. Compare the same input times and source selection on both platforms. The first automatic phone write has a 90-second grace period if this connection has no previous success. Manual position shares do not reset the automatic feed clock.
-
-### Build 39 device checks
-
-- Upgrade a build 38 profile, relaunch and verify retained dates and unknown fields. Compare Status with Map and Compass for a recent import of an old fix, an unchanged fix, a missing timestamp and an out-of-order report. Check that battery updates remain independent.
-- Let a receiver fix reach 90 seconds. Confirm navigation warnings and recovery on the next current fix. Check an undated receiver and a quiet mesh separately.
-- With iPhone GPS, compare automatic Bluetooth write age and fix age. Confirm degradation on fix loss or an overdue write and recovery on fresh data. Lock and unlock, then stop and disconnect. Confirm no automatic restart. Use another node to check actual mesh reception.
 
 ## Hiking Mode
 
@@ -40,7 +30,7 @@ The app now manages the connected handheld’s GPS mode and can supply its mesh 
 
 ## Open in Xcode 16.2
 
-The shared scheme uses Apple frameworks with no external package restore. Record the exact Xcode build and SDK using the [build guide](../../docs/BUILDS.md) before comparing device results.
+The shared scheme uses Apple frameworks with no external package restore. Use the [build guide](../../docs/BUILDS.md) for the supported toolchain.
 
 Use a Mac with Xcode 16.2 and the iOS platform installed. The deployment target is iOS 16.0. For a device run use an iPhone running iOS 16 or later that your Xcode installation supports.
 
@@ -54,13 +44,6 @@ open apps/ios/DogTracking.xcodeproj
 
 In an existing checkout with the new layout, run the same `open` command from the repository root. You can also double-click **DogTracking.xcodeproj** in Finder. No project generator or workspace is required.
 
-## Simulator checks
-
-For the separate [controlled fault audit](../../tests/ios/README.md#controlled-fault-audit) use `python3 tests/ios/audit.py` on a Mac with Xcode 16 and an available iPhone simulator runtime.
-
-Open `DogTracking.xcodeproj`, select the shared **DogTracking** scheme and an iPhone Simulator, then choose **Product → Test** (⌘U). Inspect DogTrackingTests in the Test navigator or open the Report navigator for a failed run. Select a simulator with disposable app state. The tests use the app as their host. No physical handheld is required. Chat and recovery tests use temporary directories and synthetic receiver state. Alert eligibility and compass calculations run without posting notifications or reading a physical heading. They exercise configuration decisions without writing to a handheld. Keep the repository layout intact because the test target bundles [shared synthetic packets](../../tests/fixtures/frames.json) for [replay checks](../../tests/ios/README.md).
-
-To run the same scripted checks as GitHub Actions, use `python3 tests/ios/run.py` from the repository root on a Mac. See [simulator setup and results](../../tests/ios/README.md). The test bundle is excluded from normal Run and Archive actions. Keep the device checks below separate.
 
 ## Sign and run
 
@@ -212,8 +195,6 @@ During normal setup the receiver sends its identity and channel list before drai
 
 - On Map, switch between Standard and Hybrid and change source in Tracking. Verify the badge with Bluetooth disconnected, the distance for the selected dog, compass rotation and Fit map with several markers. Check that the age changes to whole minutes at 60 seconds and becomes stale at 90 seconds.
 
-Screen-lock behaviour and a field walk still need device verification. Hiking Mode relies on iOS event delivery and cannot guarantee updates after suspension or termination.
-
 ## Implementation and protocol
 
 - [DogTrackingApp.swift](DogTracking/DogTrackingApp.swift) launches [TrackingView](DogTracking/TrackingView.swift). The shared DogTracking scheme still uses the existing wolf icon and automatic signing.
@@ -253,11 +234,5 @@ The target merges HikingInfo.plist with generated Info.plist settings for locati
 MeshReceiver retains the hike start time and a volatile HikeRecovery snapshot across BLE errors and automatic position write failures or timeouts. One Core Bluetooth request can wait for range indefinitely. Failed attempts retry after 3, 6 and 9 seconds when iOS permits execution. Discovery and sync retain their 45 and 180 second deadlines. An outstanding teardown must complete within 10 seconds of app execution. A fresh sync must match the Bluetooth identifier, mesh ID, firmware, GPS mode, fixed flag and selected source. Missing verification data ends the hike. No interrupted messages or position writes are replayed.
 
 HikingAlerts schedules a local warning at interruption for delivery after 60 seconds and cancels it on successful recovery or Stop. HikeHistory saves 80 recent UTC events under Application Support/HikeDiagnostics, excluded from backup and accessible after first unlock. Consent to resume is in memory only. There is no process restoration after termination.
-
-### Field check
-
-Compare the tagged 1.0.0 baseline and build 40 over the same route and duration with cellular data off. Repeat for each source. Use another node to record arrival times and movement, compare phone and handheld battery loss per hour, and record gaps. Lock for at least ten minutes. Check marker ages, telemetry, queued chats and saved state after unlocking. Test Stop, loss of signal, revoked location and relaunch. Verify no background phone feed after Stop. Distinguish an older position repeated by the radio from a new phone fix. Keep actual coordinates out of Git.
-
-For each source, enable alerts and power the handheld off briefly while locked. Restore it and check **Connection history**, fresh reports and chat continuity. Repeat for more than 60 seconds and tap the warning. Stop during recovery and confirm no automatic restart. Check manual Disconnect, app relaunch, unavailable Bluetooth and rejected GPS settings on a controlled bench. Verify a new phone position independently on a second radio.
 
 See [Apple location delivery](https://developer.apple.com/documentation/corelocation/cllocationmanager/allowsbackgroundlocationupdates) and [Core Bluetooth background processing](https://developer.apple.com/library/archive/documentation/NetworkingInternetWeb/Conceptual/CoreBluetooth_concepts/CoreBluetoothBackgroundProcessingForIOSApps/PerformingTasksWhileYourAppIsInTheBackground.html).

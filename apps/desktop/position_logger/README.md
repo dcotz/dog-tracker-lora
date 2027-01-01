@@ -268,6 +268,3 @@ On normal close the desktop logger remembers the minutes, **Run until stopped** 
 
 Wi-Fi is available in the desktop Radio tab only. CLI connection arguments remain `--port` and `--ble`. Monitor and Log can share one connection or [use different receivers](../USER_GUIDE.md#using-multiple-receivers). The same packet filters, recording boundaries and per-tracker CSV format apply on all transports.
 
-## Offline regression checks
-
-From the repository root, run `python scripts/verification/run_tests.py --desktop` to check independent captures, arrival cutoffs, file protection and cleanup on link loss. The checks include recording during a stalled send and a simulated write error affecting one independent CSV. See the [test guide](../../../tests/README.md) for reports and hardware coverage limits. CSV checks distinguish negative and zero signal measurements from missing RSSI and SNR.

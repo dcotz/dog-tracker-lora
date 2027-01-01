@@ -1,0 +1,32 @@
+name: Request PR reviewer
+
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  request-review:
+    if: github.event.pull_request.user.login != vars.PR_REVIEWER
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate reviewer configuration
+        env:
+          REVIEWER: ${{ vars.PR_REVIEWER }}
+        run: |
+          if [[ -z "$REVIEWER" ]]; then
+            echo "::error::Set the PR_REVIEWER repository variable to a GitHub username."
+            exit 1
+          fi
+
+      - name: Request reviewer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REVIEWER: ${{ vars.PR_REVIEWER }}
+        run: |
+          gh api --method POST \
+            "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/requested_reviewers" \
+            --field "reviewers[]=$REVIEWER"

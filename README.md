@@ -1,14 +1,6 @@
 # LoRa dog tracker
 
-[Verification scripts](scripts/verification/README.md) · The desktop shortcuts stay at the repository root.
-
-[Mac hardware preflight H01](tests/hardware/README.md) runs separately on demand. Missing device, build or receiver evidence blocks acceptance. Keep local test inputs in ignored `test-inputs/` and results in ignored `test-reports/`. Hardware mappings belong in `test-inputs/hardware/`. Never commit private inputs or captured evidence.
-
-[Before merging](tests/README.md#before-merging) · Pushes run Linux-only lightweight checks. Mark a draft PR into main ready for review to run affected ordinary suites. Fault audits require a separate manual request. Recheck the candidate receipt before merging.
-
-[Cross-platform packet checks](tests/fixtures/README.md#cross-platform-state-sequence) compare the dashboard, Android and iOS after each of 18 synthetic packets.
-
-[Architecture](docs/ARCHITECTURE.md) · [Tracking behaviour](docs/TRACKING_BEHAVIOUR.md) · [Releases and rollback](docs/RELEASING.md) · [Unified verification and platform launchers](tests/README.md#unified-verification) · [iOS simulator, replay, recovery, messaging and compass](tests/ios/README.md) · [Android build, packet replay and recovery checks](tests/android/README.md) · [iOS fault audit](tests/ios/README.md#controlled-fault-audit) · [Android fault audit](tests/android/README.md#controlled-fault-audit) · [Test effectiveness](tests/mutations/README.md) · [Dashboard integration](tests/README.md#dashboard-integration) · [Synthetic packets](tests/fixtures/README.md) · [Shared verification scenarios](tests/SCENARIOS.md)
+[Architecture](docs/ARCHITECTURE.md) · [Releases and rollback](docs/RELEASING.md) · [Reproducible builds](docs/BUILDS.md)
 
 ## Repository layout
 
@@ -16,7 +8,7 @@ See the [migration guide](docs/MIGRATION.md) for old and new paths. Each compone
 
 | Component | Start here |
 |---|---|
-| Android 8.1+ · 0.1.5 (6) | [GPS source and restoration](apps/android/USER_GUIDE.md#gps-and-safety) · [Failed saves](apps/android/USER_GUIDE.md#if-settings-cannot-be-saved) · [Android Studio setup](apps/android/README.md#build-and-run) · [Release signing](apps/android/README.md#optional-release-signing) · [User guide](apps/android/USER_GUIDE.md) · [Field checklist](apps/android/ACCEPTANCE.md) |
+| Android 8.1+ · 0.1.5 (6) | [GPS source and restoration](apps/android/USER_GUIDE.md#gps-and-safety) · [Failed saves](apps/android/USER_GUIDE.md#if-settings-cannot-be-saved) · [Android Studio setup](apps/android/README.md#build-and-run) · [Release signing](apps/android/README.md#optional-release-signing) · [User guide](apps/android/USER_GUIDE.md) |
 | iPhone | [Xcode project and signing](apps/ios/README.md) |
 | Desktop | [Mesh Toolkit and standalone commands](apps/desktop/README.md) |
 | Web dashboard 0.2.5 | [Server setup](backend/tracking_service/README.md) · [Receiver password recovery](backend/tracking_service/README.md#reset-a-forgotten-receiver-password) · [Maps, optional route history and receiver settings](apps/web/README.md) |
@@ -30,7 +22,6 @@ The host collects reports while browsers are closed. Map, Status and Messages sh
 
 Use [trusted LAN access](backend/tracking_service/README.md#trusted-lan-access) for a second device. After first setup, stop the local server with Ctrl+C. Double-click **Start Dashboard.bat** (Windows) or **Start Dashboard.command** (Mac) for guest viewing. Try http://dogtracker.local:8000 on devices with local name resolution. On Mac the launcher uses Bonjour. The terminal QR uses the current IP for clients that cannot resolve `.local`. Anyone with network access can read locations, saved tracks and messages. Unlock Settings to change shared data or broadcast. HTTP is unencrypted. Keep the service private. [Pi deployment and remote access](deployment/raspberry_pi/README.md) remain future work.
 
-See the [acceptance checklist](tests/README.md) for the distinction between simulated and physical checks.
 
 ## Dog Tracking for iPhone
 
@@ -50,7 +41,7 @@ The app opens on Map with last reported positions for dogs, hiking companions an
 
 **[Offline walks](apps/ios/USER_GUIDE.md#offline-map)** — Download the visible area in Dog Tracking before leaving coverage. One local OpenStreetMap road and trail map works alongside Bluetooth and GPS. Standard and Hybrid use Apple Maps online.
 
-For installation, follow [Open in Xcode 16.2](apps/ios/README.md#open-in-xcode-162) and [Sign and run](apps/ios/README.md#sign-and-run). Use a physical iPhone running iOS 16 or later. The [device checklist](apps/ios/README.md#physical-acceptance-checklist) covers reconnection, multiple dogs and map behaviour.
+For installation, follow [Open in Xcode 16.2](apps/ios/README.md#open-in-xcode-162) and [Sign and run](apps/ios/README.md#sign-and-run). Use a physical iPhone running iOS 16 or later.
 
 For a walk, follow the [pre-departure checks](apps/ios/USER_GUIDE.md#before-you-pocket-the-phone). Hiking alerts work with either GPS source. Unread counts stay inside Messages. The phone icon has no unread counter.
 

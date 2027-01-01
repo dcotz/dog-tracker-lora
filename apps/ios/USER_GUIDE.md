@@ -6,7 +6,7 @@ Use Dog Tracking to see where each dog was last reported, how long ago the repor
 
 > **Before following a marker, check its age.** A marker can remain on the map after the handheld disconnects. **Handheld connected** confirms the link to your receiver. Only a new position report refreshes a dog’s location.
 
-[Quick start](#quick-start) · [Hiking Mode](#hiking-mode) · [Equipment and setup](#equipment-and-setup) · [Handheld connection](#handheld-connection) · [My dogs](#my-dogs) · [People and base stations](#people-and-base-stations) · [Map controls](#map-controls) · [Compass](#compass) · [Offline map](#offline-map) · [Status](#status) · [Messages](#messages) · [Position and age](#position-and-age) · [Field checklist](#field-checklist) · [Troubleshooting](#troubleshooting) · [Privacy and storage](#privacy-and-storage)
+[Quick start](#quick-start) · [Hiking Mode](#hiking-mode) · [Equipment and setup](#equipment-and-setup) · [Handheld connection](#handheld-connection) · [My dogs](#my-dogs) · [People and base stations](#people-and-base-stations) · [Map controls](#map-controls) · [Compass](#compass) · [Offline map](#offline-map) · [Status](#status) · [Messages](#messages) · [Position and age](#position-and-age) · [Troubleshooting](#troubleshooting) · [Privacy and storage](#privacy-and-storage)
 
 ## Upgrading to 1.0.0
 
@@ -383,18 +383,6 @@ Map, Compass and Status show the largest completed unit without rounding up. At 
 | **No fix** | The selected tracker sent a position message without usable coordinates. The earlier valid point, if any, keeps its original age. |
 | **Stale** | The GPS fix, radio reception or phone receipt is at least 90 seconds old. A longer broadcast interval can cause this during normal operation. |
 | **Disconnected** | New reports cannot arrive over the current link. Previously saved markers can remain visible. |
-
-## Field checklist
-
-**Before leaving**
-
-- Charge the iPhone, handheld and each tracker. Check that the selected profile IDs match the devices fitted to the dogs.
-- Confirm **Handheld connected**. Wait for a new report from each dog and check the positions against your starting location.
-- Choose your own position source. Confirm the person marker is in the expected place. Tap **Fit map** and check the distance line goes to the intended dog.
-
-**During a walk** check Hiking health before locking and the selected target’s age before following the arrow. Keep the app visible for ordinary foreground use. Check the handheld badge and report ages after any interruption. If a location seems wrong, verify the timestamps, selected dog and position source before acting on it.
-
-**After a walk** use **Tracking → Disconnect** to release the handheld for another client. Latest positions remain on this phone. The app does not record a route for playback.
 
 ## Troubleshooting
 
