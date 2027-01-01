@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 IOS_DIR = ROOT / "apps" / "ios"
 IOS_PROJECT = IOS_DIR / "DogTracking.xcodeproj"
 IOS_SCHEME = "DogTracking"
+IOS_BUNDLE_IDENTIFIER = "com.dcotz.DogTracking"
 DERIVED_DATA = Path.home() / "Library" / "Developer" / "Xcode" / "DerivedData" / "DogTrackingBuildInstall"
 
 
@@ -101,7 +102,7 @@ def select_device(
     for index, device in enumerate(devices, start=1):
         print(f"  {index}. {description(device)} ({identifier(device)})")
     while True:
-        choice = input("Number, or q to skip installation: ").strip()
+        choice = input("Number, or q to cancel: ").strip()
         if choice.lower() == "q":
             return None
         try:
@@ -211,11 +212,27 @@ def main() -> int:
             failures,
         ):
             print(f"Installed iOS app on {device.description}.")
+            if run_step(
+                f"Launch iOS app on {device.description}",
+                [
+                    "xcrun",
+                    "devicectl",
+                    "device",
+                    "process",
+                    "launch",
+                    "--device",
+                    device.identifier,
+                    IOS_BUNDLE_IDENTIFIER,
+                ],
+                ROOT,
+                failures,
+            ):
+                print(f"Launched iOS app on {device.description}.")
 
     if failures:
         print("\nFinished with errors: " + ", ".join(failures))
         return 1
-    print("\niOS build/install run completed.")
+    print("\niOS build/install/launch run completed.")
     return 0
 
 

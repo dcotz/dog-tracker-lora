@@ -41,6 +41,16 @@ def parse_devices(output: str) -> list[AndroidDevice]:
     return devices
 
 
+def list_devices(adb: str) -> list[AndroidDevice]:
+    result = subprocess.run(
+        [adb, "devices", "-l"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return parse_devices(result.stdout)
+
+
 def find_adb() -> str | None:
     adb_on_path = shutil.which("adb")
     if adb_on_path:
@@ -103,7 +113,7 @@ def select_device(
     for index, device in enumerate(devices, start=1):
         print(f"  {index}. {description(device)} ({identifier(device)})")
     while True:
-        choice = input("Number, or q to skip installation: ").strip()
+        choice = input("Number, or q to cancel: ").strip()
         if choice.lower() == "q":
             return None
         try:
@@ -138,6 +148,14 @@ def run_step(
     return True
 
 
+def command_error_detail(error: Exception) -> str:
+    if isinstance(error, subprocess.CalledProcessError):
+        detail = error.stderr or error.stdout
+        if detail:
+            return detail.strip()
+    return str(error)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Build the Android debug APK from this checkout and install it if possible."
@@ -150,19 +168,9 @@ def main() -> int:
     failures: list[str] = []
     if adb:
         try:
-            result = subprocess.run(
-                [adb, "devices", "-l"],
-                check=True,
-                capture_output=True,
-                text=True,
-            )
-            devices = parse_devices(result.stdout)
+            devices = list_devices(adb)
         except (OSError, subprocess.CalledProcessError) as error:
-            if isinstance(error, subprocess.CalledProcessError):
-                detail = error.stderr or error.stdout or str(error)
-            else:
-                detail = str(error)
-            print(f"ERROR: Could not query Android devices: {detail}")
+            print(f"ERROR: Could not query Android devices: {command_error_detail(error)}")
             failures.append("Android device detection")
     elif args.device:
         print("ERROR: adb was not found; install Android SDK Platform Tools.")
@@ -198,13 +206,29 @@ def main() -> int:
             failures,
         ):
             print(f"Installed Android app on {device.description}.")
+            if run_step(
+                f"Launch Android app on {device.description}",
+                [
+                    adb,
+                    "-s",
+                    device.serial,
+                    "shell",
+                    "am",
+                    "start",
+                    "-n",
+                    "com.dcotz.dogtracking/.MainActivity",
+                ],
+                ROOT,
+                failures,
+            ):
+                print(f"Launched Android app on {device.description}.")
     elif built:
         print(f"No Android device selected; built APK at {APK}, installation skipped.")
 
     if failures:
         print("\nFinished with errors: " + ", ".join(failures))
         return 1
-    print("\nAndroid build/install run completed.")
+    print("\nAndroid build/install/launch run completed.")
     return 0
 
 

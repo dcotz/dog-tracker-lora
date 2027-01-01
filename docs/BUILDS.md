@@ -44,4 +44,11 @@ Run the platform-specific script from the repository root. Each builds from the 
 
 Each script installs to one available device. If multiple devices are available, it prompts for a selection; non-interactive runs can specify `--device SERIAL` for Android or `--device UDID` for iOS. If no device is available, Android still builds its debug APK and iOS builds an unsigned Simulator app, then skips installation.
 
-Android installation needs Android SDK Platform Tools, an authorized device with USB debugging enabled, and the Android build prerequisites above. The Android script passes a detected SDK directory to Gradle as `ANDROID_HOME` when the variable is missing. iPhone installation needs macOS with Xcode, a trusted device with Developer Mode enabled, and working Xcode development signing for the selected device. Neither script launches the app. Android build output remains at `apps/android/app/build/outputs/apk/debug/app-debug.apk`; Xcode build products are kept at `~/Library/Developer/Xcode/DerivedData/DogTrackingBuildInstall`, outside the checkout.
+Android installation needs Android SDK Platform Tools, an authorized device with USB debugging enabled, and the Android build prerequisites above. The Android script passes a detected SDK directory to Gradle as `ANDROID_HOME` when the variable is missing. iPhone installation needs macOS with Xcode, a trusted device with Developer Mode enabled, and working Xcode development signing for the selected device. After successful installation, each script launches its app on the selected device. Android build output remains at `apps/android/app/build/outputs/apk/debug/app-debug.apk`; Xcode build products are kept at `~/Library/Developer/Xcode/DerivedData/DogTrackingBuildInstall`, outside the checkout.
+
+To launch an app that is already installed without building or reinstalling:
+
+- Android: `python3 scripts/android/launch.py`
+- iOS: `python3 scripts/ios/launch.py`
+
+These launch the installed version as-is and do not compare it with the version in the checkout. They prompt if multiple devices are available; use the same `--device` options above for non-interactive runs. The app must already be installed on the selected device.
