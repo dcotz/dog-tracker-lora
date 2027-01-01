@@ -75,7 +75,17 @@ The script reports whether Dog Tracking is running and connected to a receiver. 
 python3 test/utilities/ios/run_receiver_workflow.py
 ```
 
-By default, the workflow reads the iPhone UDID and receiver name/UUID from the private, Git-ignored `test/utilities/setup-paramters.json`. The file also has an Android device ID for Android utilities. Pass `--device` or `--receiver` to override those values. The workflow checks the project version/build before building. If that exact version/build is installed, it skips build and install, then launches the app. Otherwise, it builds and installs first. It then checks its current connection, disconnects an existing receiver or connects the requested receiver, opens Map for 10 seconds, disconnects, and closes the app. It logs each phase with timestamps and verifies connection changes. Connection wait defaults to 60 seconds and can be changed with `--connection-timeout`. A failed run attempts to disconnect and close the app.
+By default, the workflow reads the iPhone UDID and receiver name/UUID from the private, Git-ignored `test/setup-parameters.json`. The file also has an Android device ID for Android utilities. Pass `--device` or `--receiver` to override those values. The workflow checks the project version/build before building. If that exact version/build is installed, it skips build and install, then launches the app. Otherwise, it builds and installs first. It then checks its current connection, disconnects an existing receiver or connects the requested receiver, opens Map for 10 seconds, disconnects, and closes the app. It logs each phase with timestamps and verifies connection changes. Connection wait defaults to 60 seconds and can be changed with `--connection-timeout`. A failed run attempts to disconnect and close the app.
+
+## Run Python tests in VS Code
+
+Open the repository root in VS Code and select `venv/bin/python` with **Python: Select Interpreter** if it is not already selected. The workspace settings enable `unittest` discovery for `test/ios`. Open the **Testing** view to run or debug individual tests, or run the entire suite from the repository root:
+
+```sh
+venv/bin/python -m unittest discover -s test/ios -t . -p 'test_*.py' -v
+```
+
+These are local unit tests; they do not build the iOS app or connect to a phone.
 
 ## Navigate to a tab
 

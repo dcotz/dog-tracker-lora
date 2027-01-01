@@ -1,6 +1,6 @@
 import unittest
 
-from build_install import app_version_from_build_settings, is_current_app
+from ..utilities.ios.build_install import app_version_from_build_settings, is_current_app
 
 
 class CurrentAppTests(unittest.TestCase):

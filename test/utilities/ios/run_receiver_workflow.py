@@ -13,18 +13,27 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
-from build_install import (
-    IOS_BUNDLE_IDENTIFIER,
-    command_error_detail,
-    list_iphone_devices,
-    select_device,
-)
-from check_receiver_connection import request_connection_status
+if __package__:
+    from .build_install import (
+        IOS_BUNDLE_IDENTIFIER,
+        command_error_detail,
+        list_iphone_devices,
+        select_device,
+    )
+    from .check_receiver_connection import request_connection_status
+else:
+    from build_install import (
+        IOS_BUNDLE_IDENTIFIER,
+        command_error_detail,
+        list_iphone_devices,
+        select_device,
+    )
+    from check_receiver_connection import request_connection_status
 
 
 ROOT = Path(__file__).resolve().parents[3]
 UTILITIES = Path(__file__).resolve().parent
-DEFAULT_CONFIG = UTILITIES.parent / "setup-paramters.json"
+DEFAULT_CONFIG = ROOT / "test" / "setup-parameters.json"
 POLL_INTERVAL_SECONDS = 2
 MAP_WAIT_SECONDS = 10
 
@@ -48,9 +57,9 @@ def resolve_parameters(
     device = device_override or parameters.get("iphone_id")
     receiver = receiver_override or parameters.get("receiver_id")
     if not isinstance(device, str) or not device.strip():
-        raise ValueError("Set iphone_id in setup-paramters.json or pass --device.")
+        raise ValueError("Set iphone_id in test/setup-parameters.json or pass --device.")
     if not isinstance(receiver, str) or not receiver.strip():
-        raise ValueError("Set receiver_id in setup-paramters.json or pass --receiver.")
+        raise ValueError("Set receiver_id in test/setup-parameters.json or pass --receiver.")
     return device.strip(), receiver.strip()
 
 

@@ -3,7 +3,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from run_receiver_workflow import load_parameters, receiver_matches, resolve_parameters
+from ..utilities.ios.run_receiver_workflow import (
+    load_parameters,
+    receiver_matches,
+    resolve_parameters,
+)
 
 
 class ReceiverMatchTests(unittest.TestCase):
@@ -18,7 +22,7 @@ class ReceiverMatchTests(unittest.TestCase):
 
     def test_reads_parameters_and_accepts_cli_overrides(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "setup-paramters.json"
+            path = Path(directory) / "setup-parameters.json"
             path.write_text(
                 json.dumps({"iphone_id": "phone", "android_id": "tablet", "receiver_id": "Bea"}),
                 encoding="utf-8",

@@ -13,13 +13,22 @@ import uuid
 from pathlib import Path
 from urllib.parse import quote
 
-from build_install import (
-    IOS_BUNDLE_IDENTIFIER,
-    command_error_detail,
-    list_iphone_devices,
-    select_device,
-)
-from close import app_process_id
+if __package__:
+    from .build_install import (
+        IOS_BUNDLE_IDENTIFIER,
+        command_error_detail,
+        list_iphone_devices,
+        select_device,
+    )
+    from .close import app_process_id
+else:
+    from build_install import (
+        IOS_BUNDLE_IDENTIFIER,
+        command_error_detail,
+        list_iphone_devices,
+        select_device,
+    )
+    from close import app_process_id
 
 
 ROOT = Path(__file__).resolve().parents[3]
