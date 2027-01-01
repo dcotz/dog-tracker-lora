@@ -55,6 +55,8 @@ The shared Android helper `receiver.py` handles ADB transport, response validati
 
 ## Run receiver workflow test
 
+This command uses the [shared mobile scenario](../../README.md) with the same six steps on both platforms.
+
 ```sh
 python3 test/utilities/android/run_receiver_workflow.py
 ```

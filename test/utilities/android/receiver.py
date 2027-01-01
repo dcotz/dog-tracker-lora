@@ -14,8 +14,11 @@ from pathlib import Path
 
 if __package__:
     from . import build_install as build
+    from ..shared.receiver import UnsafeSession, receiver_matches
 else:
     import build_install as build
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+    from test.utilities.shared.receiver import UnsafeSession, receiver_matches
 
 PACKAGE = build.PACKAGE
 HERE = Path(__file__).resolve().parent
@@ -23,7 +26,7 @@ ADDRESS = re.compile(r"(?:[a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}")
 ERRORS = (ValueError, RuntimeError, OSError, subprocess.SubprocessError, EOFError)
 
 
-class HikingActive(RuntimeError):
+class HikingActive(UnsafeSession):
     """Leave the session and app untouched."""
 
 
@@ -53,11 +56,6 @@ def decode(output, request, scan=None):
     if scan is not None and data.get("scanID") != scan:
         raise RuntimeError("Replaced scan.")
     return data
-
-
-def receiver_matches(response, selector):
-    return any(isinstance(response.get(field), str) and response[field].casefold() == selector.casefold()
-               for field in ("receiverID", "receiverName"))
 
 
 def validate_status(data):

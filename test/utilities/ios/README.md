@@ -71,6 +71,8 @@ The script reports whether Dog Tracking is running and connected to a receiver. 
 
 ## Run receiver workflow test
 
+This command uses the [shared mobile scenario](../../README.md) with the same six steps on both platforms.
+
 ```sh
 python3 test/utilities/ios/run_receiver_workflow.py
 ```
