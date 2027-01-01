@@ -17,7 +17,6 @@ from build_install import (
     IOS_BUNDLE_IDENTIFIER,
     command_error_detail,
     list_iphone_devices,
-    run_step,
     select_device,
 )
 from close import app_process_id
@@ -76,6 +75,30 @@ def read_connection_status(device_identifier: str, request_id: str) -> dict[str,
     raise TimeoutError(f"Timed out waiting for connection status. {last_error}")
 
 
+def request_connection_status(device_identifier: str) -> dict[str, object]:
+    request_id = str(uuid.uuid4())
+    url = f"dogtracking://connection-status?request={quote(request_id, safe='')}"
+    subprocess.run(
+        [
+            "xcrun",
+            "devicectl",
+            "device",
+            "process",
+            "launch",
+            "--device",
+            device_identifier,
+            "--payload-url",
+            url,
+            IOS_BUNDLE_IDENTIFIER,
+        ],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return read_connection_status(device_identifier, request_id)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Check whether Dog Tracking is connected to a receiver."
@@ -113,31 +136,11 @@ def main() -> int:
         print(f"Dog Tracking is not running on {device.description}; no receiver is connected.")
         return 0
 
-    request_id = str(uuid.uuid4())
-    url = f"dogtracking://connection-status?request={quote(request_id, safe='')}"
-    if not run_step(
-        f"Check receiver connection on {device.description}",
-        [
-            "xcrun",
-            "devicectl",
-            "device",
-            "process",
-            "launch",
-            "--device",
-            device.identifier,
-            "--payload-url",
-            url,
-            IOS_BUNDLE_IDENTIFIER,
-        ],
-        ROOT,
-        [],
-    ):
-        return 1
-
     try:
-        response = read_connection_status(device.identifier, request_id)
+        print(f"Checking receiver connection on {device.description}...")
+        response = request_connection_status(device.identifier)
     except (OSError, subprocess.SubprocessError, TimeoutError) as error:
-        print(f"ERROR: {error}")
+        print(f"ERROR: Could not check connection: {command_error_detail(error)}")
         return 1
 
     connected = response.get("connected")

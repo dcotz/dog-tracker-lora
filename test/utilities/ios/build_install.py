@@ -28,6 +28,7 @@ class IOSDevice(NamedTuple):
 
 
 T = TypeVar("T")
+AppVersion = tuple[str, str]
 
 
 def list_iphone_devices() -> list[IOSDevice]:
@@ -123,6 +124,88 @@ def command_error_detail(error: Exception) -> str:
     return str(error)
 
 
+def app_version_from_build_settings(data: object) -> AppVersion:
+    if not isinstance(data, list):
+        raise ValueError("Xcode returned unexpected build settings.")
+    for target in data:
+        if not isinstance(target, dict) or target.get("target") != IOS_SCHEME:
+            continue
+        settings = target.get("buildSettings")
+        if not isinstance(settings, dict):
+            raise ValueError("Xcode returned incomplete app build settings.")
+        version = settings.get("MARKETING_VERSION")
+        build = settings.get("CURRENT_PROJECT_VERSION")
+        if not isinstance(version, str) or not isinstance(build, str):
+            raise ValueError("The app build settings are missing the version or build number.")
+        return version, build
+    raise ValueError("Xcode did not return build settings for the app target.")
+
+
+def project_app_version() -> AppVersion:
+    result = subprocess.run(
+        [
+            "xcodebuild",
+            "-showBuildSettings",
+            "-json",
+            "-project",
+            str(IOS_PROJECT),
+            "-scheme",
+            IOS_SCHEME,
+            "-configuration",
+            "Debug",
+            "-destination",
+            "generic/platform=iOS",
+        ],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return app_version_from_build_settings(json.loads(result.stdout))
+
+
+def installed_app_version(device_identifier: str) -> AppVersion | None:
+    with tempfile.TemporaryDirectory(prefix="dog-tracker-installed-app-") as directory:
+        output_path = Path(directory) / "apps.json"
+        subprocess.run(
+            [
+                "xcrun",
+                "devicectl",
+                "device",
+                "info",
+                "apps",
+                "--device",
+                device_identifier,
+                "--bundle-id",
+                IOS_BUNDLE_IDENTIFIER,
+                "--json-output",
+                str(output_path),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        data = json.loads(output_path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("result"), dict):
+        raise ValueError("Xcode returned an unexpected installed-app list.")
+    apps = data["result"].get("apps")
+    if not isinstance(apps, list):
+        raise ValueError("Xcode returned an unexpected installed-app list.")
+    for app in apps:
+        if not isinstance(app, dict) or app.get("bundleIdentifier") != IOS_BUNDLE_IDENTIFIER:
+            continue
+        version = app.get("version")
+        build = app.get("bundleVersion")
+        if not isinstance(version, str) or not isinstance(build, str):
+            raise ValueError("Xcode returned incomplete installed-app version information.")
+        return version, build
+    return None
+
+
+def is_current_app(installed: AppVersion | None, project: AppVersion) -> bool:
+    return installed == project
+
+
 def run_step(label: str, command: list[str], cwd: Path, failures: list[str]) -> bool:
     print(f"\n== {label} ==")
     print("$ " + " ".join(command))
@@ -144,6 +227,16 @@ def main() -> int:
         description="Build the iOS app from this checkout and install it if possible."
     )
     parser.add_argument("--device", help="iPhone UDID to install to; prompts if multiple are available.")
+    parser.add_argument(
+        "--no-launch",
+        action="store_true",
+        help="Install the app without launching it afterward.",
+    )
+    parser.add_argument(
+        "--skip-if-current",
+        action="store_true",
+        help="Skip building and installation if the same app version and build are already installed.",
+    )
     args = parser.parse_args()
 
     if platform.system() != "Darwin":
@@ -164,6 +257,38 @@ def main() -> int:
         print(f"ERROR: {error}")
         device = None
         failures.append("iPhone selection")
+
+    if device and args.skip_if_current:
+        try:
+            current_version = project_app_version()
+            installed_version = installed_app_version(device.identifier)
+        except (OSError, subprocess.SubprocessError, json.JSONDecodeError, ValueError) as error:
+            print(f"ERROR: Could not compare app versions before building: {command_error_detail(error)}")
+            return 1
+        if is_current_app(installed_version, current_version):
+            print(
+                f"Dog Tracking {current_version[0]} (build {current_version[1]}) "
+                f"is already installed on {device.description}; skipping build and installation."
+            )
+            if args.no_launch:
+                print("Skipping app launch as requested.")
+            elif run_step(
+                f"Launch iOS app on {device.description}",
+                [
+                    "xcrun",
+                    "devicectl",
+                    "device",
+                    "process",
+                    "launch",
+                    "--device",
+                    device.identifier,
+                    IOS_BUNDLE_IDENTIFIER,
+                ],
+                ROOT,
+                failures,
+            ):
+                print(f"Launched iOS app on {device.description}.")
+            return 1 if failures else 0
 
     if device:
         destination = "generic/platform=iOS"
@@ -213,7 +338,9 @@ def main() -> int:
             failures,
         ):
             print(f"Installed iOS app on {device.description}.")
-            if run_step(
+            if args.no_launch:
+                print("Skipping app launch as requested.")
+            elif run_step(
                 f"Launch iOS app on {device.description}",
                 [
                     "xcrun",

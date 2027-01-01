@@ -8,7 +8,7 @@ Run these commands from the repository root on macOS with Xcode installed. Insta
 python3 test/utilities/ios/build_install.py
 ```
 
-This builds the DogTracking app from the current checkout, installs it on one selected iPhone, and launches it. If no iPhone is selected or available, it builds an unsigned Simulator app and skips installation.
+This builds the DogTracking app from the current checkout, installs it on one selected iPhone, and launches it. Pass `--no-launch` to stop after installation, or `--skip-if-current` to check the project version/build first and skip both build and installation when that exact version/build is already installed. If no iPhone is selected or available, it builds an unsigned Simulator app and skips installation.
 
 ## Choose an iPhone
 
@@ -68,6 +68,14 @@ python3 test/utilities/ios/check_receiver_connection.py --device 00008030-00091C
 ```
 
 The script reports whether Dog Tracking is running and connected to a receiver. It does not launch the app if it is not already running. Install the updated app build first.
+
+## Run receiver workflow test
+
+```sh
+python3 test/utilities/ios/run_receiver_workflow.py
+```
+
+By default, the workflow reads the iPhone UDID and receiver name/UUID from the private, Git-ignored `test/utilities/setup-paramters.json`. The file also has an Android device ID for Android utilities. Pass `--device` or `--receiver` to override those values. The workflow checks the project version/build before building. If that exact version/build is installed, it skips build and install, then launches the app. Otherwise, it builds and installs first. It then checks its current connection, disconnects an existing receiver or connects the requested receiver, opens Map for 10 seconds, disconnects, and closes the app. It logs each phase with timestamps and verifies connection changes. Connection wait defaults to 60 seconds and can be changed with `--connection-timeout`. A failed run attempts to disconnect and close the app.
 
 ## Navigate to a tab
 
