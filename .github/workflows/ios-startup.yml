@@ -1,0 +1,89 @@
+# Build the shared iOS scheme and smoke-test its launch in an available iPhone simulator.
+name: iOS build and startup
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'apps/ios/**'
+      - '!apps/ios/**/*.md'
+      - '!apps/ios/**/.gitignore'
+      - '.github/workflows/ios-startup.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build iOS simulator app
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build Dog Tracking for iOS Simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+
+          xcodebuild \
+            -project apps/ios/DogTracking.xcodeproj \
+            -scheme DogTracking \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DogTrackingDerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+          app_path="$RUNNER_TEMP/DogTrackingDerivedData/Build/Products/Debug-iphonesimulator/DogTracking.app"
+          test -d "$app_path"
+          tar -czf "$RUNNER_TEMP/DogTracking.app.tar.gz" \
+            -C "$(dirname "$app_path")" DogTracking.app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dog-tracking-ios-simulator-app
+          path: ${{ runner.temp }}/DogTracking.app.tar.gz
+          if-no-files-found: error
+          retention-days: 3
+
+  launch:
+    name: Launch on iPhone simulator
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dog-tracking-ios-simulator-app
+          path: ${{ runner.temp }}/ios-build
+      - name: Boot simulator, install and launch Dog Tracking
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          simulator_id=$(python3 - <<'PY'
+          import json
+          import subprocess
+          import sys
+
+          devices = json.loads(subprocess.check_output(
+              ["xcrun", "simctl", "list", "devices", "available", "--json"],
+              text=True,
+          ))
+          for runtime, entries in devices["devices"].items():
+              if not runtime.startswith("com.apple.CoreSimulator.SimRuntime.iOS-"):
+                  continue
+              for device in entries:
+                  if device.get("isAvailable") and device["name"].startswith("iPhone"):
+                      print(device["udid"])
+                      sys.exit(0)
+          sys.exit("No available iPhone simulator found")
+          PY
+          )
+          test -n "$simulator_id"
+
+          tar -xzf "$RUNNER_TEMP/ios-build/DogTracking.app.tar.gz" -C "$RUNNER_TEMP"
+          app_path="$RUNNER_TEMP/DogTracking.app"
+          xcrun simctl boot "$simulator_id"
+          xcrun simctl bootstatus "$simulator_id" -b
+          xcrun simctl install "$simulator_id" "$app_path"
+          xcrun simctl launch "$simulator_id" com.dcotz.DogTracking
