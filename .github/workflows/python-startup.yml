@@ -1,0 +1,96 @@
+# Both jobs run on every matching branch push. No radios or saved settings required.
+# A green result covers Python startup and HTTP serving, not browser interaction or RF.
+name: Desktop and web startup
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'apps/desktop/**'
+      - 'apps/web/**'
+      - 'backend/**'
+      - 'libraries/radio/**'
+      - 'requirements.txt'
+      - 'Start Dashboard.*'
+      - '.github/workflows/python-startup.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Mesh Toolkit startup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: apps/desktop/requirements-py312.txt
+      - name: Compile desktop and radio sources
+        run: python -m compileall -q apps/desktop libraries/radio
+      - name: Install Qt display support and desktop dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool openbox libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-image0 libxcb-render-util0 libxkbcommon-x11-0 libxcb-xinerama0 libxcb-xkb1 libnss3 libasound2t64 libgbm1
+          python -m pip install -r apps/desktop/requirements-py312.txt
+      - name: Open the real window and close it normally
+        run: |
+          timeout -k 5s 75s xvfb-run -a bash -eu <<'SH'
+          openbox &
+          wm=$!
+          trap 'kill "$wm" 2>/dev/null || true' EXIT
+          python apps/desktop/mesh_toolkit.py &
+          pid=$!
+          window=$(timeout 45s xdotool search --sync --onlyvisible --all --pid "$pid" --name '^Mesh Toolkit' | head -1)
+          test -n "$window"
+          sleep 3
+          kill -0 "$pid"
+          xdotool windowactivate --sync "$window" key alt+F4
+          wait "$pid"
+          echo "Mesh Toolkit opened and exited normally."
+          SH
+
+  backend:
+    name: Web backend startup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/tracking_service/requirements-py312.txt
+      - name: Compile backend and radio sources
+        run: python -m compileall -q backend libraries/radio
+      - name: Install backend dependencies
+        run: python -m pip install -r backend/tracking_service/requirements-py312.txt
+      - name: Start with empty storage and verify dashboard responses
+        run: |
+          set -eu
+          data=$(mktemp -d)
+          # Keep the one-time setup code out of the Actions log.
+          python -m backend.tracking_service --data-dir "$data" > /dev/null &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          url=http://127.0.0.1:8000
+          for attempt in {1..30}; do
+            kill -0 "$pid"
+            if curl -fs --max-time 2 "$url/" -o "$data/page"; then break; fi
+            sleep 1
+          done
+          grep -Fq 'src="app.js"' "$data/page"
+          curl -fsS --max-time 5 "$url/app.js" -o "$data/script"
+          test -s "$data/script"
+          cmp apps/web/app.js "$data/script"
+          kill -TERM "$pid"
+          timeout 15s tail --pid="$pid" -f /dev/null
+          status=0
+          wait "$pid" || status=$?
+          # Uvicorn re-raises SIGTERM after completing shutdown.
+          test "$status" = 0 || test "$status" = 143
+          trap - EXIT
+          echo "Dashboard and JavaScript served successfully."
