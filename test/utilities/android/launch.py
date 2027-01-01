@@ -16,7 +16,7 @@ from build_install import (
 )
 
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 PACKAGE_ID = "com.dcotz.dogtracking"
 ACTIVITY = f"{PACKAGE_ID}/.MainActivity"
 
@@ -61,7 +61,7 @@ def main() -> int:
         return 1
 
     if not installed.stdout.strip().startswith("package:"):
-        print("ERROR: The app is not installed. Run scripts/android/build_install.py first.")
+        print("ERROR: The app is not installed. Run test/utilities/android/build_install.py first.")
         return 1
 
     failures: list[str] = []

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Callable, NamedTuple, Sequence, TypeVar
 
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 ANDROID_DIR = ROOT / "apps" / "android"
 APK = ANDROID_DIR / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
 

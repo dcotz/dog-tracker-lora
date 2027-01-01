@@ -39,10 +39,10 @@ By default uv prefers existing pins. Use `--upgrade-package NAME` on the owning 
 
 Run the platform-specific script from the repository root. Each builds from the current checkout without switching branches or fetching changes.
 
-- Android: `python3 scripts/android/build_install.py`
-- iOS: `python3 scripts/ios/build_install.py`
+- Android: `python3 test/utilities/android/build_install.py`
+- iOS: `python3 test/utilities/ios/build_install.py`
 
-See the platform-specific [Android script README](../scripts/android/README.md) and [iOS script README](../scripts/ios/README.md) for all available operations and device-selection examples.
+See the platform-specific [Android script README](../test/utilities/android/README.md) and [iOS script README](../test/utilities/ios/README.md) for all available operations and device-selection examples.
 
 Each script installs to one available device. If multiple devices are available, it prompts for a selection; non-interactive runs can specify `--device SERIAL` for Android or `--device UDID` for iOS. If no device is available, Android still builds its debug APK and iOS builds an unsigned Simulator app, then skips installation.
 
@@ -50,21 +50,21 @@ Android installation needs Android SDK Platform Tools, an authorized device with
 
 To launch an app that is already installed without building or reinstalling:
 
-- Android: `python3 scripts/android/launch.py`
-- iOS: `python3 scripts/ios/launch.py`
+- Android: `python3 test/utilities/android/launch.py`
+- iOS: `python3 test/utilities/ios/launch.py`
 
 These launch the installed version as-is and do not compare it with the version in the checkout. They prompt if multiple devices are available; use the same `--device` options above for non-interactive runs. The app must already be installed on the selected device.
 
 To close the app without uninstalling it:
 
-- Android: `python3 scripts/android/close.py`
-- iOS: `python3 scripts/ios/close.py`
+- Android: `python3 test/utilities/android/close.py`
+- iOS: `python3 test/utilities/ios/close.py`
 
 These stop only the app process on the selected device; they do not build, install, or uninstall it. They prompt if multiple devices are available; pass `--device SERIAL` for Android or `--device UDID` for iOS in non-interactive runs. If the iOS app is not running, the script reports that and exits without terminating another process.
 
 To open a specific tab in the installed app:
 
-- Android: `python3 scripts/android/navigate.py --tab compass`
-- iOS: `python3 scripts/ios/navigate.py --tab compass`
+- Android: `python3 test/utilities/android/navigate.py --tab compass`
+- iOS: `python3 test/utilities/ios/navigate.py --tab compass`
 
 Replace `compass` with `map`, `tracking`, `status`, or `messages`. These scripts do not build or install the app; run the corresponding `build_install.py` once to install the app-side navigation support, then use `navigate.py` as often as needed.

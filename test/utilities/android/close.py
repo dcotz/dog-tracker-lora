@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Navigate to a tab in the installed Android app."""
+"""Stop the installed Android app without building, installing, or uninstalling it."""
 
 from __future__ import annotations
 
@@ -16,16 +16,14 @@ from build_install import (
 )
 
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 PACKAGE_ID = "com.dcotz.dogtracking"
-ACTIVITY = f"{PACKAGE_ID}/.MainActivity"
-TAB_ACTION = f"{PACKAGE_ID}.OPEN_TAB"
-TABS = ("map", "compass", "tracking", "status", "messages")
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Open a tab in the installed Android app.")
-    parser.add_argument("--tab", required=True, type=str.lower, choices=TABS)
+    parser = argparse.ArgumentParser(
+        description="Stop the installed Android app without building or uninstalling it."
+    )
     parser.add_argument("--device", help="adb serial; prompts if multiple devices are connected.")
     args = parser.parse_args()
 
@@ -62,33 +60,19 @@ def main() -> int:
         return 1
 
     if not installed.stdout.strip().startswith("package:"):
-        print("ERROR: The app is not installed. Run scripts/android/build_install.py first.")
+        print("ERROR: The app is not installed; nothing to close.")
         return 1
 
     failures: list[str] = []
-    navigated = run_step(
-        f"Open {args.tab.title()} tab on {device.description}",
-        [
-            adb,
-            "-s",
-            device.serial,
-            "shell",
-            "am",
-            "start",
-            "-n",
-            ACTIVITY,
-            "-a",
-            TAB_ACTION,
-            "--es",
-            "tab",
-            args.tab,
-        ],
+    closed = run_step(
+        f"Stop Android app on {device.description}",
+        [adb, "-s", device.serial, "shell", "am", "force-stop", PACKAGE_ID],
         ROOT,
         failures,
     )
-    if not navigated:
+    if not closed:
         return 1
-    print(f"Opened {args.tab.title()} tab on {device.description}.")
+    print(f"Stopped Android app on {device.description}.")
     return 0
 
 

@@ -20,7 +20,7 @@ from build_install import (
 )
 
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def find_app_process_id(data: dict[str, Any]) -> int | None:
