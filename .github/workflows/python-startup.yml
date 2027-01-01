@@ -102,3 +102,34 @@ jobs:
           test "$status" = 0 || test "$status" = 143
           trap - EXIT
           echo "Dashboard and JavaScript served successfully."
+
+  summary:
+    name: Report desktop and web startup result
+    if: always()
+    needs: [desktop, backend]
+    runs-on: ubuntu-24.04
+    env:
+      DESKTOP_RESULT: ${{ needs.desktop.result }}
+      BACKEND_RESULT: ${{ needs.backend.result }}
+    steps:
+      - name: Write workflow run summary
+        shell: bash
+        run: |
+          if [[ "$DESKTOP_RESULT" == "success" && "$BACKEND_RESULT" == "success" ]]; then
+            result=SUCCESS
+          else
+            result=FAILURE
+          fi
+
+          {
+            echo "# Desktop and web startup: $result"
+            echo
+            echo "| Check | Result |"
+            echo "|---|---|"
+            echo "| Mesh Toolkit opened and closed normally | $DESKTOP_RESULT |"
+            echo "| Web backend started and served dashboard assets | $BACKEND_RESULT |"
+            echo
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Python: 3.12"
+            echo "- [Open workflow logs]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+          } >> "$GITHUB_STEP_SUMMARY"
