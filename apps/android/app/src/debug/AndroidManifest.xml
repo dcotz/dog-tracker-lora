@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Only privileged callers such as adb shell can run the debug bench protocol. -->
+        <receiver android:name=".ReceiverBench" android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="com.dcotz.dogtracking.RECEIVER_BENCH" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

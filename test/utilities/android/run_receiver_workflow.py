@@ -4,16 +4,14 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
-import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
 
 if __package__:
-    from .receiver import ERRORS, PACKAGE, Tablet, build, utility
+    from .receiver import ERRORS, HikingActive, Tablet, build, receiver_matches, utility
 else:
-    from receiver import ERRORS, PACKAGE, Tablet, build, utility
+    from receiver import ERRORS, HikingActive, Tablet, build, receiver_matches, utility
 
 DEFAULT_CONFIG = build.ROOT / "test" / "setup-parameters.json"
 MAP_WAIT_SECONDS = 10
@@ -35,52 +33,55 @@ def resolve_parameters(parameters, device_override, receiver_override):
     return device.strip(), receiver.strip()
 
 
-def install(tablet):
-    # The standalone installer also launches. Reuse its paths and environment
-    # here so installation and launch remain separate, as on iOS.
-    source = (build.ANDROID_DIR / "app/build.gradle").read_text(encoding="utf-8")
-    version = re.search(r"""(?m)^\s*versionName\s+['"]([^'"]+)['"]""", source)
-    code = re.search(r"(?m)^\s*versionCode\s+(\d+)\s*$", source)
-    current = tablet.command("shell", "dumpsys", "package", PACKAGE)
-    if (version and code and re.search(r"(?m)^\s*versionName=" + re.escape(version[1]) + r"\s*$", current)
-            and re.search(r"(?m)^\s*versionCode=" + code[1] + r"\b", current)):
-        log(f"Installed {version[1]} ({code[1]}) matches. Skipping build and install.")
-        return
-    subprocess.run([str(build.ANDROID_DIR / "gradlew"), ":app:assembleDebug"],
-                   cwd=build.ANDROID_DIR, env=build.gradle_environment(tablet.adb),
-                   timeout=900, check=True)
-    subprocess.run([tablet.adb, "-s", tablet.serial, "install", "-r", str(build.APK)],
-                   check=True, timeout=180)
+def load_parameters(path):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("The setup parameters file must contain a JSON object.")
+    return data
 
 
 def close(tablet):
-    utility("close.py", tablet.serial)
     if tablet.running():
-        raise RuntimeError("App still running after close.")
+        tablet.safe()
+        utility("close.py", tablet.serial)
+        if tablet.running():
+            raise RuntimeError("App still running after close.")
+
+
+def cleanup(tablet):
+    log("Attempting cleanup: disconnect receiver and close app.")
+    try:
+        if tablet.running():
+            tablet.disconnect(15)
+    except HikingActive:
+        log("Active hike. Leaving app open.")
+        return
+    except ERRORS:
+        log("Cleanup disconnect failed.")
+    try:
+        close(tablet)
+    except ERRORS:
+        log("Cleanup close failed or unsafe. Check Tracking manually.")
 
 
 def workflow(tablet, receiver, timeout):
     started = False
+    log("Starting receiver workflow on configured Android device.")
     try:
         log("[1/6] Build and install the app.")
-        install(tablet)
+        utility("build_install.py", tablet.serial, "--no-launch", "--skip-if-current")
+        if tablet.running():
+            tablet.safe()
         log("[2/6] Launch the app.")
         utility("launch.py", tablet.serial)
         started = True
         log("[3/6] Check the current receiver connection.")
         tablet.open()
-        view = tablet.tracking()
-        if view.hiking:
-            started = False
-            raise RuntimeError("Active hike. Leaving app open.")
-        peer = view.state()
-        if peer == "pending":
-            peer = tablet.settled(timeout)
-        if peer:
+        if tablet.wait(timeout)["connected"]:
             log("[3.1/6] A receiver is connected. Disconnect it.")
             tablet.disconnect(timeout)
         else:
-            log("[3.2/6] Connect to the configured receiver.")
+            log("[3.2/6] No receiver is connected. Connect to the configured receiver.")
             tablet.connect(receiver, timeout)
         log("[4/6] Open the Map tab and wait 10 seconds.")
         tablet.open("map")
@@ -89,44 +90,40 @@ def workflow(tablet, receiver, timeout):
             time.sleep(1)
         tablet.foreground()
         log("[5/6] Disconnect from the receiver.")
-        tablet.open()
         tablet.disconnect(timeout)
         log("[6/6] Close the app.")
         close(tablet)
         started = False
         log("PASS: Receiver workflow completed.")
+    except HikingActive:
+        started = False
+        raise
     finally:
         if started:
-            log("Attempting cleanup.")
-            try:
-                tablet.open()
-                if tablet.tracking().hiking:
-                    log("Active hike. Leaving app open.")
-                else:
-                    tablet.disconnect(timeout)
-                    close(tablet)
-            except ERRORS as error:
-                log(f"Cleanup not confirmed. Check Tracking manually. {error}")
+            cleanup(tablet)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--device", help="Override android_id with an ADB serial.")
-    parser.add_argument("--receiver", help="BLE name or final three address bytes.")
+    parser.add_argument("--receiver", help="BLE name or full Bluetooth address.")
     parser.add_argument("--connection-timeout", type=int, default=60)
     args = parser.parse_args()
+    if args.connection_timeout < 1:
+        parser.error("--connection-timeout must be greater than zero.")
     try:
-        if args.connection_timeout <= 0:
-            raise ValueError("Use a positive timeout.")
-        parameters = {}
-        if args.config.exists() or args.config != DEFAULT_CONFIG:
-            parameters = json.loads(args.config.read_text(encoding="utf-8"))
+        parameters = load_parameters(args.config) if args.config.is_file() else {}
         serial, receiver = resolve_parameters(parameters, args.device, args.receiver)
+    except (OSError, ValueError) as error:
+        log(f"ERROR: Could not load test parameters ({type(error).__name__}).")
+        return 2
+    try:
         workflow(Tablet(serial), receiver, args.connection_timeout)
         return 0
     except ERRORS as error:
-        log(f"FAIL: {error}")
+        detail = error if isinstance(error, (RuntimeError, ValueError, TimeoutError)) else type(error).__name__
+        log(f"FAIL: {detail}")
         return 1
 
 

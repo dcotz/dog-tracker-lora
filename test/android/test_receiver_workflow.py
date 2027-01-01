@@ -1,112 +1,147 @@
-"""Offline regression controls. No adb, physical radio or Gradle required."""
+import base64
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, call, patch
-from xml.etree.ElementTree import Element
 
 from test.utilities.android import receiver as r
 from test.utilities.android import run_receiver_workflow as w
+from test.utilities.android.receiver import Tablet, decode, select_receiver, validate_devices, validate_status
+
+from test.utilities.android.run_receiver_workflow import (
+    load_parameters,
+    receiver_matches,
+    resolve_parameters,
+)
 
 
-def view(*labels):
-    return r.Tracking([Element("node", text=text, **{"class": "android.widget." + (
-        "Button" if text in ("Disconnect", "Cancel", "Scan for receivers") else "TextView")})
-        for text in ("Handheld receiver", *labels)])
+class ReceiverMatchTests(unittest.TestCase):
+    """Test receiver matching and private-config/CLI parameter handling."""
+
+    def test_matches_receiver_name_without_case_sensitivity(self) -> None:
+        """Match a receiver name regardless of capitalization."""
+        self.assertTrue(receiver_matches({"receiverName": "Handheld"}, "handheld"))
+
+    def test_matches_bluetooth_address_without_case_sensitivity(self) -> None:
+        """Match a Bluetooth receiver ID regardless of capitalization."""
+        self.assertTrue(receiver_matches({"receiverID": "02:00:00:00:AB:CD"}, "02:00:00:00:ab:cd"))
+
+    def test_rejects_a_different_receiver(self) -> None:
+        """Reject a connected receiver that does not match the requested one."""
+        self.assertFalse(receiver_matches({"receiverName": "Handheld"}, "Other receiver"))
+
+    def test_reads_parameters_and_accepts_cli_overrides(self) -> None:
+        """Load parameters from JSON and prefer a CLI device override."""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "setup-parameters.json"
+            path.write_text(
+                json.dumps({"unused_id": "phone", "android_id": "tablet", "receiver_id": "Example"}),
+                encoding="utf-8",
+            )
+            parameters = load_parameters(path)
+
+        self.assertEqual(
+            resolve_parameters(parameters, "override-tablet", None),
+            ("override-tablet", "Example"),
+        )
 
 
-class ReceiverTests(unittest.TestCase):
-    def test_device_and_receiver_precedence(self):
-        params = dict(android_id="tablet", receiver_id="common")
-        self.assertEqual(w.resolve_parameters(params, None, None), ("tablet", "common"))
-        params["android_receiver_id"] = "other"
-        self.assertEqual(w.resolve_parameters(params, None, None), ("tablet", "other"))
-        self.assertEqual(w.resolve_parameters(params, "a", "b"), ("a", "b"))
-        with self.assertRaises(ValueError):
-            w.resolve_parameters({}, None, None)
+class ProtocolTests(unittest.TestCase):
+    def test_correlated_scan_and_status_only(self):
+        def response(data):
+            encoded = base64.b64encode(json.dumps(data).encode()).decode()
+            return f'Broadcast completed: result=1, data="{encoded}"\n'
+        data = {"requestID": "current", "scanID": "scan"}
+        record = response(data)
+        self.assertEqual(decode(record, "current", "scan"), data)
+        for raw in ("", record * 2, response([]), response(dict(data, requestID="old")),
+                    response(dict(data, scanID="other")), response(dict(data, error="failed"))):
+            with self.assertRaises(RuntimeError):
+                decode(raw, "current", "scan")
 
-    def test_distinguish_ready_pending_and_offline(self):
-        self.assertEqual(view("Example · !12345678\n2.7", "Disconnect").state(),
-                         ("Example", "!12345678"))
-        self.assertEqual(view("Cancel").state(), "pending")
-        self.assertIsNone(view("Scan for receivers").state())
+    def test_status_rejects_partial_or_stale_identity(self):
+        good = dict(connected=True, pending=False, hiking=False, receiverName="Test",
+                    receiverID="02:00:00:00:AB:CD")
+        self.assertEqual(validate_status(good), good)
+        for change in [dict(connected=False), dict(connected=1), dict(pending=True), dict(receiverID="00:AB:CD")]:
+            with self.assertRaises(RuntimeError):
+                validate_status(dict(good, **change))
 
-    def test_saved_profile_cannot_prove_live_connection(self):
-        with self.assertRaises(RuntimeError):
-            view("Disconnect", "My dogs", "Example · !12345678").state()
-        with self.assertRaises(RuntimeError):
-            r.nodes("<hierarchy>")
-
-    def test_unique_selector_and_duplicate_rejection(self):
-        first = "Example_1234 · AA:12:34"
-        choices = [first, "Example_5678 · BB:56:78"]
-        self.assertEqual(r.choose([first], "example"), first)
-        self.assertEqual(r.choose(choices, "aa:12:34"), first)
-        for key in ("Example", "Missing", ""):
-            with self.assertRaises((RuntimeError, ValueError)):
-                r.choose(choices, key)
+    def test_duplicate_name_requires_full_identity(self):
+        a = dict(name="Test", id="02:00:00:00:AA:AA")
+        b = dict(name="Test", id="02:01:00:00:AA:AA")
+        self.assertEqual(select_receiver([a, b], b["id"].lower()), b)
+        for key in ["Test", "00:AA:AA", "Missing", ""]:
+            with self.assertRaises(RuntimeError):
+                select_receiver([a, b], key)
+        for invalid in ([], [a, a], [None], [dict(a, id="00:AA:AA")]):
+            with self.assertRaises(RuntimeError):
+                validate_devices(invalid)
 
     def test_wrong_live_peer_rejected(self):
-        tablet = Mock()
-        tablet.tracking.return_value.choices = ["Example_1234 · AA:12:34"]
-        tablet.tracking.return_value.buttons = {}
-        tablet.tracking.return_value.state.return_value = None
-        tablet.wait.return_value = ("Example", "!11115678")
-        with patch.object(r.time, "sleep"), self.assertRaisesRegex(RuntimeError, "does not match"):
-            r.Tablet.connect(tablet, "Example", 60)
+        t = Mock()
+        t.safe.return_value = dict(connected=True, pending=False, receiverID="02:00:00:00:01:02")
+        with self.assertRaisesRegex(RuntimeError, "different receiver"):
+            Tablet.wait(t, 60, True, "02:01:00:00:01:02")
 
-    def execute(self, tablet):
-        with patch.object(w, "install"), patch.object(w, "utility") as utility, \
-                patch.object(w.time, "sleep") as sleep, patch.object(w, "log"):
-            w.workflow(tablet, "Example", 60)
-            self.assertEqual(sleep.call_args_list, [call(1)] * 10)
-            self.assertEqual(utility.call_args_list, [call("launch.py", "test"), call("close.py", "test")])
+    def test_initial_sync_and_timeout(self):
+        t = Mock()
+        t.safe.side_effect = [dict(pending=True), dict(pending=False, connected=False)]
+        with patch.object(r.time, "monotonic", return_value=10000), patch.object(r.time, "sleep"):
+            self.assertFalse(r.Tablet.wait(t, 60)["connected"])
+        with patch.object(r.time, "monotonic", side_effect=[10000, 10061]), self.assertRaises(TimeoutError):
+            r.Tablet.wait(t, 60)
 
+    def test_private_override(self):
+        params = dict(android_id="tablet", receiver_id="shared", android_receiver_id="local")
+        self.assertEqual(resolve_parameters(params, None, None), ("tablet", "local"))
+        self.assertEqual(resolve_parameters(params, "other", "choice"), ("other", "choice"))
+        with self.assertRaises(ValueError):
+            resolve_parameters({}, None, None)
+
+
+class WorkflowTests(unittest.TestCase):
     def test_workflow_both_branches(self):
         for connected in (True, False):
-            with self.subTest(connected=connected):
-                tablet = Mock(serial="test")
-                tablet.running.return_value = False
-                tablet.tracking.return_value = (view("A · !11111111", "Disconnect") if connected
-                                                else view("Scan for receivers"))
-                self.execute(tablet)
-                self.assertEqual(tablet.connect.call_count, int(not connected))
-                self.assertEqual(tablet.disconnect.call_count, 2 if connected else 1)
-                self.assertEqual(tablet.open.call_args_list, [call(), call("map"), call()])
+            t = Mock(serial="tablet")
+            t.running.side_effect = [False, True, False]
+            t.wait.return_value = dict(connected=connected)
+            with patch.object(w, "utility") as run, patch.object(w.time, "sleep") as sleep, patch.object(w, "log"):
+                w.workflow(t, "Test", 60)
+                self.assertEqual(sleep.call_args_list, [call(1)] * 10)
+                self.assertEqual(run.call_args_list, [
+                    call("build_install.py", "tablet", "--no-launch", "--skip-if-current"),
+                    call("launch.py", "tablet"), call("close.py", "tablet")])
+                self.assertEqual(t.connect.call_count, int(not connected))
+                self.assertEqual(t.disconnect.call_count, 2 if connected else 1)
+                self.assertEqual(t.open.call_args_list, [call(), call("map")])
 
-    def test_timeout_cleans_up_without_retry_or_false_success(self):
-        tablet = Mock(serial="test")
-        tablet.tracking.return_value = view("Scan for receivers")
-        tablet.connect.side_effect = TimeoutError()
-        tablet.running.return_value = False
-        with self.assertRaises(TimeoutError):
-            self.execute(tablet)
-        tablet.connect.assert_called_once()
-        tablet.disconnect.assert_called_once()
-        tablet.running.assert_called_once()
+    def test_failed_disconnect_still_attempts_close(self):
+        t = Mock()
+        t.disconnect.side_effect = TimeoutError()
+        with patch.object(w, "close") as close, patch.object(w, "log"):
+            w.cleanup(t)
+            close.assert_called_once_with(t)
 
-    def test_initial_sync_uses_relative_timeout_and_accepts_either_settled_state(self):
-        for result in (view("A · !11111111", "Disconnect"), view("Scan for receivers")):
-            tablet = Mock()
-            tablet.tracking.side_effect = [view("Cancel"), result]
-            with patch.object(r.time, "monotonic", return_value=10000), patch.object(r.time, "sleep"):
-                self.assertEqual(r.Tablet.settled(tablet, 60), result.state())
+    def test_active_hike_is_untouched(self):
+        t = Mock()
+        t.safe.side_effect = w.HikingActive()
+        with patch.object(w, "utility") as run, patch.object(w, "log"), self.assertRaises(w.HikingActive):
+            w.workflow(t, "Test", 60)
+        self.assertEqual(run.call_count, 1)
+        t.disconnect.assert_not_called()
 
-    def test_slow_initial_sync_times_out(self):
-        tablet = Mock()
-        tablet.tracking.return_value = view("Cancel")
-        with patch.object(r.time, "monotonic", side_effect=[10000, 10001, 10061]), \
-                patch.object(r.time, "sleep"), self.assertRaises(TimeoutError):
-            r.Tablet.settled(tablet, 60)
+    def test_timeout_cleanup_never_resends(self):
+        t = Mock()
+        t.wait.return_value = dict(connected=False)
+        t.connect.side_effect = TimeoutError()
+        with patch.object(w, "close") as close, patch.object(w, "utility"), patch.object(w, "log"), self.assertRaises(TimeoutError):
+            w.workflow(t, "Test", 60)
+        t.connect.assert_called_once()
+        t.disconnect.assert_called_once_with(15)
+        close.assert_called_once()
 
-    def test_no_build_for_matching_version_and_install_for_mismatch(self):
-        tablet = Mock(serial="test", adb="adb")
-        with patch.object(w.build, "ANDROID_DIR") as directory, \
-                patch.object(w.build, "gradle_environment", return_value={}), \
-                patch.object(w.subprocess, "run") as run, patch.object(w, "log"):
-            directory.__truediv__.return_value.read_text.return_value = "versionCode 6\nversionName '0.1.5'"
-            tablet.command.return_value = "versionCode=6 minSdk=27\nversionName=0.1.5"
-            w.install(tablet)
-            run.assert_not_called()
-            tablet.command.return_value = "versionCode=5 minSdk=27\nversionName=0.1.5"
-            w.install(tablet)
-            self.assertEqual(run.call_count, 2)
-            self.assertEqual(run.call_args.args[0][:5], ["adb", "-s", "test", "install", "-r"])
+
+if __name__ == "__main__":
+    unittest.main()

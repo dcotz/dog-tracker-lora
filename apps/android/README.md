@@ -4,6 +4,10 @@ Native Kotlin field preview **0.1.5 (6)**, minimum SDK 27. The reference tablet 
 
 [User guide](USER_GUIDE.md) · [Repository layout](../../README.md)
 
+## Debug receiver tests
+
+The [Android device scripts](../../test/utilities/android/README.md) exercise the installed app through a debug-only, DUMP-protected ADB receiver. Only use the debug APK on a trusted bench. Release builds exclude this interface. Rebuild after changing the debug code even when version numbers match.
+
 ## Build and run
 
 1. Clone the repository or update a clean checkout of `main` with `git pull --ff-only origin main` while on `main`.

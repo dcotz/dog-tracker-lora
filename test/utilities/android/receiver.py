@@ -1,11 +1,14 @@
-"""Operate only the installed Dog Tracking UI. Never open a second BLE client."""
+"""Private, request-correlated ADB transport for the debug application's BLE session."""
 from __future__ import annotations
 
 import argparse
+import base64
+import json
 import re
 import subprocess
 import sys
 import time
+import uuid
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -14,87 +17,94 @@ if __package__:
 else:
     import build_install as build
 
-PACKAGE = "com.dcotz.dogtracking"
+PACKAGE = build.PACKAGE
 HERE = Path(__file__).resolve().parent
-SCAN = re.compile(r"(.+) · ((?:[0-9a-f]{2}:){2}[0-9a-f]{2})", re.I)
-READY = re.compile(r"(.+) · (![0-9a-f]{8})(?:\n.*)?", re.I)
+ADDRESS = re.compile(r"(?:[a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}")
 ERRORS = (ValueError, RuntimeError, OSError, subprocess.SubprocessError, EOFError)
 
 
+class HikingActive(RuntimeError):
+    """Leave the session and app untouched."""
+
+
 def utility(script, serial, *args):
-    subprocess.run([sys.executable, str(HERE / script), "--device", serial, *args],
-                   check=True, timeout=40, stdout=subprocess.DEVNULL)
+    result = subprocess.run([sys.executable, str(HERE / script), "--device", serial, *args],
+                            timeout=1100 if script == "build_install.py" else 40,
+                            stdout=None if script == "build_install.py" else subprocess.DEVNULL)
+    if result.returncode:
+        raise RuntimeError(f"{script} failed with exit {result.returncode}.")
 
 
-def nodes(raw):
-    end = raw.find("</hierarchy>")
-    if end == -1:
-        raise RuntimeError("No UI snapshot. Unlock the tablet and check permissions.")
+def decode(output, request, scan=None):
+    # Only accept the single ordered broadcast response to this specific request.
+    records = re.findall(r'(?m)^Broadcast completed: result=1, data="([A-Za-z0-9+/=]+)"\s*$', output)
+    if len(records) != 1 or output.count("Broadcast completed:") != 1:
+        raise RuntimeError("No unique debug response. Check installed build and ADB access.")
     try:
-        tree = ET.fromstring(raw[:end + len("</hierarchy>")])
-    except ET.ParseError as exc:
-        raise RuntimeError("Incomplete Android UI snapshot.") from exc
-    return [n for n in tree.iter("node") if n.get("package") == PACKAGE]
+        data = json.loads(base64.b64decode(records[0], validate=True))
+    except ValueError:
+        raise RuntimeError("Malformed debug response.") from None
+    if not isinstance(data, dict) or data.get("requestID") != request:
+        raise RuntimeError("Stale or mismatched request.")
+    if data.get("error") == "Hiking Mode active":
+        raise HikingActive("Hiking Mode active. Leaving app open.")
+    if "error" in data:
+        raise RuntimeError("App rejected request. Check Tracking, scan and permissions.")
+    if scan is not None and data.get("scanID") != scan:
+        raise RuntimeError("Replaced scan.")
+    return data
 
 
-class Tracking:
-    """Only consider controls in the handheld section, never saved profiles."""
-    def __init__(self, elements):
-        texts = [n.get("text", "") for n in elements]
-        self.hiking = "Stop Hiking Mode" in texts
-        if texts.count("Handheld receiver") != 1:
-            raise RuntimeError("Open Tracking with Handheld receiver visible.")
-        start = texts.index("Handheld receiver") + 1
-        end = next((i for i in range(start, len(texts))
-                    if texts[i] in ("Reset receivers…", "My dogs")), len(texts))
-        self.buttons = {}
-        self.peers = []
-        for n in elements[start:end]:
-            text = n.get("text", "")
-            if n.get("class") == "android.widget.Button":
-                if text in self.buttons:
-                    raise RuntimeError("Ambiguous receiver control.")
-                self.buttons[text] = n
-            elif match := READY.fullmatch(text):
-                self.peers.append(match.groups())
-        self.choices = [t for t in self.buttons if SCAN.fullmatch(t)]
-
-    def state(self):
-        ready = "Disconnect" in self.buttons
-        idle = bool(self.buttons.keys() & {"Scan for receivers", "Stop scan"})
-        if ready and len(self.peers) == 1 and not idle:
-            return self.peers[0]
-        if idle and not ready and not self.peers:
-            return None
-        if "Cancel" in self.buttons:
-            return "pending"
-        raise RuntimeError("Cannot verify receiver state. Check Tracking and Bluetooth permissions.")
+def receiver_matches(response, selector):
+    return any(isinstance(response.get(field), str) and response[field].casefold() == selector.casefold()
+               for field in ("receiverID", "receiverName"))
 
 
-def choose(choices, selector):
-    if not choices:
-        raise RuntimeError("No receivers visible. Check Bluetooth and location permissions.")
-    if selector is not None:
-        key = selector.strip().casefold()
-        if not key:
-            raise ValueError("Empty receiver name.")
-        matches = []
-        for label in choices:
-            name, address = SCAN.fullmatch(label).groups()
-            base = re.sub(r"_[0-9a-f]{4}$", "", name, flags=re.I)
-            if key in (label.casefold(), name.casefold(), base.casefold(), address.casefold()):
-                matches.append(label)
-        if len(matches) != 1:
-            raise RuntimeError("Expected one matching receiver. Check its name or use its address suffix.")
-        return matches[0]
-    for i, label in enumerate(choices, 1):
-        print(f"{i}. {label}")
+def validate_status(data):
+    if any(type(data.get(key)) is not bool for key in ("connected", "pending", "hiking")):
+        raise RuntimeError("Malformed connection status.")
+    if data["connected"]:
+        if (data["pending"] or not isinstance(data.get("receiverID"), str)
+                or not ADDRESS.fullmatch(data["receiverID"]) or not isinstance(data.get("receiverName"), str)):
+            raise RuntimeError("Incomplete live receiver identity.")
+    elif "receiverID" in data or "receiverName" in data:
+        raise RuntimeError("Disconnected response includes stale identity.")
+    return data
+
+
+def validate_devices(devices):
+    if not isinstance(devices, list) or not devices:
+        raise RuntimeError("No receivers found.")
+    seen = set()
+    for item in devices:
+        if (not isinstance(item, dict) or not isinstance(item.get("name"), str)
+                or not isinstance(item.get("id"), str) or not ADDRESS.fullmatch(item["id"])
+                or item["id"].lower() in seen):
+            raise RuntimeError("Invalid or duplicate scan identity.")
+        seen.add(item["id"].lower())
+    return devices
+
+
+def choose_receiver(devices):
+    for i, device in enumerate(devices, 1):
+        # Never echo an address or persist private labels to redirected logs.
+        name = "".join(c for c in device["name"] if c.isprintable())
+        print(f"{i}. {name}" if sys.stdout.isatty() else f"{i}. Receiver {i}")
     while True:
         answer = input("Choose a receiver number, or q to cancel: ").strip()
         if answer.lower() == "q":
             return None
-        if answer.isdecimal() and 1 <= int(answer) <= len(choices):
-            return choices[int(answer)-1]
+        if answer.isdecimal() and 1 <= int(answer) <= len(devices):
+            return devices[int(answer)-1]
+
+
+def select_receiver(devices, selector):
+    key = selector.strip().casefold()
+    matches = [d for d in devices if key and key in (
+        d["id"].casefold(), d["name"].casefold())]
+    if len(matches) != 1:
+        raise RuntimeError("Expected one receiver. Use an exact name or full Bluetooth address.")
+    return matches[0]
 
 
 class Tablet:
@@ -108,143 +118,125 @@ class Tablet:
             raise RuntimeError("No authorised Android device selected.")
         self.serial = device.serial
 
-    def command(self, *args, timeout=12):
-        return subprocess.run([self.adb, "-s", self.serial, *args], capture_output=True,
-                              text=True, timeout=timeout, check=True).stdout.strip()
+    def command(self, *args):
+        result = subprocess.run([self.adb, "-s", self.serial, *args], capture_output=True,
+                                text=True, timeout=12)
+        if result.returncode:
+            raise RuntimeError("ADB operation failed. Check device access.")
+        return result.stdout.strip()
 
     def running(self):
-        try:
-            return bool(self.command("shell", "pidof", PACKAGE))
-        except subprocess.CalledProcessError as exc:
-            if exc.returncode == 1 and not exc.stderr:
-                return False
-            raise
+        result = subprocess.run([self.adb, "-s", self.serial, "shell", "pidof", PACKAGE],
+                                capture_output=True, timeout=10)
+        if result.returncode == 1 and not result.stdout and not result.stderr:
+            return False
+        if result.returncode or not result.stdout.strip():
+            raise RuntimeError("Cannot determine app process state.")
+        return True
+
+    def request(self, op, scan=None, index=None):
+        request = uuid.uuid4().hex
+        args = ["shell", "am", "broadcast", "-n", PACKAGE + "/.ReceiverBench",
+                "-a", PACKAGE + ".RECEIVER_BENCH", "--es", "op", op, "--es", "request", request]
+        if scan is not None:
+            args.extend(["--es", "scan", scan])
+        if index is not None:
+            args.extend(["--es", "index", str(index)])
+        return decode(self.command(*args), request, scan)
+
+    def status(self):
+        return validate_status(self.request("status"))
+
+    def safe(self):
+        data = self.status()
+        if data["hiking"]:
+            raise HikingActive("Hiking Mode active. Leaving app open.")
+        return data
 
     def foreground(self):
         focus = self.command("shell", "dumpsys", "window", "windows")
         if not re.search(r"mCurrentFocus=.*? " + re.escape(PACKAGE) + r"/", focus):
-            raise RuntimeError("Dog Tracking is not foreground. Check lock screen and permission prompts.")
-
-    def snapshot(self):
-        self.foreground()
-        return nodes(self.command("exec-out", "uiautomator", "dump", "/dev/tty"))
+            raise RuntimeError("Dog Tracking is not foreground. Check screen lock and permissions.")
 
     def open(self, tab="tracking"):
         utility("navigate.py", self.serial, "--tab", tab)
         time.sleep(0.6)
-        if tab == "map" and not any(n.get("content-desc") == "Fit map" for n in self.snapshot()):
-            raise RuntimeError("Map controls not visible.")
-
-    def tracking(self):
-        return Tracking(self.snapshot())
-
-    def tap(self, view, text):
-        if view.hiking:
-            raise RuntimeError("Stop Hiking Mode manually before receiver tests.")
-        button = view.buttons.get(text)
-        if button is None or button.get("enabled") != "true" or button.get("clickable") != "true":
-            raise RuntimeError("Required receiver button unavailable.")
-        x, y, right, bottom = map(int, re.findall(r"-?\d+", button.get("bounds", "")))
-        if min(x, y) < 0 or right <= x or bottom <= y:
-            raise RuntimeError("Invalid button bounds.")
         self.foreground()
-        self.command("shell", "input", "tap", str((x+right)//2), str((y+bottom)//2))
+        if tab == "map":
+            raw = self.command("exec-out", "uiautomator", "dump", "/dev/tty")
+            try:
+                tree = ET.fromstring(raw.split("</hierarchy>")[0] + "</hierarchy>")
+            except ET.ParseError:
+                raise RuntimeError("Missing Map snapshot.") from None
+            if not any(n.get("package") == PACKAGE and n.get("content-desc") == "Fit map"
+                       for n in tree.iter("node")):
+                raise RuntimeError("Map controls not visible.")
 
-    def settled(self, seconds):
-        """A saved receiver may still be syncing, or its automatic retry may fail."""
+    def wait(self, seconds, connected=None, expected=None):
         deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
-            view = self.tracking()
-            if view.hiking:
-                raise RuntimeError("Hiking Mode is active.")
-            peer = view.state()
-            if peer != "pending" and time.monotonic() <= deadline:
-                return peer
-            time.sleep(0.5)
-        raise TimeoutError("Initial sync did not settle.")
-
-    def wait(self, connected, *, deadline):
-        while time.monotonic() < deadline:
-            peer = self.tracking().state()
-            if peer != "pending" and bool(peer) == connected and time.monotonic() <= deadline:
-                return peer
-            time.sleep(0.5)
+            data = self.safe()
+            if not data["pending"] and (connected is None or data["connected"] == connected):
+                if expected and data["receiverID"].casefold() != expected.casefold():
+                    raise RuntimeError("Connected to a different receiver.")
+                if time.monotonic() <= deadline:
+                    return data
+            time.sleep(1)
         raise TimeoutError("Receiver transition not confirmed before timeout.")
 
     def disconnect(self, seconds):
-        view = self.tracking()
-        peer = view.state()
-        if peer:
-            self.tap(view, "Cancel" if peer == "pending" else "Disconnect")
-            self.wait(False, deadline=time.monotonic() + seconds)
-        print("Verified disconnected.")
+        self.request("disconnect")
+        self.wait(seconds, False)
+        print("Verified disconnected.", flush=True)
+
+    def scan(self, seconds):
+        deadline = time.monotonic() + seconds
+        scan = self.request("scan")["requestID"]
+        while time.monotonic() < deadline:
+            time.sleep(1)
+            result = self.request("results", scan)
+            if result.get("pending") is False and time.monotonic() <= deadline:
+                return scan, validate_devices(result.get("devices"))
+            if result.get("pending") is not True:
+                raise RuntimeError("Missing or late scan result.")
+        raise TimeoutError("Receiver scan timed out.")
 
     def connect(self, selector, seconds):
-        view = self.tracking()
-        if view.state():
-            raise RuntimeError("Disconnect the existing receiver first.")
-        if "Stop scan" in view.buttons:
-            self.tap(view, "Stop scan")
-            view = self.tracking()
-        deadline = time.monotonic() + seconds
-        self.tap(view, "Scan for receivers")
         print("Scanning for receivers…", flush=True)
-        # Wait for the app's complete 15-second scan so the list cannot reorder under a tap.
-        time.sleep(min(15.5, seconds))
-        while True:
-            if time.monotonic() >= deadline:
-                raise TimeoutError("Scan timed out.")
-            view = self.tracking()
-            if "Stop scan" not in view.buttons:
-                break
-            time.sleep(0.5)
-        selected = choose(view.choices, selector)
-        if not selected:
+        scan, devices = self.scan(seconds)
+        selected = select_receiver(devices, selector) if selector is not None else choose_receiver(devices)
+        if selected is None:
             print("Cancelled.")
             return
-        if not selector:
-            deadline = time.monotonic() + seconds
-        view = self.tracking()
-        if view.state() or "Stop scan" in view.buttons or time.monotonic() >= deadline:
-            raise RuntimeError("Scan changed or timed out before selection.")
-        self.tap(view, selected)
-        name, node = self.wait(True, deadline=deadline)
-        # Meshtastic BLE addresses can differ from node IDs. Check the advertised
-        # node suffix when present, otherwise require the synced receiver name.
-        label = SCAN.fullmatch(selected)[1]
-        suffix = re.search(r"_([0-9a-f]{4})$", label, re.I)
-        matches = (node.lower().endswith(suffix[1].lower()) if suffix
-                   else name.casefold() == label.casefold())
-        if not matches:
-            raise RuntimeError("Synced handheld does not match the scan selection.")
-        print(f"Verified connected to {name} ({node}).")
+        self.request("connect", scan, devices.index(selected))
+        self.wait(seconds, True, selected["id"])
+        print("Verified connection to selected receiver.", flush=True)
 
 
 def cli(action):
     parser = argparse.ArgumentParser(description=f"{action.title()} Android handheld receiver")
     parser.add_argument("--device", help="ADB serial")
     if action == "connect":
-        parser.add_argument("--receiver", help="BLE name or final three address bytes")
+        parser.add_argument("--receiver", help="BLE name or full Bluetooth address")
     parser.add_argument("--connection-timeout", type=int, default=60)
     args = parser.parse_args()
     try:
         if args.connection_timeout <= 0:
             raise ValueError("Use a positive timeout.")
         tablet = Tablet(args.device)
-        if action != "connect" and not tablet.running():
-            print("Dog Tracking is not running. No receiver connected.")
+        if action == "check":
+            if not tablet.running():
+                print("Dog Tracking is not running. No receiver connected.")
+            else:
+                data = tablet.status()
+                print("Connected." if data["connected"] else "Connecting." if data["pending"] else "Disconnected.")
             return 0
         tablet.open()
         if action == "connect":
             tablet.connect(args.receiver, args.connection_timeout)
-        elif action == "disconnect":
-            tablet.disconnect(args.connection_timeout)
         else:
-            peer = tablet.tracking().state()
-            if peer == "pending":
-                peer = tablet.settled(args.connection_timeout)
-            print(f"Connected to {peer[0]} ({peer[1]})." if peer else "No receiver connected.")
+            tablet.disconnect(args.connection_timeout)
         return 0
     except ERRORS as error:
-        print(f"ERROR: {error}")
+        print("ERROR:", error if isinstance(error, (ValueError, RuntimeError, TimeoutError)) else type(error).__name__)
         return 1
