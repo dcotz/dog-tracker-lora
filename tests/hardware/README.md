@@ -2,7 +2,17 @@
 
 ## Mac dashboard
 
-Double-click **[Hardware Tests.command](Hardware%20Tests.command)** here in Finder, or run `python3.12 -B tests/hardware/dashboard.py` from the repository root. The window runs locally. No server, radio or test starts when you open it. Use a clean checkout and Python 3.12 with Tk (`python3.12 -m tkinter` opens a sample window). For H08 and Run all use the same Python environment and revision as the verified bench service with the [backend requirements](../../backend/tracking_service/requirements.txt) installed. To choose another interpreter, run `HIL_PYTHON="/path/to/venv/bin/python" "tests/hardware/Hardware Tests.command"`.
+Double-click **[Hardware Tests.command](Hardware%20Tests.command)** here in Finder, or run `.web-env/bin/python -B tests/hardware/dashboard.py` from the repository root. The window runs locally. No server, radio or test starts when you open it. Use a clean checkout and Python 3.12 with Tk (`.web-env/bin/python -m tkinter` opens a sample window). The launcher uses the same `.web-env/bin/python` as Start Dashboard.command and stops if the environment is missing. It never silently falls back to system Python. For H08 and Run all use the same Python environment and revision as the verified bench service with the [backend requirements](../../backend/tracking_service/requirements.txt) installed. To choose another interpreter, run `HIL_PYTHON="/path/to/venv/bin/python" "tests/hardware/Hardware Tests.command"`.
+
+From the repository root, create the environment only if missing. The last line adds Mesh Toolkit and browser test dependencies for a combined Mac bench. Hardware tests alone do not need Playwright or Qt.
+
+```sh
+test -x .web-env/bin/python || python3.12 -m venv .web-env
+.web-env/bin/python -m pip install -r backend/tracking_service/requirements.txt
+.web-env/bin/python -m pip install -r apps/desktop/requirements-py312.txt playwright==1.56.0
+```
+
+Use the same interpreter for the verified bench launcher below. A normal web dashboard launch alone does not provide H08 process provenance.
 
 1. **Bench setup** maps the iPhone CoreDevice UUID and Android ADB serial to expected Meshtastic node IDs. Enter three distinct IDs in `!1234abcd` format. Enter the dashboard Mac’s local IPv4 and HTTP port and the Wi-Fi radio’s IPv4 and TCP port. Save writes only the ignored `test-inputs/hardware/h01.json` in this checkout, replacing it after confirmation. It does not pair devices, change the dashboard service or modify the radios. Keep the bench launcher's mapping consistent. The report names TIFF, Berry and SARN denote the iPhone, tablet and dashboard roles respectively.
 2. Connect and unlock the phones, open Dog Tracking and expand each opposite profile on Status. Use the installed signed test plan below. Start with **Observe H01–04**, leaving **Retry saved radio** unchecked for passive connections. H01 alone checks inventory and cannot pass the two live identity checks. H02 verifies them. H03 and H04 share a listening window. Use **Run** on any row for a single verdict.
@@ -204,7 +214,7 @@ rm -f "$out/check" && rmdir "$out"
 Use only on the existing trusted-LAN Mac bench. Confirm the private config host and port match the authorised LAN binding. Use the existing dashboard Python environment and default database in `~/.dog-tracking`. Stop its owning service first and ensure it cannot restart. Keep Mesh Toolkit disconnected. Never start two clients.
 
 ```sh
-python -IB tests/hardware/bench_server.py launch
+.web-env/bin/python -IB tests/hardware/bench_server.py launch
 ```
 
 [The launcher](bench_server.py) refuses a busy listener or dirty checkout. It creates a fresh private, read-only Git snapshot of the service, radio, web and launcher files, then starts the normal backend in isolated Python with bytecode writes disabled. It uses the normal database lock, existing settings and trusted-LAN access. It does not edit the database configuration. Stop with Ctrl+C when running in the foreground. Wait for complete shutdown before restoring the original service. Each launch retains a private snapshot and receipt under `~/.dog-tracking/bench-*`.
