@@ -85,11 +85,18 @@ def validate_devices(devices):
     return devices
 
 
+def local_label(name, address, fallback):
+    """Keep identities out of redirected output and unattended sessions."""
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        return fallback
+    clean = "".join(c for c in name if c.isprintable()).strip() or "Receiver"
+    return f"{clean} ({address})"
+
+
 def choose_receiver(devices):
     for i, device in enumerate(devices, 1):
-        # Never echo an address or persist private labels to redirected logs.
-        name = "".join(c for c in device["name"] if c.isprintable())
-        print(f"{i}. {name}" if sys.stdout.isatty() else f"{i}. Receiver {i}")
+        label = local_label(device["name"], device["id"], f"Receiver {i}")
+        print(f"{i}. {label}")
     while True:
         answer = input("Choose a receiver number, or q to cancel: ").strip()
         if answer.lower() == "q":
@@ -229,7 +236,11 @@ def cli(action):
                 print("Dog Tracking is not running. No receiver connected.")
             else:
                 data = tablet.status()
-                print("Connected." if data["connected"] else "Connecting." if data["pending"] else "Disconnected.")
+                if data["connected"]:
+                    label = local_label(data["receiverName"], data["receiverID"], "")
+                    print(f"Connected to {label}." if label else "Connected.")
+                else:
+                    print("Connecting." if data["pending"] else "Disconnected.")
             return 0
         tablet.open()
         if action == "connect":

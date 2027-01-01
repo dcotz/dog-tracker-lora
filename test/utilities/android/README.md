@@ -33,7 +33,7 @@ python3 test/utilities/android/connect_receiver.py --device SERIAL
 python3 test/utilities/android/connect_receiver.py --device SERIAL --receiver NAME
 ```
 
-Start disconnected. Tracking performs its normal 15-second scan. Select a number, or q to cancel. Interactive terminals display names. For automation use the complete advertised name (including any suffix) or the full Bluetooth address. Matching ignores case. A saved short name can differ from the advertised name. Duplicate names require an address. The script verifies the live Bluetooth address after synchronisation.
+Start disconnected. Tracking performs its normal 15-second scan. Select a number, or q to cancel. Interactive terminals display each name and full Bluetooth address. Redirected and unattended output uses numbered placeholders. For automation use the complete advertised name (including any suffix) or the full Bluetooth address. Matching ignores case. A saved short name can differ from the advertised name. Duplicate names require an address. The script verifies the live Bluetooth address after synchronisation.
 
 ## Disconnect from a receiver
 
@@ -49,9 +49,9 @@ Opens Tracking, requests disconnection and checks the result. The bench interfac
 python3 test/utilities/android/check_receiver_connection.py --device SERIAL
 ```
 
-Reports stopped, disconnected, connecting or connected without intentionally launching a stopped app. A verified disconnected state is a successful observation. Receiver scripts accept `--connection-timeout` in seconds for waits (default 60). A single ADB call may take up to 12 more seconds. Status is a snapshot.
+Reports stopped, disconnected, connecting or connected without intentionally launching a stopped app. A verified disconnected state is a successful observation. Receiver scripts accept `--connection-timeout` in seconds for waits (default 60). A single ADB call may take up to 12 more seconds. Status is a snapshot. A local interactive terminal shows the connected name and full address. Redirected or unattended output omits both.
 
-The debug APK alone contains ReceiverBench. An explicit ordered ADB broadcast requires Android's privileged DUMP permission. Replies carry unique request IDs and scan selection is bound to the original in-memory list for up to two minutes. No second BLE client, exported files or radio configuration are required. The scripts compare full Android Bluetooth addresses instead of iOS peripheral UUIDs. Keep the authorised computer trusted. Only the Map check uses the UI hierarchy.
+The shared Android helper `receiver.py` handles ADB transport, response validation and device selection for the same commands as iOS. The debug APK alone contains ReceiverBench. An explicit ordered ADB broadcast requires Android's privileged DUMP permission. Replies carry unique request IDs and scan selection is bound to the original in-memory list for up to two minutes. No second BLE client, exported files or radio configuration are required. The scripts compare full Android Bluetooth addresses instead of iOS peripheral UUIDs. Keep the authorised computer trusted. Only the Map check uses the UI hierarchy.
 
 ## Run receiver workflow test
 
@@ -72,11 +72,20 @@ Success exits 0, workflow failure 1 and invalid parameters 2. After launch, a fa
 
 ## Run Python tests in VS Code
 
-Select the repository Python interpreter and run these commands in the terminal. Offline discovery skips the physical wrapper. Only the second command operates the configured bench.
+Select the repository Python interpreter and run commands from the repository root.
+
+**Warning:** Whole-package discovery runs a real device workflow. It can install the debug APK, connect or disconnect a handheld and close the app. Only run it on the configured idle bench.
+
+For offline checks only, explicitly select these three modules:
 
 ```sh
-python3 -m unittest discover -s test/android -t .
-DOG_TRACKING_ANDROID_DEVICE_TEST=1 python3 -m unittest test.android.test_android_receiver_workflow
+python -m unittest test.android.test_build_install test.android.test_connect_receiver test.android.test_receiver_workflow
+```
+
+For the real tablet workflow:
+
+```sh
+python -m unittest test.android.test_android_receiver_workflow
 ```
 
 ## Navigate to a tab
