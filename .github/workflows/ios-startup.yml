@@ -1,5 +1,5 @@
-# Build the shared iOS scheme and smoke-test its launch in an available iPhone simulator.
-name: iOS build and startup
+# Build the Dog Tracking app and run it in an available iPhone simulator.
+name: iOS app build and run
 
 on:
   push:
@@ -15,12 +15,12 @@ permissions:
 
 jobs:
   build:
-    name: Build iOS simulator app
+    name: Build Dog Tracking app
     runs-on: macos-15
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
-      - name: Build Dog Tracking for iOS Simulator
+      - name: Compile Dog Tracking app for iOS Simulator
         shell: bash
         run: |
           set -euo pipefail
@@ -40,22 +40,22 @@ jobs:
             -C "$(dirname "$app_path")" DogTracking.app
       - uses: actions/upload-artifact@v7
         with:
-          name: dog-tracking-ios-simulator-app
+          name: dog-tracking-built-ios-app
           path: ${{ runner.temp }}/DogTracking.app.tar.gz
           if-no-files-found: error
           retention-days: 3
 
   launch:
-    name: Launch on iPhone simulator
+    name: Run Dog Tracking app in iPhone Simulator
     needs: build
     runs-on: macos-15
     timeout-minutes: 15
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: dog-tracking-ios-simulator-app
+          name: dog-tracking-built-ios-app
           path: ${{ runner.temp }}/ios-build
-      - name: Boot simulator, install and launch Dog Tracking
+      - name: Install and run Dog Tracking app
         shell: bash
         run: |
           set -euo pipefail
