@@ -280,7 +280,7 @@ Thumbs.db
 /.radio-env/
 
 # Local dashboard environment
-/.web-env/
+/.dev-env/
 
 # Local automated check results
 /test-reports/
