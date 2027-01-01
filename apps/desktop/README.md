@@ -115,19 +115,9 @@ At launch, the selected USB or BLE transport starts discovery. If Wi-Fi was sele
 
 The title shows the software version and an optional short Git HEAD. This identifies the checkout at launch and does not detect uncommitted edits. Shared control and console styling lives in [ui/desktop.py](ui/desktop.py).
 
-### Desktop acceptance checks
-
-1. Choose a receiver, add two trackers and set a timed duration. Close normally and reopen. Check the version, duration and receiver. Connect manually and check the IDs. Repeat with manual duration and a single tracker without Add.
-2. Restart with the receiver missing. Check that another port is not substituted. Reconnect and check missing IDs before recording.
-3. Watch Radio before the first packet, after reception, after a quiet minute and after disconnect. Confirm an unfiltered packet resets the age even if Monitor is stopped.
-4. Open the data folder and compare it with the displayed path. Clear each console while recording. Verify fresh messages, increasing counts, saved rows and uninterrupted connection. Check all five tabs at normal and maximised sizes.
-
 In 1.6.0, [Monitor](radio_monitor/README.md) can filter by Text message, Node info, Routing, Waypoint, Traceroute and the remaining application types defined by the installed Meshtastic library. Other covers unknown ports.
 
 [Fast connection](USER_GUIDE.md#fast-connection-and-node-downloads) is the desktop default for USB, Bluetooth LE and Wi-Fi. Repeat this check on each transport. Verify live traffic before fetching the directory. Stop Monitor and Log, select the receiver row and click **Download node database**. Verify the completion count, returned names and unchanged channel list, then restart Monitor and Log.
 
 For Wi-Fi discovery, follow the [LAN guide](ui/README.md#wi-fi-on-a-local-network). Both desktop windows show Wi-Fi refresh and connection setup progress in **Radio → Connection diagnostics**. The command-line recorder still accepts USB or BLE only.
 
-## Verification status
-
-The previous automated checks are being replaced. The manual checks above remain useful acceptance scenarios for Mesh Toolkit. See the [testing status](../../docs/TESTING.md).

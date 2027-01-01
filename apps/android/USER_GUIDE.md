@@ -1,10 +1,10 @@
 # Dog Tracking • Android field guide
 
-[Installation](README.md) · [Acceptance walkthrough](ACCEPTANCE.md)
+[Installation](README.md)
 
 ## Updating the tablet
 
-Use Android Studio **Run** for normal testing. Keep using the same signing key for updates. If Android rejects an update because the signatures differ, check the [signing guide](README.md#optional-release-signing) before uninstalling. Uninstalling removes local profiles, messages and downloaded maps. It can also leave the handheld’s onboard GPS disabled. Restore it first if the app disabled it.
+Use Android Studio **Run** for normal use. Keep using the same signing key for updates. If Android rejects an update because the signatures differ, check the [signing guide](README.md#optional-release-signing) before uninstalling. Uninstalling removes local profiles, messages and downloaded maps. It can also leave the handheld’s onboard GPS disabled. Restore it first if the app disabled it.
 
 ## Before the first walk
 

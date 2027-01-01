@@ -1,6 +1,6 @@
 # Dog Tracking architecture
 
-This guide describes the current checkout. The [source checkpoints](RELEASING.md#source-checkpoints) preserve the earlier layout and versions for rollback. Start with [tracking behaviour](TRACKING_BEHAVIOUR.md) for data semantics or [testing status](TESTING.md) for the verification rebuild.
+This guide describes the current checkout. The [source checkpoints](RELEASING.md#source-checkpoints) preserve the earlier layout and versions for rollback.
 
 ## Connection ownership
 

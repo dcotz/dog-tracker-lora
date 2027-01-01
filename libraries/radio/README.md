@@ -163,6 +163,3 @@ A ready session's `sample_local()` schedules a read of the SDK's getMyNodeInfo c
 
 The service schedules this optional read when ready and every 60 seconds. It distinguishes missing battery, 0–100 percent and the external-power sentinel above 100. Cached samples are excluded from route history. Desktop clients need no changes to use their existing packet subscriptions.
 
-## Verification status
-
-The previous automation is being replaced. Session ownership, download guards, packet fan-out, GPS loss/recovery, bounded sends, late replies and independent position/telemetry clocks remain behaviours to verify. See the [testing status](../../docs/TESTING.md).

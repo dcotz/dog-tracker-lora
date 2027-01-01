@@ -3,9 +3,7 @@
 ## Engineering references
 
 - [Architecture and ownership](ARCHITECTURE.md)
-- [Tracking behaviour and open decisions](TRACKING_BEHAVIOUR.md)
 - [Source checkpoints, releases and rollback](RELEASING.md)
-- [Testing status and rebuild principles](TESTING.md)
 
 ## Python tools
 

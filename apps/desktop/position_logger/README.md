@@ -268,6 +268,3 @@ On normal close the desktop logger remembers the minutes, **Run until stopped** 
 
 Wi-Fi is available in the desktop Radio tab only. CLI connection arguments remain `--port` and `--ble`. Monitor and Log can share one connection or [use different receivers](../USER_GUIDE.md#using-multiple-receivers). The same packet filters, recording boundaries and per-tracker CSV format apply on all transports.
 
-## Verification status
-
-The previous automated checks are being replaced. Independent captures, arrival cutoffs, file protection, link-loss cleanup, recording during send interruptions and signal-field interpretation remain behaviours to verify. See the [testing status](../../../docs/TESTING.md).
