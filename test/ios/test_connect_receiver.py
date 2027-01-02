@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from ..utilities.ios.connect_receiver import choose_receiver
+from ..utilities.ios.device import choose_receiver
 
 
 class ChooseReceiverTests(unittest.TestCase):

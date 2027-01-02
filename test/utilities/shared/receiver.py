@@ -7,35 +7,12 @@ import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Protocol
+
+from .mobile_device import MobileDevice, UnsafeSession, receiver_matches
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "setup-parameters.json"
 MAP_WAIT_SECONDS = 10
 ERRORS = (ValueError, RuntimeError, OSError, subprocess.SubprocessError, EOFError)
-
-
-class UnsafeSession(RuntimeError):
-    """Do not disconnect or close a session that may be in active use."""
-
-
-class MobileDevice(Protocol):
-    """Timeouts are seconds. Never silently accept a missing acknowledgement."""
-
-    def build_install(self, *, no_launch: bool, skip_if_current: bool) -> None: ...
-    def launch(self) -> None: ...
-    def connected(self, timeout: int) -> bool:
-        """Return a validated current state, never a saved identity."""
-        ...
-    def connect(self, selector: str, timeout: int) -> None:
-        """Wait for a live receiver matching the selected name or native ID."""
-        ...
-    def disconnect(self, timeout: int) -> None:
-        """Verify disconnected, including when already disconnected."""
-        ...
-    def navigate(self, tab: str) -> None: ...
-    def close(self) -> None:
-        """Verify process exit."""
-        ...
 
 
 def log(message):
@@ -60,12 +37,6 @@ def resolve(platform, parameters, device_override, receiver_override):
     if not isinstance(receiver, str) or not receiver.strip():
         raise ValueError("Set receiver_id or pass --receiver.")
     return device.strip(), receiver.strip()
-
-
-def receiver_matches(response, selector):
-    return bool(selector) and any(isinstance(response.get(key), str)
-                                  and response[key].casefold() == selector.casefold()
-                                  for key in ("receiverID", "receiverName"))
 
 
 def cleanup(device: MobileDevice, report=log):
@@ -143,11 +114,11 @@ def main(platform=None):
         log(f"Starting {name} receiver workflow.")
         try:
             if name == "ios":
-                from ..ios.run_receiver_workflow import IOSDevice
+                from ..ios.device import IOSDevice
                 device = IOSDevice(identifier)
             else:
-                from ..android.run_receiver_workflow import AndroidDevice, Tablet
-                device = AndroidDevice(Tablet(identifier))
+                from ..android.device import AndroidDevice
+                device = AndroidDevice(identifier)
             workflow(device, selector, args.connection_timeout)
         except ERRORS as error:
             detail = str(error) if isinstance(error, (RuntimeError, TimeoutError)) else type(error).__name__

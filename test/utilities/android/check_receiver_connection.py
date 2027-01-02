@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Run the Android receiver check command."""
-if __package__:
-    from .receiver import cli
-else:
-    from receiver import cli
-
+"""Compatibility command. Implementation lives in device.py."""
 if __name__ == "__main__":
+    if not __package__:
+        import sys
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+        __package__ = "test.utilities.android"
+    from .device import cli
     raise SystemExit(cli("check"))

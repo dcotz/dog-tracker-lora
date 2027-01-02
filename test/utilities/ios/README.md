@@ -1,5 +1,7 @@
 # iOS device scripts
 
+[IOSDevice](device.py) implements the [common device interface](../shared/README.md). The commands below delegate to its methods in the same Python process.
+
 Run these commands from the repository root on macOS with Xcode installed. Installing to an iPhone requires it to be paired with Xcode, Developer Mode enabled, and valid development signing.
 
 ## Build and install
@@ -15,13 +17,13 @@ This builds the DogTracking app from the current checkout, installs it on one se
 With one available iPhone, the script selects it automatically. With multiple iPhones, it prompts for a number. For non-interactive use, pass the iPhone's UDID with `--device`:
 
 ```sh
-python3 test/utilities/ios/build_install.py --device 00008030-00091CCE11A3802E
+python3 test/utilities/ios/build_install.py --device IPHONE_UDID
 ```
 
 Use the UDID shown by `xcrun devicectl list devices` (not the menu number). A wrapper script can store it once and pass it to each operation:
 
 ```sh
-DEVICE_UDID="00008030-00091CCE11A3802E"
+DEVICE_UDID="IPHONE_UDID"
 python3 test/utilities/ios/build_install.py --device "$DEVICE_UDID"
 # Later, open or close the installed app without rebuilding:
 python3 test/utilities/ios/launch.py --device "$DEVICE_UDID"
@@ -42,21 +44,21 @@ Both support the same `--device UDID` option. Launch starts the installed app wi
 ## Scan for and connect to a receiver
 
 ```sh
-python3 test/utilities/ios/connect_receiver.py --device 00008030-00091CCE11A3802E
+python3 test/utilities/ios/connect_receiver.py --device IPHONE_UDID
 ```
 
-The script opens the Tracking tab with `navigate.py`, asks the iPhone app to scan, retrieves the results, and prompts you to choose a receiver in the terminal. It then asks the app to connect to the selected receiver. Scanning can take up to 15 seconds. The iPhone must have Bluetooth enabled and permission granted, and this command needs an interactive terminal. If a receiver is already connected, disconnect it in the app before scanning. Check the Tracking tab for the connection result.
+The script opens the Tracking tab directly, asks the iPhone app to scan, retrieves the results, and prompts you to choose a receiver in the terminal. It then asks the app to connect to the selected receiver. Scanning can take up to 15 seconds. The iPhone must have Bluetooth enabled and permission granted, and interactive selection needs a terminal. Pass `--receiver NAME` or a full peripheral UUID to select directly. If a receiver is already connected, disconnect it in the app before scanning. The command checks the live receiver identity before reporting success.
 
 Install the current app build on the iPhone first:
 
 ```sh
-python3 test/utilities/ios/build_install.py --device 00008030-00091CCE11A3802E
+python3 test/utilities/ios/build_install.py --device IPHONE_UDID
 ```
 
 ## Disconnect from a receiver
 
 ```sh
-python3 test/utilities/ios/disconnect_receiver.py --device 00008030-00091CCE11A3802E
+python3 test/utilities/ios/disconnect_receiver.py --device IPHONE_UDID
 ```
 
 The updated app build must be installed first. The script opens the Tracking tab and disconnects the active receiver if one is connected. This also stops Hiking Mode, but does not clear the saved receiver, so it remains available for Retry.
@@ -64,7 +66,7 @@ The updated app build must be installed first. The script opens the Tracking tab
 ## Check receiver connection
 
 ```sh
-python3 test/utilities/ios/check_receiver_connection.py --device 00008030-00091CCE11A3802E
+python3 test/utilities/ios/check_receiver_connection.py --device IPHONE_UDID
 ```
 
 The script reports whether Dog Tracking is running and connected to a receiver. It does not launch the app if it is not already running. Install the updated app build first.
@@ -102,7 +104,7 @@ venv/bin/python -m unittest \
 ## Navigate to a tab
 
 ```sh
-python3 test/utilities/ios/navigate.py --tab tracking --device 00008030-00091CCE11A3802E
+python3 test/utilities/ios/navigate.py --tab tracking --device IPHONE_UDID
 ```
 
 Supported tab names are `map`, `compass`, `tracking`, `status`, and `messages`. The navigation script does not build or install the app. After updating the app-side URL navigation support, run `build_install.py` once for that iPhone before using `navigate.py`.

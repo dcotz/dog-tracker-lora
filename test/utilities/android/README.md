@@ -1,5 +1,7 @@
 # Android device scripts
 
+[AndroidDevice](device.py) implements the [common device interface](../shared/README.md). The commands below delegate to its methods in the same Python process.
+
 Run from the repository root using Python 3.12 and an unlocked USB tablet with USB debugging authorised. See [Android setup](../../../apps/android/README.md) for JDK, SDK 35 and Platform Tools. The utilities find adb in common SDK locations. Keep Bluetooth, Location (Android 8–11) and the required permissions enabled. Leave the app untouched during testing. Use a dedicated bench with Hiking Mode stopped.
 
 ## Build and install
@@ -24,7 +26,7 @@ python3 test/utilities/android/launch.py --device SERIAL
 python3 test/utilities/android/close.py --device SERIAL
 ```
 
-Launch opens the installed app without building. Close force-stops it without uninstalling. The standalone close command can end a hike. Use only on an idle bench.
+Launch opens the installed app without building. Close force-stops it without uninstalling. Close checks Hiking Mode before stopping a running app and requires the debug interface. Use only on an idle bench.
 
 ## Scan for and connect to a receiver
 
@@ -51,7 +53,7 @@ python3 test/utilities/android/check_receiver_connection.py --device SERIAL
 
 Reports stopped, disconnected, connecting or connected without intentionally launching a stopped app. A verified disconnected state is a successful observation. Receiver scripts accept `--connection-timeout` in seconds for waits (default 60). A single ADB call may take up to 12 more seconds. Status is a snapshot. A local interactive terminal shows the connected name and full address. Redirected or unattended output omits both.
 
-The shared Android helper `receiver.py` handles ADB transport, response validation and device selection for the same commands as iOS. The debug APK alone contains ReceiverBench. An explicit ordered ADB broadcast requires Android's privileged DUMP permission. Replies carry unique request IDs and scan selection is bound to the original in-memory list for up to two minutes. No second BLE client, exported files or radio configuration are required. The scripts compare full Android Bluetooth addresses instead of iOS peripheral UUIDs. Keep the authorised computer trusted. Only the Map check uses the UI hierarchy.
+The Android implementation in `device.py` handles ADB transport, response validation and device selection for the same commands as iOS. The debug APK alone contains ReceiverBench. An explicit ordered ADB broadcast requires Android's privileged DUMP permission. Replies carry unique request IDs and scan selection is bound to the original in-memory list for up to two minutes. No second BLE client, exported files or radio configuration are required. The scripts compare full Android Bluetooth addresses instead of iOS peripheral UUIDs. Keep the authorised computer trusted. Only the Map check uses the UI hierarchy.
 
 Successful helper commands other than build/install stay quiet; build/install output remains streamed. If a captured helper fails or times out, its stdout and stderr are replayed before the failure is reported, so diagnostics remain available in VS Code. Receiver identities stay masked in non-interactive output.
 

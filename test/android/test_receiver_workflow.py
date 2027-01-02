@@ -7,9 +7,9 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, call, patch
 
-from test.utilities.android import receiver as r
-from test.utilities.android import run_receiver_workflow as w
-from test.utilities.android.receiver import Tablet, decode, select_receiver, validate_devices, validate_status
+from test.utilities.android import device as r
+from test.utilities.shared import receiver as w
+from test.utilities.android.device import AndroidDevice, decode, select_receiver, validate_devices, validate_status
 
 from test.utilities.android.run_receiver_workflow import (
     load_parameters,
@@ -85,15 +85,15 @@ class ProtocolTests(unittest.TestCase):
         t = Mock()
         t.safe.return_value = dict(connected=True, pending=False, receiverID="02:00:00:00:01:02")
         with self.assertRaisesRegex(RuntimeError, "different receiver"):
-            Tablet.wait(t, 60, True, "02:01:00:00:01:02")
+            AndroidDevice.wait(t, 60, True, "02:01:00:00:01:02")
 
     def test_initial_sync_and_timeout(self):
         t = Mock()
         t.safe.side_effect = [dict(pending=True), dict(pending=False, connected=False)]
         with patch.object(r.time, "monotonic", return_value=10000), patch.object(r.time, "sleep"):
-            self.assertFalse(r.Tablet.wait(t, 60)["connected"])
+            self.assertFalse(r.AndroidDevice.wait(t, 60)["connected"])
         with patch.object(r.time, "monotonic", side_effect=[10000, 10061]), self.assertRaises(TimeoutError):
-            r.Tablet.wait(t, 60)
+            r.AndroidDevice.wait(t, 60)
 
     def test_private_override(self):
         params = dict(android_id="tablet", receiver_id="shared", android_receiver_id="local")
@@ -112,8 +112,8 @@ class UtilityLoggingTests(unittest.TestCase):
             redirect_stdout(stdout),
             redirect_stderr(stderr),
         ):
-            with self.assertRaisesRegex(RuntimeError, "launch.py failed with exit 1"):
-                r.utility("launch.py", "tablet")
+            with self.assertRaisesRegex(RuntimeError, "launch failed with exit 1"):
+                r.run_adb("launch", ["adb", "shell", "am", "start"])
         self.assertEqual(stdout.getvalue(), "launch detail\n")
         self.assertEqual(stderr.getvalue(), "ADB error\n")
 
@@ -125,7 +125,7 @@ class UtilityLoggingTests(unittest.TestCase):
             redirect_stdout(stdout),
             redirect_stderr(stderr),
         ):
-            r.utility("launch.py", "tablet")
+            r.run_adb("launch", ["adb", "shell", "am", "start"])
         self.assertEqual(stdout.getvalue(), "")
         self.assertEqual(stderr.getvalue(), "")
 
@@ -140,7 +140,7 @@ class UtilityLoggingTests(unittest.TestCase):
             redirect_stderr(stderr),
         ):
             with self.assertRaises(r.subprocess.TimeoutExpired):
-                r.utility("launch.py", "tablet")
+                r.run_adb("launch", ["adb", "shell", "am", "start"])
         self.assertEqual(stdout.getvalue(), "partial output\n")
         self.assertEqual(stderr.getvalue(), "partial error\n")
 
@@ -148,43 +148,48 @@ class UtilityLoggingTests(unittest.TestCase):
 class WorkflowTests(unittest.TestCase):
     def test_workflow_both_branches(self):
         for connected in (True, False):
-            t = Mock(serial="tablet")
-            t.running.side_effect = [False, True, False]
-            t.wait.return_value = dict(connected=connected)
-            with patch.object(w, "utility") as run, patch.object(w.time, "sleep") as sleep, patch.object(w, "log"):
-                w.workflow(t, "Test", 60)
-                self.assertEqual(sleep.call_args_list, [call(1)] * 10)
-                self.assertEqual(run.call_args_list, [
-                    call("build_install.py", "tablet", "--no-launch", "--skip-if-current"),
-                    call("launch.py", "tablet"), call("close.py", "tablet")])
-                self.assertEqual(t.connect.call_count, int(not connected))
-                self.assertEqual(t.disconnect.call_count, 2 if connected else 1)
-                self.assertEqual(t.open.call_args_list, [call(), call("map")])
+            t = object.__new__(AndroidDevice)
+            t.wait = Mock(return_value=dict(connected=connected))
+            t.navigate = Mock()
+            t.build_install, t.launch, t.close = Mock(), Mock(), Mock()
+            t.connect, t.disconnect = Mock(), Mock()
+            sleep = Mock()
+            w.workflow(t, "Test", 60, report=Mock(), sleep=sleep)
+            self.assertEqual(sleep.call_args_list, [call(1)] * 10)
+            t.build_install.assert_called_once_with(no_launch=True, skip_if_current=True)
+            t.launch.assert_called_once()
+            t.close.assert_called_once()
+            self.assertEqual(t.connect.call_count, int(not connected))
+            self.assertEqual(t.disconnect.call_count, 2 if connected else 1)
+            self.assertEqual(t.navigate.call_args_list, [call("tracking"), call("map")])
 
     def test_failed_disconnect_still_attempts_close(self):
         t = Mock()
         t.disconnect.side_effect = TimeoutError()
-        with patch.object(w, "close") as close, patch.object(w, "log"):
-            w.cleanup(t)
-            close.assert_called_once_with(t)
+        w.cleanup(t, Mock())
+        t.close.assert_called_once()
 
     def test_active_hike_is_untouched(self):
-        t = Mock()
-        t.safe.side_effect = w.HikingActive()
-        with patch.object(w, "utility") as run, patch.object(w, "log"), self.assertRaises(w.HikingActive):
-            w.workflow(t, "Test", 60)
-        self.assertEqual(run.call_count, 1)
+        t = object.__new__(AndroidDevice)
+        t.serial = "test"
+        t.command = Mock(return_value="versionCode=6")
+        t.running = Mock(return_value=True)
+        t.status = Mock(return_value={"hiking": True})
+        t.launch, t.disconnect = Mock(), Mock()
+        with patch.object(r, "is_current_app", return_value=True), self.assertRaises(r.HikingActive):
+            w.workflow(t, "Test", 60, report=Mock())
+        t.launch.assert_not_called()
         t.disconnect.assert_not_called()
 
     def test_timeout_cleanup_never_resends(self):
         t = Mock()
-        t.wait.return_value = dict(connected=False)
+        t.connected.return_value = False
         t.connect.side_effect = TimeoutError()
-        with patch.object(w, "close") as close, patch.object(w, "utility"), patch.object(w, "log"), self.assertRaises(TimeoutError):
-            w.workflow(t, "Test", 60)
+        with self.assertRaises(TimeoutError):
+            w.workflow(t, "Test", 60, report=Mock())
         t.connect.assert_called_once()
         t.disconnect.assert_called_once_with(15)
-        close.assert_called_once()
+        t.close.assert_called_once()
 
 
 if __name__ == "__main__":

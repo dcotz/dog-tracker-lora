@@ -1,6 +1,6 @@
 # Mobile receiver tests
 
-Write a scenario once against [MobileDevice](utilities/shared/receiver.py). The platform adapters implement the operations using the existing [iOS utilities](utilities/ios/README.md) and [Android utilities](utilities/android/README.md). The scripts need Python 3.12 and the native tools described in those guides. Run from the repository root with the project environment activated.
+Write a scenario once against [MobileDevice](utilities/shared/mobile_device.py). The [iOS class](utilities/ios/device.py) and [Android class](utilities/android/device.py) call native tools directly. See the [interface guide](utilities/shared/README.md), [iOS setup](utilities/ios/README.md) and [Android setup](utilities/android/README.md). The scripts need Python 3.12 and the native tools described in those guides. Run from the repository root with the project environment activated.
 
 ## Offline checks
 
@@ -38,6 +38,6 @@ Use `--config PATH` for a different private file. Single-platform runs also acce
 
 Android build/install streams output. Other Android helpers stay quiet on success and replay captured stdout and stderr on failure or timeout.
 
-The scenario lives in one place. Each adapter owns its commands, status validation and identity checks. iOS uses app URLs and request-correlated status. Android uses the privileged debug receiver and checks the Map control. iOS checks navigation command success only. Neither test verifies map tiles or GPS accuracy.
+The [scenario](utilities/shared/receiver.py) lives in one place. Each adapter owns its commands, status validation and identity checks. iOS uses app URLs and request-correlated status. Android uses the privileged debug receiver and checks the Map control. iOS checks navigation command success only. Neither test verifies map tiles or GPS accuracy.
 
 `--connection-timeout` defaults to 60 seconds per transition. Android scanning has a separate interval with the same limit. Native commands can add time. A failure after launch triggers independent disconnect and close attempts unless unsafe. Check the bench if cleanup fails. Exit codes are 0 for success, 1 for a failed device run and 2 for invalid arguments or setup. Existing platform CLI and physical unittest commands delegate to the same scenario.
