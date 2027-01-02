@@ -1,1 +1,1 @@
-"""Shared support for real-hardware mobile workflow tests."""
+"""Ordered unittest steps inherited by both platforms. Keep assertions here."""

@@ -136,6 +136,10 @@ struct TrackingView: View {
             chatPath = []
             tab = .tracking
             radio.disconnect()
+        #if DEBUG
+        case "nodes", "hide", "show", "profiles", "chat":
+            handleNodeRequest(url)
+        #endif
         case "connection-status":
             let requestID = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first(where: { $0.name == "request" })?.value ?? ""
@@ -144,6 +148,111 @@ struct TrackingView: View {
             return
         }
     }
+
+    #if DEBUG
+    @State private var addedProfiles: Set<UInt32> = []
+
+    private func profileRequest(_ url: URL, result: inout [String: Any]) {
+        let ids: ClosedRange<UInt32> = 0x1234abcd...0x1234abcf
+        let parts = url.pathComponents
+        guard parts.count >= 2 else { return }
+        if parts[1] != "list" {
+            guard parts.count == 6, let id = TrackerProfile.parse(parts[2]), ids.contains(id),
+                  let kind = TrackerProfile.Kind(rawValue: parts[3]), !parts[4].isEmpty,
+                  let tint = TrackerProfile.Tint(rawValue: parts[5]) else { return }
+            let entry = TrackerProfile(id: id, name: parts[4], tint: tint, category: kind)
+            switch parts[1] {
+            case "add":
+                guard radio.connected, id != radio.localID else { return }
+                let existed = profiles.profile(for: id) != nil
+                if profiles.save(entry, replacing: nil, live: radio.reading, select: false) {
+                    addedProfiles.insert(id)
+                    result["result"] = "saved"
+                } else if existed {
+                    result["result"] = "duplicate"
+                }
+            case "remove":
+                if let current = profiles.profile(for: id) {
+                    guard addedProfiles.contains(id), current.kind == kind, current.tint == tint,
+                          current.name == entry.name, profiles.remove(id) else { return }
+                    addedProfiles.remove(id)
+                    result["result"] = "removed"
+                } else {
+                    result["result"] = "absent"
+                }
+            default: return
+            }
+        }
+        result["ids"] = profiles.items.map(\.id)
+        result["profiles"] = profiles.items.filter { ids.contains($0.id) }.map {
+            "\(String($0.id, radix: 16))/\($0.kind.rawValue)/\($0.name)/\($0.tint.rawValue)"
+        }
+    }
+
+    @State private var chatProbe: (id: UUID, station: UInt32, prior: Set<UUID>, expected: String)?
+
+    private func chatRequest(_ url: URL, result: inout [String: Any]) {
+        guard radio.connected, let local = radio.localID,
+              let chat = radio.chats.first(where: { $0.slot == 1 }) else { return }
+        let parts = url.pathComponents
+        guard parts.count >= 2 else { return }
+        if parts[1] == "open" {
+            chatPath = [chat.id]
+            chatProbe = nil
+        }
+        guard chatPath.last == chat.id else { return }
+        result["channel"] = chat.name
+        result["local"] = local
+        let timestamp = #"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$"#
+        if parts[1] == "arm", parts.count == 4, let station = TrackerProfile.parse(parts[2]),
+           parts[3].range(of: timestamp, options: .regularExpression) != nil {
+            let expected = "Test Message for base station to [iOS] [\(parts[3])]"
+            result["expected"] = expected
+            chatProbe = (chat.id, station, Set(chat.messages.map(\.id)), expected)
+        } else if let probe = chatProbe, probe.id == chat.id,
+                  let incoming = chat.messages.last(where: {
+                      $0.sender == probe.station && !probe.prior.contains($0.id) &&
+                      $0.text == probe.expected
+                  }) {
+            result["received"] = incoming.text
+            if parts[1] == "reply", parts.count == 3,
+               parts[2].range(of: timestamp, options: .regularExpression) != nil {
+                chatProbe = nil
+                let reply = "Test Message from [iOS] to base station [\(parts[2])]"
+                result["submitted"] = radio.sendText(reply, to: chat.id) == nil
+            }
+        }
+    }
+
+    private func handleNodeRequest(_ url: URL) {
+        guard let request = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first(where: { $0.name == "request" })?.value,
+              UUID(uuidString: request) != nil else { return }
+        var result: [String: Any] = ["requestID": request]
+        if radio.hiking || radio.recovery != nil {
+            result["unsafe"] = true
+        } else if url.host == "chat", tab == .messages {
+            chatRequest(url, result: &result)
+        } else if url.host == "profiles", tab == .tracking {
+            profileRequest(url, result: &result)
+        } else if url.host == "nodes", tab == .map, let markers = TrackerMap.drawnNodeIDs {
+            result["configured"] = profiles.items.map(\.id)
+            result["markers"] = markers
+        } else if tab == .status, let id = UInt32(url.lastPathComponent),
+                  url.host == "show" || url.host == "hide" {
+            TrackerStatus.visibilityBinding(profiles, id: id).wrappedValue = url.host == "show"
+            result["shown"] = profiles.profile(for: id)?.shownOnMap
+        }
+        do {
+            let directory = try FileManager.default.url(for: .applicationSupportDirectory,
+                in: .userDomainMask, appropriateFor: nil, create: true)
+            try JSONSerialization.data(withJSONObject: result)
+                .write(to: directory.appendingPathComponent("receiver-nodes.json"), options: .atomic)
+        } catch {
+            print("Node request failed: \(error)")
+        }
+    }
+    #endif
 
     private func openAlert() {
         if alerts.openTracking {

@@ -195,6 +195,7 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         app.foreground = true
+        app.currentActivity = java.lang.ref.WeakReference(this)
         app.sensors.update()
         if (app.ready) app.ble.drain()
         if (db.error.isNotBlank()) db.save()
@@ -293,7 +294,7 @@ class MainActivity : Activity() {
 
     private fun mapPage(): View {
         val panel = FrameLayout(this)
-        val map = FieldMap(this, app)
+        val map = FieldMap(this, app).apply { tag = "field-map" }
         val maps = app.maps
         fun overlay(view: View, gravity: Int, w: Int = -2, h: Int = -2) {
             panel.addView(

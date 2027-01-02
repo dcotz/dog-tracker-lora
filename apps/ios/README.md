@@ -1,6 +1,6 @@
 # Dog Tracking for iPhone
 
-**1.3.2 (build 42)** · Installation and technical guide · iPhone running iOS 16 or later
+**1.3.7 (build 47)** · Installation and technical guide · iPhone running iOS 16 or later
 
 **[Read the Dog Tracking user manual](USER_GUIDE.md)** · [Quick start](USER_GUIDE.md#quick-start) · [Handheld connection](USER_GUIDE.md#handheld-connection) · [Position and age](USER_GUIDE.md#position-and-age) · [Troubleshooting](USER_GUIDE.md#troubleshooting)
 

@@ -19,6 +19,7 @@ class Tracker : Application() {
     val alerts by lazy { Alerts(this) }
     val handler = Handler(Looper.getMainLooper())
     var foreground = false
+    var currentActivity = java.lang.ref.WeakReference<MainActivity>(null)
     var auto = true
     var fast = true
     var ready = false
