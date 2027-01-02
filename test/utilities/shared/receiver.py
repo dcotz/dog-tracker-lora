@@ -31,11 +31,12 @@ def resolve(platform, parameters, device_override, receiver_override):
         raise ValueError("Expected a JSON object.")
     key = {"ios": "iphone_id", "android": "android_id"}[platform]
     device = device_override or parameters.get(key)
-    receiver = receiver_override or parameters.get(platform + "_receiver_id", parameters.get("receiver_id"))
+    receiver_key = platform + "_receiver_id"
+    receiver = receiver_override or parameters.get(receiver_key)
     if not isinstance(device, str) or not device.strip():
         raise ValueError(f"Set {key} or pass --device.")
     if not isinstance(receiver, str) or not receiver.strip():
-        raise ValueError("Set receiver_id or pass --receiver.")
+        raise ValueError(f"Set {receiver_key} or pass --receiver.")
     return device.strip(), receiver.strip()
 
 
@@ -65,12 +66,17 @@ def workflow(device: MobileDevice, receiver: str, timeout: int, *, report=log, s
         report("[3/6] Check the current receiver connection.")
         connected = device.connected(timeout)
         if connected is True:
-            report("[3.1/6] A receiver is connected. Disconnect it.")
-            device.disconnect(timeout)
-        elif connected is False:
-            report("[3.2/6] No receiver is connected. Connect to the configured receiver.")
+            current = device.status()
+            if current["connected"] and receiver_matches(current, receiver):
+                report("[3.1/6] The configured receiver is already connected.")
+            else:
+                report("[3.1/6] A different receiver is connected. Disconnect it.")
+                device.disconnect(timeout)
+                connected = False
+        if connected is False:
+            report("[3.2/6] Connect to the configured receiver.")
             device.connect(receiver, timeout)
-        else:
+        elif connected is not True:
             raise RuntimeError("Invalid connection state.")
         report("[4/6] Open the Map tab and wait 10 seconds.")
         device.navigate("map")

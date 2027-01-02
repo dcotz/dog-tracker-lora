@@ -65,11 +65,11 @@ This command uses the [shared mobile scenario](../../README.md) with the same si
 python3 test/run_receiver_workflow.py --platform android
 ```
 
-Use the ignored `test/setup-parameters.json` shared with [iOS](../ios/README.md). Set `android_id` to the ADB serial. Use `receiver_id` for a shared name, or `android_receiver_id` for the Android receiver's exact advertised name or address. Never commit the file. Options are `--config PATH`, `--device SERIAL`, `--receiver NAME` and `--connection-timeout 60`. CLI overrides take precedence. Supplying both identifiers works without the default file.
+Use the ignored `test/setup-parameters.json` shared with [iOS](../ios/README.md). Set `android_id` to the ADB serial and `android_receiver_id` to the exact advertised receiver name or full Bluetooth address. The iOS and Android selectors are independent; use the same exact advertised name on both if available. Never commit the file. Options are `--config PATH`, `--device SERIAL`, `--receiver NAME` and `--connection-timeout 60`. CLI overrides take precedence.
 
 1. Build and install with both skip flags.
 2. Launch.
-3. Check connection after any automatic startup sync. Step 3.1 disconnects an existing receiver even if different from the configured one. Step 3.2 connects the selected receiver only when initially disconnected.
+3. Check connection after any automatic startup sync. Keep the receiver if it matches `android_receiver_id`; otherwise disconnect the existing receiver and connect the configured target.
 4. Verify Map controls and wait ten seconds.
 5. Disconnect and verify.
 6. Close and verify process exit.
