@@ -21,6 +21,14 @@ struct TrackerMap: View {
         span: .init(latitudeDelta: 150, longitudeDelta: 350)
     )
 
+    #if DEBUG
+    @MainActor private static weak var benchMap: MKMapView?
+    @MainActor static var drawnNodeIDs: [UInt32]? {
+        guard let map = benchMap, map.window != nil else { return nil }
+        return map.annotations.compactMap { ($0 as? MapSurface.Point)?.nodeID }
+    }
+    #endif
+
     private struct Pin {
         let coordinate: CLLocationCoordinate2D
         let target: MeshReceiver.Reading?
@@ -256,6 +264,9 @@ struct TrackerMap: View {
 
         func makeUIView(context: Context) -> MKMapView {
             let map = MKMapView()
+            #if DEBUG
+            TrackerMap.benchMap = map
+            #endif
             maps.map = map
             let coordinator = context.coordinator
             map.delegate = coordinator
@@ -300,6 +311,9 @@ struct TrackerMap: View {
             }
             for pin in pins {
                 let point = coordinator.points[pin.id] ?? Point()
+                #if DEBUG
+                point.nodeID = pin.id
+                #endif
                 point.content = marker(pin)
                 point.coordinate = pin.coordinate
                 if coordinator.points[pin.id] == nil {
@@ -312,6 +326,9 @@ struct TrackerMap: View {
         }
 
         final class Point: MKPointAnnotation {
+            #if DEBUG
+            var nodeID: UInt32?
+            #endif
             var content = AnyView(EmptyView())
         }
 

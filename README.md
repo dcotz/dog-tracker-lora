@@ -8,7 +8,7 @@ See the [migration guide](docs/MIGRATION.md) for old and new paths. Each compone
 
 | Component | Start here |
 |---|---|
-| Android 8.1+ · 0.1.5 (6) | [GPS source and restoration](apps/android/USER_GUIDE.md#gps-and-safety) · [Failed saves](apps/android/USER_GUIDE.md#if-settings-cannot-be-saved) · [Android Studio setup](apps/android/README.md#build-and-run) · [Mobile receiver tests](test/README.md) · [Release signing](apps/android/README.md#optional-release-signing) · [User guide](apps/android/USER_GUIDE.md) |
+| Android 8.1+ · 0.1.6 (7) | [GPS source and restoration](apps/android/USER_GUIDE.md#gps-and-safety) · [Failed saves](apps/android/USER_GUIDE.md#if-settings-cannot-be-saved) · [Android Studio setup](apps/android/README.md#build-and-run) · [Mobile receiver tests](test/README.md) · [Release signing](apps/android/README.md#optional-release-signing) · [User guide](apps/android/USER_GUIDE.md) |
 | iPhone | [Xcode project and signing](apps/ios/README.md) |
 | Desktop | [Mesh Toolkit and standalone commands](apps/desktop/README.md) |
 | Web dashboard 0.2.5 | [Server setup](backend/tracking_service/README.md) · [Receiver password recovery](backend/tracking_service/README.md#reset-a-forgotten-receiver-password) · [Maps, optional route history and receiver settings](apps/web/README.md) |
@@ -28,6 +28,10 @@ Use [trusted LAN access](backend/tracking_service/README.md#trusted-lan-access) 
 **[User manual](apps/ios/USER_GUIDE.md)** · [Quick start](apps/ios/USER_GUIDE.md#quick-start) · [Map controls](apps/ios/USER_GUIDE.md#map-controls) · [Troubleshooting](apps/ios/USER_GUIDE.md#troubleshooting)
 
 [Fast connection](apps/ios/USER_GUIDE.md#fast-connection-and-node-downloads) skips the remote directory by default. In **Tracking → Handheld receiver**, tap **Download node database** to load names on demand.
+
+**1.3.3 (build 43) · Map visibility testing**
+
+The [mobile workflows](test/README.md#disable-node) check the installed build before testing each configured node’s Show on Map setting.
 
 **1.3.2 (build 42) · Message interruption diagnostics**
 

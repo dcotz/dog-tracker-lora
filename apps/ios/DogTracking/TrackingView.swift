@@ -136,6 +136,10 @@ struct TrackingView: View {
             chatPath = []
             tab = .tracking
             radio.disconnect()
+        #if DEBUG
+        case "nodes", "hide", "show":
+            handleNodeRequest(url)
+        #endif
         case "connection-status":
             let requestID = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first(where: { $0.name == "request" })?.value ?? ""
@@ -144,6 +148,33 @@ struct TrackingView: View {
             return
         }
     }
+
+    #if DEBUG
+    private func handleNodeRequest(_ url: URL) {
+        guard let request = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first(where: { $0.name == "request" })?.value,
+              UUID(uuidString: request) != nil else { return }
+        var result: [String: Any] = ["requestID": request]
+        if radio.hiking || radio.recovery != nil {
+            result["unsafe"] = true
+        } else if url.host == "nodes", tab == .map, let markers = TrackerMap.drawnNodeIDs {
+            result["configured"] = profiles.items.map(\.id)
+            result["markers"] = markers
+        } else if tab == .status, let id = UInt32(url.lastPathComponent),
+                  url.host == "show" || url.host == "hide" {
+            TrackerStatus.visibilityBinding(profiles, id: id).wrappedValue = url.host == "show"
+            result["shown"] = profiles.profile(for: id)?.shownOnMap
+        }
+        do {
+            let directory = try FileManager.default.url(for: .applicationSupportDirectory,
+                in: .userDomainMask, appropriateFor: nil, create: true)
+            try JSONSerialization.data(withJSONObject: result)
+                .write(to: directory.appendingPathComponent("receiver-nodes.json"), options: .atomic)
+        } catch {
+            print("Node request failed: \(error)")
+        }
+    }
+    #endif
 
     private func openAlert() {
         if alerts.openTracking {

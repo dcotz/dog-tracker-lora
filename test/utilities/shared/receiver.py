@@ -56,7 +56,7 @@ def cleanup(device: MobileDevice, report=log):
 
 
 def phase_build_install(device: MobileDevice, report=log):
-    report("[1/6] Build and install the app.")
+    report("[1/6] Check installed version and build. Install the project build if needed.")
     device.build_install(no_launch=True, skip_if_current=True)
 
 

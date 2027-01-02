@@ -30,6 +30,7 @@ class FieldMap(context: Context, val app: Tracker) : View(context) {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val hits = mutableMapOf<Long, PointF>()
+    internal val drawnNodeIds get() = hits.keys.toList()
     private var previous: Set<Long>? = null
     private var reset = -1
     private var source = ""

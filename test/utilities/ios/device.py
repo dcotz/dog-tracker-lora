@@ -263,8 +263,8 @@ class IOSDevice:
         self.identifier = device.identifier if device else None
 
     def build_install(self, *, no_launch=False, skip_if_current=False):
-        if self.identifier and skip_if_current and is_current_app(
-                installed_app_version(self.identifier), project_app_version()):
+        project = project_app_version() if self.identifier and skip_if_current else None
+        if project and is_current_app(installed_app_version(self.identifier), project):
             print("iOS build is current. Skipping build and installation.")
         else:
             destination = "generic/platform=iOS" if self.identifier else "generic/platform=iOS Simulator"
@@ -282,6 +282,8 @@ class IOSDevice:
                 raise RuntimeError("Expected iOS app bundle was not produced.")
             run(["xcrun", "devicectl", "device", "install", "app", "--device",
                  self.identifier, str(app)], "iOS install", 120)
+            if project and not is_current_app(installed_app_version(self.identifier), project):
+                raise RuntimeError(f"iOS installation did not match expected version and build {project}.")
         if not no_launch:
             self.launch()
 
@@ -295,6 +297,20 @@ class IOSDevice:
         if tab not in TABS:
             raise ValueError("Invalid tab")
         self.launch(f"dogtracking://tab/{tab}")
+
+    def node_request(self, action):
+        response = self.response(action, "receiver-nodes.json", 20)
+        if response.get("unsafe"):
+            raise UnsafeSession("Hiking Mode active.")
+        return response
+
+    def map_nodes(self):
+        return self.node_request("nodes")
+
+    def set_node_visible(self, node, shown):
+        action = "show" if shown else "hide"
+        if self.node_request(f"{action}/{node}").get("shown") is not shown:
+            raise RuntimeError(f"Status did not confirm visibility for {node}.")
 
     def running(self):
         return app_process_id(self.identifier) is not None

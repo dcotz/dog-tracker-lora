@@ -1,6 +1,8 @@
 # Real-hardware mobile receiver test
 
-The discovered suite contains six ordered physical workflow phases under each platform. The iOS and Android classes use the same phase implementations from [receiver_workflow_steps.py](shared/receiver_workflow_steps.py), the [shared MobileDevice contract](utilities/shared/mobile_device.py), and each platform's native adapter. No mocks, simulators, or offline substitutes are used by the test suite.
+Each platform has a six-phase receiver workflow and a separate seven-phase node visibility workflow. The iOS and Android classes use the same phase implementations from [receiver_workflow_steps.py](shared/receiver_workflow_steps.py), the [shared MobileDevice contract](utilities/shared/mobile_device.py), and each platform's native adapter. No mocks, simulators, or offline substitutes are used by the test suite.
+
+Every workflow first compares the installed version and build number with the local project. A match skips installation. A missing or mismatched app triggers a debug build and installation, followed by another version check. Close the Android app before replacing an older build.
 
 Run from the repository root with the project environment activated:
 
@@ -17,7 +19,22 @@ venv/bin/python -m unittest test.ios.test_ios_receiver_workflow -v
 venv/bin/python -m unittest test.android.test_android_receiver_workflow -v
 ```
 
-For one combined run that preflights both devices first:
+## Disable node
+
+Start with the app closed, Hiking Mode stopped, and at least one configured profile. Every profile must have Show on Map enabled and a live or saved position. Run the entire class on the desired device.
+
+```sh
+venv/bin/python -m unittest test.ios.test_ios_disable_node -v
+venv/bin/python -m unittest test.android.test_android_disable_node -v
+```
+
+After the version check, this workflow connects to the configured receiver and checks the initial Map markers. It disables each node from Status and checks the exact remaining marker IDs after every change, down to an empty set. It restores the switches, verifies the full set, disconnects and closes the app. A failed check also triggers an attempt to restore changed nodes unless the session is unsafe.
+
+Android uses the Status switch and the map's drawn marker IDs. iOS uses the Status toggle binding and MapKit annotations. The owner marker is excluded. These checks do not verify screen pixels or whether pins are within the current viewport.
+
+## Receiver workflow
+
+For one combined run of the original receiver workflow that preflights both devices first:
 
 ```sh
 venv/bin/python test/run_receiver_workflow.py --platform both

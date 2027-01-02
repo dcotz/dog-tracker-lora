@@ -20,7 +20,7 @@ from test.utilities.shared.receiver import (
 )
 
 
-class ReceiverWorkflowSteps:
+class SharedReceiverSteps:
     """Expose the same ordered physical workflow phases for either platform."""
 
     platform: ClassVar[str]
@@ -36,8 +36,6 @@ class ReceiverWorkflowSteps:
         "test_02_launch_app",
         "test_03_connect_configured_receiver",
         "test_04_open_map",
-        "test_05_disconnect_receiver",
-        "test_06_close_app",
     )
 
     @classmethod
@@ -51,7 +49,7 @@ class ReceiverWorkflowSteps:
 
     @classmethod
     def tearDownClass(cls) -> None:
-        if cls.started and "test_06_close_app" not in cls.completed_phases:
+        if cls.started and cls.phase_methods[-1] not in cls.completed_phases:
             cleanup(cls.device)
         super().tearDownClass()
 
@@ -85,10 +83,24 @@ class ReceiverWorkflowSteps:
         phase_map(self.device, self.receiver_id)
         self.complete_phase()
 
-    def test_05_disconnect_receiver(self) -> None:
+    def disconnect_receiver(self) -> None:
         phase_disconnect(self.device, self.timeout)
         self.complete_phase()
 
-    def test_06_close_app(self) -> None:
+    def close_app(self) -> None:
         phase_close(self.device)
         self.complete_phase()
+
+
+class ReceiverWorkflowSteps(SharedReceiverSteps):
+    phase_methods = (
+        *SharedReceiverSteps.phase_methods,
+        "test_05_disconnect_receiver",
+        "test_06_close_app",
+    )
+
+    def test_05_disconnect_receiver(self):
+        self.disconnect_receiver()
+
+    def test_06_close_app(self):
+        self.close_app()

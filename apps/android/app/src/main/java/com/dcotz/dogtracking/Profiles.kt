@@ -328,7 +328,7 @@ fun MainActivity.statusPage(): View {
             addView(
                 toggle("Show on Map", p.visible) {
                     db.commitSettings { profiles[profiles.indexOf(p)] = p.copy(visible = it) }
-                }
+                }.apply { tag = "visibility-${p.number}" }
             )
             if (!p.visible) continue
             fun saved(t: Long?) = if (!app.ready || (t ?: 0) < app.started) " · Saved" else ""

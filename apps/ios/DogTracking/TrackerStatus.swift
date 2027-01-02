@@ -151,6 +151,13 @@ struct TrackerStatus: View {
         return parts.joined(separator: " • ")
     }
 
+    static func visibilityBinding(_ profiles: TrackerProfiles, id: UInt32) -> Binding<Bool> {
+        Binding(
+            get: { profiles.profile(for: id)?.shownOnMap ?? false },
+            set: { profiles.setShownOnMap($0, for: id) }
+        )
+    }
+
     private func row(_ profile: TrackerProfile, now: Date) -> some View {
         let live = radio.reading.flatMap { $0.sender == profile.id ? $0 : nil }
         let reading = live ?? profile.last
@@ -161,10 +168,7 @@ struct TrackerStatus: View {
                 Spacer()
                 Text(TrackerProfile.label(profile.id)).font(.caption.monospaced())
             }
-            Toggle("Show on Map", isOn: Binding(
-                get: { profiles.profile(for: profile.id)?.shownOnMap ?? false },
-                set: { profiles.setShownOnMap($0, for: profile.id) }
-            ))
+            Toggle("Show on Map", isOn: Self.visibilityBinding(profiles, id: profile.id))
             .toggleStyle(.switch)
             .accessibilityLabel("Show \(profile.name) on Map")
             if profile.shownOnMap {

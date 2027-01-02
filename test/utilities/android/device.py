@@ -260,6 +260,10 @@ class AndroidDevice:
                 return
             subprocess.run([self.adb, "-s", self.serial, "install", "-r", str(APK)],
                            timeout=180, check=True)
+            if skip_if_current:
+                installed = installed_app_version(self.command("shell", "dumpsys", "package", PACKAGE))
+                if not is_current_app(installed, project):
+                    raise RuntimeError(f"Android installation did not match expected version and build {project}.")
         if not no_launch:
             self.launch()
 
@@ -307,7 +311,7 @@ class AndroidDevice:
             raise RuntimeError("Cannot determine app process state.")
         return True
 
-    def request(self, op, scan=None, index=None):
+    def request(self, op, scan=None, index=None, *, node=None):
         request = uuid.uuid4().hex
         args = ["shell", "am", "broadcast", "-n", PACKAGE + "/.ReceiverBench",
                 "-a", PACKAGE + ".RECEIVER_BENCH", "--es", "op", op, "--es", "request", request]
@@ -315,7 +319,17 @@ class AndroidDevice:
             args.extend(["--es", "scan", scan])
         if index is not None:
             args.extend(["--es", "index", str(index)])
+        if node is not None:
+            args.extend(["--es", "node", str(node)])
         return decode(self.command(*args), request, scan)
+
+    def map_nodes(self):
+        return self.request("nodes")
+
+    def set_node_visible(self, node, shown):
+        response = self.request("show" if shown else "hide", node=node)
+        if response.get("shown") is not shown:
+            raise RuntimeError(f"Status did not confirm visibility for {node}.")
 
     def status(self):
         return validate_status(self.request("status"))

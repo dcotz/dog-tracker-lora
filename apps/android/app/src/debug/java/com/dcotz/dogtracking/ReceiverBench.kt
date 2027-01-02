@@ -50,6 +50,27 @@ class ReceiverBench : BroadcastReceiver() {
             return
         }
         check(app.hike == null && app.recovery == null) { "Hiking Mode active" }
+        if (op == "nodes" || op == "hide" || op == "show") {
+            val activity = app.currentActivity.get() ?: error("No activity")
+            check(app.foreground)
+            val root = activity.window.decorView
+            if (op == "nodes") {
+                val map = root.findViewWithTag<FieldMap>("field-map") ?: error("Map unavailable")
+                check(activity.tab == 0 && map.isShown)
+                out.put("configured", JSONArray(app.store.profiles.map { it.number }))
+                    .put("markers", JSONArray(map.drawnNodeIds))
+            } else {
+                check(activity.tab == 3)
+                val node = intent.getStringExtra("node")?.toLongOrNull() ?: error("Missing node")
+                val toggle = root.findViewWithTag<android.widget.Switch>("visibility-$node")
+                    ?: error("No Status switch")
+                val shown = op == "show"
+                if (toggle.isChecked != shown) toggle.performClick()
+                check(app.store.profiles.any { it.number == node && it.visible == shown })
+                out.put("shown", shown)
+            }
+            return
+        }
         if (op == "disconnect") {
             scanID = ""
             app.auto = false
