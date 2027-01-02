@@ -25,6 +25,7 @@ The [Map tab](../ui/live_map.py) subclasses PositionMap for named, movable dots.
 
 Construct `PositionMap` on the GUI thread with a Qt toolbar layout. The map adds its own checkboxes. Keep its parent window alive while browser callbacks run.
 
+- For the Map tab, `show_map([])` opens a world view without adding a marker.
 - For live data, call `reset_capture()` when starting from idle, then `begin_tracker(node, name)` for each new file. Starting the same ID again clears only its earlier points and segments. Use `append_position()` with the per-tracker CSV row number and sender ID. Missing coordinates create gaps in a track. The live widget waits for the new map before revealing it.
 - For a CSV snapshot, group reception numbers by coordinate and use `show_positions()`. Connect `reception_clicked(int)` to the table (one-based row, zero clears). The embedded Qt WebChannel uses PySide6’s bundled JavaScript client and checks the current map identity before accepting clicks. Use `select_reception()` from the table to update the ring and measurement.
 - Right-click to place a manual receiver. Live distance uses each tracker’s latest valid point. Review measures to the selected row or the last valid point when selection is clear. A selected row without coordinates suppresses the overlay.

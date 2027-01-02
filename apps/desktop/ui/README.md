@@ -31,7 +31,7 @@ Select a session row with no running Log or Monitor subscription (Messages and T
 
 ## Map
 
-[LiveMap](live_map.py) runs inside the combined launcher with the existing Qt WebEngine and Folium dependencies. Connect receivers in Radio and open Map. Click a row to pan to the node or use Fit all. Reload map retries loading after an outage using retained positions and receipt times. See the [user guide](../USER_GUIDE.md#map).
+[LiveMap](live_map.py) runs inside the combined launcher with the existing Qt WebEngine and Folium dependencies. Open Map for a world view even before connecting receivers in Radio. The first live position centres the map. Click a row to pan to the node or use Fit all. Reload map retries loading after an outage using retained positions and receipt times. See the [user guide](../USER_GUIDE.md#map).
 
 Every 500 ms the widget samples ready sessions via position_senders(), readings() and directory(). It keeps one timestamped point per canonical sender ID for this app run. Rapid arrivals can coalesce. It creates no subscriptions, CSV files or extra radio traffic. StationMap loads the shared map on first visible use with data, replays current points after page load and moves dots by ID. The launcher shuts down its loopback server on exit.
 

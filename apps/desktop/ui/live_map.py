@@ -98,7 +98,7 @@ class LiveMap(QWidget):
         self.map_view = StationMap(bar)
         self.map_view.map_ready.connect(self.map_ready)
         self.map_view.unavailable.connect(self.placeholder_error)
-        self.placeholder = QLabel("Waiting for a live position from any receiver…")
+        self.placeholder = QLabel("Loading map…")
         self.placeholder.setWordWrap(True)
         content = QHBoxLayout()
         layout.addLayout(content, 1)
@@ -130,7 +130,7 @@ class LiveMap(QWidget):
 
     def map_ready(self):
         self.placeholder.hide()
-        self.fit.setEnabled(True)
+        self.fit.setEnabled(bool(self.nodes))
 
     def placeholder_error(self, message):
         self.placeholder.setText(message)
@@ -173,10 +173,11 @@ class LiveMap(QWidget):
 
         self.status.setText(f"Connected receivers: {len(sessions)} • Last known positions: {len(self.nodes)}")
         # Avoid requesting external tiles before the user opens this tab.
-        if self.nodes and self.isVisible() and not self.map_view.map_name:
+        if self.isVisible() and not self.map_view.map_name:
             self.reload_button.setEnabled(True)
             self.reload_map()
         elif changes:
+            self.fit.setEnabled(self.map_view.loaded)
             self.map_view.render_nodes(changes, fit=len(self.nodes) > previous_count)
 
     def update_time(self, node, stamp):

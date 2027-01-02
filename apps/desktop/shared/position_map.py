@@ -79,7 +79,8 @@ def build_map(positions):
 
     points = list(positions)
     # Magnify the last available street tiles for metre-scale inspection.
-    view = folium.Map(location=points[0], tiles=None, zoom_start=19,
+    view = folium.Map(location=points[0] if points else (0, 0), tiles=None,
+                      zoom_start=19 if points else 2,
                       max_zoom=24, control_scale=True)
     # Switch only base layers so marker popups, selection and zoom survive changes.
     street = folium.TileLayer(
