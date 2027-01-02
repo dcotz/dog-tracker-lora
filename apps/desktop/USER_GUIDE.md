@@ -1,6 +1,6 @@
 # Mesh Toolkit user guide
 
-**Version 1.9.4 · Windows and macOS**
+**Version 1.10.0 · Windows and macOS**
 
 Use the desktop app to watch Meshtastic traffic, compare battery and GPS readings, save a separate CSV for each tracker and review position and timing data. The **receiver** is the radio connected to your computer. A **tracker** is the node whose positions you want to record. The tracker can stay wireless.
 
@@ -226,7 +226,8 @@ Map backgrounds need internet access even when the receiver is on a local networ
 1. Connect one or more receivers in **Radio** over USB, Bluetooth LE or Wi-Fi. Open **Map** between Log and Telemetry. No sender selection, Monitor or recording is needed.
 2. Wait for a valid live position. Each node gets one dot and one row on the right. **Last received (local)** is the computer's receipt time, independent of GPS fix time. The latest arrival across all receivers wins. A stationary report updates the time. A move replaces the old point.
 3. Click a row to centre the map. Hover over the name in the table for the node ID. If the short name is unknown the ID appears instead. You can use **Download node database** in Radio to fill in names. Different nodes with the same name remain separate, though dots at the same coordinates overlap.
-4. **Fit all** frames all known nodes. The view also fits when a new sender appears. Movement preserves your zoom. **Labels** hides or shows names. **Hybrid** uses the same MapTiler key as the other maps. Internet access is needed for the map. The table works without it.
+4. If the map failed to load or tiles are blank, restore internet access and click **Reload map** beside **Fit all**. It becomes available after the first live fix and fits the latest known positions without waiting for another packet. Receiver connections and recordings continue.
+5. **Fit all** frames all known nodes. The view also fits when a new sender appears. Movement preserves your zoom. **Labels** hides or shows names. **Hybrid** uses the same MapTiler key as the other maps. Internet access is needed for the map. The table works without it.
 
 **Check the time before relying on a dot.** Invalid fixes and cached directory entries do not refresh it. Last-known points remain after disconnect until you close the app. Map creates no recordings. Use Log to save a track.
 

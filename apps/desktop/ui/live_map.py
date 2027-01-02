@@ -91,6 +91,10 @@ class LiveMap(QWidget):
         self.fit.setEnabled(False)
         self.fit.clicked.connect(lambda: self.map_view.render_nodes({}, fit=True))
         bar.addWidget(self.fit)
+        self.reload_button = QPushButton("Reload map")
+        self.reload_button.setEnabled(False)
+        self.reload_button.clicked.connect(self.reload_map)
+        bar.addWidget(self.reload_button)
         self.map_view = StationMap(bar)
         self.map_view.map_ready.connect(self.map_ready)
         self.map_view.unavailable.connect(self.placeholder_error)
@@ -115,6 +119,14 @@ class LiveMap(QWidget):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
         self.timer.start(500)
+
+    def reload_map(self):
+        """Rebuild the page from retained fixes, even if Leaflet never loaded."""
+        self.fit.setEnabled(False)
+        self.map_view.reset_capture()
+        self.placeholder.setText("Loading map…")
+        self.placeholder.show()
+        self.map_view.show_map([point for point, _ in self.map_view.points.values()])
 
     def map_ready(self):
         self.placeholder.hide()
@@ -162,8 +174,8 @@ class LiveMap(QWidget):
         self.status.setText(f"Connected receivers: {len(sessions)} • Last known positions: {len(self.nodes)}")
         # Avoid requesting external tiles before the user opens this tab.
         if self.nodes and self.isVisible() and not self.map_view.map_name:
-            self.placeholder.setText("Loading map…")
-            self.map_view.show_map([value[0] for value in self.map_view.points.values()])
+            self.reload_button.setEnabled(True)
+            self.reload_map()
         elif changes:
             self.map_view.render_nodes(changes, fit=len(self.nodes) > previous_count)
 

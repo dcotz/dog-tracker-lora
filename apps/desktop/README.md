@@ -89,7 +89,7 @@ These earlier startup observations predate Wi-Fi discovery. Use the Python 3.12 
 
 ## Smoke checklist
 
-- Open Map with two connected receivers. Check that one sender heard by both produces one dot and row, a repeated coordinate advances the time, and a move leaves no old dot. Check Fit all, row centring and last-known data after disconnect.
+- Open Map with two connected receivers. Check that one sender heard by both produces one dot and row, a repeated coordinate advances the time, and a move leaves no old dot. After an internet outage, restore connectivity and check Reload map redraws the latest fixes without a new packet. Check Fit all, row centring and last-known data after disconnect.
 
 - Connect a receiver and open [Telemetry](USER_GUIDE.md#telemetry) without starting a capture. Confirm a directory-only node changes from regular to bold after sending telemetry. Add a quiet node and an unlisted ID, then click **Add all** twice. Verify that only remote telemetry senders from this session are appended and no rows repeat. Check independent ages, remove one and switch or disconnect the receiver. Confirm no previous session values remain. Repeat during Monitor and Log.
 

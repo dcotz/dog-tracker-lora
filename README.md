@@ -51,7 +51,7 @@ For a walk, follow the [pre-departure checks](apps/ios/USER_GUIDE.md#before-you-
 
 ## Mesh Toolkit
 
-**[Mesh Toolkit 1.9.4 user guide](apps/desktop/USER_GUIDE.md)** · [Connection diagnostics](apps/desktop/USER_GUIDE.md#connection-diagnostics) · [First recording over Wi-Fi](apps/desktop/USER_GUIDE.md#first-recording-over-wi-fi) · [Troubleshooting](apps/desktop/USER_GUIDE.md#troubleshooting)
+**[Mesh Toolkit 1.10.0 user guide](apps/desktop/USER_GUIDE.md)** · [Connection diagnostics](apps/desktop/USER_GUIDE.md#connection-diagnostics) · [First recording over Wi-Fi](apps/desktop/USER_GUIDE.md#first-recording-over-wi-fi) · [Troubleshooting](apps/desktop/USER_GUIDE.md#troubleshooting)
 
 Open [apps/desktop/mesh_toolkit.py](apps/desktop/mesh_toolkit.py) in VS Code and select the project's virtual-environment interpreter (`.venv` on Windows, `venv` on macOS). For a fresh checkout, [install the dependencies](#set-up-the-position-logger-and-viewer) first. On macOS, launch from the terminal using the command below.
 
