@@ -14,7 +14,11 @@ class UnsafeSession(RuntimeError):
 
 
 class MobileDevice(Protocol):
-    """Timeouts are seconds. Never silently accept a missing acknowledgement."""
+    """Operations shared by the Android and iOS adapters. Timeouts are seconds.
+
+    Adapters translate native commands and validate responses. Shared tests
+    compare those responses with the expected state of each workflow.
+    """
 
     def build_install(self, *, no_launch: bool, skip_if_current: bool) -> None: ...
     def launch(self) -> None: ...
@@ -31,10 +35,18 @@ class MobileDevice(Protocol):
         """Verify disconnected, including when already disconnected."""
         ...
     def navigate(self, tab: str) -> None: ...
-    def chat_request(self, action: str) -> dict: ...
-    def profile_request(self, action: str, profile: str | None = None) -> dict: ...
-    def map_nodes(self) -> dict: ...
-    def set_node_visible(self, node: int, shown: bool) -> None: ...
+    def chat_request(self, action: str) -> dict:
+        """Open slot 1, mark existing history, poll for new text or submit the reply."""
+        ...
+    def profile_request(self, action: str, profile: str | None = None) -> dict:
+        """Return all configured IDs and the test profiles after list, add or remove."""
+        ...
+    def map_nodes(self) -> dict:
+        """Return configured profile IDs and rendered marker IDs, excluding the owner."""
+        ...
+    def set_node_visible(self, node: int, shown: bool) -> None:
+        """Confirm the Status switch value. The caller checks Map separately."""
+        ...
     def close(self) -> None:
         """Verify process exit."""
         ...
@@ -56,6 +68,7 @@ def select_device(
     identifier: Callable[[T], str],
     description: Callable[[T], str],
 ) -> T | None:
+    # Automated tests must never fall back to a different connected device.
     if requested:
         for device in devices:
             if requested == identifier(device):

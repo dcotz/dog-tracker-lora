@@ -14,6 +14,7 @@ from typing import Any, NamedTuple
 from urllib.parse import quote
 
 from ..shared.mobile_device import TABS, UnsafeSession, device_cli, receiver_matches, select_device
+from ..shared.receiver import log
 
 ROOT = Path(__file__).resolve().parents[3]
 IOS_DIR = ROOT / "apps" / "ios"
@@ -264,9 +265,12 @@ class IOSDevice:
 
     def build_install(self, *, no_launch=False, skip_if_current=False):
         project = project_app_version() if self.identifier and skip_if_current else None
+        if project:
+            log(f"iOS project version {project[0]} (build {project[1]}).")
         if project and is_current_app(installed_app_version(self.identifier), project):
             print("iOS build is current. Skipping build and installation.")
         else:
+            log("Building the iOS debug app with Xcode.")
             destination = "generic/platform=iOS" if self.identifier else "generic/platform=iOS Simulator"
             command = ["xcodebuild", "-project", str(IOS_PROJECT), "-scheme", IOS_SCHEME,
                        "-configuration", "Debug", "-destination", destination,
@@ -280,10 +284,13 @@ class IOSDevice:
             app = DERIVED_DATA / "Build/Products/Debug-iphoneos/DogTracking.app"
             if not app.is_dir():
                 raise RuntimeError("Expected iOS app bundle was not produced.")
+            log("Installing the debug app on the configured iPhone.")
             run(["xcrun", "devicectl", "device", "install", "app", "--device",
                  self.identifier, str(app)], "iOS install", 120)
             if project and not is_current_app(installed_app_version(self.identifier), project):
                 raise RuntimeError(f"iOS installation did not match expected version and build {project}.")
+            if project:
+                log("Verified the installed iOS version and build.")
         if not no_launch:
             self.launch()
 
@@ -296,6 +303,7 @@ class IOSDevice:
     def navigate(self, tab):
         if tab not in TABS:
             raise ValueError("Invalid tab")
+        log(f"Navigating to {tab.capitalize()}.")
         self.launch(f"dogtracking://tab/{tab}")
 
     def node_request(self, action):
@@ -338,6 +346,8 @@ class IOSDevice:
 
     def response(self, action, filename, timeout):
         """Read only the private app response matching this URL request."""
+        # Each operation overwrites a file in the app container. An earlier
+        # response may still be readable while the new URL is being processed.
         request_id = str(uuid.uuid4())
         self.launch(f"dogtracking://{action}?request={request_id}")
         deadline = time.monotonic() + timeout
@@ -385,6 +395,8 @@ class IOSDevice:
 
     def connected(self, timeout):
         deadline = time.monotonic() + timeout
+        # During launch the app can briefly report disconnected before it
+        # starts reconnecting. Allow that transition to settle before scanning.
         disconnected_since = None
         while True:
             data = self.status()
@@ -420,6 +432,7 @@ class IOSDevice:
         raise TimeoutError("Receiver transition not confirmed before timeout.")
 
     def connect(self, selector, timeout):
+        log("Scanning for nearby Bluetooth receivers on the iPhone.")
         data = self.response("scan", "receiver-scan-results.json", min(timeout, 30))
         devices = data.get("devices")
         if data.get("error") or not isinstance(devices, list) or not devices:
@@ -446,6 +459,7 @@ class IOSDevice:
                 raise RuntimeError("Multiple iOS receivers matched. Use a full peripheral UUID.")
             choice = matches[0]
 
+        log(f"Selected one receiver from {len(devices)} scan results. Waiting for Bluetooth.")
         identifier = choice["id"]
         self.launch("dogtracking://connect?receiver=" + quote(identifier, safe=""))
         self.wait(True, timeout, identifier)

@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from ..shared.mobile_device import TABS, UnsafeSession, device_cli, select_device
+from ..shared.receiver import log
 
 ROOT = Path(__file__).resolve().parents[3]
 ANDROID_DIR = ROOT / "apps" / "android"
@@ -241,6 +242,9 @@ class AndroidDevice:
         if self.serial:
             dump = self.command("shell", "dumpsys", "package", PACKAGE)
             project = app_version_from_build_settings((ANDROID_DIR / "app/build.gradle").read_text())
+            # The installed package must expose the debug receiver. A release
+            # build with identical version numbers cannot run these operations.
+            log(f"Android project version {project[0]} (build {project[1]}).")
             skip = skip_if_current and is_current_app(installed_app_version(dump), project)
             if "versionCode=" in dump and self.running():
                 if not skip:
@@ -249,6 +253,7 @@ class AndroidDevice:
         if skip:
             print(f"Dog Tracking {project[0]} (build {project[1]}) is current. Skipping build and installation.")
         else:
+            log("Building the Android debug APK with Gradle.")
             gradle = ANDROID_DIR / ("gradlew.bat" if os.name == "nt" else "gradlew")
             command = [str(gradle), ":app:assembleDebug"]
             if os.name == "nt":
@@ -258,12 +263,14 @@ class AndroidDevice:
             if not self.serial:
                 print("No Android device selected. Built APK only.")
                 return
+            log("Installing the APK with ADB and retaining existing app data.")
             subprocess.run([self.adb, "-s", self.serial, "install", "-r", str(APK)],
                            timeout=180, check=True)
             if skip_if_current:
                 installed = installed_app_version(self.command("shell", "dumpsys", "package", PACKAGE))
                 if not is_current_app(installed, project):
                     raise RuntimeError(f"Android installation did not match expected version and build {project}.")
+                log("Verified the installed Android version and debug receiver.")
         if not no_launch:
             self.launch()
 
@@ -312,6 +319,8 @@ class AndroidDevice:
         return True
 
     def request(self, op, scan=None, index=None, *, node=None):
+        # The request ID pairs a single ordered broadcast with its response.
+        # A scan ID links several requests to the same list of nearby radios.
         request = uuid.uuid4().hex
         args = ["shell", "am", "broadcast", "-n", PACKAGE + "/.ReceiverBench",
                 "-a", PACKAGE + ".RECEIVER_BENCH", "--es", "op", op, "--es", "request", request]
@@ -357,11 +366,13 @@ class AndroidDevice:
     def navigate(self, tab):
         if tab not in TABS:
             raise ValueError("Invalid tab")
+        log(f"Navigating to {tab.capitalize()}.")
         self.activity("navigate", "-a", PACKAGE + ".OPEN_TAB", "--es", "tab", tab)
         self.on_map = tab == "map"
         time.sleep(0.6)
         self.foreground()
         if tab == "map":
+            # Foreground focus alone cannot prove which tab is visible.
             raw = self.command("exec-out", "uiautomator", "dump", "/dev/tty")
             try:
                 tree = ET.fromstring(raw.split("</hierarchy>")[0] + "</hierarchy>")
@@ -410,6 +421,7 @@ class AndroidDevice:
         if selected is None:
             print("Cancelled.")
             return
+        log(f"Selected one receiver from {len(devices)} scan results. Waiting for Bluetooth.")
         self.request("connect", scan, devices.index(selected))
         self.wait(timeout, True, selected["id"])
         print("Verified connection to selected receiver.", flush=True)

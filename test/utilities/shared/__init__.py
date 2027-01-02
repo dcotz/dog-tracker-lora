@@ -1,1 +1,1 @@
-"""Shared contracts and scenarios for physical mobile tests."""
+"""The mobile device contract, manual command dispatch and reusable receiver phases."""

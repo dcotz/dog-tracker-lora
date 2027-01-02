@@ -8,6 +8,7 @@ from libraries.radio.readings import packet_sender
 from test.shared.receiver_workflow_steps import ConnectedReceiverSteps
 from test.utilities.shared.receiver import DEFAULT_CONFIG, load_parameters, log
 
+# The number displayed in Messages is the radio slot, even if some slots are disabled.
 SLOT = 1
 RECEIVE_SECONDS = 30
 TO_APP = "test base station to app"
@@ -15,6 +16,9 @@ TO_STATION = "test app to base station"
 
 
 def broadcast_text(packet, sender):
+    """Ignore unrelated traffic before comparing the expected message body."""
+    # 0xffffffff is the broadcast destination. A direct message or MQTT copy
+    # would not demonstrate that the two radios exchanged a channel broadcast.
     data = packet.get("decoded") or {}
     if (packet_sender(packet) != sender or packet.get("channel") != SLOT
             or packet.get("to") != 0xffffffff or packet.get("viaMqtt")
@@ -23,11 +27,18 @@ def broadcast_text(packet, sender):
         return None
     if "text" in data:
         return data["text"]
+    # Some SDK versions provide bytes without the decoded text field.
     payload = data.get("payload")
     return payload.decode("utf8", errors="replace") if isinstance(payload, bytes) else None
 
 
 class MessagingSteps(ConnectedReceiverSteps):
+    """The phone controls the handheld over Bluetooth. Python controls the station over Wi-Fi.
+
+    Each send and receive is a separate step. A successful send means the local
+    software accepted the text. Only the other radio can confirm delivery.
+    """
+
     phase_methods = (
         *ConnectedReceiverSteps.phase_methods,
         "test_04_open_channel_1",
@@ -54,6 +65,8 @@ class MessagingSteps(ConnectedReceiverSteps):
     def release_station(cls):
         if cls.station is None:
             return
+        # RadioManager refuses to close a session while consumers still own it.
+        log("Releasing the Wi-Fi session with the home station.")
         if cls.subscription is not None:
             cls.station.unsubscribe(cls.subscription)
             cls.subscription = None
@@ -62,6 +75,7 @@ class MessagingSteps(ConnectedReceiverSteps):
         if cls.station.is_alive():
             raise TimeoutError("Home station did not disconnect.")
         cls.station = None
+        log("Home station disconnected and receiver worker stopped.")
 
     @classmethod
     def tearDownClass(cls):
@@ -71,6 +85,7 @@ class MessagingSteps(ConnectedReceiverSteps):
             super().tearDownClass()
 
     def test_04_open_channel_1(self):
+        log(f"Opening Messages and selecting channel slot {SLOT}.")
         self.device.navigate("messages")
         chat = self.device.chat_request("open")
         self.assertTrue(chat.get("channel"), "Channel 1 unavailable on handheld.")
@@ -81,10 +96,16 @@ class MessagingSteps(ConnectedReceiverSteps):
     def test_05_connect_home_station(self):
         manager = RadioManager()
         host, port = self.home["host"], self.home.get("port", 4403)
+        # A DHCP lease can move. Prefer an unambiguous advertisement, then
+        # verify the node ID reported by the radio before allowing a broadcast.
+        log("Searching Wi-Fi for the configured home station.")
         matches = [(ip, tcp) for ip, tcp, name in manager.discover_wifi()
                    if self.home["node_id"] in name.lower()]
         if len(matches) == 1:
             host, port = matches[0]
+            log("Found one matching station. Connecting to its advertised endpoint.")
+        else:
+            log(f"Found {len(matches)} matches. Trying the saved Wi-Fi endpoint.")
         type(self).station = manager.connect_wifi(host, port, skip_nodes=True)
         deadline = time.monotonic() + self.timeout
         while not self.station.ready:
@@ -97,21 +118,27 @@ class MessagingSteps(ConnectedReceiverSteps):
         self.assertNotEqual(self.handheld, self.station.local_id)
         self.assertEqual(self.station.channels().get(SLOT), self.channel,
                          "Channel 1 labels differ or slot is disabled.")
+        log(f"Verified the home station, a separate handheld and matching channel {SLOT} labels.")
         self.complete_phase()
 
     def chat(self, action):
+        """Check the conversation on every poll in case the handheld reconnected."""
         response = self.device.chat_request(action)
         self.assertEqual(response.get("channel", "").strip(), self.channel)
         self.assertEqual(response.get("local"), int(self.handheld[1:], 16))
         return response
 
     def test_06_send_from_station(self):
+        # Snapshot history before sending. Previous runs use the same text.
+        log("Recording existing messages so old broadcasts cannot satisfy this run.")
         self.chat("arm/" + self.station.local_id[1:])
+        log(f"Base station sending on channel {SLOT}: {TO_APP}")
         self.station.send_text(SLOT, TO_APP).result(timeout=16)
         type(self).deadline = time.monotonic() + RECEIVE_SECONDS
         self.complete_phase()
 
     def test_07_receive_on_app(self):
+        log(f"Waiting up to {RECEIVE_SECONDS}s for the app to receive a new station message.")
         while time.monotonic() < self.deadline:
             text = self.chat("read").get("received")
             if text is not None and time.monotonic() <= self.deadline:
@@ -125,11 +152,14 @@ class MessagingSteps(ConnectedReceiverSteps):
     def test_08_send_from_app(self):
         # Subscribe before submission so a fast reply cannot be lost.
         type(self).subscription = self.station.subscribe()
+        log(f"App sending on channel {SLOT}: {TO_STATION}")
         self.assertIs(self.chat("reply").get("submitted"), True)
         type(self).deadline = time.monotonic() + RECEIVE_SECONDS
         self.complete_phase()
 
     def test_09_receive_on_station(self):
+        log(f"Waiting up to {RECEIVE_SECONDS}s for the station to receive the handheld reply.")
+        # Unrelated packets must never restart the timeout.
         while (remaining := self.deadline - time.monotonic()) > 0:
             try:
                 received, _, packet = self.subscription.events.get(timeout=remaining)

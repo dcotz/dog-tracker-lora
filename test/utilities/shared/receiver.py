@@ -16,6 +16,7 @@ ERRORS = (ValueError, RuntimeError, OSError, subprocess.SubprocessError, EOFErro
 
 
 def log(message):
+    """Flush each event so an IDE shows progress during long device operations."""
     print(datetime.now().astimezone().isoformat(timespec="seconds"), message, flush=True)
 
 
@@ -29,6 +30,8 @@ def load_parameters(path):
 def resolve(platform, parameters, device_override, receiver_override):
     if not isinstance(parameters, dict):
         raise ValueError("Expected a JSON object.")
+    # The phone identifier selects a USB device. The receiver selector chooses
+    # a Bluetooth peripheral and can use a different native ID on each OS.
     key = {"ios": "iphone_id", "android": "android_id"}[platform]
     device = device_override or parameters.get(key)
     receiver_key = platform + "_receiver_id"
@@ -44,6 +47,7 @@ def cleanup(device: MobileDevice, report=log):
     report("Attempting cleanup: disconnect receiver and close app.")
     try:
         device.disconnect(15)
+        report("Cleanup confirmed receiver disconnection.")
     except UnsafeSession:
         report("Unsafe to interrupt session. Leaving app open.")
         return
@@ -51,6 +55,7 @@ def cleanup(device: MobileDevice, report=log):
         report("Cleanup disconnect failed.")
     try:
         device.close()
+        report("Cleanup confirmed app closure.")
     except ERRORS:
         report("Cleanup close failed or unsafe. Check the app manually.")
 
@@ -66,13 +71,16 @@ def phase_launch(device: MobileDevice, report=log, sleep=time.sleep):
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
         if device.running():
+            report("App process is running.")
             return
         sleep(1)
     raise TimeoutError("Mobile app did not start.")
 
 
 def phase_select_receiver(device: MobileDevice, receiver: str, timeout: int, report=log) -> str:
-    report("Check the current receiver connection.")
+    # The app can reconnect on launch. Wait for that attempt before scanning.
+    # Return the native ID so later checks detect a switch to a namesake.
+    report(f"Checking the current receiver connection (timeout {timeout}s).")
     connected = device.connected(timeout)
     if connected is True:
         current = device.status()
@@ -98,16 +106,16 @@ def phase_select_receiver(device: MobileDevice, receiver: str, timeout: int, rep
 
 
 def phase_map(device: MobileDevice, receiver_id: str, *, report=log, sleep=time.sleep):
-    report("Open the Map tab and wait 10 seconds.")
+    report(f"Open Map and check the receiver again after {MAP_WAIT_SECONDS}s.")
     device.navigate("map")
-    for remaining in range(MAP_WAIT_SECONDS, 0, -1):
-        report(f"Map dwell: {remaining} second(s) remaining.")
+    for _ in range(MAP_WAIT_SECONDS):
         sleep(1)
     current = device.status()
     current_receiver_id = current.get("receiverID")
     if (not current["connected"] or not isinstance(current_receiver_id, str)
             or current_receiver_id.casefold() != receiver_id.casefold()):
         raise RuntimeError("Configured receiver disconnected while Map was open.")
+    report("Map check complete. The same receiver is connected.")
 
 
 def phase_disconnect(device: MobileDevice, timeout: int, report=log):
@@ -115,6 +123,7 @@ def phase_disconnect(device: MobileDevice, timeout: int, report=log):
     device.disconnect(timeout)
     if device.status()["connected"]:
         raise RuntimeError("Receiver remained connected after disconnect.")
+    report("App status confirms the receiver is disconnected.")
 
 
 def phase_close(device: MobileDevice, report=log):
@@ -122,6 +131,7 @@ def phase_close(device: MobileDevice, report=log):
     device.close()
     if device.running():
         raise RuntimeError("Mobile app remained running after close.")
+    report("Verified that the app process stopped.")
 
 
 def workflow(device: MobileDevice, receiver: str, timeout: int, *, report=log, sleep=time.sleep):
@@ -162,8 +172,11 @@ def main():
     except (OSError, ValueError):
         log("ERROR: Check setup JSON and platform device and receiver fields.")
         return 2
+    # Check every target before changing either device. Run them sequentially
+    # because the two phones can be configured to use the same handheld.
     devices = []
     for name, identifier, selector in targets:
+        log(f"Checking access to the configured {name} device.")
         try:
             if name == "ios":
                 from ..ios.device import IOSDevice
