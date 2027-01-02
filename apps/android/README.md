@@ -1,6 +1,6 @@
 # Dog Tracking for Android
 
-Native Kotlin field preview **0.1.6 (7)**, minimum SDK 27. The reference tablet is the Samsung Galaxy Tab A SM-T580 running Android 8.1.
+Native Kotlin field preview **0.1.7 (8)**, minimum SDK 27. The reference tablet is the Samsung Galaxy Tab A SM-T580 running Android 8.1.
 
 [User guide](USER_GUIDE.md) · [Repository layout](../../README.md)
 

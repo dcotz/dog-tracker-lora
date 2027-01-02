@@ -304,6 +304,12 @@ class IOSDevice:
             raise UnsafeSession("Hiking Mode active.")
         return response
 
+    def profile_request(self, action, profile=None):
+        command = f"profiles/{action}"
+        if profile:
+            command += "/" + profile
+        return self.node_request(command)
+
     def map_nodes(self):
         return self.node_request("nodes")
 

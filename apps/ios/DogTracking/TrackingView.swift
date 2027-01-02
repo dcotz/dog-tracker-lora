@@ -137,7 +137,7 @@ struct TrackingView: View {
             tab = .tracking
             radio.disconnect()
         #if DEBUG
-        case "nodes", "hide", "show":
+        case "nodes", "hide", "show", "profiles":
             handleNodeRequest(url)
         #endif
         case "connection-status":
@@ -150,6 +150,45 @@ struct TrackingView: View {
     }
 
     #if DEBUG
+    @State private var addedProfiles: Set<UInt32> = []
+
+    private func profileRequest(_ url: URL, result: inout [String: Any]) {
+        let ids: ClosedRange<UInt32> = 0x1234abcd...0x1234abcf
+        let parts = url.pathComponents
+        guard parts.count >= 2 else { return }
+        if parts[1] != "list" {
+            guard parts.count == 6, let id = TrackerProfile.parse(parts[2]), ids.contains(id),
+                  let kind = TrackerProfile.Kind(rawValue: parts[3]), !parts[4].isEmpty,
+                  let tint = TrackerProfile.Tint(rawValue: parts[5]) else { return }
+            let entry = TrackerProfile(id: id, name: parts[4], tint: tint, category: kind)
+            switch parts[1] {
+            case "add":
+                guard radio.connected, id != radio.localID else { return }
+                let existed = profiles.profile(for: id) != nil
+                if profiles.save(entry, replacing: nil, live: radio.reading, select: false) {
+                    addedProfiles.insert(id)
+                    result["result"] = "saved"
+                } else if existed {
+                    result["result"] = "duplicate"
+                }
+            case "remove":
+                if let current = profiles.profile(for: id) {
+                    guard addedProfiles.contains(id), current.kind == kind, current.tint == tint,
+                          current.name == entry.name, profiles.remove(id) else { return }
+                    addedProfiles.remove(id)
+                    result["result"] = "removed"
+                } else {
+                    result["result"] = "absent"
+                }
+            default: return
+            }
+        }
+        result["ids"] = profiles.items.map(\.id)
+        result["profiles"] = profiles.items.filter { ids.contains($0.id) }.map {
+            "\(String($0.id, radix: 16))/\($0.kind.rawValue)/\($0.name)/\($0.tint.rawValue)"
+        }
+    }
+
     private func handleNodeRequest(_ url: URL) {
         guard let request = URLComponents(url: url, resolvingAgainstBaseURL: false)?
             .queryItems?.first(where: { $0.name == "request" })?.value,
@@ -157,6 +196,8 @@ struct TrackingView: View {
         var result: [String: Any] = ["requestID": request]
         if radio.hiking || radio.recovery != nil {
             result["unsafe"] = true
+        } else if url.host == "profiles", tab == .tracking {
+            profileRequest(url, result: &result)
         } else if url.host == "nodes", tab == .map, let markers = TrackerMap.drawnNodeIDs {
             result["configured"] = profiles.items.map(\.id)
             result["markers"] = markers

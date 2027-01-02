@@ -185,6 +185,20 @@ private fun MainActivity.gps(phone: Boolean) {
     }
 }
 
+internal fun Store.profileConflict(number: Long, original: Profile?) =
+    profiles.any { it !== original && it.number == number }
+
+internal fun Store.saveProfile(value: Profile, original: Profile?, select: Boolean = true) =
+    commitSettings {
+        if (original == null) profiles.add(value) else profiles[profiles.indexOf(original)] = value
+        if (select) selected = value.number
+    }
+
+internal fun Store.deleteProfile(profile: Profile) = commitSettings {
+    profiles.remove(profile)
+    if (selected == profile.number) selected = 0
+}
+
 private fun MainActivity.profileDialog(kind: Int, p: Profile?) {
     val box = column()
     val name =
@@ -242,10 +256,7 @@ private fun MainActivity.profileDialog(kind: Int, p: Profile?) {
         box.addView(
             button("Delete profile") {
                 ask("Delete ${p.name}?", "Remove this profile and its stored readings?", "Delete") {
-                    val deleted = db.commitSettings {
-                        profiles.remove(p)
-                        if (selected == p.number) selected = 0
-                    }
+                    val deleted = db.deleteProfile(p)
                     if (deleted) dlg.dismiss() else error.text = db.error
                 }
             }
@@ -260,7 +271,7 @@ private fun MainActivity.profileDialog(kind: Int, p: Profile?) {
                 name.text.isBlank() -> "Enter a name."
                 n == null -> "Enter eight hexadecimal digits. Zero and broadcast are reserved."
                 n == app.local -> "This is the handheld."
-                db.profiles.any { it !== p && it.number == n } -> "Node already saved."
+                db.profileConflict(n, p) -> "Node already saved."
                 else -> ""
             }
         save.isEnabled = error.text.isEmpty()
@@ -281,10 +292,7 @@ private fun MainActivity.profileDialog(kind: Int, p: Profile?) {
         val value =
             if (p?.number == n) p.copy(name = name.text.toString().trim(), color = chosen)
             else Profile(n, name.text.toString().trim(), kind, chosen, p?.visible ?: true)
-        val saved = db.commitSettings {
-            if (p == null) profiles.add(value) else profiles[profiles.indexOf(p)] = value
-            selected = n
-        }
+        val saved = db.saveProfile(value, p)
         if (saved) dlg.dismiss() else error.text = db.error
         refresh()
     }

@@ -100,7 +100,8 @@ final class TrackerProfiles: ObservableObject {
     }
 
     /// Keep a newer fix received while the edit sheet was open. Never move a fix to a new ID.
-    func save(_ entry: TrackerProfile, replacing old: UInt32?, live: MeshReceiver.Reading?) -> Bool {
+    func save(_ entry: TrackerProfile, replacing old: UInt32?, live: MeshReceiver.Reading?,
+              select: Bool = true) -> Bool {
         guard entry.id == old || profile(for: entry.id) == nil else { return false }
         var next = snapshot
         var updated = entry
@@ -112,7 +113,7 @@ final class TrackerProfiles: ObservableObject {
         } else {
             next.items.append(updated)
         }
-        next.selected = entry.id
+        if select { next.selected = entry.id }
         return commit(next)
     }
 

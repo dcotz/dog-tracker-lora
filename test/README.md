@@ -1,6 +1,6 @@
 # Real-hardware mobile receiver test
 
-Each platform has a six-phase receiver workflow and a separate seven-phase node visibility workflow. The iOS and Android classes use the same phase implementations from [receiver_workflow_steps.py](shared/receiver_workflow_steps.py), the [shared MobileDevice contract](utilities/shared/mobile_device.py), and each platform's native adapter. No mocks, simulators, or offline substitutes are used by the test suite.
+Each platform has three workflows covering receiver connection (6 steps), node visibility (7 steps) and profile management (14 steps). The iOS and Android classes use the same phase implementations from [receiver_workflow_steps.py](shared/receiver_workflow_steps.py), the [shared MobileDevice contract](utilities/shared/mobile_device.py), and each platform's native adapter. No mocks, simulators, or offline substitutes are used by the test suite.
 
 Every workflow first compares the installed version and build number with the local project. A match skips installation. A missing or mismatched app triggers a debug build and installation, followed by another version check. Close the Android app before replacing an older build.
 
@@ -18,6 +18,26 @@ Run one platform's six phases from a terminal:
 venv/bin/python -m unittest test.ios.test_ios_receiver_workflow -v
 venv/bin/python -m unittest test.android.test_android_receiver_workflow -v
 ```
+
+## Add and remove profiles
+
+Run the whole class on an idle device with Hiking Mode off. Use one device at a time for a shared receiver.
+
+```sh
+venv/bin/python -m unittest -v test.android.test_android_profiles test.ios.test_ios_profiles
+```
+
+[ProfileSteps](shared/profile_steps.py) opens Tracking and connects to the configured receiver. It reserves three IDs and stops before editing if any are in use.
+
+| Profile | Name | Colour | Saved ID |
+| --- | --- | --- | --- |
+| Dog | doggy | Red | `!1234abcd` |
+| Person | person | Blue | `!1234abce` |
+| Base station | station | Green | `!1234abcf` |
+
+Both the person and station first attempt the dog's ID. Each attempt must return a duplicate result and leave the saved entries unchanged. After ten seconds the test checks all three entries again, removes them in table order, verifies the original ID list, disconnects and closes the app.
+
+The debug commands exercise the profile configuration logic while Tracking is open. They preserve the selected target and do not automate keyboard input or picker gestures. Failure cleanup attempts to remove only test entries created in this app session.
 
 ## Disable node
 

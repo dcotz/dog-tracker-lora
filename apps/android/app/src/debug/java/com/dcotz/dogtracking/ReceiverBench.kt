@@ -13,6 +13,7 @@ import org.json.JSONObject
 /** Explicit ordered ADB requests. Responses stay in memory, never in shared storage. */
 class ReceiverBench : BroadcastReceiver() {
     private companion object {
+        val added = mutableSetOf<Long>()
         var scanID = ""
         var started = 0L
         var choices = emptyList<Pair<String, String>>()
@@ -35,6 +36,55 @@ class ReceiverBench : BroadcastReceiver() {
         setResult(1, Base64.encodeToString(out.toString().toByteArray(), Base64.NO_WRAP), null)
     }
 
+    private fun profileRequest(app: Tracker, parts: List<String>, out: JSONObject) {
+        val db = app.store
+        val types = listOf("dog", "person", "station")
+        val ids = 0x1234abcdL..0x1234abcfL
+        val action = parts[1]
+        if (action != "list") {
+            check(parts.size == 6)
+            val id = node(parts[2]) ?: error("Invalid node")
+            val kind = types.indexOf(parts[3])
+            val name = parts[4]
+            val color = palette.entries.firstOrNull { it.key.lowercase() == parts[5] }
+                ?: error("Invalid color")
+            check(id in ids && kind >= 0 && name.isNotBlank())
+            val value = Profile(id, name, kind, android.graphics.Color.parseColor(color.value))
+            val current = db.profiles.find { it.number == id }
+            val result = when (action) {
+                "add" -> {
+                    check(app.ready && app.ble.open && id != app.local)
+                    if (db.profileConflict(id, null)) "duplicate"
+                    else {
+                        check(db.saveProfile(value, null, select = false))
+                        added.add(id)
+                        "saved"
+                    }
+                }
+                "remove" -> {
+                    if (current == null) "absent"
+                    else {
+                        check(id in added && current.kind == kind && current.name == name &&
+                            current.color == value.color)
+                        check(db.deleteProfile(current))
+                        added.remove(id)
+                        "removed"
+                    }
+                }
+                else -> error("Invalid action")
+            }
+            out.put("result", result)
+        }
+        val rows = JSONArray()
+        for (p in db.profiles.filter { it.number in ids }) {
+            val color = palette.entries.firstOrNull {
+                android.graphics.Color.parseColor(it.value) == p.color
+            }?.key?.lowercase()
+            rows.put("${p.number.toString(16)}/${types[p.kind]}/${p.name}/$color")
+        }
+        out.put("profiles", rows).put("ids", JSONArray(db.profiles.map { it.number }))
+    }
+
     private fun respond(app: Tracker, intent: Intent, id: String, out: JSONObject) {
         val ble = app.ble
         val age = SystemClock.elapsedRealtime() - started
@@ -50,6 +100,13 @@ class ReceiverBench : BroadcastReceiver() {
             return
         }
         check(app.hike == null && app.recovery == null) { "Hiking Mode active" }
+        if (op?.startsWith("profiles/") == true) {
+            val activity = app.currentActivity.get() ?: error("No activity")
+            check(app.foreground && activity.tab == 2)
+            profileRequest(app, op.split("/"), out)
+            activity.show(2)
+            return
+        }
         if (op == "nodes" || op == "hide" || op == "show") {
             val activity = app.currentActivity.get() ?: error("No activity")
             check(app.foreground)

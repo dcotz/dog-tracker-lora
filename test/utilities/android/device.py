@@ -323,6 +323,12 @@ class AndroidDevice:
             args.extend(["--es", "node", str(node)])
         return decode(self.command(*args), request, scan)
 
+    def profile_request(self, action, profile=None):
+        command = f"profiles/{action}"
+        if profile:
+            command += "/" + profile
+        return self.request(command)
+
     def map_nodes(self):
         return self.request("nodes")
 

@@ -20,7 +20,7 @@ from test.utilities.shared.receiver import (
 )
 
 
-class SharedReceiverSteps:
+class ConnectedReceiverSteps:
     """Expose the same ordered physical workflow phases for either platform."""
 
     platform: ClassVar[str]
@@ -35,7 +35,6 @@ class SharedReceiverSteps:
         "test_01_build_install",
         "test_02_launch_app",
         "test_03_connect_configured_receiver",
-        "test_04_open_map",
     )
 
     @classmethod
@@ -62,6 +61,8 @@ class SharedReceiverSteps:
                 f"Earlier phase(s) {', '.join(missing)} did not pass; run the platform test class from the beginning."
             )
 
+        log(f"[{current_index + 1}/{len(self.phase_methods)}] {self._testMethodName}")
+
     def complete_phase(self) -> None:
         type(self).completed_phases.add(self._testMethodName)
         log(f"PASS: {self._testMethodName.replace('_', ' ')}.")
@@ -79,16 +80,20 @@ class SharedReceiverSteps:
         type(self).receiver_id = phase_select_receiver(self.device, self.receiver, self.timeout)
         self.complete_phase()
 
-    def test_04_open_map(self) -> None:
-        phase_map(self.device, self.receiver_id)
-        self.complete_phase()
-
     def disconnect_receiver(self) -> None:
         phase_disconnect(self.device, self.timeout)
         self.complete_phase()
 
     def close_app(self) -> None:
         phase_close(self.device)
+        self.complete_phase()
+
+
+class SharedReceiverSteps(ConnectedReceiverSteps):
+    phase_methods = (*ConnectedReceiverSteps.phase_methods, "test_04_open_map")
+
+    def test_04_open_map(self) -> None:
+        phase_map(self.device, self.receiver_id)
         self.complete_phase()
 
 
