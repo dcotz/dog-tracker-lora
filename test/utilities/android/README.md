@@ -78,13 +78,13 @@ Success exits 0, workflow failure 1 and invalid parameters 2. After launch, a fa
 
 ## Run the real-hardware test
 
-The shared test suite requires both the configured Android tablet and iPhone, and runs the same workflow on each. From the repository root:
+Run the six ordered real-hardware Android workflow phases from the repository root:
 
 ```sh
-venv/bin/python -m unittest discover -s test -t . -p 'test_*.py' -v
+venv/bin/python -m unittest test.android.test_android_receiver_workflow -v
 ```
 
-This may build/install the debug APK, connect or disconnect a handheld, and close the app. Use an idle, unlocked tablet with Hiking Mode stopped. Android verifies the receiver identity against the configured advertised name or full Bluetooth address.
+This only requires the configured, connected Android tablet. The phases may build/install the debug APK, connect or disconnect a handheld, and close the app. Use an idle, unlocked tablet with Hiking Mode stopped. Android verifies the receiver identity against the configured advertised name or full Bluetooth address.
 
 ## Navigate to a tab
 

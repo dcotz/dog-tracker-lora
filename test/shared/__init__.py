@@ -1,1 +1,1 @@
-"""Offline shared mobile scenario tests."""
+"""Shared support for real-hardware mobile workflow tests."""

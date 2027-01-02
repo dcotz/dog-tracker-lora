@@ -83,13 +83,13 @@ By default, the workflow reads the iPhone UDID and receiver name/UUID from the p
 
 ## Run the real-hardware test
 
-The shared test suite requires both the configured iPhone and Android tablet, and runs the same workflow on each. From the repository root:
+Run the six ordered real-hardware iOS workflow phases from the repository root:
 
 ```sh
-venv/bin/python -m unittest discover -s test -t . -p 'test_*.py' -v
+venv/bin/python -m unittest test.ios.test_ios_receiver_workflow -v
 ```
 
-This may build/install the app, connect or disconnect a receiver, navigate to Map, and close the app. Use idle, unlocked devices with Hiking Mode stopped. The iOS adapter waits for startup reconnection to settle, scans before connecting, and requires the configured selector to match exactly one discovered advertised name or peripheral UUID; update `ios_receiver_id` if it does not. If the startup connection remains unsettled, the test leaves the app open for inspection.
+This only requires the configured, connected iPhone. The phases may build/install the app, connect or disconnect a receiver, navigate to Map, and close the app. Use an idle, unlocked device with Hiking Mode stopped. The iOS adapter waits for startup reconnection to settle, scans before connecting, and requires `ios_receiver_id` to match exactly one discovered advertised name or peripheral UUID. If the startup connection remains unsettled, the test leaves the app open for inspection.
 
 ## Navigate to a tab
 

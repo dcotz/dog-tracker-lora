@@ -55,38 +55,85 @@ def cleanup(device: MobileDevice, report=log):
         report("Cleanup close failed or unsafe. Check the app manually.")
 
 
+def phase_build_install(device: MobileDevice, report=log):
+    report("[1/6] Build and install the app.")
+    device.build_install(no_launch=True, skip_if_current=True)
+
+
+def phase_launch(device: MobileDevice, report=log, sleep=time.sleep):
+    report("[2/6] Launch the app.")
+    device.launch()
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        if device.running():
+            return
+        sleep(1)
+    raise TimeoutError("Mobile app did not start.")
+
+
+def phase_select_receiver(device: MobileDevice, receiver: str, timeout: int, report=log) -> str:
+    report("[3/6] Check the current receiver connection.")
+    connected = device.connected(timeout)
+    if connected is True:
+        current = device.status()
+        if current["connected"] and receiver_matches(current, receiver):
+            report("[3.1/6] The configured receiver is already connected.")
+            receiver_id = current.get("receiverID")
+            if isinstance(receiver_id, str) and receiver_id:
+                return receiver_id
+            raise RuntimeError("Connected receiver status omitted its native ID.")
+        report("[3.1/6] A different receiver is connected. Disconnect it.")
+        device.disconnect(timeout)
+    elif connected is not False:
+        raise RuntimeError("Invalid connection state.")
+
+    report("[3.2/6] Connect to the configured receiver.")
+    device.connect(receiver, timeout)
+    current = device.status()
+    receiver_id = current.get("receiverID")
+    if not current["connected"] or not isinstance(receiver_id, str) or not receiver_id:
+        raise RuntimeError("Configured receiver connection was not verified.")
+    report("Verified connection to the configured receiver.")
+    return receiver_id
+
+
+def phase_map(device: MobileDevice, receiver_id: str, *, report=log, sleep=time.sleep):
+    report("[4/6] Open the Map tab and wait 10 seconds.")
+    device.navigate("map")
+    for remaining in range(MAP_WAIT_SECONDS, 0, -1):
+        report(f"Map dwell: {remaining} second(s) remaining.")
+        sleep(1)
+    current = device.status()
+    current_receiver_id = current.get("receiverID")
+    if (not current["connected"] or not isinstance(current_receiver_id, str)
+            or current_receiver_id.casefold() != receiver_id.casefold()):
+        raise RuntimeError("Configured receiver disconnected while Map was open.")
+
+
+def phase_disconnect(device: MobileDevice, timeout: int, report=log):
+    report("[5/6] Disconnect from the receiver.")
+    device.disconnect(timeout)
+    if device.status()["connected"]:
+        raise RuntimeError("Receiver remained connected after disconnect.")
+
+
+def phase_close(device: MobileDevice, report=log):
+    report("[6/6] Close the app.")
+    device.close()
+    if device.running():
+        raise RuntimeError("Mobile app remained running after close.")
+
+
 def workflow(device: MobileDevice, receiver: str, timeout: int, *, report=log, sleep=time.sleep):
     if timeout < 1 or not receiver.strip():
         raise ValueError("A receiver and positive timeout are required.")
-    report("[1/6] Build and install the app.")
-    device.build_install(no_launch=True, skip_if_current=True)
-    report("[2/6] Launch the app.")
-    device.launch()
+    phase_build_install(device, report)
     try:
-        report("[3/6] Check the current receiver connection.")
-        connected = device.connected(timeout)
-        if connected is True:
-            current = device.status()
-            if current["connected"] and receiver_matches(current, receiver):
-                report("[3.1/6] The configured receiver is already connected.")
-            else:
-                report("[3.1/6] A different receiver is connected. Disconnect it.")
-                device.disconnect(timeout)
-                connected = False
-        if connected is False:
-            report("[3.2/6] Connect to the configured receiver.")
-            device.connect(receiver, timeout)
-        elif connected is not True:
-            raise RuntimeError("Invalid connection state.")
-        report("[4/6] Open the Map tab and wait 10 seconds.")
-        device.navigate("map")
-        for remaining in range(MAP_WAIT_SECONDS, 0, -1):
-            report(f"Map dwell: {remaining} second(s) remaining.")
-            sleep(1)
-        report("[5/6] Disconnect from the receiver.")
-        device.disconnect(timeout)
-        report("[6/6] Close the app.")
-        device.close()
+        phase_launch(device, report, sleep)
+        receiver_id = phase_select_receiver(device, receiver, timeout, report)
+        phase_map(device, receiver_id, report=report, sleep=sleep)
+        phase_disconnect(device, timeout, report)
+        phase_close(device, report)
     except UnsafeSession:
         raise
     except (Exception, KeyboardInterrupt):
