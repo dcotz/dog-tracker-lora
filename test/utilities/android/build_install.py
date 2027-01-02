@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -33,10 +34,10 @@ def parse_devices(output: str) -> list[AndroidDevice]:
             continue
         serial, state = fields[:2]
         if state != "device":
-            print(f"Skipping Android device {serial}: adb state is {state}.")
+            print(f"Skipping Android device: adb state is {state}.")
             continue
         details = dict(field.split(":", 1) for field in fields[2:] if ":" in field)
-        description = details.get("model", details.get("product", serial)).replace("_", " ")
+        description = details.get("model", details.get("product", "Android")).replace("_", " ")
         devices.append(AndroidDevice(serial, description))
     return devices
 
@@ -100,7 +101,7 @@ def select_device(
         for device in devices:
             if requested == identifier(device):
                 return device
-        raise ValueError(f"Android device {requested!r} is not ready or connected.")
+        raise ValueError(f"Requested Android device is not ready or connected.")
 
     if not devices:
         return None
@@ -111,7 +112,7 @@ def select_device(
 
     print("\nSelect an Android device:")
     for index, device in enumerate(devices, start=1):
-        print(f"  {index}. {description(device)} ({identifier(device)})")
+        print(f"  {index}. {description(device)}")
     while True:
         choice = input("Number, or q to cancel: ").strip()
         if choice.lower() == "q":
@@ -134,7 +135,8 @@ def run_step(
     environment: dict[str, str] | None = None,
 ) -> bool:
     print(f"\n== {label} ==")
-    print("$ " + " ".join(command))
+    if "-s" not in command:
+        print("$ " + " ".join(command))
     try:
         result = subprocess.run(command, cwd=cwd, env=environment, check=False)
     except FileNotFoundError as error:
@@ -156,11 +158,37 @@ def command_error_detail(error: Exception) -> str:
     return str(error)
 
 
+PACKAGE = "com.dcotz.dogtracking"
+
+
+def app_version_from_build_settings(source: str) -> tuple[str, str]:
+    version = re.search(r"""(?m)^\s*versionName\s+['"]([^'"]+)['"]""", source)
+    code = re.search(r"(?m)^\s*versionCode\s+(\d+)\s*$", source)
+    if not version or not code:
+        raise ValueError("Cannot read Android versionName and versionCode.")
+    return version[1], code[1]
+
+
+def installed_app_version(dump: str) -> tuple[str, str] | None:
+    # An older debug APK can have the same version but no bench interface.
+    if PACKAGE + ".RECEIVER_BENCH" not in dump:
+        return None
+    version = re.search(r"(?m)^\s*versionName=(\S+)", dump)
+    code = re.search(r"(?m)^\s*versionCode=(\d+)\b", dump)
+    return (version[1], code[1]) if version and code else None
+
+
+def is_current_app(installed, project) -> bool:
+    return installed is not None and installed == project
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Build the Android debug APK from this checkout and install it if possible."
     )
     parser.add_argument("--device", help="adb serial to install to; prompts if multiple are connected.")
+    parser.add_argument("--no-launch", action="store_true", help="Install without launching.")
+    parser.add_argument("--skip-if-current", action="store_true", help="Reuse a matching bench build.")
     args = parser.parse_args()
 
     adb = find_adb()
@@ -185,50 +213,45 @@ def main() -> int:
         device = None
         failures.append("Android device selection")
 
-    gradle = ANDROID_DIR / ("gradlew.bat" if os.name == "nt" else "gradlew")
-    command = [str(gradle), ":app:assembleDebug"]
-    if os.name == "nt":
-        command.insert(0, "cmd")
-        command.insert(1, "/c")
-
-    built = run_step(
-        "Build Android debug APK",
-        command,
-        ANDROID_DIR,
-        failures,
-        gradle_environment(adb),
-    )
-    if built and device and adb:
-        if run_step(
-            f"Install Android APK on {device.description}",
-            [adb, "-s", device.serial, "install", "-r", str(APK)],
-            ROOT,
-            failures,
-        ):
-            print(f"Installed Android app on {device.description}.")
-            if run_step(
-                f"Launch Android app on {device.description}",
-                [
-                    adb,
-                    "-s",
-                    device.serial,
-                    "shell",
-                    "am",
-                    "start",
-                    "-n",
-                    "com.dcotz.dogtracking/.MainActivity",
-                ],
-                ROOT,
-                failures,
-            ):
-                print(f"Launched Android app on {device.description}.")
-    elif built:
-        print(f"No Android device selected; built APK at {APK}, installation skipped.")
-
     if failures:
-        print("\nFinished with errors: " + ", ".join(failures))
         return 1
-    print("\nAndroid build/install/launch run completed.")
+    skip = False
+    if device and adb:
+        try:
+            dump = subprocess.run([adb, "-s", device.serial, "shell", "dumpsys", "package", PACKAGE],
+                                  capture_output=True, text=True, check=True, timeout=15).stdout
+            project = app_version_from_build_settings((ANDROID_DIR / "app/build.gradle").read_text())
+            skip = args.skip_if_current and is_current_app(installed_app_version(dump), project)
+            if not skip and "versionCode=" in dump:
+                running = subprocess.run([adb, "-s", device.serial, "shell", "pidof", PACKAGE],
+                                         capture_output=True, timeout=10)
+                if running.returncode != 1 or running.stderr or running.stdout.strip():
+                    print("ERROR: Close Dog Tracking before replacing it. Check Hiking Mode first.")
+                    return 1
+        except (ValueError, OSError, subprocess.SubprocessError):
+            print("ERROR: Could not verify installed Android build or process.")
+            return 1
+    if skip:
+        print(f"Dog Tracking {project[0]} (build {project[1]}) is current. Skipping build and installation.")
+    else:
+        gradle = ANDROID_DIR / ("gradlew.bat" if os.name == "nt" else "gradlew")
+        command = [str(gradle), ":app:assembleDebug"]
+        if os.name == "nt":
+            command.insert(0, "cmd")
+            command.insert(1, "/c")
+        if not run_step("Build Android debug APK", command, ANDROID_DIR, failures, gradle_environment(adb)):
+            return 1
+        if not device:
+            print("No Android device selected. Built APK only.")
+            return 0
+        if not run_step("Install Android APK", [adb, "-s", device.serial, "install", "-r", str(APK)],
+                        ROOT, failures):
+            return 1
+    if args.no_launch:
+        print("Skipping app launch as requested.")
+    elif not run_step("Launch Android app", [adb, "-s", device.serial, "shell", "am", "start",
+                                            "-n", PACKAGE + "/.MainActivity"], ROOT, failures):
+        return 1
     return 0
 
 
