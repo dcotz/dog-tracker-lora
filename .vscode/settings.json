@@ -5,7 +5,7 @@
     "python.testing.unittestArgs": [
         "-v",
         "-s",
-        "test",
+        "test/shared",
         "-t",
         ".",
         "-p",
