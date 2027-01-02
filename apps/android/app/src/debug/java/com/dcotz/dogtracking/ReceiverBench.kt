@@ -14,6 +14,9 @@ import org.json.JSONObject
 class ReceiverBench : BroadcastReceiver() {
     private companion object {
         val added = mutableSetOf<Long>()
+        var chatSession = -1
+        var priorPackets = emptySet<Long>()
+        var station = 0L
         var scanID = ""
         var started = 0L
         var choices = emptyList<Pair<String, String>>()
@@ -85,6 +88,41 @@ class ReceiverBench : BroadcastReceiver() {
         out.put("profiles", rows).put("ids", JSONArray(db.profiles.map { it.number }))
     }
 
+    private fun chatRequest(app: Tracker, action: String, out: JSONObject) {
+        val activity = app.currentActivity.get() ?: error("No activity")
+        check(app.foreground && activity.tab == 4 && app.ready && app.ble.open)
+        val channel = app.channels[1] ?: error("Channel 1 unavailable")
+        val lines = app.store.history(channel.key)
+        out.put("channel", channel.name).put("local", app.local)
+        if (action == "open") {
+            activity.show(4, channel)
+            chatSession = -1
+        }
+        check(activity.chat == channel)
+        when {
+            action == "open" -> return
+            action.startsWith("arm/") -> {
+                station = node(action.substringAfter("/")) ?: error("Invalid station")
+                priorPackets = lines.filter { it.sender == station }.map { it.packet }.toSet()
+                chatSession = app.session
+            }
+            else -> {
+                check(chatSession == app.session)
+                val incoming = lines.lastOrNull {
+                    it.sender == station && it.packet != 0L && it.packet !in priorPackets &&
+                        it.body == "test base station to app"
+                }
+                if (incoming != null) out.put("received", incoming.body)
+                if (action == "reply") {
+                    check(incoming != null && app.usable)
+                    chatSession = -1
+                    app.send(channel, "test app to base station")
+                    out.put("submitted", true)
+                }
+            }
+        }
+    }
+
     private fun respond(app: Tracker, intent: Intent, id: String, out: JSONObject) {
         val ble = app.ble
         val age = SystemClock.elapsedRealtime() - started
@@ -100,6 +138,10 @@ class ReceiverBench : BroadcastReceiver() {
             return
         }
         check(app.hike == null && app.recovery == null) { "Hiking Mode active" }
+        if (op?.startsWith("chat/") == true) {
+            chatRequest(app, op.substringAfter("/"), out)
+            return
+        }
         if (op?.startsWith("profiles/") == true) {
             val activity = app.currentActivity.get() ?: error("No activity")
             check(app.foreground && activity.tab == 2)

@@ -137,7 +137,7 @@ struct TrackingView: View {
             tab = .tracking
             radio.disconnect()
         #if DEBUG
-        case "nodes", "hide", "show", "profiles":
+        case "nodes", "hide", "show", "profiles", "chat":
             handleNodeRequest(url)
         #endif
         case "connection-status":
@@ -189,6 +189,35 @@ struct TrackingView: View {
         }
     }
 
+    @State private var chatProbe: (id: UUID, station: UInt32, prior: Set<UUID>)?
+
+    private func chatRequest(_ url: URL, result: inout [String: Any]) {
+        guard radio.connected, let local = radio.localID,
+              let chat = radio.chats.first(where: { $0.slot == 1 }) else { return }
+        let parts = url.pathComponents
+        guard parts.count >= 2 else { return }
+        if parts[1] == "open" {
+            chatPath = [chat.id]
+            chatProbe = nil
+        }
+        guard chatPath.last == chat.id else { return }
+        result["channel"] = chat.name
+        result["local"] = local
+        if parts[1] == "arm", parts.count == 3, let station = TrackerProfile.parse(parts[2]) {
+            chatProbe = (chat.id, station, Set(chat.messages.map(\.id)))
+        } else if let probe = chatProbe, probe.id == chat.id,
+                  let incoming = chat.messages.last(where: {
+                      $0.sender == probe.station && !probe.prior.contains($0.id) &&
+                      $0.text == "test base station to app"
+                  }) {
+            result["received"] = incoming.text
+            if parts[1] == "reply" {
+                chatProbe = nil
+                result["submitted"] = radio.sendText("test app to base station", to: chat.id) == nil
+            }
+        }
+    }
+
     private func handleNodeRequest(_ url: URL) {
         guard let request = URLComponents(url: url, resolvingAgainstBaseURL: false)?
             .queryItems?.first(where: { $0.name == "request" })?.value,
@@ -196,6 +225,8 @@ struct TrackingView: View {
         var result: [String: Any] = ["requestID": request]
         if radio.hiking || radio.recovery != nil {
             result["unsafe"] = true
+        } else if url.host == "chat", tab == .messages {
+            chatRequest(url, result: &result)
         } else if url.host == "profiles", tab == .tracking {
             profileRequest(url, result: &result)
         } else if url.host == "nodes", tab == .map, let markers = TrackerMap.drawnNodeIDs {

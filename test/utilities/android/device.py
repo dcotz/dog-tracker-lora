@@ -323,6 +323,9 @@ class AndroidDevice:
             args.extend(["--es", "node", str(node)])
         return decode(self.command(*args), request, scan)
 
+    def chat_request(self, action):
+        return self.request(f"chat/{action}")
+
     def profile_request(self, action, profile=None):
         command = f"profiles/{action}"
         if profile:

@@ -1,10 +1,10 @@
 # Real-hardware mobile receiver test
 
-Each platform has three workflows covering receiver connection (6 steps), node visibility (7 steps) and profile management (14 steps). The iOS and Android classes use the same phase implementations from [receiver_workflow_steps.py](shared/receiver_workflow_steps.py), the [shared MobileDevice contract](utilities/shared/mobile_device.py), and each platform's native adapter. No mocks, simulators, or offline substitutes are used by the test suite.
+Each platform has four workflows covering receiver connection (6 steps), node visibility (7 steps), profile management (14 steps) and messaging (12 steps). The iOS and Android classes use the same phase implementations from [receiver_workflow_steps.py](shared/receiver_workflow_steps.py), the [shared MobileDevice contract](utilities/shared/mobile_device.py), and each platform's native adapter. No mocks, simulators, or offline substitutes are used by the test suite.
 
 Every workflow first compares the installed version and build number with the local project. A match skips installation. A missing or mismatched app triggers a debug build and installation, followed by another version check. Close the Android app before replacing an older build.
 
-Run from the repository root with the project environment activated:
+**Full discovery sends real channel broadcasts.** Run from the repository root with the project environment activated:
 
 ```sh
 venv/bin/python -m unittest discover -s test -t . -p 'test_*.py' -v
@@ -18,6 +18,30 @@ Run one platform's six phases from a terminal:
 venv/bin/python -m unittest test.ios.test_ios_receiver_workflow -v
 venv/bin/python -m unittest test.android.test_android_receiver_workflow -v
 ```
+
+## Messaging
+
+[MessagingSteps](shared/messaging_steps.py) uses the project radio library and the same Wi-Fi discovery as Mesh Toolkit. Install the project radio dependencies in the test environment. Close any dashboard or desktop connection holding the home station. Use two different radios with matching channel slot 1 settings. The slot is the number displayed in Messages, not the first row.
+
+Add a `home_base_station` object to the private `test/setup-parameters.json` alongside the existing device and receiver fields. Replace these examples with the home station settings.
+
+```json
+{
+  "home_base_station": {
+    "host": "192.168.1.42",
+    "port": 4403,
+    "node_id": "!12345678"
+  }
+}
+```
+
+Run the classes sequentially. Each successful run broadcasts two texts to everyone on the channel and leaves them in history.
+
+```sh
+venv/bin/python -m unittest -v test.android.test_android_messaging test.ios.test_ios_messaging
+```
+
+The test opens slot 1 through the app's debug interface. It uses a unique discovery match for the configured node ID or falls back to the saved endpoint. It checks the connected station ID and compares channel labels before sending. The app must receive a new `test base station to app` from that station. The station must receive `test app to base station` from the handheld. Each direction has a 30-second receive window. Both received texts are logged. The test never retries a broadcast automatically.
 
 ## Add and remove profiles
 

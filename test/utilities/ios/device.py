@@ -304,6 +304,9 @@ class IOSDevice:
             raise UnsafeSession("Hiking Mode active.")
         return response
 
+    def chat_request(self, action):
+        return self.node_request(f"chat/{action}")
+
     def profile_request(self, action, profile=None):
         command = f"profiles/{action}"
         if profile:
