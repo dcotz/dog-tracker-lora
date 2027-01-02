@@ -4,7 +4,7 @@ Write a scenario once against [MobileDevice](utilities/shared/receiver.py). The 
 
 ## Offline checks
 
-**Whole-package discovery can operate real devices.** Use this explicit list for offline verification:
+**Run All in VS Code includes both physical device workflows.** The workspace discovers tests under `test/`. Use this explicit list for offline verification:
 
 ```sh
 python -m unittest \
@@ -35,6 +35,8 @@ Use `--config PATH` for a different private file. Single-platform runs also acce
 4. Open Map and wait ten seconds.
 5. Disconnect and verify.
 6. Close and verify process exit.
+
+Android build/install streams output. Other Android helpers stay quiet on success and replay captured stdout and stderr on failure or timeout.
 
 The scenario lives in one place. Each adapter owns its commands, status validation and identity checks. iOS uses app URLs and request-correlated status. Android uses the privileged debug receiver and checks the Map control. iOS checks navigation command success only. Neither test verifies map tiles or GPS accuracy.
 

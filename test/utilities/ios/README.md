@@ -81,7 +81,7 @@ By default, the workflow reads the iPhone UDID and receiver name/UUID from the p
 
 ## Run Python tests in VS Code
 
-Open the repository root in VS Code and select `venv/bin/python` with **Python: Select Interpreter** if it is not already selected. The workspace settings enable `unittest` discovery for `test/ios`. Open the **Testing** view to run or debug individual tests, or run the entire suite from the repository root:
+Open the repository root in VS Code and select `venv/bin/python` with **Python: Select Interpreter** if it is not already selected. The workspace discovers tests under `test/`. **Run All includes both physical devices.** See the [offline-only commands](../../README.md#offline-checks) to avoid hardware. To run the iOS suite including its physical test from the repository root:
 
 ```sh
 venv/bin/python -m unittest discover -s test/ios -t . -p 'test_*.py' -v

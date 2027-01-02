@@ -1,7 +1,9 @@
 import base64
+import io
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, call, patch
 
@@ -99,6 +101,48 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(resolve_parameters(params, "other", "choice"), ("other", "choice"))
         with self.assertRaises(ValueError):
             resolve_parameters({}, None, None)
+
+
+class UtilityLoggingTests(unittest.TestCase):
+    def test_failed_utility_replays_child_output(self):
+        result = Mock(returncode=1, stdout="launch detail\n", stderr="ADB error")
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with (
+            patch.object(r.subprocess, "run", return_value=result),
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "launch.py failed with exit 1"):
+                r.utility("launch.py", "tablet")
+        self.assertEqual(stdout.getvalue(), "launch detail\n")
+        self.assertEqual(stderr.getvalue(), "ADB error\n")
+
+    def test_successful_utility_keeps_child_output_quiet(self):
+        result = Mock(returncode=0, stdout="success detail\n", stderr="")
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with (
+            patch.object(r.subprocess, "run", return_value=result),
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            r.utility("launch.py", "tablet")
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertEqual(stderr.getvalue(), "")
+
+    def test_timed_out_utility_replays_partial_output(self):
+        error = r.subprocess.TimeoutExpired(
+            "launch.py", 40, output=b"partial output", stderr=b"partial error"
+        )
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with (
+            patch.object(r.subprocess, "run", side_effect=error),
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            with self.assertRaises(r.subprocess.TimeoutExpired):
+                r.utility("launch.py", "tablet")
+        self.assertEqual(stdout.getvalue(), "partial output\n")
+        self.assertEqual(stderr.getvalue(), "partial error\n")
 
 
 class WorkflowTests(unittest.TestCase):

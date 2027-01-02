@@ -30,11 +30,34 @@ class HikingActive(UnsafeSession):
     """Leave the session and app untouched."""
 
 
+def replay_output(output, stream):
+    if isinstance(output, bytes):
+        output = output.decode(errors="replace")
+    if isinstance(output, str) and output:
+        stream.write(output)
+        if not output.endswith("\n"):
+            stream.write("\n")
+        stream.flush()
+
+
 def utility(script, serial, *args):
-    result = subprocess.run([sys.executable, str(HERE / script), "--device", serial, *args],
-                            timeout=1100 if script == "build_install.py" else 40,
-                            stdout=None if script == "build_install.py" else subprocess.DEVNULL)
+    capture_output = script != "build_install.py"
+    try:
+        result = subprocess.run(
+            [sys.executable, str(HERE / script), "--device", serial, *args],
+            timeout=1100 if script == "build_install.py" else 40,
+            capture_output=capture_output,
+            text=capture_output,
+        )
+    except subprocess.TimeoutExpired as error:
+        if capture_output:
+            replay_output(error.stdout, sys.stdout)
+            replay_output(error.stderr, sys.stderr)
+        raise
     if result.returncode:
+        if capture_output:
+            replay_output(result.stdout, sys.stdout)
+            replay_output(result.stderr, sys.stderr)
         raise RuntimeError(f"{script} failed with exit {result.returncode}.")
 
 

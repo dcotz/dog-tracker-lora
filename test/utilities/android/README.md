@@ -53,6 +53,8 @@ Reports stopped, disconnected, connecting or connected without intentionally lau
 
 The shared Android helper `receiver.py` handles ADB transport, response validation and device selection for the same commands as iOS. The debug APK alone contains ReceiverBench. An explicit ordered ADB broadcast requires Android's privileged DUMP permission. Replies carry unique request IDs and scan selection is bound to the original in-memory list for up to two minutes. No second BLE client, exported files or radio configuration are required. The scripts compare full Android Bluetooth addresses instead of iOS peripheral UUIDs. Keep the authorised computer trusted. Only the Map check uses the UI hierarchy.
 
+Successful helper commands other than build/install stay quiet; build/install output remains streamed. If a captured helper fails or times out, its stdout and stderr are replayed before the failure is reported, so diagnostics remain available in VS Code. Receiver identities stay masked in non-interactive output.
+
 ## Run receiver workflow test
 
 This command uses the [shared mobile scenario](../../README.md) with the same six steps on both platforms.
