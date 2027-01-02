@@ -1,5 +1,5 @@
 # Dog Tracking for iPhone
-**User manual · Version 1.3.5 · Build 45**
+**User manual · Version 1.3.7 · Build 47**
 iOS 16 or later · Meshtastic handheld receiver · Optional Hiking Mode
 
 Use Dog Tracking to see where each dog was last reported, how long ago the report arrived and how far the selected profile is from you.

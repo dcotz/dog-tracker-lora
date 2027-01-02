@@ -17,6 +17,8 @@ class ReceiverBench : BroadcastReceiver() {
         var chatSession = -1
         var priorPackets = emptySet<Long>()
         var station = 0L
+        var expectedText = ""
+        val timestamp = Regex("""[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z""")
         var scanID = ""
         var started = 0L
         var choices = emptyList<Pair<String, String>>()
@@ -102,7 +104,11 @@ class ReceiverBench : BroadcastReceiver() {
         when {
             action == "open" -> return
             action.startsWith("arm/") -> {
-                station = node(action.substringAfter("/")) ?: error("Invalid station")
+                val parts = action.split("/")
+                check(parts.size == 3 && timestamp.matches(parts[2]))
+                station = node(parts[1]) ?: error("Invalid station")
+                expectedText = "Test Message for base station to [Android] [${parts[2]}]"
+                out.put("expected", expectedText)
                 priorPackets = lines.filter { it.sender == station }.map { it.packet }.toSet()
                 chatSession = app.session
             }
@@ -110,13 +116,15 @@ class ReceiverBench : BroadcastReceiver() {
                 check(chatSession == app.session)
                 val incoming = lines.lastOrNull {
                     it.sender == station && it.packet != 0L && it.packet !in priorPackets &&
-                        it.body == "test base station to app"
+                        it.body == expectedText
                 }
                 if (incoming != null) out.put("received", incoming.body)
-                if (action == "reply") {
+                if (action.startsWith("reply/")) {
+                    val stamp = action.substringAfter("/")
+                    check(timestamp.matches(stamp))
                     check(incoming != null && app.usable)
                     chatSession = -1
-                    app.send(channel, "test app to base station")
+                    app.send(channel, "Test Message from [Android] to base station [$stamp]")
                     out.put("submitted", true)
                 }
             }

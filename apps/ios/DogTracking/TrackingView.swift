@@ -189,7 +189,7 @@ struct TrackingView: View {
         }
     }
 
-    @State private var chatProbe: (id: UUID, station: UInt32, prior: Set<UUID>)?
+    @State private var chatProbe: (id: UUID, station: UInt32, prior: Set<UUID>, expected: String)?
 
     private func chatRequest(_ url: URL, result: inout [String: Any]) {
         guard radio.connected, let local = radio.localID,
@@ -203,17 +203,23 @@ struct TrackingView: View {
         guard chatPath.last == chat.id else { return }
         result["channel"] = chat.name
         result["local"] = local
-        if parts[1] == "arm", parts.count == 3, let station = TrackerProfile.parse(parts[2]) {
-            chatProbe = (chat.id, station, Set(chat.messages.map(\.id)))
+        let timestamp = #"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$"#
+        if parts[1] == "arm", parts.count == 4, let station = TrackerProfile.parse(parts[2]),
+           parts[3].range(of: timestamp, options: .regularExpression) != nil {
+            let expected = "Test Message for base station to [iOS] [\(parts[3])]"
+            result["expected"] = expected
+            chatProbe = (chat.id, station, Set(chat.messages.map(\.id)), expected)
         } else if let probe = chatProbe, probe.id == chat.id,
                   let incoming = chat.messages.last(where: {
                       $0.sender == probe.station && !probe.prior.contains($0.id) &&
-                      $0.text == "test base station to app"
+                      $0.text == probe.expected
                   }) {
             result["received"] = incoming.text
-            if parts[1] == "reply" {
+            if parts[1] == "reply", parts.count == 3,
+               parts[2].range(of: timestamp, options: .regularExpression) != nil {
                 chatProbe = nil
-                result["submitted"] = radio.sendText("test app to base station", to: chat.id) == nil
+                let reply = "Test Message from [iOS] to base station [\(parts[2])]"
+                result["submitted"] = radio.sendText(reply, to: chat.id) == nil
             }
         }
     }

@@ -1,4 +1,5 @@
 """Two real broadcasts on Meshtastic channel slot 1, with no automatic retries."""
+from datetime import datetime, timezone
 import queue
 import re
 import time
@@ -11,8 +12,12 @@ from test.utilities.shared.receiver import DEFAULT_CONFIG, load_parameters, log
 # The number displayed in Messages is the radio slot, even if some slots are disabled.
 SLOT = 1
 RECEIVE_SECONDS = 30
-TO_APP = "test base station to app"
-TO_STATION = "test app to base station"
+PLATFORM_LABELS = {"android": "Android", "ios": "iOS"}
+
+
+def message_timestamp():
+    """Use one clock for both radios. Keep the UTC value safe for URL and ADB paths."""
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def broadcast_text(packet, sender):
@@ -129,11 +134,15 @@ class MessagingSteps(ConnectedReceiverSteps):
         return response
 
     def test_06_send_from_station(self):
-        # Snapshot history before sending. Previous runs use the same text.
+        # Save the exact expected text across unittest steps. The app builds its
+        # own copy from its native platform label and the supplied UTC timestamp.
+        stamp = message_timestamp()
+        type(self).to_app = f"Test Message for base station to [{PLATFORM_LABELS[self.platform]}] [{stamp}]"
         log("Recording existing messages so old broadcasts cannot satisfy this run.")
-        self.chat("arm/" + self.station.local_id[1:])
-        log(f"Base station sending on channel {SLOT}: {TO_APP}")
-        self.station.send_text(SLOT, TO_APP).result(timeout=16)
+        armed = self.chat(f"arm/{self.station.local_id[1:]}/{stamp}")
+        self.assertEqual(armed.get("expected"), self.to_app, "App expected a different test message.")
+        log(f"Base station sending on channel {SLOT}: {self.to_app}")
+        self.station.send_text(SLOT, self.to_app).result(timeout=16)
         type(self).deadline = time.monotonic() + RECEIVE_SECONDS
         self.complete_phase()
 
@@ -142,18 +151,20 @@ class MessagingSteps(ConnectedReceiverSteps):
         while time.monotonic() < self.deadline:
             text = self.chat("read").get("received")
             if text is not None and time.monotonic() <= self.deadline:
-                self.assertEqual(text, TO_APP)
+                self.assertEqual(text, self.to_app)
                 log(f"App received on channel 1: {text}")
                 self.complete_phase()
                 return
             time.sleep(0.4)
-        self.fail(f"App did not receive {TO_APP!r} within 30 seconds.")
+        self.fail(f"App did not receive {self.to_app!r} within 30 seconds.")
 
     def test_08_send_from_app(self):
         # Subscribe before submission so a fast reply cannot be lost.
         type(self).subscription = self.station.subscribe()
-        log(f"App sending on channel {SLOT}: {TO_STATION}")
-        self.assertIs(self.chat("reply").get("submitted"), True)
+        stamp = message_timestamp()
+        type(self).to_station = f"Test Message from [{PLATFORM_LABELS[self.platform]}] to base station [{stamp}]"
+        log(f"App sending on channel {SLOT}: {self.to_station}")
+        self.assertIs(self.chat(f"reply/{stamp}").get("submitted"), True)
         type(self).deadline = time.monotonic() + RECEIVE_SECONDS
         self.complete_phase()
 
@@ -166,11 +177,11 @@ class MessagingSteps(ConnectedReceiverSteps):
             except queue.Empty:
                 break
             text = broadcast_text(packet, self.handheld)
-            if received <= self.deadline and text == TO_STATION:
+            if received <= self.deadline and text == self.to_station:
                 log(f"Base station received on channel 1: {text}")
                 self.complete_phase()
                 return
-        self.fail(f"Base station did not receive {TO_STATION!r} within 30 seconds.")
+        self.fail(f"Base station did not receive {self.to_station!r} within 30 seconds.")
 
     def test_10_disconnect_receiver(self):
         self.disconnect_receiver()
