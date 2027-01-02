@@ -113,12 +113,36 @@ struct TrackingView: View {
     }
 
     private func navigate(to url: URL) {
-        guard url.scheme?.lowercased() == "dogtracking",
-              url.host?.lowercased() == "tab",
-              let name = url.pathComponents.dropFirst().first?.lowercased(),
-              let destination = Tab(rawValue: name) else { return }
-        chatPath = []
-        tab = destination
+        guard url.scheme?.lowercased() == "dogtracking" else { return }
+        switch url.host?.lowercased() {
+        case "tab":
+            guard let name = url.pathComponents.dropFirst().first?.lowercased(),
+                  let destination = Tab(rawValue: name) else { return }
+            chatPath = []
+            tab = destination
+        case "connect":
+            let receiver = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "receiver" })?.value ?? ""
+            chatPath = []
+            tab = .tracking
+            radio.connectToReceiver(matching: receiver)
+        case "scan":
+            let requestID = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "request" })?.value ?? ""
+            chatPath = []
+            tab = .tracking
+            radio.scanForSelection(requestID: requestID)
+        case "disconnect":
+            chatPath = []
+            tab = .tracking
+            radio.disconnect()
+        case "connection-status":
+            let requestID = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "request" })?.value ?? ""
+            radio.exportConnectionStatus(requestID: requestID)
+        default:
+            return
+        }
     }
 
     private func openAlert() {

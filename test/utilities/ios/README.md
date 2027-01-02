@@ -8,7 +8,7 @@ Run these commands from the repository root on macOS with Xcode installed. Insta
 python3 test/utilities/ios/build_install.py
 ```
 
-This builds the DogTracking app from the current checkout, installs it on one selected iPhone, and launches it. If no iPhone is selected or available, it builds an unsigned Simulator app and skips installation.
+This builds the DogTracking app from the current checkout, installs it on one selected iPhone, and launches it. Pass `--no-launch` to stop after installation, or `--skip-if-current` to check the project version/build first and skip both build and installation when that exact version/build is already installed. If no iPhone is selected or available, it builds an unsigned Simulator app and skips installation.
 
 ## Choose an iPhone
 
@@ -38,6 +38,64 @@ python3 test/utilities/ios/close.py
 ```
 
 Both support the same `--device UDID` option. Launch starts the installed app without building or installing. Close terminates its running process without uninstalling it.
+
+## Scan for and connect to a receiver
+
+```sh
+python3 test/utilities/ios/connect_receiver.py --device 00008030-00091CCE11A3802E
+```
+
+The script opens the Tracking tab with `navigate.py`, asks the iPhone app to scan, retrieves the results, and prompts you to choose a receiver in the terminal. It then asks the app to connect to the selected receiver. Scanning can take up to 15 seconds. The iPhone must have Bluetooth enabled and permission granted, and this command needs an interactive terminal. If a receiver is already connected, disconnect it in the app before scanning. Check the Tracking tab for the connection result.
+
+Install the current app build on the iPhone first:
+
+```sh
+python3 test/utilities/ios/build_install.py --device 00008030-00091CCE11A3802E
+```
+
+## Disconnect from a receiver
+
+```sh
+python3 test/utilities/ios/disconnect_receiver.py --device 00008030-00091CCE11A3802E
+```
+
+The updated app build must be installed first. The script opens the Tracking tab and disconnects the active receiver if one is connected. This also stops Hiking Mode, but does not clear the saved receiver, so it remains available for Retry.
+
+## Check receiver connection
+
+```sh
+python3 test/utilities/ios/check_receiver_connection.py --device 00008030-00091CCE11A3802E
+```
+
+The script reports whether Dog Tracking is running and connected to a receiver. It does not launch the app if it is not already running. Install the updated app build first.
+
+## Run receiver workflow test
+
+```sh
+python3 test/utilities/ios/run_receiver_workflow.py
+```
+
+By default, the workflow reads the iPhone UDID and receiver name/UUID from the private, Git-ignored `test/setup-parameters.json`. The file also has an Android device ID for Android utilities. Pass `--device` or `--receiver` to override those values. The workflow checks the project version/build before building. If that exact version/build is installed, it skips build and install, then launches the app. Otherwise, it builds and installs first. It then checks its current connection, disconnects an existing receiver or connects the requested receiver, opens Map for 10 seconds, disconnects, and closes the app. It logs each phase with timestamps and verifies connection changes. Connection wait defaults to 60 seconds and can be changed with `--connection-timeout`. A failed run attempts to disconnect and close the app.
+
+## Run Python tests in VS Code
+
+Open the repository root in VS Code and select `venv/bin/python` with **Python: Select Interpreter** if it is not already selected. The workspace settings enable `unittest` discovery for `test/ios`. Open the **Testing** view to run or debug individual tests, or run the entire suite from the repository root:
+
+```sh
+venv/bin/python -m unittest discover -s test/ios -t . -p 'test_*.py' -v
+```
+
+The suite includes `test/ios/test_ios_receiver_workflow.py`, which runs the full workflow against the configured iPhone and receiver. **Running all tests performs real device actions**: it may build/install the app, connect or disconnect a receiver, navigate to Map, and close the app. It requires macOS, Xcode, a connected iPhone, and `test/setup-parameters.json`.
+
+To run only the device-independent unit tests:
+
+```sh
+venv/bin/python -m unittest \
+  test.ios.test_build_install \
+  test.ios.test_connect_receiver \
+  test.ios.test_receiver_workflow \
+  -v
+```
 
 ## Navigate to a tab
 

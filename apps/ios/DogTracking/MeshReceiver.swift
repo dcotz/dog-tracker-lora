@@ -9,6 +9,20 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         let name: String
     }
 
+    private struct ScanResponse: Codable {
+        let requestID: String
+        let devices: [Device]
+        let error: String?
+    }
+
+    private struct ConnectionStatusResponse: Codable {
+        let requestID: String
+        let connected: Bool
+        let receiverName: String?
+        let receiverID: String?
+        let status: String
+    }
+
     struct Reading: Codable {
         let sender: UInt32
         let point: TrackerPosition
@@ -378,6 +392,8 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     @Published private(set) var connected = false
     @Published private(set) var senders: [UInt32] = []
     @Published private(set) var tracker: UInt32?
+    private var requestedReceiver: String?
+    private var scanResultRequestID: String?
     // The profile store filters this live stream by saved ID. Detail state stays selected-only.
     let batteries = PassthroughSubject<(sender: UInt32, level: UInt32, received: Date, timing: ReportTiming), Never>()
     @Published private(set) var sessionStart: Date?
@@ -489,6 +505,10 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         if bluetoothReady {
             if recovery != nil { resumeLink(); return }
             guard active == nil, !scanning else { return }
+            if requestedReceiver != nil || scanResultRequestID != nil {
+                beginScan()
+                return
+            }
             status = "Disconnected"
             // Consume this once, even if the user later cancels or toggles Bluetooth.
             if launchAttemptPending {
@@ -512,6 +532,66 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
     }
 
     func scan() {
+        requestedReceiver = nil
+        beginScan()
+    }
+
+    func scanForSelection(requestID: String) {
+        scanResultRequestID = requestID
+        requestedReceiver = nil
+        guard !requestID.isEmpty else {
+            status = "Invalid receiver scan request."
+            publishScanResults(error: status)
+            return
+        }
+        guard recovery == nil, !hiking else {
+            status = "Cannot scan for a receiver while reconnecting or Hiking Mode is active."
+            publishScanResults(error: status)
+            return
+        }
+        guard active == nil else {
+            status = "Disconnect the current receiver before scanning for another."
+            publishScanResults(error: status)
+            return
+        }
+
+        launchAttemptPending = false
+        if bluetoothReady {
+            beginScan()
+        } else {
+            status = "Waiting for Bluetooth to scan for receivers…"
+        }
+    }
+
+    func connectToReceiver(matching selector: String) {
+        let selector = selector.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !selector.isEmpty else {
+            status = "A receiver name or Bluetooth UUID is required."
+            return
+        }
+        guard recovery == nil, !hiking else {
+            status = "Cannot scan for a receiver while reconnecting or Hiking Mode is active."
+            return
+        }
+        if let active {
+            let matchesActive = active.identifier.uuidString.caseInsensitiveCompare(selector) == .orderedSame ||
+                receiverName?.localizedCaseInsensitiveCompare(selector) == .orderedSame
+            status = matchesActive
+                ? "Connected to \(receiverName ?? "receiver")."
+                : "Disconnect the current receiver before connecting to a different one."
+            return
+        }
+
+        launchAttemptPending = false
+        requestedReceiver = selector
+        if bluetoothReady {
+            beginScan()
+        } else {
+            status = "Waiting for Bluetooth to scan for \(selector)…"
+        }
+    }
+
+    private func beginScan() {
         guard recovery == nil else { return }
         guard central.state == .poweredOn, active == nil else { return }
         found.removeAll()
@@ -527,7 +607,56 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         central.stopScan()
         scanning = false
         timeout?.cancel()
+        if let selector = requestedReceiver {
+            requestedReceiver = nil
+            let matches = devices.filter {
+                $0.id.uuidString.caseInsensitiveCompare(selector) == .orderedSame ||
+                    $0.name.localizedCaseInsensitiveCompare(selector) == .orderedSame
+            }
+            guard matches.count == 1, let device = matches.first else {
+                status = matches.isEmpty
+                    ? "Disconnected • No receiver matched \(selector)"
+                    : "Disconnected • Multiple receivers matched \(selector); use a Bluetooth UUID."
+                return
+            }
+            connect(device)
+            return
+        }
+        publishScanResults()
         status = devices.isEmpty ? "Disconnected • No receivers found" : "Disconnected • Select a receiver"
+    }
+
+    private func publishScanResults(error: String? = nil) {
+        guard let requestID = scanResultRequestID else { return }
+        scanResultRequestID = nil
+        do {
+            let directory = try FileManager.default.url(for: .applicationSupportDirectory,
+                in: .userDomainMask, appropriateFor: nil, create: true)
+            let url = directory.appendingPathComponent("receiver-scan-results.json")
+            let response = ScanResponse(requestID: requestID, devices: devices, error: error)
+            try JSONEncoder().encode(response).write(to: url, options: .atomic)
+        } catch {
+            status = "Could not save receiver scan results: \(error.localizedDescription)"
+        }
+    }
+
+    func exportConnectionStatus(requestID: String) {
+        guard !requestID.isEmpty else { return }
+        do {
+            let directory = try FileManager.default.url(for: .applicationSupportDirectory,
+                in: .userDomainMask, appropriateFor: nil, create: true)
+            let url = directory.appendingPathComponent("receiver-connection-status.json")
+            let response = ConnectionStatusResponse(
+                requestID: requestID,
+                connected: connected,
+                receiverName: connected ? receiverName : nil,
+                receiverID: connected ? active?.identifier.uuidString : nil,
+                status: status
+            )
+            try JSONEncoder().encode(response).write(to: url, options: .atomic)
+        } catch {
+            storageWarning = "Could not export connection status: \(error.localizedDescription)"
+        }
     }
 
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
@@ -536,6 +665,9 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
         found[peripheral.identifier] = peripheral
         let name = advertisementData[CBAdvertisementDataLocalNameKey] as? String
         devices.append(Device(id: peripheral.identifier, name: name ?? peripheral.name ?? "Meshtastic"))
+        if requestedReceiver?.caseInsensitiveCompare(peripheral.identifier.uuidString) == .orderedSame {
+            stopScan()
+        }
     }
 
     func connect(_ device: Device) {
@@ -570,6 +702,11 @@ final class MeshReceiver: NSObject, ObservableObject, CBCentralManagerDelegate, 
 
     /// Keep a historical fix visible on link loss. A new session clears it.
     func disconnect(_ reason: String = "", recoverable: Bool = true) {
+        launchAttemptPending = false
+        requestedReceiver = nil
+        if scanResultRequestID != nil {
+            publishScanResults(error: "Receiver scan cancelled by disconnect.")
+        }
         let resume = hiking && recoverable && !reason.isEmpty
         if resume, recovery == nil, let active, let localID, connected {
             recovery = HikeRecovery(device: active.identifier, node: localID, phone: usePhone,
