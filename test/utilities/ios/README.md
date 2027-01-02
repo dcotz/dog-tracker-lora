@@ -81,25 +81,15 @@ python3 test/run_receiver_workflow.py --platform ios
 
 By default, the workflow reads the iPhone UDID and receiver name/UUID from the private, Git-ignored `test/setup-parameters.json`. The file also has an Android device ID for Android utilities. Pass `--device` or `--receiver` to override those values. The workflow checks the project version/build before building. If that exact version/build is installed, it skips build and install, then launches the app. Otherwise, it builds and installs first. It then checks its current connection, disconnects an existing receiver or connects the requested receiver, opens Map for 10 seconds, disconnects, and closes the app. It logs each phase with timestamps and verifies connection changes. Connection wait defaults to 60 seconds and can be changed with `--connection-timeout`. A failed run attempts to disconnect and close the app.
 
-## Run Python tests in VS Code
+## Run the real-hardware test
 
-Open the repository root in VS Code and select `venv/bin/python` with **Python: Select Interpreter** if it is not already selected. The workspace discovers tests under `test/`. **Run All includes both physical devices.** See the [offline-only commands](../../README.md#offline-checks) to avoid hardware. To run the iOS suite including its physical test from the repository root:
-
-```sh
-venv/bin/python -m unittest discover -s test/ios -t . -p 'test_*.py' -v
-```
-
-The suite includes `test/ios/test_ios_receiver_workflow.py`, which runs the full workflow against the configured iPhone and receiver. **Running all tests performs real device actions**: it may build/install the app, connect or disconnect a receiver, navigate to Map, and close the app. It requires macOS, Xcode, a connected iPhone, and `test/setup-parameters.json`.
-
-To run only the device-independent unit tests:
+The shared test suite requires both the configured iPhone and Android tablet, and runs the same workflow on each. From the repository root:
 
 ```sh
-venv/bin/python -m unittest \
-  test.ios.test_build_install \
-  test.ios.test_connect_receiver \
-  test.ios.test_receiver_workflow \
-  -v
+venv/bin/python -m unittest discover -s test -t . -p 'test_*.py' -v
 ```
+
+This may build/install the app, connect or disconnect a receiver, navigate to Map, and close the app. Use idle, unlocked devices with Hiking Mode stopped. The iOS adapter waits for startup reconnection to settle, scans before connecting, and requires the configured selector to match exactly one discovered advertised name or peripheral UUID; update `ios_receiver_id` if it does not. If the startup connection remains unsettled, the test leaves the app open for inspection.
 
 ## Navigate to a tab
 

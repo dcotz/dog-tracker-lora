@@ -76,23 +76,15 @@ Use the ignored `test/setup-parameters.json` shared with [iOS](../ios/README.md)
 
 Success exits 0, workflow failure 1 and invalid parameters 2. After launch, a failure triggers separate disconnect and close attempts. An active hike or inability to verify safe closure requires manual inspection. The app can remember the selected handheld. No test messages are sent.
 
-## Run Python tests in VS Code
+## Run the real-hardware test
 
-Select the repository Python interpreter and run commands from the repository root.
-
-**Warning:** Whole-package discovery runs a real device workflow. It can install the debug APK, connect or disconnect a handheld and close the app. Only run it on the configured idle bench.
-
-For offline checks only, explicitly select these three modules:
+The shared test suite requires both the configured Android tablet and iPhone, and runs the same workflow on each. From the repository root:
 
 ```sh
-python -m unittest test.android.test_build_install test.android.test_connect_receiver test.android.test_receiver_workflow
+venv/bin/python -m unittest discover -s test -t . -p 'test_*.py' -v
 ```
 
-For the real tablet workflow:
-
-```sh
-python -m unittest test.android.test_android_receiver_workflow
-```
+This may build/install the debug APK, connect or disconnect a handheld, and close the app. Use an idle, unlocked tablet with Hiking Mode stopped. Android verifies the receiver identity against the configured advertised name or full Bluetooth address.
 
 ## Navigate to a tab
 

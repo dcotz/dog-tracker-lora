@@ -109,8 +109,8 @@ def main():
     except (OSError, ValueError):
         log("ERROR: Check setup JSON and platform device and receiver fields.")
         return 2
+    devices = []
     for name, identifier, selector in targets:
-        log(f"Starting {name} receiver workflow.")
         try:
             if name == "ios":
                 from ..ios.device import IOSDevice
@@ -118,6 +118,16 @@ def main():
             else:
                 from ..android.device import AndroidDevice
                 device = AndroidDevice(identifier)
+        except ERRORS as error:
+            detail = str(error) if isinstance(error, (RuntimeError, TimeoutError)) else type(error).__name__
+            log(f"FAIL: {name} device preflight: {detail}")
+            return 1
+
+        devices.append((name, device, selector))
+
+    for name, device, selector in devices:
+        log(f"Starting {name} receiver workflow.")
+        try:
             workflow(device, selector, args.connection_timeout)
         except ERRORS as error:
             detail = str(error) if isinstance(error, (RuntimeError, TimeoutError)) else type(error).__name__

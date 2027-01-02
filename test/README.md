@@ -1,43 +1,19 @@
-# Mobile receiver tests
+# Real-hardware mobile receiver test
 
-Write a scenario once against [MobileDevice](utilities/shared/mobile_device.py). The [iOS class](utilities/ios/device.py) and [Android class](utilities/android/device.py) call native tools directly. See the [interface guide](utilities/shared/README.md), [iOS setup](utilities/ios/README.md) and [Android setup](utilities/android/README.md). The scripts need Python 3.12 and the native tools described in those guides. Run from the repository root with the project environment activated.
+The discovered unittest is a physical integration test. It runs the same receiver scenario on the configured iPhone and Android tablet, sequentially, using the [shared MobileDevice contract](utilities/shared/mobile_device.py) and the native [iOS adapter](utilities/ios/device.py) and [Android adapter](utilities/android/device.py). No mocks, simulators, or offline substitutes are used by the test suite.
 
-## Offline checks
-
-**Run All in VS Code includes both physical device workflows.** The workspace discovers tests under `test/`. Use this explicit list for offline verification:
+Run from the repository root with the project environment activated:
 
 ```sh
-python -m unittest \
-  test.shared.test_receiver_workflow \
-  test.ios.test_build_install test.ios.test_connect_receiver test.ios.test_receiver_workflow \
-  test.android.test_build_install test.android.test_connect_receiver test.android.test_receiver_workflow
+venv/bin/python -m unittest discover -s test -t . -p 'test_*.py' -v
 ```
 
-## Physical bench
+VS Code **Run All** also runs this physical test. Both devices must be connected, authorized, unlocked, and configured before starting. The runner checks that both targets are available before running either workflow; if one is unavailable, neither device is modified.
 
-Use idle, unlocked test devices with Hiking Mode stopped and permissions already granted. The iOS status export cannot independently rule out an active hike. Its disconnect operation can stop one. Android refuses to interrupt a hike or recovery. Do not interact with the devices during a run.
+Keep `test/setup-parameters.json` private and ignored. Set `iphone_id` to the iPhone UDID, `android_id` to the tablet ADB serial, and `receiver_id` to the receiver name. Optional `ios_receiver_id` and `android_receiver_id` override the shared selector. Use an exact name or native identifier (iOS peripheral UUID or full Android Bluetooth address).
 
-Keep `test/setup-parameters.json` private and ignored. Use `iphone_id` for the iPhone UDID, `android_id` for the tablet ADB serial and `receiver_id` for a shared name. Optional `ios_receiver_id` and `android_receiver_id` override the shared selector. Use the exact name or a platform-native identifier (iOS peripheral UUID or full Android Bluetooth address).
+Use idle test devices with Hiking Mode stopped and permissions already granted. The iOS status export cannot independently detect an active hike, and disconnecting can stop one. Android refuses to interrupt a hike or recovery. Do not interact with either device during a run.
 
-Choose one command:
+The physical test calls [test/run_receiver_workflow.py](run_receiver_workflow.py) with `--platform both`. The runner preflights both devices, then runs iOS followed by Android, stopping on the first failure. Each run builds/installs only if needed, launches the app, checks the live receiver state, connects or disconnects as required, visits Map for ten seconds, disconnects, and verifies app closure. Failure cleanup attempts disconnect and close unless the session is unsafe.
 
-```sh
-python test/run_receiver_workflow.py --platform ios
-python test/run_receiver_workflow.py --platform android
-python test/run_receiver_workflow.py --platform both
-```
-
-Use `--config PATH` for a different private file. Single-platform runs also accept `--device` and `--receiver` overrides. Both mode validates both configurations first, then runs iOS followed by Android, stopping on the first failure. No parallel BLE sessions are started by this runner.
-
-1. Build and install only if needed, without launching.
-2. Launch Dog Tracking.
-3. Check the live connection. If connected, disconnect the current handheld even if different from the configured one. Otherwise connect and verify the selected receiver.
-4. Open Map and wait ten seconds.
-5. Disconnect and verify.
-6. Close and verify process exit.
-
-Android build/install streams output. Other Android helpers stay quiet on success and replay captured stdout and stderr on failure or timeout.
-
-The [scenario](utilities/shared/receiver.py) lives in one place. Each adapter owns its commands, status validation and identity checks. iOS uses app URLs and request-correlated status. Android uses the privileged debug receiver and checks the Map control. iOS checks navigation command success only. Neither test verifies map tiles or GPS accuracy.
-
-`--connection-timeout` defaults to 60 seconds per transition. Android scanning has a separate interval with the same limit. Native commands can add time. A failure after launch triggers independent disconnect and close attempts unless unsafe. Check the bench if cleanup fails. Exit codes are 0 for success, 1 for a failed device run and 2 for invalid arguments or setup. Existing platform CLI and physical unittest commands delegate to the same scenario.
+The physical bench must also have native tools configured as described in the [iOS setup](utilities/ios/README.md) and [Android setup](utilities/android/README.md). `--connection-timeout` defaults to 60 seconds per transition; Android scanning has a separate interval with the same limit. Neither platform test verifies map tiles or GPS accuracy.

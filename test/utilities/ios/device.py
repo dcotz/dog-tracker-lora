@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 from urllib.parse import quote
 
-from ..shared.mobile_device import TABS, device_cli, receiver_matches, select_device
+from ..shared.mobile_device import TABS, UnsafeSession, device_cli, receiver_matches, select_device
 
 ROOT = Path(__file__).resolve().parents[3]
 IOS_DIR = ROOT / "apps" / "ios"
@@ -351,6 +351,8 @@ class IOSDevice:
             raise TimeoutError("iPhone status request timed out.") from None
         if not isinstance(response, dict) or type(response.get("connected")) is not bool:
             raise RuntimeError("Malformed iPhone connection status.")
+        if not isinstance(response.get("status"), str) or not response["status"].strip():
+            raise RuntimeError("iPhone connection status omitted its state.")
         if response["connected"] and not any(isinstance(response.get(key), str) and response[key].strip()
                                              for key in ("receiverID", "receiverName")):
             raise RuntimeError("Connected iPhone omitted receiver identity.")
@@ -358,10 +360,28 @@ class IOSDevice:
 
     def connected(self, timeout):
         deadline = time.monotonic() + timeout
-        data = self.status()
-        if time.monotonic() > deadline:
-            raise TimeoutError("Initial iPhone status timed out.")
-        return data["connected"]
+        disconnected_since = None
+        while True:
+            data = self.status()
+            if data["connected"]:
+                return True
+
+            state = data["status"].strip().casefold()
+            now = time.monotonic()
+            if state.startswith("disconnected"):
+                if state != "disconnected":
+                    return False
+                if disconnected_since is None:
+                    disconnected_since = now
+                elif now - disconnected_since >= 1:
+                    return False
+            else:
+                disconnected_since = None
+
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise UnsafeSession("iPhone connection state did not settle; leaving the app open.")
+            time.sleep(min(1, remaining))
 
     def wait(self, expected, timeout, selector=None):
         deadline = time.monotonic() + timeout
@@ -375,21 +395,35 @@ class IOSDevice:
         raise TimeoutError("Receiver transition not confirmed before timeout.")
 
     def connect(self, selector, timeout):
+        data = self.response("scan", "receiver-scan-results.json", min(timeout, 30))
+        devices = data.get("devices")
+        if data.get("error") or not isinstance(devices, list) or not devices:
+            raise RuntimeError("iPhone scan failed or no receivers found.")
+        if not all(isinstance(item, dict) and isinstance(item.get("name"), str)
+                   and isinstance(item.get("id"), str) and item["id"] for item in devices):
+            raise RuntimeError("Malformed iPhone scan results.")
+
         if selector is None:
-            data = self.response("scan", "receiver-scan-results.json", 30)
-            devices = data.get("devices")
-            if data.get("error") or not isinstance(devices, list) or not devices:
-                raise RuntimeError("Scan failed or no receivers found.")
-            if not all(isinstance(item, dict) and isinstance(item.get("name"), str)
-                       and isinstance(item.get("id"), str) and item["id"] for item in devices):
-                raise RuntimeError("Malformed iPhone scan results.")
             choice = choose_receiver(devices)
             if not choice:
                 print("Cancelled.")
                 return
-            selector = choice["id"]
-        self.launch("dogtracking://connect?receiver=" + quote(selector, safe=""))
-        self.wait(True, timeout, selector)
+        else:
+            matches = [
+                item for item in devices
+                if selector.casefold() in (item["id"].casefold(), item["name"].casefold())
+            ]
+            if not matches:
+                raise RuntimeError(
+                    "Configured iOS receiver was not discovered. Use its exact advertised name or peripheral UUID."
+                )
+            if len(matches) > 1:
+                raise RuntimeError("Multiple iOS receivers matched. Use a full peripheral UUID.")
+            choice = matches[0]
+
+        identifier = choice["id"]
+        self.launch("dogtracking://connect?receiver=" + quote(identifier, safe=""))
+        self.wait(True, timeout, identifier)
 
     def disconnect(self, timeout):
         self.launch("dogtracking://disconnect")
