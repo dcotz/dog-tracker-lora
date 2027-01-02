@@ -396,5 +396,9 @@ class IOSDevice:
         self.wait(False, timeout)
 
 
-def cli(action):
-    return device_cli(action, IOSDevice)
+def cli():
+    return device_cli(IOSDevice)
+
+
+if __name__ == "__main__":
+    raise SystemExit(cli())

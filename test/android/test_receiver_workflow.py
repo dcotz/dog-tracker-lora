@@ -11,10 +11,10 @@ from test.utilities.android import device as r
 from test.utilities.shared import receiver as w
 from test.utilities.android.device import AndroidDevice, decode, select_receiver, validate_devices, validate_status
 
-from test.utilities.android.run_receiver_workflow import (
+from test.utilities.shared.receiver import (
     load_parameters,
     receiver_matches,
-    resolve_parameters,
+    resolve,
 )
 
 
@@ -44,7 +44,7 @@ class ReceiverMatchTests(unittest.TestCase):
             parameters = load_parameters(path)
 
         self.assertEqual(
-            resolve_parameters(parameters, "override-tablet", None),
+            resolve("android", parameters, "override-tablet", None),
             ("override-tablet", "Example"),
         )
 
@@ -97,10 +97,10 @@ class ProtocolTests(unittest.TestCase):
 
     def test_private_override(self):
         params = dict(android_id="tablet", receiver_id="shared", android_receiver_id="local")
-        self.assertEqual(resolve_parameters(params, None, None), ("tablet", "local"))
-        self.assertEqual(resolve_parameters(params, "other", "choice"), ("other", "choice"))
+        self.assertEqual(resolve("android", params, None, None), ("tablet", "local"))
+        self.assertEqual(resolve("android", params, "other", "choice"), ("other", "choice"))
         with self.assertRaises(ValueError):
-            resolve_parameters({}, None, None)
+            resolve("android", {}, None, None)
 
 
 class UtilityLoggingTests(unittest.TestCase):
@@ -131,7 +131,7 @@ class UtilityLoggingTests(unittest.TestCase):
 
     def test_timed_out_utility_replays_partial_output(self):
         error = r.subprocess.TimeoutExpired(
-            "launch.py", 40, output=b"partial output", stderr=b"partial error"
+            "adb", 40, output=b"partial output", stderr=b"partial error"
         )
         stdout, stderr = io.StringIO(), io.StringIO()
         with (

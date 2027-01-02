@@ -33,13 +33,13 @@ class LocalOutputTests(unittest.TestCase):
         output = io.StringIO()
         with patch("sys.stdin.isatty", return_value=interactive), patch("sys.stdout", output), \
                 patch.object(output, "isatty", return_value=not redirected), \
-                patch("builtins.input", return_value="2"), patch("sys.argv", ["check_receiver_connection.py"]), \
+                patch("builtins.input", return_value="2"), patch("sys.argv", ["device.py", "check"]), \
                 patch.object(receiver.AndroidDevice, "__init__", return_value=None), \
                 patch.object(receiver.AndroidDevice, "running", return_value=True), \
                 patch.object(receiver.AndroidDevice, "status") as status:
             status.return_value = dict(
                 connected=True, receiverName="Example", receiverID=devices[1]["id"])
-            self.assertEqual(receiver.cli("check"), 0)
+            self.assertEqual(receiver.cli(), 0)
             self.assertEqual(receiver.choose_receiver(devices), devices[1])
         return output.getvalue()
 

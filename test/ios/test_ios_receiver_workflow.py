@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-WORKFLOW_SCRIPT = ROOT / "test" / "utilities" / "ios" / "run_receiver_workflow.py"
+WORKFLOW_SCRIPT = ROOT / "test" / "run_receiver_workflow.py"
 
 
 class IOSReceiverWorkflowTests(unittest.TestCase):
@@ -15,7 +15,7 @@ class IOSReceiverWorkflowTests(unittest.TestCase):
         """Build/install if needed, launch, handle receiver state, visit Map, disconnect, close."""
         # Keep child output visible so the workflow's timestamped phase logs reach VS Code.
         subprocess.run(
-            [sys.executable, str(WORKFLOW_SCRIPT)],
+            [sys.executable, str(WORKFLOW_SCRIPT), "--platform", "ios"],
             cwd=ROOT,
             check=True,
         )

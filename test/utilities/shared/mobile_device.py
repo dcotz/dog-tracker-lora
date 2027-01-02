@@ -82,20 +82,24 @@ def select_device(
         print("Enter a listed number or q.")
 
 
-def device_cli(action, factory):
-    """The legacy commands only choose an operation. Native work lives in device.py."""
-    parser = argparse.ArgumentParser(description=f"Dog Tracking: {action}")
-    parser.add_argument("--device", help="Device identifier (optional for a single device)")
-    if action == "build_install":
-        parser.add_argument("--no-launch", action="store_true")
-        parser.add_argument("--skip-if-current", action="store_true")
-    if action == "navigate":
-        parser.add_argument("--tab", required=True, choices=TABS, type=str.lower)
-    if action == "connect":
-        parser.add_argument("--receiver", help="Exact name or full platform identifier")
-    if action in ("connect", "disconnect", "check"):
-        parser.add_argument("--connection-timeout", type=int, default=60)
+def device_cli(factory):
+    """Expose the native device methods through one platform command."""
+    parser = argparse.ArgumentParser(description="Dog Tracking device operations")
+    commands = parser.add_subparsers(dest="action", required=True)
+    for action in ("build_install", "launch", "close", "navigate", "check", "connect", "disconnect"):
+        command = commands.add_parser(action)
+        command.add_argument("--device", help="Device identifier (optional for a single device)")
+        if action == "build_install":
+            command.add_argument("--no-launch", action="store_true")
+            command.add_argument("--skip-if-current", action="store_true")
+        if action == "navigate":
+            command.add_argument("--tab", required=True, choices=TABS, type=str.lower)
+        if action == "connect":
+            command.add_argument("--receiver", help="Exact name or full platform identifier")
+        if action in ("connect", "disconnect", "check"):
+            command.add_argument("--connection-timeout", type=int, default=60)
     args = parser.parse_args()
+    action = args.action
     if getattr(args, "connection_timeout", 60) < 1:
         parser.error("--connection-timeout must be positive")
     try:

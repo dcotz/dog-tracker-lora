@@ -28,6 +28,6 @@ class BuildInstallTests(unittest.TestCase):
                 patch.object(b.AndroidDevice, "launch") as step, patch.object(b.AndroidDevice, "command", return_value=""), \
                 patch.object(b, "is_current_app", return_value=True):
             for extra in (["--no-launch"], []):
-                with patch("sys.argv", ["build_install.py", "--skip-if-current", *extra]):
-                    self.assertEqual(b.cli("build_install"), 0)
+                with patch("sys.argv", ["device.py", "build_install", "--skip-if-current", *extra]):
+                    self.assertEqual(b.cli(), 0)
                     self.assertEqual(step.call_count, int(not extra))

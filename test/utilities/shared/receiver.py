@@ -89,16 +89,15 @@ def workflow(device: MobileDevice, receiver: str, timeout: int, *, report=log, s
     report("PASS: Receiver workflow completed.")
 
 
-def main(platform=None):
+def main():
     parser = argparse.ArgumentParser(description="Physical mobile receiver workflow")
-    if platform is None:
-        parser.add_argument("--platform", choices=("ios", "android", "both"), required=True)
+    parser.add_argument("--platform", choices=("ios", "android", "both"), required=True)
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--device", help="Override the configured device for one platform.")
     parser.add_argument("--receiver", help="Exact name or platform-native Bluetooth identifier.")
     parser.add_argument("--connection-timeout", type=int, default=60)
     args = parser.parse_args()
-    platform = platform or args.platform
+    platform = args.platform
     if args.connection_timeout < 1:
         parser.error("--connection-timeout must be greater than zero.")
     if platform == "both" and (args.device or args.receiver):

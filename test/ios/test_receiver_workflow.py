@@ -3,10 +3,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ..utilities.ios.run_receiver_workflow import (
+from ..utilities.shared.receiver import (
     load_parameters,
     receiver_matches,
-    resolve_parameters,
+    resolve,
 )
 
 
@@ -36,7 +36,7 @@ class ReceiverMatchTests(unittest.TestCase):
             parameters = load_parameters(path)
 
         self.assertEqual(
-            resolve_parameters(parameters, "override-phone", None),
+            resolve("ios", parameters, "override-phone", None),
             ("override-phone", "Bea"),
         )
 

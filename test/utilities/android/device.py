@@ -392,5 +392,9 @@ class AndroidDevice:
         print("Verified connection to selected receiver.", flush=True)
 
 
-def cli(action):
-    return device_cli(action, AndroidDevice)
+def cli():
+    return device_cli(AndroidDevice)
+
+
+if __name__ == "__main__":
+    raise SystemExit(cli())
